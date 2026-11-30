@@ -1,0 +1,49 @@
+# Commit this file with the project. Fill in values before the first implementation task.
+project:
+  name: "Buccaneer Sim"
+  one_sentence_goal: "A browser-first naval strike flight simulator with fast-entry controls, a readable combat theatre, and cinematic high-fidelity rendering."
+  target_platform: "Modern desktop browsers with WebGPU preferred and WebGL2 fallback"
+
+constraints:
+  # Keep this short: only constraints that must survive every AI turn.
+  - "Keep simulation truth independent from rendering and interface presentation."
+  - "Build an original aircraft, theatre, avionics and art package; references inform playability, not copied expression."
+  - "Prioritise a stable, readable low-level flight experience over broad scenery or systems count."
+  - "Commit every verified task milestone locally before beginning the next task."
+
+commands:
+  install: "npm install"
+  dev: "npm run dev"
+  build: "npm run build"
+  test: "npm run test"
+  lint_or_typecheck: "npm run typecheck"
+
+proof_ladder:
+  # Declare how this project gathers each proof type.
+  l0_static: "npm run typecheck and npm run build"
+  l1_launch: "Open the Vite development route without relevant console errors"
+  l2_deterministic: "Reserved for P0.2 fixed-step simulation checks"
+  l3_visual: "Capture the P0.1 canonical dusk-coast visual-test scene in a real browser"
+  l4_performance: "Use the in-game frame-time sampler on the P0.1 canonical scene after a 10-second warm-up"
+  l5_human_playtest: "Reserved for P1.1 handling evaluation"
+
+truth_scenarios:
+  # Stable scenes, routes, matches, turns, puzzles or sessions make comparison cheap.
+  - id: "P0.1-visual-baseline"
+    purpose: "Confirm an atmospheric, readable browser rendering foundation and collect a comparable frame-time sample."
+    launch_or_route: "Open / and use the default chase-camera scene for at least 10 seconds."
+
+research:
+  # Add only skills/modules that address an active project uncertainty.
+  active_skill_packs:
+    - "flight-sim"
+    - "game-art-research"
+  dossier_location: ".ai-game/research/"
+
+budgets:
+  # Set real, measured limits rather than copying somebody else's numbers.
+  implementation_run_time_or_credit_limit: "Medium: one focused P0.1 setup/rendering pass, then stop."
+  target_frame_time_or_interaction_latency: "Record a baseline in P0.1; choose a hardware-qualified target after measurement."
+  target_initial_load_time: "Record a baseline in P0.1; defer an asset budget until a scene ships assets."
+  target_asset_transfer_budget: "No production assets permitted in P0.1."
+
