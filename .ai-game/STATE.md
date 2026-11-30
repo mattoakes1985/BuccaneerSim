@@ -15,15 +15,15 @@
 * **Acceptance proof:** `npm run typecheck`, `npm run build`, and an observed browser capture of `P0.1-visual-baseline` showing the runtime and performance readout.
 * **Run budget:** Medium — one focused setup and visual-spike pass.
 * **Stop condition:** Baseline scene builds, opens and records a frame-time sample; record the next candidate task and stop.
-* **Status:** In progress
+* **Status:** Complete
 
 ## Latest verified state
 
 * **Date:** 2026-11-30
-* **Build/check command and result:** Not yet run; repository began empty.
-* **Visual/behavioural evidence:** Not yet captured.
-* **Performance evidence:** Not yet captured.
-* **Known failure or limitation:** Browser/device performance is not yet measured.
+* **Build/check command and result:** `npm run typecheck` and `npm run build` passed on 2026-11-30.
+* **Visual/behavioural evidence:** `.ai-game/evidence/P0.1-2026-11-30-browser-baseline.md` — canonical real-browser scene observed with WebGPU and no console errors.
+* **Performance evidence:** `.ai-game/evidence/P0.1-2026-11-30-browser-baseline.md` — 16.6 ms median / 18.2 ms 1% low after warm-up in the local in-app browser.
+* **Known failure or limitation:** 1,302.04 kB gzip initial rendering bundle; P0.1 does not establish device-qualified budgets or WebGL2 parity.
 
 ## Invariants
 

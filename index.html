@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#08131b" />
+    <meta name="description" content="Buccaneer Sim rendering and handling test range." />
+    <title>Buccaneer Sim — Visual Flight Test</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="renderCanvas" aria-label="Interactive 3D visual flight test scene"></canvas>
+      <section class="hud" aria-label="Flight test status">
+        <div class="hud__brand">
+          <span class="hud__eyebrow">BUCCANEER SIM</span>
+          <h1>VISUAL FLIGHT TEST</h1>
+          <p>COASTAL STRIKE RANGE · DUSK</p>
+        </div>
+        <dl class="readout">
+          <div><dt>BACKEND</dt><dd id="backend">INITIALISING</dd></div>
+          <div><dt>SCENE</dt><dd>RANGE-01</dd></div>
+          <div><dt>MEDIAN FT</dt><dd id="median">WARMING</dd></div>
+          <div><dt>1% LOW FT</dt><dd id="onePercent">WARMING</dd></div>
+        </dl>
+        <p class="hud__hint">Drag to orbit · wheel to zoom · double-click to reset view</p>
+      </section>
+      <div id="startup" class="startup" role="status">INITIALISING ATMOSPHERICS…</div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,45 @@
+:root {
+  color: #eaf5f3;
+  background: #08131b;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; overflow: hidden; }
+
+#app, #renderCanvas { width: 100vw; height: 100vh; display: block; }
+
+#renderCanvas { touch-action: none; outline: none; }
+
+.hud {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  padding: clamp(1rem, 2.2vw, 2.5rem);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: linear-gradient(180deg, rgba(2, 10, 17, .43), transparent 30%, transparent 72%, rgba(2, 10, 17, .62));
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .72);
+}
+
+.hud__brand { border-left: 2px solid #e39c43; padding-left: .8rem; }
+.hud__eyebrow, dt { color: #e39c43; font-size: .72rem; font-weight: 760; letter-spacing: .17em; }
+h1 { font-size: clamp(1.1rem, 2vw, 1.6rem); letter-spacing: .1em; margin: .28rem 0; font-weight: 680; }
+.hud p { margin: 0; color: #c2d5d5; font-size: .75rem; letter-spacing: .12em; }
+
+.readout { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(8rem, 1fr)); gap: .5rem 1.8rem; }
+.readout div { display: grid; grid-template-columns: 1fr auto; gap: .5rem; border-bottom: 1px solid rgba(208, 238, 234, .19); padding-bottom: .38rem; }
+dt, dd { margin: 0; }
+dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .05em; }
+
+.hud__hint { position: absolute; left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
+
+.startup { position: fixed; inset: 0; display: grid; place-items: center; background: #08131b; color: #e39c43; font-size: .75rem; font-weight: 700; letter-spacing: .2em; transition: opacity .55s ease, visibility .55s ease; }
+.startup.is-hidden { opacity: 0; visibility: hidden; }
+
+@media (max-width: 640px) {
+  .hud { flex-direction: column; gap: 1.25rem; }
+  .readout { width: min(100%, 22rem); }
+}
