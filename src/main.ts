@@ -18,15 +18,20 @@ import {
 } from "@babylonjs/core";
 import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
+import { advanceFixedStep, createFlightState, neutralControls, type FlightControls, type FlightState } from "./simulation";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
 const medianReadout = document.querySelector<HTMLElement>("#median");
 const onePercentReadout = document.querySelector<HTMLElement>("#onePercent");
+const airspeedReadout = document.querySelector<HTMLElement>("#airspeed");
+const altitudeReadout = document.querySelector<HTMLElement>("#altitude");
+const loadFactorReadout = document.querySelector<HTMLElement>("#loadFactor");
+const throttleReadout = document.querySelector<HTMLElement>("#throttle");
 const startup = document.querySelector<HTMLElement>("#startup");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !startup) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !startup) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -34,10 +39,44 @@ const renderCanvas = canvas;
 const backendElement = backendReadout;
 const medianElement = medianReadout;
 const onePercentElement = onePercentReadout;
+const airspeedElement = airspeedReadout;
+const altitudeElement = altitudeReadout;
+const loadFactorElement = loadFactorReadout;
+const throttleElement = throttleReadout;
 const startupElement = startup;
 
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
+
+function createInputCapture(): { controls: () => FlightControls; consumeReset: () => boolean } {
+  const pressed = new Set<string>();
+  let resetQueued = false;
+  const relevantCodes = new Set(["KeyW", "KeyS", "KeyA", "KeyD", "KeyQ", "KeyE", "KeyR", "KeyF", "Backspace"]);
+
+  window.addEventListener("keydown", (event) => {
+    if (!relevantCodes.has(event.code)) return;
+    event.preventDefault();
+    if (event.code === "Backspace") resetQueued = true;
+    else pressed.add(event.code);
+  });
+  window.addEventListener("keyup", (event) => pressed.delete(event.code));
+  window.addEventListener("blur", () => pressed.clear());
+
+  const axis = (positive: string, negative: string): number => Number(pressed.has(positive)) - Number(pressed.has(negative));
+  return {
+    controls: () => ({
+      pitch: axis("KeyW", "KeyS"),
+      roll: axis("KeyD", "KeyA"),
+      yaw: axis("KeyE", "KeyQ"),
+      throttle: axis("KeyR", "KeyF"),
+    }),
+    consumeReset: () => {
+      const requested = resetQueued;
+      resetQueued = false;
+      return requested;
+    },
+  };
+}
 
 async function createEngine(target: HTMLCanvasElement): Promise<{ engine: AbstractEngine; backend: string }> {
   if ("gpu" in navigator) {
@@ -209,7 +248,7 @@ function createAircraftProxy(scene: Scene): TransformNode {
   return aircraft;
 }
 
-function buildScene(engine: AbstractEngine): Scene {
+function buildScene(engine: AbstractEngine): { scene: Scene; camera: ArcRotateCamera; aircraft: TransformNode } {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.042, 0.105, 0.16, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -260,12 +299,7 @@ function buildScene(engine: AbstractEngine): Scene {
   pipeline.imageProcessing.exposure = 1.14;
   pipeline.imageProcessing.contrast = 1.18;
 
-  scene.onBeforeRenderObservable.add(() => {
-    aircraft.rotation.z = 0.02 + Math.sin(performance.now() * 0.0014) * 0.01;
-    aircraft.position.y = 9 + Math.sin(performance.now() * 0.0011) * 0.32;
-  });
-
-  return scene;
+  return { scene, camera, aircraft };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -282,13 +316,35 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
   onePercentElement.textContent = `${percentile(sorted, 0.99).toFixed(1)} MS`;
 }
 
+function updateFlightReadout(state: FlightState): void {
+  airspeedElement.textContent = `${Math.round(state.airspeedKnots)} KT`;
+  altitudeElement.textContent = `${Math.round(state.position.y)} FT`;
+  loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G`;
+  throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
+}
+
+function updateFlightPresentation(aircraft: TransformNode, camera: ArcRotateCamera, state: FlightState): void {
+  aircraft.position.copyFromFloats(state.position.x, state.position.y, state.position.z);
+  aircraft.rotation.copyFromFloats(-state.pitchRadians, -state.headingRadians, state.rollRadians);
+  camera.setTarget(aircraft.position.add(new Vector3(0, 1.2, 0)));
+}
+
 async function start(): Promise<void> {
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
-  const scene = buildScene(engine);
+  const { scene, camera, aircraft } = buildScene(engine);
+  const input = createInputCapture();
+  let flightState = createFlightState();
+  let remainingSimulationSeconds = 0;
   const startedAt = performance.now();
 
   engine.runRenderLoop(() => {
+    if (input.consumeReset()) flightState = createFlightState();
+    const advanced = advanceFixedStep(flightState, input.controls() ?? neutralControls, remainingSimulationSeconds, engine.getDeltaTime() / 1000);
+    flightState = advanced.state;
+    remainingSimulationSeconds = advanced.remainingSeconds;
+    updateFlightPresentation(aircraft, camera, flightState);
+    updateFlightReadout(flightState);
     scene.render();
     updateFrameReadout(engine, performance.now() - startedAt);
   });

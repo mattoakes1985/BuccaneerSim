@@ -22,7 +22,7 @@ proof_ladder:
   # Declare how this project gathers each proof type.
   l0_static: "npm run typecheck and npm run build"
   l1_launch: "Open the Vite development route without relevant console errors"
-  l2_deterministic: "Reserved for P0.2 fixed-step simulation checks"
+  l2_deterministic: "node --test src/simulation.test.ts verifies identical state progression for 60 Hz and 120 Hz render cadences over the same fixed ticks"
   l3_visual: "Capture the P0.1 canonical dusk-coast visual-test scene in a real browser"
   l4_performance: "Use the in-game frame-time sampler on the P0.1 canonical scene after a 10-second warm-up"
   l5_human_playtest: "Reserved for P1.1 handling evaluation"
@@ -32,6 +32,9 @@ truth_scenarios:
   - id: "P0.1-visual-baseline"
     purpose: "Confirm an atmospheric, readable browser rendering foundation and collect a comparable frame-time sample."
     launch_or_route: "Open / and use the default chase-camera scene for at least 10 seconds."
+  - id: "P0.2-control-baseline"
+    purpose: "Prove that the abstract flight-test state advances on a 120 Hz simulation clock independently from presentation cadence."
+    launch_or_route: "Run node --test src/simulation.test.ts; then hold W/D/R in the browser and observe attitude, throttle and speed telemetry."
 
 research:
   # Add only skills/modules that address an active project uncertainty.

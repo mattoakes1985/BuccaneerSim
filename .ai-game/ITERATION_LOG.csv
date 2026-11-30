@@ -1,3 +1,4 @@
 date,task_id,turn_type,budget,actual_cost_or_time,result,evidence_path,rework_cause,next_action
 2026-11-30,P0.1,I1,Medium one-pass runtime spike,One focused implementation and one visual correction,Passed: WebGPU browser scene plus build/typecheck,.ai-game/evidence/P0.1-2026-11-30-browser-baseline.md,Initial stylesheet import omitted and corrected before acceptance,P0.2 fixed-tick input and telemetry spike
+2026-11-30,P0.2,I1,Medium fixed-tick and telemetry pass,One focused implementation pass,Passed: deterministic cadence test plus browser keyboard telemetry,.ai-game/evidence/P0.2-2026-11-30-fixed-step-controls.md,None,P1.1 handling and chase-camera flight box
 
