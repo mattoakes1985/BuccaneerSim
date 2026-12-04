@@ -35,6 +35,9 @@ truth_scenarios:
   - id: "P0.2-control-baseline"
     purpose: "Prove that the abstract flight-test state advances on a 120 Hz simulation clock independently from presentation cadence."
     launch_or_route: "Run node --test src/simulation.test.ts; then hold W/D/R in the browser and observe attitude, throttle and speed telemetry."
+  - id: "P1.2-ef2000-keyboard-route"
+    purpose: "Prove that arrows control the primary flight axes, +/- changes power and released controls return toward a flyable trim."
+    launch_or_route: "Open /, briefly hold Up, Right and +, release all keys, then confirm the aircraft remains airborne with changing throttle and no console errors."
 
 research:
   # Add only skills/modules that address an active project uncertainty.

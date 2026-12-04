@@ -1,15 +1,16 @@
 import {
   AbstractEngine,
-  ArcRotateCamera,
   Color3,
   Color4,
   DirectionalLight,
   Engine,
+  FreeCamera,
   GlowLayer,
   HemisphericLight,
   Mesh,
   MeshBuilder,
   PBRMaterial,
+  Quaternion,
   Scene,
   StandardMaterial,
   TransformNode,
@@ -18,7 +19,7 @@ import {
 } from "@babylonjs/core";
 import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
-import { advanceFixedStep, createFlightState, neutralControls, type FlightControls, type FlightState } from "./simulation";
+import { advanceFixedStep, createFlightState, type FlightControls, type FlightState } from "./simulation";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
@@ -29,9 +30,10 @@ const airspeedReadout = document.querySelector<HTMLElement>("#airspeed");
 const altitudeReadout = document.querySelector<HTMLElement>("#altitude");
 const loadFactorReadout = document.querySelector<HTMLElement>("#loadFactor");
 const throttleReadout = document.querySelector<HTMLElement>("#throttle");
+const missionReadout = document.querySelector<HTMLElement>("#mission");
 const startup = document.querySelector<HTMLElement>("#startup");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !startup) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !missionReadout || !startup) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -43,6 +45,7 @@ const airspeedElement = airspeedReadout;
 const altitudeElement = altitudeReadout;
 const loadFactorElement = loadFactorReadout;
 const throttleElement = throttleReadout;
+const missionElement = missionReadout;
 const startupElement = startup;
 
 const warmupMilliseconds = 10_000;
@@ -51,12 +54,12 @@ const samples: number[] = [];
 function createInputCapture(): { controls: () => FlightControls; consumeReset: () => boolean } {
   const pressed = new Set<string>();
   let resetQueued = false;
-  const relevantCodes = new Set(["KeyW", "KeyS", "KeyA", "KeyD", "KeyQ", "KeyE", "KeyR", "KeyF", "Backspace"]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "KeyR"]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
     event.preventDefault();
-    if (event.code === "Backspace") resetQueued = true;
+    if (event.code === "KeyR") resetQueued = true;
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
@@ -65,10 +68,10 @@ function createInputCapture(): { controls: () => FlightControls; consumeReset: (
   const axis = (positive: string, negative: string): number => Number(pressed.has(positive)) - Number(pressed.has(negative));
   return {
     controls: () => ({
-      pitch: axis("KeyW", "KeyS"),
-      roll: axis("KeyD", "KeyA"),
-      yaw: axis("KeyE", "KeyQ"),
-      throttle: axis("KeyR", "KeyF"),
+      pitch: axis("ArrowUp", "ArrowDown"),
+      roll: axis("ArrowRight", "ArrowLeft"),
+      yaw: axis("Period", "Comma") || axis("KeyD", "KeyA"),
+      throttle: axis("Equal", "Minus") || axis("NumpadAdd", "NumpadSubtract") || axis("KeyW", "KeyS"),
     }),
     consumeReset: () => {
       const requested = resetQueued;
@@ -93,16 +96,16 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
 }
 
 function terrainHeight(x: number, z: number): number {
-  const coastShelf = Math.max(0, (z + 25) / 150);
-  const ridge = Math.sin(x * 0.06) * 3 + Math.cos(z * 0.08) * 2;
-  const headland = Math.exp(-((x - 35) ** 2 + (z - 55) ** 2) / 2200) * 23;
-  return Math.max(-2.2, coastShelf * 2.2 + ridge + headland - 2.4);
+  const coastalRise = Math.max(0, (z + 180) / 460) * 16;
+  const ridge = Math.sin(x * 0.012) * 5 + Math.cos(z * 0.017) * 3;
+  const headland = Math.exp(-((x - 180) ** 2 + (z - 250) ** 2) / 90_000) * 38;
+  return Math.max(-5, coastalRise + ridge + headland - 11);
 }
 
 function createTerrain(scene: Scene): Mesh {
   const mesh = new Mesh("coastal-range", scene);
-  const size = 260;
-  const divisions = 82;
+  const size = 1_600;
+  const divisions = 96;
   const step = size / divisions;
   const positions: number[] = [];
   const indices: number[] = [];
@@ -152,16 +155,14 @@ function standardMaterial(scene: Scene, name: string, color: Color3, emissive?: 
 }
 
 function createRunway(scene: Scene): void {
-  const runway = MeshBuilder.CreateBox("runway", { width: 14, height: 0.3, depth: 112 }, scene);
-  runway.position = new Vector3(-22, terrainHeight(-22, -5) + 0.1, -5);
-  runway.rotation.y = -0.08;
+  const runway = MeshBuilder.CreateBox("runway", { width: 28, height: 0.3, depth: 420 }, scene);
+  runway.position = new Vector3(0, 0.1, -510);
   runway.material = standardMaterial(scene, "runway-material", new Color3(0.045, 0.055, 0.057));
 
   const centerLine = standardMaterial(scene, "runway-line", new Color3(0.9, 0.75, 0.46), new Color3(0.1, 0.07, 0.02));
-  for (let i = -44; i <= 44; i += 11) {
-    const mark = MeshBuilder.CreateBox(`runway-mark-${i}`, { width: 0.42, height: 0.05, depth: 5 }, scene);
-    mark.position = new Vector3(-22 + Math.sin(-0.08) * i, terrainHeight(-22, i - 5) + 0.31, i - 5);
-    mark.rotation.y = -0.08;
+  for (let i = -180; i <= 180; i += 36) {
+    const mark = MeshBuilder.CreateBox(`runway-mark-${i}`, { width: 0.8, height: 0.05, depth: 12 }, scene);
+    mark.position = new Vector3(0, 0.31, -510 + i);
     mark.material = centerLine;
   }
 }
@@ -172,119 +173,151 @@ function createRangeStructures(scene: Scene): void {
 
   for (let i = 0; i < 18; i += 1) {
     const angle = i * 0.91;
-    const radius = 44 + (i % 4) * 10;
-    const x = Math.cos(angle) * radius + 25;
-    const z = Math.sin(angle) * radius + 27;
-    const height = 4 + (i % 5) * 2.6;
-    const structure = MeshBuilder.CreateBox(`range-building-${i}`, { width: 3.5 + (i % 3) * 2, height, depth: 3.5 + (i % 2) * 2 }, scene);
+    const radius = 180 + (i % 4) * 42;
+    const x = Math.cos(angle) * radius;
+    const z = Math.sin(angle) * radius - 90;
+    const height = 10 + (i % 5) * 6;
+    const structure = MeshBuilder.CreateBox(`range-building-${i}`, { width: 12 + (i % 3) * 7, height, depth: 12 + (i % 2) * 7 }, scene);
     structure.position = new Vector3(x, terrainHeight(x, z) + height / 2, z);
     structure.material = concrete;
   }
 
-  for (const [x, z] of [[-30, -61], [-30, 48], [-14, -61], [-14, 48]] as const) {
+  for (const [x, z] of [[-18, -700], [18, -700], [-18, -320], [18, -320]] as const) {
     const beacon = MeshBuilder.CreateSphere(`beacon-${x}-${z}`, { diameter: 0.72, segments: 10 }, scene);
     beacon.position = new Vector3(x, terrainHeight(x, z) + 0.8, z);
     beacon.material = light;
   }
 }
 
+function createNavigationGate(scene: Scene): Vector3 {
+  const position = new Vector3(0, 108, 220);
+  const gateMaterial = standardMaterial(scene, "nav-gate", new Color3(0.06, 0.07, 0.06), new Color3(0.9, 0.25, 0.03));
+  const ring = MeshBuilder.CreateTorus("navigation-gate", { diameter: 92, thickness: 2.2, tessellation: 48 }, scene);
+  ring.position = position;
+  ring.material = gateMaterial;
+  return position;
+}
+
+function createWing(scene: Scene, name: string, side: number, material: PBRMaterial, parent: TransformNode): Mesh {
+  const mesh = new Mesh(name, scene);
+  const rootFront = 4.7;
+  const rootRear = -5.3;
+  const tipFront = 1.6;
+  const tipRear = -3.15;
+  const root = 0.82 * side;
+  const tip = 8.25 * side;
+  const thickness = 0.16;
+  const points = [[root, rootFront], [tip, tipFront], [tip, tipRear], [root, rootRear]];
+  const positions: number[] = [];
+  for (const y of [thickness, -thickness]) for (const [x, z] of points) positions.push(x, y, z);
+  const indices = [0, 1, 2, 0, 2, 3, 7, 6, 5, 7, 5, 4, 0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0];
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.applyToMesh(mesh);
+  mesh.parent = parent;
+  mesh.material = material;
+  return mesh;
+}
+
 function createAircraftProxy(scene: Scene): TransformNode {
-  const aircraft = new TransformNode("original-strike-aircraft-proxy", scene);
-  aircraft.position = new Vector3(2, 9, 5);
-  aircraft.rotation = new Vector3(0.03, -0.38, 0.02);
-
-  const metal = new PBRMaterial("aircraft-paint", scene);
-  metal.albedoColor = new Color3(0.08, 0.13, 0.15);
-  metal.metallic = 0.74;
-  metal.roughness = 0.32;
-
+  const aircraft = new TransformNode("original-naval-strike-aircraft", scene);
+  const paint = new PBRMaterial("aircraft-paint", scene);
+  paint.albedoColor = new Color3(0.23, 0.31, 0.32);
+  paint.metallic = 0.58;
+  paint.roughness = 0.41;
+  const underside = new PBRMaterial("aircraft-underside", scene);
+  underside.albedoColor = new Color3(0.11, 0.15, 0.16);
+  underside.metallic = 0.42;
+  underside.roughness = 0.56;
   const canopy = new PBRMaterial("canopy", scene);
-  canopy.albedoColor = new Color3(0.015, 0.055, 0.075);
-  canopy.metallic = 0.25;
-  canopy.roughness = 0.1;
+  canopy.albedoColor = new Color3(0.025, 0.12, 0.16);
+  canopy.metallic = 0.55;
+  canopy.roughness = 0.12;
+  canopy.alpha = 0.82;
 
-  const fuselage = MeshBuilder.CreateCylinder("fuselage", { height: 15, diameter: 2.25, tessellation: 24 }, scene);
-  fuselage.rotation.z = Math.PI / 2;
+  const fuselage = MeshBuilder.CreateCylinder("fuselage", { height: 22, diameter: 2.75, tessellation: 32 }, scene);
+  fuselage.rotation.x = Math.PI / 2;
   fuselage.parent = aircraft;
-  fuselage.material = metal;
-
-  const nose = MeshBuilder.CreateSphere("nose", { diameter: 2.3, segments: 20 }, scene);
-  nose.scaling = new Vector3(1.55, 0.72, 0.72);
-  nose.position.x = 7.1;
-  nose.parent = aircraft;
-  nose.material = metal;
-
-  const wing = MeshBuilder.CreateBox("swept-wing", { width: 11.5, height: 0.24, depth: 4.3 }, scene);
-  wing.position = new Vector3(-0.8, -0.1, 0);
-  wing.rotation.y = 0.42;
-  wing.parent = aircraft;
-  wing.material = metal;
-
-  const tailplane = MeshBuilder.CreateBox("tailplane", { width: 5.4, height: 0.16, depth: 1.5 }, scene);
-  tailplane.position = new Vector3(-6.1, 0.45, 0);
-  tailplane.parent = aircraft;
-  tailplane.material = metal;
-
-  const fin = MeshBuilder.CreateBox("tail-fin", { width: 2.1, height: 2.7, depth: 0.25 }, scene);
-  fin.position = new Vector3(-5.8, 1.45, 0);
-  fin.parent = aircraft;
-  fin.material = metal;
-
-  const canopyMesh = MeshBuilder.CreateSphere("canopy-shell", { diameter: 1.45, segments: 16 }, scene);
-  canopyMesh.scaling = new Vector3(1.8, 0.72, 0.62);
-  canopyMesh.position = new Vector3(2.2, 0.92, 0);
+  fuselage.material = paint;
+  const radome = MeshBuilder.CreateSphere("radome", { diameter: 2.7, segments: 24 }, scene);
+  radome.scaling = new Vector3(0.76, 0.76, 2.0);
+  radome.position.z = 11.0;
+  radome.parent = aircraft;
+  radome.material = underside;
+  const canopyMesh = MeshBuilder.CreateSphere("tandem-canopy", { diameter: 1.6, segments: 20 }, scene);
+  canopyMesh.scaling = new Vector3(0.75, 0.7, 2.6);
+  canopyMesh.position = new Vector3(0, 1.22, 3.4);
   canopyMesh.parent = aircraft;
   canopyMesh.material = canopy;
 
-  const exhaust = standardMaterial(scene, "exhaust", new Color3(0.03, 0.04, 0.05), new Color3(1, 0.1, 0.01));
-  for (const z of [-0.55, 0.55]) {
-    const nozzle = MeshBuilder.CreateCylinder(`nozzle-${z}`, { height: 0.4, diameter: 0.52, tessellation: 16 }, scene);
-    nozzle.rotation.z = Math.PI / 2;
-    nozzle.position = new Vector3(-7.55, -0.08, z);
+  createWing(scene, "port-variable-sweep-wing", -1, paint, aircraft);
+  createWing(scene, "starboard-variable-sweep-wing", 1, paint, aircraft);
+  const tailplane = MeshBuilder.CreateBox("tailplane", { width: 8.8, height: 0.18, depth: 3.2 }, scene);
+  tailplane.position = new Vector3(0, 0.4, -8.5);
+  tailplane.parent = aircraft;
+  tailplane.material = paint;
+  const fin = MeshBuilder.CreateBox("single-tail-fin", { width: 0.28, height: 4.2, depth: 4.4 }, scene);
+  fin.position = new Vector3(0, 2.1, -7.2);
+  fin.rotation.x = -0.26;
+  fin.parent = aircraft;
+  fin.material = paint;
+
+  const intake = standardMaterial(scene, "intake-dark", new Color3(0.025, 0.034, 0.035));
+  const exhaust = standardMaterial(scene, "engine-exhaust", new Color3(0.04, 0.045, 0.05), new Color3(0.7, 0.07, 0.01));
+  for (const side of [-1, 1]) {
+    const intakePod = MeshBuilder.CreateCylinder(`side-intake-${side}`, { height: 7.4, diameter: 1.32, tessellation: 20 }, scene);
+    intakePod.rotation.x = Math.PI / 2;
+    intakePod.position = new Vector3(side * 1.86, -0.18, -0.15);
+    intakePod.parent = aircraft;
+    intakePod.material = paint;
+    const intakeFace = MeshBuilder.CreateDisc(`intake-face-${side}`, { radius: 0.52, tessellation: 20 }, scene);
+    intakeFace.rotation.x = Math.PI / 2;
+    intakeFace.position = new Vector3(side * 1.86, -0.18, 3.59);
+    intakeFace.parent = aircraft;
+    intakeFace.material = intake;
+    const nozzle = MeshBuilder.CreateCylinder(`nozzle-${side}`, { height: 0.6, diameter: 0.74, tessellation: 16 }, scene);
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position = new Vector3(side * 0.83, -0.12, -11.15);
     nozzle.parent = aircraft;
     nozzle.material = exhaust;
   }
-
   return aircraft;
 }
 
-function buildScene(engine: AbstractEngine): { scene: Scene; camera: ArcRotateCamera; aircraft: TransformNode } {
+function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera; aircraft: TransformNode; gate: Vector3 } {
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.042, 0.105, 0.16, 1);
+  scene.clearColor = new Color4(0.26, 0.44, 0.57, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.006;
-  scene.fogColor = new Color3(0.18, 0.25, 0.28);
+  scene.fogDensity = 0.00072;
+  scene.fogColor = new Color3(0.35, 0.5, 0.58);
 
-  const camera = new ArcRotateCamera("test-camera", -1.88, 1.14, 47, new Vector3(0, 6, 3), scene);
-  camera.lowerRadiusLimit = 19;
-  camera.upperRadiusLimit = 88;
-  camera.lowerBetaLimit = 0.34;
-  camera.upperBetaLimit = 1.42;
-  camera.wheelDeltaPercentage = 0.012;
-  camera.attachControl(renderCanvas, true);
-  renderCanvas.addEventListener("dblclick", () => camera.setPosition(new Vector3(-30, 22, -35)));
+  const camera = new FreeCamera("chase-camera", new Vector3(0, 152, -562), scene);
+  camera.fov = 0.88;
+  camera.minZ = 0.2;
 
   const sun = new DirectionalLight("dusk-sun", new Vector3(-0.45, -0.75, 0.42), scene);
   sun.position = new Vector3(70, 85, -60);
-  sun.intensity = 2.1;
-  sun.diffuse = new Color3(1, 0.48, 0.22);
+  sun.intensity = 2.65;
+  sun.diffuse = new Color3(1, 0.66, 0.39);
 
   const skyFill = new HemisphericLight("sky-fill", new Vector3(0, 1, 0), scene);
-  skyFill.diffuse = new Color3(0.29, 0.47, 0.61);
+  skyFill.diffuse = new Color3(0.48, 0.67, 0.79);
   skyFill.groundColor = new Color3(0.08, 0.1, 0.08);
-  skyFill.intensity = 0.56;
+  skyFill.intensity = 0.82;
 
-  const sea = MeshBuilder.CreateGround("sea", { width: 680, height: 680, subdivisions: 4 }, scene);
-  sea.position.y = -2.8;
+  const sea = MeshBuilder.CreateGround("sea", { width: 3_600, height: 3_600, subdivisions: 4 }, scene);
+  sea.position.y = -5.4;
   const seaMaterial = new PBRMaterial("sea-material", scene);
-  seaMaterial.albedoColor = new Color3(0.02, 0.1, 0.14);
-  seaMaterial.metallic = 0.22;
-  seaMaterial.roughness = 0.22;
+  seaMaterial.albedoColor = new Color3(0.035, 0.16, 0.22);
+  seaMaterial.metallic = 0.32;
+  seaMaterial.roughness = 0.28;
   sea.material = seaMaterial;
 
   createTerrain(scene);
   createRunway(scene);
   createRangeStructures(scene);
+  const gate = createNavigationGate(scene);
   const aircraft = createAircraftProxy(scene);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
@@ -293,13 +326,13 @@ function buildScene(engine: AbstractEngine): { scene: Scene; camera: ArcRotateCa
   pipeline.fxaaEnabled = true;
   pipeline.bloomEnabled = true;
   pipeline.bloomThreshold = 0.82;
-  pipeline.bloomWeight = 0.14;
+  pipeline.bloomWeight = 0.1;
   pipeline.bloomKernel = 48;
   pipeline.imageProcessingEnabled = true;
-  pipeline.imageProcessing.exposure = 1.14;
-  pipeline.imageProcessing.contrast = 1.18;
+  pipeline.imageProcessing.exposure = 1.25;
+  pipeline.imageProcessing.contrast = 1.1;
 
-  return { scene, camera, aircraft };
+  return { scene, camera, aircraft, gate };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -318,33 +351,64 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
 
 function updateFlightReadout(state: FlightState): void {
   airspeedElement.textContent = `${Math.round(state.airspeedKnots)} KT`;
-  altitudeElement.textContent = `${Math.round(state.position.y)} FT`;
+  altitudeElement.textContent = `${Math.round((state.position.y - 2.5) * 3.28084)} FT`;
   loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G`;
   throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
 }
 
-function updateFlightPresentation(aircraft: TransformNode, camera: ArcRotateCamera, state: FlightState): void {
+function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boolean): boolean {
+  if (!gatePassed && Vector3.Distance(new Vector3(state.position.x, state.position.y, state.position.z), gate) < 55) {
+    missionElement.textContent = "NAV GATE PASSED · RETURN WESTFIELD";
+    return true;
+  }
+  if (gatePassed && state.position.z < -340 && state.position.y < 110) {
+    missionElement.textContent = "RECOVERY APPROACH · WESTFIELD RUNWAY";
+  } else if (!gatePassed) {
+    missionElement.textContent = "NAV GATE AHEAD · HOLD LOW AND FAST";
+  }
+  return gatePassed;
+}
+
+function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState): void {
   aircraft.position.copyFromFloats(state.position.x, state.position.y, state.position.z);
-  aircraft.rotation.copyFromFloats(-state.pitchRadians, -state.headingRadians, state.rollRadians);
-  camera.setTarget(aircraft.position.add(new Vector3(0, 1.2, 0)));
+  const forward = new Vector3(
+    Math.sin(state.headingRadians) * Math.cos(state.pitchRadians),
+    Math.sin(state.pitchRadians),
+    Math.cos(state.headingRadians) * Math.cos(state.pitchRadians),
+  ).normalize();
+  const right = new Vector3(Math.cos(state.headingRadians), 0, -Math.sin(state.headingRadians));
+  const up = Vector3.Cross(forward, right).normalize();
+  const visualUp = up.scale(Math.cos(state.rollRadians)).add(right.scale(Math.sin(state.rollRadians))).normalize();
+  // Babylon's look quaternion points the local -Z direction at its argument; flip it so the model's radome (+Z) leads the physics vector.
+  aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), visualUp);
+  // Keep the horizon level while the aircraft pitches or rolls: the player needs ground reference to judge energy.
+  const horizonForward = new Vector3(Math.sin(state.headingRadians), 0, Math.cos(state.headingRadians));
+  const cameraPosition = aircraft.position.subtract(horizonForward.scale(46)).add(new Vector3(0, 7, 0)).add(right.scale(-6));
+  camera.position.copyFrom(cameraPosition);
+  camera.setTarget(aircraft.position.add(horizonForward.scale(110)).add(new Vector3(0, -12, 0)));
 }
 
 async function start(): Promise<void> {
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
-  const { scene, camera, aircraft } = buildScene(engine);
+  const { scene, camera, aircraft, gate } = buildScene(engine);
   const input = createInputCapture();
   let flightState = createFlightState();
   let remainingSimulationSeconds = 0;
+  let gatePassed = false;
   const startedAt = performance.now();
 
   engine.runRenderLoop(() => {
-    if (input.consumeReset()) flightState = createFlightState();
-    const advanced = advanceFixedStep(flightState, input.controls() ?? neutralControls, remainingSimulationSeconds, engine.getDeltaTime() / 1000);
+    if (input.consumeReset()) {
+      flightState = createFlightState();
+      gatePassed = false;
+    }
+    const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     updateFlightPresentation(aircraft, camera, flightState);
     updateFlightReadout(flightState);
+    gatePassed = updateMissionReadout(flightState, gate, gatePassed);
     scene.render();
     updateFrameReadout(engine, performance.now() - startedAt);
   });
