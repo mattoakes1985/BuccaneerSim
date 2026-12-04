@@ -7,11 +7,14 @@ import {
   FreeCamera,
   GlowLayer,
   HemisphericLight,
+  Layer,
   Mesh,
   MeshBuilder,
   PBRMaterial,
   Quaternion,
   Scene,
+  Sprite,
+  SpriteManager,
   StandardMaterial,
   TransformNode,
   Vector3,
@@ -167,28 +170,6 @@ function createRunway(scene: Scene): void {
   }
 }
 
-function createRangeStructures(scene: Scene): void {
-  const concrete = standardMaterial(scene, "structure-concrete", new Color3(0.17, 0.2, 0.2));
-  const light = standardMaterial(scene, "range-light", new Color3(0.05, 0.05, 0.03), new Color3(1, 0.24, 0.04));
-
-  for (let i = 0; i < 18; i += 1) {
-    const angle = i * 0.91;
-    const radius = 180 + (i % 4) * 42;
-    const x = Math.cos(angle) * radius;
-    const z = Math.sin(angle) * radius - 90;
-    const height = 10 + (i % 5) * 6;
-    const structure = MeshBuilder.CreateBox(`range-building-${i}`, { width: 12 + (i % 3) * 7, height, depth: 12 + (i % 2) * 7 }, scene);
-    structure.position = new Vector3(x, terrainHeight(x, z) + height / 2, z);
-    structure.material = concrete;
-  }
-
-  for (const [x, z] of [[-18, -700], [18, -700], [-18, -320], [18, -320]] as const) {
-    const beacon = MeshBuilder.CreateSphere(`beacon-${x}-${z}`, { diameter: 0.72, segments: 10 }, scene);
-    beacon.position = new Vector3(x, terrainHeight(x, z) + 0.8, z);
-    beacon.material = light;
-  }
-}
-
 function createNavigationGate(scene: Scene): Vector3 {
   const position = new Vector3(0, 108, 220);
   const gateMaterial = standardMaterial(scene, "nav-gate", new Color3(0.06, 0.07, 0.06), new Color3(0.9, 0.25, 0.03));
@@ -285,12 +266,28 @@ function createAircraftProxy(scene: Scene): TransformNode {
   return aircraft;
 }
 
-function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera; aircraft: TransformNode; gate: Vector3 } {
+function createHeroAircraftImposter(scene: Scene): Sprite {
+  const manager = new SpriteManager(
+    "hero-aircraft-imposter-manager",
+    "/assets/naval-strike-imposter-v1.png",
+    1,
+    { width: 1752, height: 897 },
+    scene,
+  );
+  const hero = new Sprite("hero-aircraft-imposter", manager);
+  hero.width = 26;
+  hero.height = 13.3;
+  return hero;
+}
+
+function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera; aircraft: TransformNode; heroAircraft: Sprite; gate: Vector3 } {
   const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.26, 0.44, 0.57, 1);
+  scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.00072;
-  scene.fogColor = new Color3(0.35, 0.5, 0.58);
+  scene.fogDensity = 0.00042;
+  scene.fogColor = new Color3(0.39, 0.51, 0.58);
+  const atmosphere = new Layer("coastal-atmosphere", "/assets/coastal-atmosphere-v1.png", scene, true);
+  atmosphere.color = new Color4(0.96, 0.98, 1, 1);
 
   const camera = new FreeCamera("chase-camera", new Vector3(0, 152, -562), scene);
   camera.fov = 0.88;
@@ -298,41 +295,43 @@ function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera;
 
   const sun = new DirectionalLight("dusk-sun", new Vector3(-0.45, -0.75, 0.42), scene);
   sun.position = new Vector3(70, 85, -60);
-  sun.intensity = 2.65;
-  sun.diffuse = new Color3(1, 0.66, 0.39);
+  sun.intensity = 2.25;
+  sun.diffuse = new Color3(1, 0.7, 0.46);
 
   const skyFill = new HemisphericLight("sky-fill", new Vector3(0, 1, 0), scene);
-  skyFill.diffuse = new Color3(0.48, 0.67, 0.79);
-  skyFill.groundColor = new Color3(0.08, 0.1, 0.08);
-  skyFill.intensity = 0.82;
+  skyFill.diffuse = new Color3(0.5, 0.63, 0.72);
+  skyFill.groundColor = new Color3(0.05, 0.09, 0.07);
+  skyFill.intensity = 0.95;
 
   const sea = MeshBuilder.CreateGround("sea", { width: 3_600, height: 3_600, subdivisions: 4 }, scene);
   sea.position.y = -5.4;
   const seaMaterial = new PBRMaterial("sea-material", scene);
-  seaMaterial.albedoColor = new Color3(0.035, 0.16, 0.22);
-  seaMaterial.metallic = 0.32;
-  seaMaterial.roughness = 0.28;
+  seaMaterial.albedoColor = new Color3(0.025, 0.12, 0.16);
+  seaMaterial.metallic = 0.48;
+  seaMaterial.roughness = 0.2;
   sea.material = seaMaterial;
 
   createTerrain(scene);
   createRunway(scene);
-  createRangeStructures(scene);
   const gate = createNavigationGate(scene);
   const aircraft = createAircraftProxy(scene);
+  // The procedural mesh remains the transform/LOD anchor; the high-detail imposter is used at the fixed chase distance.
+  aircraft.getChildMeshes().forEach((mesh) => { mesh.isVisible = false; });
+  const heroAircraft = createHeroAircraftImposter(scene);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
   glow.intensity = 0.32;
   const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
   pipeline.fxaaEnabled = true;
   pipeline.bloomEnabled = true;
-  pipeline.bloomThreshold = 0.82;
-  pipeline.bloomWeight = 0.1;
+  pipeline.bloomThreshold = 0.94;
+  pipeline.bloomWeight = 0.06;
   pipeline.bloomKernel = 48;
   pipeline.imageProcessingEnabled = true;
-  pipeline.imageProcessing.exposure = 1.25;
-  pipeline.imageProcessing.contrast = 1.1;
+  pipeline.imageProcessing.exposure = 1.08;
+  pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, gate };
+  return { scene, camera, aircraft, heroAircraft, gate };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -369,7 +368,7 @@ function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boo
   return gatePassed;
 }
 
-function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState): void {
+function updateFlightPresentation(aircraft: TransformNode, heroAircraft: Sprite, camera: FreeCamera, state: FlightState): void {
   aircraft.position.copyFromFloats(state.position.x, state.position.y, state.position.z);
   const forward = new Vector3(
     Math.sin(state.headingRadians) * Math.cos(state.pitchRadians),
@@ -381,6 +380,8 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
   const visualUp = up.scale(Math.cos(state.rollRadians)).add(right.scale(Math.sin(state.rollRadians))).normalize();
   // Babylon's look quaternion points the local -Z direction at its argument; flip it so the model's radome (+Z) leads the physics vector.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), visualUp);
+  heroAircraft.position.copyFrom(aircraft.position);
+  heroAircraft.angle = state.rollRadians * 0.34;
   // Keep the horizon level while the aircraft pitches or rolls: the player needs ground reference to judge energy.
   const horizonForward = new Vector3(Math.sin(state.headingRadians), 0, Math.cos(state.headingRadians));
   const cameraPosition = aircraft.position.subtract(horizonForward.scale(46)).add(new Vector3(0, 7, 0)).add(right.scale(-6));
@@ -391,7 +392,7 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
 async function start(): Promise<void> {
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
-  const { scene, camera, aircraft, gate } = buildScene(engine);
+  const { scene, camera, aircraft, heroAircraft, gate } = buildScene(engine);
   const input = createInputCapture();
   let flightState = createFlightState();
   let remainingSimulationSeconds = 0;
@@ -406,7 +407,7 @@ async function start(): Promise<void> {
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
-    updateFlightPresentation(aircraft, camera, flightState);
+    updateFlightPresentation(aircraft, heroAircraft, camera, flightState);
     updateFlightReadout(flightState);
     gatePassed = updateMissionReadout(flightState, gate, gatePassed);
     scene.render();

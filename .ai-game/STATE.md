@@ -3,27 +3,27 @@
 ## Product
 
 * **One-sentence goal:** A browser-first naval strike flight simulator with fast-entry controls, a readable combat theatre, and cinematic high-fidelity rendering.
-* **Current phase:** Phase 1 — playable flight-box correction.
+* **Current phase:** Phase 2 — theatre art and readability.
 
 ## Active task
 
-* **Task ID:** P1.2
+* **Task ID:** P2.1
 * **Turn type:** I1
-* **Outcome:** Replace the failed prototype control contract with EF2000-style keyboard controls and a stable, readable assisted flight box.
-* **Allowed scope:** Cursor-arrow pitch/roll, +/- throttle, comma/period rudder, force-model tuning, stable chase camera, original naval-strike silhouette, deterministic tests and records.
-* **Explicit exclusions:** Exact or licensed aircraft reproduction, weapons, radar, damage, terrain collision beyond runway contact, cockpit switchology, campaign, multiplayer, gamepad/HOTAS implementation and final art assets.
-* **Acceptance proof:** `npm run test`, `npm run typecheck`, `npm run build`, and a real-browser keyboard input check showing the aircraft stays airborne after release with no console errors.
-* **Run budget:** Medium — one corrective controls and readability pass.
-* **Stop condition:** Keyboard controls are explicit, throttle is separate, a short input recentres safely, and the result is recorded; defer controller support and final presentation.
+* **Outcome:** Replace the empty flat-colour test world with an original, coherent low-level coastal theatre presentation.
+* **Allowed scope:** Original generated atmosphere plate, procedural sea/terrain/landmarks, shadow and colour-grade tuning, camera framing, art records and visual proof.
+* **Explicit exclusions:** Exact or licensed aircraft reproduction, weapons, radar, damage, cockpit switchology, campaign, multiplayer, gamepad/HOTAS input and a final scanned terrain dataset.
+* **Acceptance proof:** `npm run typecheck`, `npm run build` and a real-browser capture with a visible coast, sea, depth cue and aircraft silhouette.
+* **Run budget:** Medium — one focused theatre art pass.
+* **Stop condition:** A default chase view reads as an atmospheric coastal range rather than a blank-blue visual spike; record limitations and stop.
 * **Status:** Complete
 
 ## Latest verified state
 
 * **Date:** 2026-12-04
-* **Build/check command and result:** `npm run test` (5 passing), `npm run typecheck` and `npm run build` passed on 2026-12-04.
-* **Visual/behavioural evidence:** `.ai-game/evidence/P1.2-2026-12-04-ef2000-control-browser-check.md` — real WebGPU browser check after arrows/+ input held 241 KT, 495 FT and 1.0 G with no console errors.
-* **Performance evidence:** 16.7 ms median / 17.9 ms 1% low in the prior WebGPU route capture; measure again once the theatre art changes materially.
-* **Known failure or limitation:** The current aircraft and theatre are procedural prototypes, not the art target; force coefficients remain unvalidated tuning values; 1,304.28 kB gzip initial rendering bundle remains to be addressed before production content.
+* **Build/check command and result:** `npm run typecheck` and `npm run build` passed on 2026-12-04; `npm run test` remained green with 5 tests in the preceding controls milestone.
+* **Visual/behavioural evidence:** `.ai-game/evidence/P2.1-2026-12-04-coastal-art-pass.md` — WebGPU browser capture showed a coastal horizon, detailed exterior presentation, route progression and no console errors.
+* **Performance evidence:** 16.7 ms median / 17.8 ms 1% low after warm-up in the P2.1 browser capture.
+* **Known failure or limitation:** The exterior is a generated chase-distance imposter, not an authored 3D aircraft; the horizon plate is not navigable terrain; force coefficients remain unvalidated tuning values; the initial rendering bundle is 1,305.50 kB gzip before the two image assets and needs an asset-loading budget.
 
 ## Invariants
 
@@ -34,7 +34,7 @@
 
 ## Next candidate tasks
 
-1. P2.1 — Build a coherent low-level coastal theatre strip with art direction, route landmarks and a measured flight line.
-2. P3.1 — Replace the procedural placeholder with an authored original naval strike hero-aircraft, materials and LOD prototype.
+1. P3.1 — Replace the chase-distance imposter with an authored original naval strike 3D hero-aircraft, materials and LOD prototype.
+2. P2.2 — Add navigable terrain, water, vegetation and route landmarks that agree with visual collision/mission truth.
 3. P4.1 — Add gamepad/HOTAS discovery, calibration, deadzones and remappable profiles after a keyboard human playtest.
 
