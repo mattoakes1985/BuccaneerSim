@@ -210,7 +210,10 @@ function aerodynamicModel(
   const rHat = angularVelocityBody.z * wingSpanMetres / (2 * Math.max(speed, 28));
 
   const baseLiftCoefficient = interpolateCurve(liftCurve, alpha * 180 / Math.PI);
-  const liftCoefficient = clamp(baseLiftCoefficient + elevator * 0.38 + qHat * 4.1, -1.15, 1.48);
+  // Elevator primarily changes pitch moment. Wing lift follows the resulting
+  // angle of attack; injecting a large elevator term directly into lift made a
+  // short key tap produce an immediate, unearned multi-G acceleration.
+  const liftCoefficient = clamp(baseLiftCoefficient + qHat * 1.2, -1.15, 1.48);
   const dragCoefficient = 0.042 + 0.082 * liftCoefficient * liftCoefficient + 0.42 * beta * beta + 0.012 * Math.abs(elevator);
   const sideCoefficient = -0.56 * beta - 0.25 * rHat + 0.06 * rudder;
   const liftNewtons = qS * liftCoefficient;
@@ -220,9 +223,13 @@ function aerodynamicModel(
 
   // The rate terms are intentionally strong enough to give an unassisted digital-control
   // player a damped airframe rather than an accumulating arcade roll.
-  const rollCoefficient = -0.055 * beta - 2.2 * pHat + 0.08 * rHat + 0.018 * aileron + 0.004 * rudder;
-  const pitchCoefficient = -0.78 * alpha - 18.0 * qHat + 0.52 * elevator;
-  const yawCoefficient = 0.16 * beta - 0.035 * pHat - 1.05 * rHat - 0.004 * aileron + 0.040 * rudder;
+  // Digital keys are binary, so their relative authority matters as much as the
+  // raw-control contract.  These prototype terms deliberately make a brief
+  // elevator pulse recoverable, give aileron enough bank authority to be the
+  // primary turn input, and keep rudder useful for alignment rather than turns.
+  const rollCoefficient = -0.032 * beta - 2.2 * pHat + 0.08 * rHat + 0.045 * aileron + 0.0015 * rudder;
+  const pitchCoefficient = -0.78 * alpha - 18.0 * qHat + 0.20 * elevator;
+  const yawCoefficient = 0.13 * beta - 0.035 * pHat - 1.05 * rHat - 0.004 * aileron + 0.022 * rudder;
   const momentBody = {
     x: qS * wingSpanMetres * rollCoefficient,
     y: qS * meanChordMetres * pitchCoefficient,

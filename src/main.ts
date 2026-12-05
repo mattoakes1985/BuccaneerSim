@@ -71,6 +71,8 @@ const samples: number[] = [];
 function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined } {
   const pressed = new Set<string>();
   let startQueued: FlightStart | undefined;
+  let lastSampleSeconds = performance.now() / 1000;
+  const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
   const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "BracketLeft", "BracketRight", "Space", "KeyR", "KeyT"]);
 
   window.addEventListener("keydown", (event) => {
@@ -84,18 +86,38 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
   window.addEventListener("blur", () => pressed.clear());
 
   const axis = (positive: string, negative: string): number => Number(pressed.has(positive)) - Number(pressed.has(negative));
+  const moveToward = (current: number, target: number, rate: number, seconds: number): number =>
+    current + Math.max(-rate * seconds, Math.min(rate * seconds, target - current));
   return {
-    controls: () => ({
-      pitch: axis("ArrowUp", "ArrowDown"),
-      roll: axis("ArrowRight", "ArrowLeft"),
-      yaw: axis("Period", "Comma") || axis("KeyD", "KeyA"),
-      throttle: axis("Equal", "Minus") || axis("NumpadAdd", "NumpadSubtract") || axis("KeyW", "KeyS"),
-      brakes: Number(pressed.has("Space")),
-      pitchTrim: axis("BracketRight", "BracketLeft"),
-    }),
+    controls: () => {
+      const nowSeconds = performance.now() / 1000;
+      const elapsed = Math.max(0, Math.min(nowSeconds - lastSampleSeconds, 0.05));
+      lastSampleSeconds = nowSeconds;
+      // A binary key is not a full-deflection joystick. Build surface demand
+      // deliberately and release it faster; analogue input can later bypass
+      // this keyboard-only shaping without changing the underlying FDM.
+      keyboardAxes.pitch = moveToward(keyboardAxes.pitch, axis("ArrowUp", "ArrowDown"), pressed.has("ArrowUp") || pressed.has("ArrowDown") ? 1.7 : 3.5, elapsed);
+      keyboardAxes.roll = moveToward(keyboardAxes.roll, axis("ArrowRight", "ArrowLeft"), pressed.has("ArrowRight") || pressed.has("ArrowLeft") ? 1.8 : 3.5, elapsed);
+      keyboardAxes.yaw = moveToward(keyboardAxes.yaw, axis("Period", "Comma") || axis("KeyD", "KeyA"), pressed.has("Period") || pressed.has("Comma") || pressed.has("KeyA") || pressed.has("KeyD") ? 1.8 : 3.5, elapsed);
+      return {
+        pitch: keyboardAxes.pitch,
+        roll: keyboardAxes.roll,
+        yaw: keyboardAxes.yaw,
+        throttle: axis("Equal", "Minus") || axis("NumpadAdd", "NumpadSubtract") || axis("KeyW", "KeyS"),
+        brakes: Number(pressed.has("Space")),
+        pitchTrim: axis("BracketRight", "BracketLeft"),
+      };
+    },
     consumeStart: () => {
       const requested = startQueued;
       startQueued = undefined;
+      if (requested) {
+        pressed.clear();
+        keyboardAxes.pitch = 0;
+        keyboardAxes.roll = 0;
+        keyboardAxes.yaw = 0;
+        lastSampleSeconds = performance.now() / 1000;
+      }
       return requested;
     },
   };

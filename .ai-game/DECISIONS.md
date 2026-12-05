@@ -104,3 +104,13 @@ Record only choices that should not be rediscovered by a future agent.
 * **Consequences:** The V3.1 parameterised model targets 1.40–1.48 length/span and a roughly 5 m visual wheel-to-fin height. This improves recognisability while keeping the art original and the handling assumptions independent.
 * **Revisit when:** An owned/licensed art programme establishes a higher-fidelity reference and browser-budgeted LOD policy.
 
+## ADR-010 — Keyboard axes have an explicit relative-authority envelope
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Tune the prototype's raw surface/moment terms so that a short digital elevator hold is recoverable, aileron is the dominant bank control, and rudder produces yaw/sideslip rather than substituting for aileron.
+* **Why now:** Measured one-second holds showed the previous elevator producing roughly 39° pitch while aileron produced only 6° bank, making keyboard flight feel backwards even though each control technically reached the FDM.
+* **Alternatives rejected:** Hidden attitude leveling; accepting unbalanced binary-key sensitivity; presenting the pre-tune values as historic control authority.
+* **Consequences:** The deterministic F1.2b card locks in a player-control envelope: a 0.5 s pitch pulse is visible but recoverable, a one-second aileron hold establishes useful bank, and a one-second rudder hold has substantially lower bank authority. A human test remains required.
+* **Revisit when:** Recorded human play shows a specific usability problem, or a source-led airframe model supplies validated control derivatives.
+
