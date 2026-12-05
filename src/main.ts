@@ -33,6 +33,7 @@ import {
 import { keyboardAxisTargets } from "./controlMap";
 import { STRIKE_TARGET, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import { RUNWAY_END_NORTH, RUNWAY_HALF_WIDTH_METRES, RUNWAY_START_NORTH, RUNWAY_SURFACE_HEIGHT_METRES, TERRAIN_TILE_METRES, terrainHeight, worldGroundHeight } from "./coastalWorld";
+import { createPilotCockpit } from "./cockpit";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
@@ -49,18 +50,8 @@ const angleOfAttackReadout = document.querySelector<HTMLElement>("#angleOfAttack
 const trimReadout = document.querySelector<HTMLElement>("#trim");
 const missionReadout = document.querySelector<HTMLElement>("#mission");
 const startup = document.querySelector<HTMLElement>("#startup");
-const pilotView = document.querySelector<HTMLElement>("#pilotView");
-const pilotSpeed = document.querySelector<HTMLElement>("#pilotSpeed");
-const pilotAltitude = document.querySelector<HTMLElement>("#pilotAltitude");
-const pilotHeading = document.querySelector<HTMLElement>("#pilotHeading");
-const pilotVsi = document.querySelector<HTMLElement>("#pilotVsi");
-const pilotLoad = document.querySelector<HTMLElement>("#pilotLoad");
-const pilotThrottle = document.querySelector<HTMLElement>("#pilotThrottle");
-const pilotAoA = document.querySelector<HTMLElement>("#pilotAoA");
-const pilotTrim = document.querySelector<HTMLElement>("#pilotTrim");
-const pilotAttitude = document.querySelector<HTMLElement>("#pilotAttitude");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup || !pilotView || !pilotSpeed || !pilotAltitude || !pilotHeading || !pilotVsi || !pilotLoad || !pilotThrottle || !pilotAoA || !pilotTrim || !pilotAttitude) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -78,16 +69,6 @@ const angleOfAttackElement = angleOfAttackReadout;
 const trimElement = trimReadout;
 const missionElement = missionReadout;
 const startupElement = startup;
-const pilotViewElement = pilotView;
-const pilotSpeedElement = pilotSpeed;
-const pilotAltitudeElement = pilotAltitude;
-const pilotHeadingElement = pilotHeading;
-const pilotVsiElement = pilotVsi;
-const pilotLoadElement = pilotLoad;
-const pilotThrottleElement = pilotThrottle;
-const pilotAoAElement = pilotAoA;
-const pilotTrimElement = pilotTrim;
-const pilotAttitudeElement = pilotAttitude;
 
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
@@ -383,15 +364,19 @@ function createEllipticalLoft(scene: Scene, name: string, parent: TransformNode,
 }
 
 function createLowSweptWing(scene: Scene, name: string, side: number, material: PBRMaterial, parent: TransformNode): Mesh {
-  // Span stations make a real tapered wing volume rather than a flat six-sided plate.
-  // Coordinates are an original visual interpretation of the reference planform.
+  // Span/chord stations follow the supplied S.2 plan view's fixed inner panel,
+  // fold break and broad, swept outer panel. This is model geometry, not an FDM surface.
   const sections: Array<readonly [span: number, leadingZ: number, trailingZ: number, y: number, thickness: number]> = [
-    [0.98, 3.5, -3.05, -0.21, 0.48],
-    [2.35, 3.1, -2.7, -0.16, 0.44],
-    [4.35, 1.72, -2.05, -0.05, 0.28],
-    [6.69, 0.25, -1.25, 0.08, 0.12],
+    [1.00, 3.25, -3.20, -0.22, 0.48],
+    [1.65, 3.22, -3.18, -0.20, 0.48],
+    [2.45, 2.82, -2.92, -0.17, 0.43],
+    [3.45, 2.15, -2.52, -0.11, 0.35],
+    [4.38, 1.55, -2.13, -0.04, 0.27],
+    [5.25, 0.96, -1.83, 0.01, 0.20],
+    [6.10, 0.38, -1.55, 0.07, 0.14],
+    [6.69, -0.05, -1.34, 0.10, 0.07],
   ];
-  const chordFractions = [0, 0.18, 0.42, 0.7, 1];
+  const chordFractions = [0, 0.08, 0.18, 0.3, 0.44, 0.58, 0.72, 0.86, 1];
   const positions: number[] = [];
   const indices: number[] = [];
   const rowWidth = chordFractions.length;
@@ -434,12 +419,15 @@ function createLowSweptWing(scene: Scene, name: string, side: number, material: 
 
 function createAreaRuledFuselage(scene: Scene, parent: TransformNode, material: PBRMaterial): void {
   createEllipticalLoft(scene, "area-ruled-fuselage", parent, material, [
-    [-9.82, 0, 0, 0.06, 0.09], [-9.2, 0, 0, 0.49, 0.58],
-    [-7.65, 0, 0.01, 0.91, 0.88], [-5.7, 0, 0.02, 1.21, 1.02],
-    [-3.9, 0, 0, 1.30, 1.05], [-1.5, 0, 0, 1.08, 0.91],
-    [0.6, 0, 0.02, 1.17, 0.97], [2.6, 0, 0.04, 1.10, 0.92],
-    [4.9, 0, 0.05, 0.94, 0.78], [7.05, 0, -0.02, 0.66, 0.62],
-    [8.65, 0, -0.07, 0.37, 0.38], [9.63, 0, -0.07, 0.015, 0.02],
+    [-9.82, 0, 0, 0.05, 0.06], [-9.45, 0, -0.02, 0.28, 0.34],
+    [-8.9, 0, -0.02, 0.52, 0.54], [-8.1, 0, 0.01, 0.76, 0.70],
+    [-7.1, 0, 0.03, 0.97, 0.83], [-5.7, 0, 0.02, 1.18, 0.95],
+    [-4.3, 0, 0, 1.25, 1.02], [-2.8, 0, -0.01, 1.20, 0.99],
+    [-1.4, 0, -0.01, 1.07, 0.92], [0.3, 0, 0.01, 1.08, 0.93],
+    [1.8, 0, 0.02, 1.05, 0.89], [3.2, 0, 0.04, 0.99, 0.84],
+    [4.7, 0, 0.06, 0.91, 0.76], [6.2, 0, 0.05, 0.75, 0.66],
+    [7.35, 0, -0.02, 0.59, 0.55], [8.35, 0, -0.08, 0.40, 0.40],
+    [9.08, 0, -0.09, 0.22, 0.24], [9.63, 0, -0.09, 0.015, 0.02],
   ]);
 }
 
@@ -496,6 +484,7 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   paint.albedoColor = new Color3(0.205, 0.275, 0.285);
   paint.metallic = 0.12;
   paint.roughness = 0.68;
+  paint.emissiveColor = new Color3(0.022, 0.031, 0.034);
   paint.backFaceCulling = false;
   const underside = new PBRMaterial("aircraft-underside", scene);
   underside.albedoColor = new Color3(0.082, 0.12, 0.125);
@@ -537,27 +526,28 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   radome.position = new Vector3(0, -0.07, 9.42);
   radome.parent = aircraft;
   radome.material = underside;
-  const cockpitWell = MeshBuilder.CreateBox("tandem-cockpit-well", { width: 1.38, height: 0.12, depth: 5.8 }, scene);
-  cockpitWell.position = new Vector3(0, 1.02, 4.1);
+  const cockpitWell = MeshBuilder.CreateBox("tandem-cockpit-well", { width: 1.36, height: 0.12, depth: 4.15 }, scene);
+  cockpitWell.position = new Vector3(0, 1.0, 5.15);
   cockpitWell.parent = aircraft;
   cockpitWell.material = underside;
   createEllipticalLoft(scene, "single-tandem-canopy", aircraft, canopy, [
-    [0.92, 0, 1.04, 0.04, 0.08], [1.65, 0, 1.33, 0.59, 0.42],
-    [2.72, 0, 1.47, 0.72, 0.67], [4.1, 0, 1.48, 0.74, 0.71],
-    [5.38, 0, 1.45, 0.69, 0.61], [6.45, 0, 1.22, 0.53, 0.36],
-    [7.02, 0, 1.0, 0.04, 0.05],
+    [3.05, 0, 1.03, 0.04, 0.06], [3.35, 0, 1.24, 0.52, 0.34],
+    [3.75, 0, 1.39, 0.64, 0.54], [4.30, 0, 1.45, 0.66, 0.64],
+    [4.78, 0, 1.48, 0.68, 0.66], [5.35, 0, 1.49, 0.68, 0.61],
+    [5.95, 0, 1.42, 0.62, 0.48], [6.45, 0, 1.27, 0.51, 0.32],
+    [6.83, 0, 1.04, 0.04, 0.05],
   ]);
   const canopyBow = MeshBuilder.CreateTorus("canopy-division-bow", { diameter: 1.63, thickness: 0.07, tessellation: 32 }, scene);
   canopyBow.rotation.x = Math.PI / 2;
   canopyBow.scaling.z = 0.68;
-  canopyBow.position = new Vector3(0, 1.48, 4.08);
+  canopyBow.position = new Vector3(0, 1.46, 4.82);
   canopyBow.parent = aircraft;
   canopyBow.material = underside;
-  for (const [name, z, diameter] of [["rear", 1.9, 1.43], ["front", 6.25, 1.15]] as const) {
+  for (const [name, z, diameter] of [["rear", 3.38, 1.26], ["front", 6.37, 1.08]] as const) {
     const bow = MeshBuilder.CreateTorus(`${name}-canopy-bow`, { diameter, thickness: 0.065, tessellation: 32 }, scene);
     bow.rotation.x = Math.PI / 2;
     bow.scaling.z = 0.75;
-    bow.position = new Vector3(0, name === "front" ? 1.25 : 1.43, z);
+    bow.position = new Vector3(0, name === "front" ? 1.27 : 1.3, z);
     bow.parent = aircraft;
     bow.material = underside;
   }
@@ -751,15 +741,6 @@ function updateFlightReadout(state: FlightState): void {
   bankElement.textContent = `${Math.round(state.rollRadians * 180 / Math.PI)}°`;
   angleOfAttackElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
   trimElement.textContent = `${Math.round(state.pitchTrim * 100)}%`;
-  pilotSpeedElement.textContent = `${Math.round(state.indicatedAirspeedKnots)} KT`;
-  pilotAltitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT AGL`;
-  pilotHeadingElement.textContent = `${String(Math.round(((state.headingRadians * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, "0")}°`;
-  pilotVsiElement.textContent = `${state.verticalSpeedMps >= 0 ? "+" : ""}${Math.round(state.verticalSpeedMps * 196.85)} FPM`;
-  pilotLoadElement.textContent = `${state.loadFactor.toFixed(1)} G`;
-  pilotThrottleElement.textContent = `${Math.round(state.throttle * 100)}% PWR`;
-  pilotAoAElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
-  pilotTrimElement.textContent = `${Math.round(state.pitchTrim * 100)}%`;
-  pilotAttitudeElement.textContent = `PITCH ${Math.round(state.pitchRadians * 180 / Math.PI)}° · BANK ${Math.round(state.rollRadians * 180 / Math.PI)}°`;
 }
 
 function updateMissionReadout(state: FlightState, mission: StrikeMissionState, groundHeight: (north: number, east: number) => number): void {
@@ -807,13 +788,13 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
     return;
   }
   if (cameraMode === 2) {
-    camera.position.copyFrom(aircraft.position.add(right.scale(25)).add(up.scale(4)).subtract(forward.scale(2)));
+    camera.position.copyFrom(aircraft.position.add(right.scale(25)).add(up.scale(1)).subtract(forward.scale(2)));
     camera.setTarget(aircraft.position.add(up.scale(0.4)));
     return;
   }
   if (cameraMode === 3) {
-    camera.position.copyFrom(aircraft.position.add(Vector3.Up().scale(62)).subtract(forward.scale(28)));
-    camera.setTarget(aircraft.position.add(forward.scale(8)));
+    camera.position.copyFrom(aircraft.position.add(Vector3.Up().scale(40)).subtract(forward.scale(12)));
+    camera.setTarget(aircraft.position);
     return;
   }
   if (cameraMode === 4) {
@@ -838,6 +819,7 @@ async function start(): Promise<void> {
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
   const { scene, camera, aircraft, radar, bomb, updateWorld } = buildScene(engine);
+  const pilotCockpit = createPilotCockpit(scene, camera);
   const input = createInputCapture();
   const groundHeight = (northMetres: number, eastMetres: number) => worldGroundHeight(eastMetres, northMetres);
   const terrainEnvironment: FlightEnvironment = {
@@ -857,8 +839,8 @@ async function start(): Promise<void> {
       radar.setEnabled(true);
     }
     if (input.consumeViewToggle()) cameraMode = (cameraMode + 1) % 5;
-    pilotViewElement.hidden = cameraMode !== 1;
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
+    pilotCockpit.root.setEnabled(cameraMode === 1);
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
@@ -869,6 +851,7 @@ async function start(): Promise<void> {
     if (mission.phase === "hit") radar.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x);
     updateFlightPresentation(aircraft, camera, flightState, cameraMode);
+    pilotCockpit.update(flightState);
     updateFlightReadout(flightState);
     updateMissionReadout(flightState, mission, groundHeight);
     scene.render();
