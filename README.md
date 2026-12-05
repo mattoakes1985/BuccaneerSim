@@ -21,10 +21,13 @@ npm run build
 
 ## Flight-test controls
 
-* `W` / `S` — pitch
-* `A` / `D` — roll
-* `Q` / `E` — yaw
-* `R` / `F` — throttle
-* `Backspace` — reset the test state
+* `↓` / `↑` — pull up / push down
+* `←` / `→` — bank left / right
+* `,` / `.` or `A` / `D` — rudder left / right
+* `+` / `-` — increase / decrease persistent throttle
+* `[` / `]` — trim nose down / up
+* `W` — wheel brake while held
+* `C` — toggle pilot and chase views
+* `R` / `T` — reset to airborne / runway start
 
-The current build is a graphics and fixed-timestep control foundation, not yet a full flight model.
+The current build uses a provisional six-degree-of-freedom flight model and a basic pilot-view instrument frame. It is not yet a validated Buccaneer model or a complete cockpit.

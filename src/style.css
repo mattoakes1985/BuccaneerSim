@@ -36,6 +36,29 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 
 .hud__hint { position: absolute; left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
 
+.is-pilot-view .readout { display: none; }
+.pilot-view[hidden] { display: none; }
+.pilot-view { position: absolute; inset: 0; color: #c9f6df; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-shadow: 0 0 10px rgba(28, 226, 139, .5); }
+.pilot-view__frame { position: absolute; width: min(72vw, 760px); height: min(50vh, 470px); left: 50%; top: 50%; transform: translate(-50%, -50%); border: 9px solid rgba(18, 28, 31, .8); border-bottom-width: 22px; border-radius: 18px 18px 8px 8px; box-shadow: inset 0 0 0 1px rgba(174, 216, 205, .18), 0 15px 30px rgba(0,0,0,.35); }
+.pilot-view__frame::before { content: ""; position: absolute; inset: 9px; border: 1px solid rgba(137, 226, 176, .22); }
+.pilot-view__frame > div:not(.pilot-view__flight-mark) { position: absolute; font-size: clamp(.8rem, 1.45vw, 1.15rem); letter-spacing: .09em; }
+.pilot-view__frame small { display: block; color: #85c9aa; font-size: .66em; letter-spacing: .2em; }
+.pilot-view__frame strong { font-weight: 650; }
+.pilot-view__flight-mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 1.7rem; line-height: 1; opacity: .9; }
+.pilot-view__flight-mark span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: .9rem; }
+.pilot-view__speed { left: 5%; top: 37%; }
+.pilot-view__altitude { right: 5%; top: 37%; text-align: right; }
+.pilot-view__heading { left: 44%; bottom: 6%; text-align: center; }
+.pilot-view__vsi { right: 5%; top: 54%; text-align: right; }
+.pilot-view__load { left: 5%; top: 54%; }
+.pilot-view__power { left: 5%; bottom: 6%; }
+.pilot-view__aoa { left: 5%; top: 6%; }
+.pilot-view__trim { right: 5%; bottom: 6%; text-align: right; }
+.pilot-view__attitude { right: 5%; top: 6%; }
+.pilot-view__coaming { position: absolute; left: 14%; right: 14%; bottom: -9vh; height: 23vh; border-radius: 50% 50% 0 0; background: linear-gradient(#1e2c30, #0a1218 65%); box-shadow: 0 -12px 24px rgba(0,0,0,.5); }
+.is-pilot-view .hud__brand { z-index: 1; }
+.is-pilot-view .hud__hint { z-index: 1; font-size: .68rem; }
+
 .startup { position: fixed; inset: 0; display: grid; place-items: center; background: #08131b; color: #e39c43; font-size: .75rem; font-weight: 700; letter-spacing: .2em; transition: opacity .55s ease, visibility .55s ease; }
 .startup.is-hidden { opacity: 0; visibility: hidden; }
 
@@ -43,4 +66,6 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
   .hud { flex-direction: column; gap: 1.25rem; }
   .readout { width: min(100%, 22rem); grid-template-columns: repeat(2, minmax(7rem, 1fr)); }
   .hud__hint { display: none; }
+  .pilot-view__frame { width: 88vw; height: 44vh; }
+  .pilot-view__coaming { left: 0; right: 0; }
 }

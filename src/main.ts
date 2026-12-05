@@ -29,6 +29,7 @@ import {
   type FlightStart,
   type FlightState,
 } from "./simulation";
+import { keyboardAxisTargets } from "./controlMap";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
@@ -45,8 +46,18 @@ const angleOfAttackReadout = document.querySelector<HTMLElement>("#angleOfAttack
 const trimReadout = document.querySelector<HTMLElement>("#trim");
 const missionReadout = document.querySelector<HTMLElement>("#mission");
 const startup = document.querySelector<HTMLElement>("#startup");
+const pilotView = document.querySelector<HTMLElement>("#pilotView");
+const pilotSpeed = document.querySelector<HTMLElement>("#pilotSpeed");
+const pilotAltitude = document.querySelector<HTMLElement>("#pilotAltitude");
+const pilotHeading = document.querySelector<HTMLElement>("#pilotHeading");
+const pilotVsi = document.querySelector<HTMLElement>("#pilotVsi");
+const pilotLoad = document.querySelector<HTMLElement>("#pilotLoad");
+const pilotThrottle = document.querySelector<HTMLElement>("#pilotThrottle");
+const pilotAoA = document.querySelector<HTMLElement>("#pilotAoA");
+const pilotTrim = document.querySelector<HTMLElement>("#pilotTrim");
+const pilotAttitude = document.querySelector<HTMLElement>("#pilotAttitude");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup || !pilotView || !pilotSpeed || !pilotAltitude || !pilotHeading || !pilotVsi || !pilotLoad || !pilotThrottle || !pilotAoA || !pilotTrim || !pilotAttitude) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -64,28 +75,39 @@ const angleOfAttackElement = angleOfAttackReadout;
 const trimElement = trimReadout;
 const missionElement = missionReadout;
 const startupElement = startup;
+const pilotViewElement = pilotView;
+const pilotSpeedElement = pilotSpeed;
+const pilotAltitudeElement = pilotAltitude;
+const pilotHeadingElement = pilotHeading;
+const pilotVsiElement = pilotVsi;
+const pilotLoadElement = pilotLoad;
+const pilotThrottleElement = pilotThrottle;
+const pilotAoAElement = pilotAoA;
+const pilotTrimElement = pilotTrim;
+const pilotAttitudeElement = pilotAttitude;
 
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
 
-function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined } {
+function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined; consumeViewToggle: () => boolean } {
   const pressed = new Set<string>();
   let startQueued: FlightStart | undefined;
+  let viewToggleQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "BracketLeft", "BracketRight", "Space", "KeyR", "KeyT"]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT"]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
     event.preventDefault();
     if (event.code === "KeyR") startQueued = "airborne";
     else if (event.code === "KeyT") startQueued = "runway";
+    else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
   window.addEventListener("blur", () => pressed.clear());
 
-  const axis = (positive: string, negative: string): number => Number(pressed.has(positive)) - Number(pressed.has(negative));
   const moveToward = (current: number, target: number, rate: number, seconds: number): number =>
     current + Math.max(-rate * seconds, Math.min(rate * seconds, target - current));
   return {
@@ -93,19 +115,20 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
       const nowSeconds = performance.now() / 1000;
       const elapsed = Math.max(0, Math.min(nowSeconds - lastSampleSeconds, 0.05));
       lastSampleSeconds = nowSeconds;
+      const targets = keyboardAxisTargets(pressed);
       // A binary key is not a full-deflection joystick. Build surface demand
       // deliberately and release it faster; analogue input can later bypass
       // this keyboard-only shaping without changing the underlying FDM.
-      keyboardAxes.pitch = moveToward(keyboardAxes.pitch, axis("ArrowUp", "ArrowDown"), pressed.has("ArrowUp") || pressed.has("ArrowDown") ? 1.7 : 3.5, elapsed);
-      keyboardAxes.roll = moveToward(keyboardAxes.roll, axis("ArrowRight", "ArrowLeft"), pressed.has("ArrowRight") || pressed.has("ArrowLeft") ? 1.8 : 3.5, elapsed);
-      keyboardAxes.yaw = moveToward(keyboardAxes.yaw, axis("Period", "Comma") || axis("KeyD", "KeyA"), pressed.has("Period") || pressed.has("Comma") || pressed.has("KeyA") || pressed.has("KeyD") ? 1.8 : 3.5, elapsed);
+      keyboardAxes.pitch = moveToward(keyboardAxes.pitch, targets.pitch, targets.pitch ? 1.7 : 3.5, elapsed);
+      keyboardAxes.roll = moveToward(keyboardAxes.roll, targets.roll, targets.roll ? 1.8 : 3.5, elapsed);
+      keyboardAxes.yaw = moveToward(keyboardAxes.yaw, targets.yaw, targets.yaw ? 1.8 : 3.5, elapsed);
       return {
         pitch: keyboardAxes.pitch,
         roll: keyboardAxes.roll,
         yaw: keyboardAxes.yaw,
-        throttle: axis("Equal", "Minus") || axis("NumpadAdd", "NumpadSubtract") || axis("KeyW", "KeyS"),
-        brakes: Number(pressed.has("Space")),
-        pitchTrim: axis("BracketRight", "BracketLeft"),
+        throttle: targets.throttle,
+        brakes: targets.brakes,
+        pitchTrim: targets.pitchTrim,
       };
     },
     consumeStart: () => {
@@ -118,6 +141,11 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
         keyboardAxes.yaw = 0;
         lastSampleSeconds = performance.now() / 1000;
       }
+      return requested;
+    },
+    consumeViewToggle: () => {
+      const requested = viewToggleQueued;
+      viewToggleQueued = false;
       return requested;
     },
   };
@@ -550,6 +578,15 @@ function updateFlightReadout(state: FlightState): void {
   bankElement.textContent = `${Math.round(state.rollRadians * 180 / Math.PI)}°`;
   angleOfAttackElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
   trimElement.textContent = `${Math.round(state.pitchTrim * 100)}%`;
+  pilotSpeedElement.textContent = `${Math.round(state.airspeedKnots)} KT`;
+  pilotAltitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT AGL`;
+  pilotHeadingElement.textContent = `${String(Math.round(((state.headingRadians * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, "0")}°`;
+  pilotVsiElement.textContent = `${state.verticalSpeedMps >= 0 ? "+" : ""}${Math.round(state.verticalSpeedMps * 196.85)} FPM`;
+  pilotLoadElement.textContent = `${state.loadFactor.toFixed(1)} G`;
+  pilotThrottleElement.textContent = `${Math.round(state.throttle * 100)}% PWR`;
+  pilotAoAElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
+  pilotTrimElement.textContent = `${Math.round(state.pitchTrim * 100)}%`;
+  pilotAttitudeElement.textContent = `PITCH ${Math.round(state.pitchRadians * 180 / Math.PI)}° · BANK ${Math.round(state.rollRadians * 180 / Math.PI)}°`;
 }
 
 function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boolean): boolean {
@@ -566,7 +603,7 @@ function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boo
   return gatePassed;
 }
 
-function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState): void {
+function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState, pilotMode: boolean): void {
   const presentation = flightPresentation(state);
   aircraft.position.copyFromFloats(presentation.position.x, presentation.position.y, presentation.position.z);
   const forward = new Vector3(presentation.forward.x, presentation.forward.y, presentation.forward.z).normalize();
@@ -576,8 +613,14 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
   const landingGear = aircraft.metadata?.landingGear as TransformNode | undefined;
   landingGear?.setEnabled(state.onGround);
+  aircraft.setEnabled(!pilotMode);
   // This camera is tied to the actual body axes, so a manoeuvre cannot render differently from the FDM.
   camera.upVector.copyFrom(up);
+  if (pilotMode) {
+    camera.position.copyFrom(aircraft.position.add(forward.scale(3.5)).add(up.scale(1.55)));
+    camera.setTarget(camera.position.add(forward.scale(1000)));
+    return;
+  }
   // A raised ground camera shows the real apron and runway dimensions rather
   // than filling the frame with an exaggerated foreground trapezoid.
   const groundCamera = state.onGround;
@@ -602,6 +645,7 @@ async function start(): Promise<void> {
   let flightState = createFlightState();
   let remainingSimulationSeconds = 0;
   let gatePassed = false;
+  let pilotMode = true;
   const startedAt = performance.now();
 
   engine.runRenderLoop(() => {
@@ -610,10 +654,13 @@ async function start(): Promise<void> {
       flightState = createFlightState(requestedStart, requestedStart === "runway" ? runwaySurfaceHeightMetres : 0);
       gatePassed = false;
     }
+    if (input.consumeViewToggle()) pilotMode = !pilotMode;
+    pilotViewElement.hidden = !pilotMode;
+    document.body.classList.toggle("is-pilot-view", pilotMode);
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
-    updateFlightPresentation(aircraft, camera, flightState);
+    updateFlightPresentation(aircraft, camera, flightState, pilotMode);
     updateFlightReadout(flightState);
     gatePassed = updateMissionReadout(flightState, gate, gatePassed);
     scene.render();
