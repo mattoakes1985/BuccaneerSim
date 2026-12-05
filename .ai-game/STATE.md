@@ -7,9 +7,9 @@
 
 ## Active task
 
-* **Task ID:** FR2 (see `plans/foundation-reset.md`), branch `claude/fr2-flight`
+* **Task ID:** FR2 (see `plans/foundation-reset.md`), merged to `main`
 * **Outcome:** S.2B weights, configurations and trim.
-* **Status:** Built, not merged. Awaiting the user flying it.
+* **Status:** Merged to main at the user's request, 2026-12-05. No flight verdict recorded yet.
 * **Evidence:** `npm run flight:card`: D1 144.9/142, D2 161.0/160, A1 130.1/130, A2 145.3/146 KIAS; 562 KIAS full power low level; 22 tests, typecheck, build; browser selection of gear/flap/blow/airbrake in software WebGL2.
 * **Open:** speeds are calibrated, not validated; full back stick held on take-off pitches to about 48 degrees; no flap or gear limit speeds, fuel burn or stores; roll rate and pitch feel are estimates; no animation for flaps or airbrake.
 * **Earlier:** FR1 aircraft passed ("looks good") and is merged.
