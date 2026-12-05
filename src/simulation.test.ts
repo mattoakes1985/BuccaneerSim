@@ -115,6 +115,22 @@ test("three-point gear contact prevents runway penetration", () => {
   assert.ok(touchdown.velocityNed.z <= 0, "ground correction must remove downward penetration velocity");
 });
 
+test("runway start can accelerate and lift off through power and elevator", () => {
+  let state = createFlightState("runway");
+  assert.equal(state.onGround, true);
+  assert.equal(state.throttle, 0);
+  for (let index = 0; index < 1_440; index += 1) {
+    state = stepFlight(state, {
+      ...neutral,
+      throttle: 1,
+      pitch: state.airspeedKnots > 135 ? 0.28 : 0,
+    });
+  }
+  assert.equal(state.onGround, false, "lift must remove the aircraft from its wheel contacts");
+  assert.ok(state.altitudeMeters > 3.5, "a power-on rotation should clear the runway plane");
+  assert.ok(state.airspeedKnots > 145, "take-off energy must come from thrust rather than a target-speed animation");
+});
+
 test("presentation derives its transform from the same authoritative orientation and NED position", () => {
   const state = tick(createFlightState(), { ...neutral, roll: 0.6, pitch: 0.2 }, 90);
   const presentation = flightPresentation(state);

@@ -3,27 +3,27 @@
 ## Product
 
 * **One-sentence goal:** A browser-first naval strike flight simulator with fast-entry controls, a readable combat theatre, and cinematic high-fidelity rendering.
-* **Current phase:** F1.2 handling-card preparation — trim and observable state.
+* **Current phase:** F1.3 ground-loop foundation — runway take-off and collision truth.
 
 ## Active task
 
-* **Task ID:** F1.2a
+* **Task ID:** F1.3
 * **Turn type:** I1
-* **Outcome:** Make raw-flight handling observable and trimmable, then provide an honest human test card and source/assumption boundary.
-* **Allowed scope:** Persistent pitch trim through elevator neutral, HUD attitude/AoA/trim telemetry, deterministic trim card, input documentation, assumption ledger and written human handling card.
-* **Explicit exclusions:** Calling the human card passed without a person running it; claiming historic Buccaneer performance; auto-level/recovery assistance; gamepad mapping; terrain/art/gameplay expansion; third-party aircraft data.
-* **Acceptance proof:** `npm run typecheck`, `npm run test` including persistent trim, `npm run build`, and a real Vite browser observation of non-zero trim persisting in the HUD after key release.
-* **Run budget:** Small handling-observability pass.
-* **Stop condition:** Commit the trimmable raw-control route, record exact human test instructions and state the remaining requirement for a person to run them.
+* **Outcome:** Add a controllable runway start whose visible surface and FDM collision height agree, and prove a power/elevator lift-off without a target-speed shortcut.
+* **Allowed scope:** Runway start state, tyre rolling/brake force correction, runway/terrain collision alignment, visible runway bounds, input routing and deterministic lift-off card.
+* **Explicit exclusions:** Full landing gear configuration, flaps/sweep/airbrakes, carrier operations, historic take-off data, terrain-art polish, aircraft art, new combat/gameplay systems or claims that the visual ground scene is finished.
+* **Acceptance proof:** `npm run typecheck`, `npm run test` including runway acceleration/lift-off, `npm run build`, and a Vite browser `T` runway start showing 0 KT at the visible runway rather than an airborne reset.
+* **Run budget:** Small ground-handling pass.
+* **Stop condition:** Commit a verified raw-control take-off route, document the ground-level visual mismatch that it reveals, and make it the next bounded visual task.
 * **Status:** Complete
 
 ## Latest verified state
 
 * **Date:** 2026-12-05
-* **Build/check command and result:** `npm run typecheck`, `npm run test` (10 passing tests) and `npm run build` passed on 2026-12-05.
-* **Visual/behavioural evidence:** `.ai-game/evidence/F1.2a-2026-12-05-trim-and-telemetry.md` — Vite/WebGPU visibly showed 17% pitch trim retained after the bracket key was released, with pitch, bank and AoA telemetry.
-* **Performance evidence:** The HUD sampler must be recorded during the human F1.2b card; no new performance target is claimed by this instrumentation pass.
-* **Known failure or limitation:** Coefficients are original provisional design values, not a validated Buccaneer data set. There is no sweep/flap/gear configuration state, wind/turbulence, runway/taxi playtest, gamepad/HOTAS calibration or closed-loop human handling evidence. The visible aircraft remains a low-detail proxy and the coast background is still not collision-true terrain.
+* **Build/check command and result:** `npm run typecheck`, `npm run test` (11 passing tests) and `npm run build` passed on 2026-12-05.
+* **Visual/behavioural evidence:** `.ai-game/evidence/F1.3-2026-12-05-runway-start.md` — Vite/WebGPU `T` produced the stationary runway start at 0 KT with the visible runway used by the collision-height query.
+* **Performance evidence:** The HUD sampler must be recorded during the human F1.2b card; no new performance target is claimed by this ground pass.
+* **Known failure or limitation:** Coefficients are original provisional design values, not a validated Buccaneer data set. There is no sweep/flap/gear configuration state, wind/turbulence, landing/taxi playtest, gamepad/HOTAS calibration or closed-loop human handling evidence. The visible aircraft remains a low-detail proxy. The static coastal background and simple terrain mesh are visibly incoherent at runway height; that is the next visual-truth task, not an acceptable finished result.
 
 ## Invariants
 
@@ -34,8 +34,8 @@
 
 ## Next candidate tasks
 
-1. F1.2b — Run the human handling card and tune only against exact recorded take-off, level/turn, approach, stall/recovery and touchdown observations; do not call values Buccaneer-like yet.
-2. F2.1 — Add gamepad/HOTAS discovery, calibration, deadzones and remappable profiles after the raw keyboard human playtest.
-3. F2.2 — Add an explicit optional recovery-assistance mode only if novice playtest evidence calls for it; it must not alter the unassisted FDM.
+1. V2.1 — Replace the non-navigable coastal ground plate with an actual terrain/sky presentation that remains coherent at the runway and in flight; do not hide collision geometry with a scenic impostor.
+2. F1.2b — Run the human handling card and tune only against exact recorded take-off, level/turn, approach, stall/recovery and touchdown observations; do not call values Buccaneer-like yet.
+3. F2.1 — Add gamepad/HOTAS discovery, calibration, deadzones and remappable profiles after the raw keyboard human playtest.
 4. F3.1 — Build one collision-true base → coastal landmark → recovery route only after F1 handling passes.
 

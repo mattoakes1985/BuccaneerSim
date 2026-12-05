@@ -26,6 +26,7 @@ import {
   flightPresentation,
   type FlightControls,
   type FlightEnvironment,
+  type FlightStart,
   type FlightState,
 } from "./simulation";
 import "./style.css";
@@ -67,15 +68,16 @@ const startupElement = startup;
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
 
-function createInputCapture(): { controls: () => FlightControls; consumeReset: () => boolean } {
+function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined } {
   const pressed = new Set<string>();
-  let resetQueued = false;
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "BracketLeft", "BracketRight", "Space", "KeyR"]);
+  let startQueued: FlightStart | undefined;
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "BracketLeft", "BracketRight", "Space", "KeyR", "KeyT"]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
     event.preventDefault();
-    if (event.code === "KeyR") resetQueued = true;
+    if (event.code === "KeyR") startQueued = "airborne";
+    else if (event.code === "KeyT") startQueued = "runway";
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
@@ -91,9 +93,9 @@ function createInputCapture(): { controls: () => FlightControls; consumeReset: (
       brakes: Number(pressed.has("Space")),
       pitchTrim: axis("BracketRight", "BracketLeft"),
     }),
-    consumeReset: () => {
-      const requested = resetQueued;
-      resetQueued = false;
+    consumeStart: () => {
+      const requested = startQueued;
+      startQueued = undefined;
       return requested;
     },
   };
@@ -113,11 +115,28 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
   return { engine: new Engine(target, true, { preserveDrawingBuffer: true, stencil: true }), backend: "WEBGL2" };
 }
 
+const runwayHalfWidthMetres = 14;
+const runwayStartZ = -720;
+const runwayEndZ = 100;
+const runwayTerrainHeightMetres = -5;
+const runwaySurfaceHeightMetres = runwayTerrainHeightMetres + 0.25;
+
 function terrainHeight(x: number, z: number): number {
+  if (Math.abs(x) <= runwayHalfWidthMetres + 22 && z >= runwayStartZ && z <= runwayEndZ) return runwayTerrainHeightMetres;
   const coastalRise = Math.max(0, (z + 180) / 460) * 16;
   const ridge = Math.sin(x * 0.012) * 5 + Math.cos(z * 0.017) * 3;
   const headland = Math.exp(-((x - 180) ** 2 + (z - 250) ** 2) / 90_000) * 38;
   return Math.max(-5, coastalRise + ridge + headland - 11);
+}
+
+function runwayHeight(x: number, z: number): number {
+  return Math.abs(x) <= runwayHalfWidthMetres && z >= runwayStartZ && z <= runwayEndZ
+    ? runwaySurfaceHeightMetres
+    : Number.NEGATIVE_INFINITY;
+}
+
+function worldGroundHeight(x: number, z: number): number {
+  return Math.max(terrainHeight(x, z), runwayHeight(x, z));
 }
 
 function createTerrain(scene: Scene): Mesh {
@@ -173,14 +192,15 @@ function standardMaterial(scene: Scene, name: string, color: Color3, emissive?: 
 }
 
 function createRunway(scene: Scene): void {
-  const runway = MeshBuilder.CreateBox("runway", { width: 28, height: 0.3, depth: 420 }, scene);
-  runway.position = new Vector3(0, 0.1, -510);
+  const runwayLength = runwayEndZ - runwayStartZ;
+  const runway = MeshBuilder.CreateBox("runway", { width: runwayHalfWidthMetres * 2, height: 0.3, depth: runwayLength }, scene);
+  runway.position = new Vector3(0, runwaySurfaceHeightMetres - 0.15, (runwayStartZ + runwayEndZ) / 2);
   runway.material = standardMaterial(scene, "runway-material", new Color3(0.045, 0.055, 0.057));
 
   const centerLine = standardMaterial(scene, "runway-line", new Color3(0.9, 0.75, 0.46), new Color3(0.1, 0.07, 0.02));
-  for (let i = -180; i <= 180; i += 36) {
+  for (let i = runwayStartZ + 30; i <= runwayEndZ - 30; i += 36) {
     const mark = MeshBuilder.CreateBox(`runway-mark-${i}`, { width: 0.8, height: 0.05, depth: 12 }, scene);
-    mark.position = new Vector3(0, 0.31, -510 + i);
+    mark.position = new Vector3(0, runwaySurfaceHeightMetres + 0.05, i);
     mark.material = centerLine;
   }
 }
@@ -392,7 +412,7 @@ async function start(): Promise<void> {
   const { scene, camera, aircraft, gate } = buildScene(engine);
   const input = createInputCapture();
   const terrainEnvironment: FlightEnvironment = {
-    groundHeightMetres: (northMetres, eastMetres) => terrainHeight(eastMetres, northMetres),
+    groundHeightMetres: (northMetres, eastMetres) => worldGroundHeight(eastMetres, northMetres),
   };
   let flightState = createFlightState();
   let remainingSimulationSeconds = 0;
@@ -400,8 +420,9 @@ async function start(): Promise<void> {
   const startedAt = performance.now();
 
   engine.runRenderLoop(() => {
-    if (input.consumeReset()) {
-      flightState = createFlightState();
+    const requestedStart = input.consumeStart();
+    if (requestedStart) {
+      flightState = createFlightState(requestedStart, requestedStart === "runway" ? runwaySurfaceHeightMetres : 0);
       gatePassed = false;
     }
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);

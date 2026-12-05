@@ -72,6 +72,8 @@ export interface FlightPresentation {
   up: Vec3;
 }
 
+export type FlightStart = "airborne" | "runway";
+
 export const neutralControls: FlightControls = Object.freeze({ pitch: 0, roll: 0, yaw: 0, throttle: 0, brakes: 0, pitchTrim: 0 });
 export const flatFlightEnvironment: FlightEnvironment = Object.freeze({ groundHeightMetres: () => 0 });
 
@@ -255,8 +257,14 @@ function groundReaction(
       650_000 * penetration + 72_000 * Math.max(0, contactVelocityNed.z),
     );
     const tangentialVelocity = { x: contactVelocityNed.x, y: contactVelocityNed.y, z: 0 };
-    const requestedFriction = scale(tangentialVelocity, -(8_500 + controls.brakes * 36_000));
-    const maximumFriction = normalNewtons * (0.65 + controls.brakes * 0.25);
+    // Rolling resistance is intentionally tiny without brakes. Earlier versions used a
+    // tyre-force placeholder that made a runway take-off physically impossible.
+    const requestedFriction = scale(tangentialVelocity, -(115 + controls.brakes * 36_000));
+    // Positional contact correction leaves a resting wheel at virtually zero penetration.
+    // Retain its static normal load only for friction; do not inject vertical force that
+    // would stop lift-off once the aerodynamics can support the aircraft.
+    const frictionNormal = Math.max(normalNewtons, state.onGround ? referenceWeightNewtons / gearContacts.length : 0);
+    const maximumFriction = frictionNormal * (controls.brakes > 0 ? 0.85 : 0.025);
     const frictionMagnitude = length(requestedFriction);
     const friction = frictionMagnitude > maximumFriction
       ? scale(requestedFriction, maximumFriction / frictionMagnitude)
@@ -302,20 +310,21 @@ function withTelemetry(state: Omit<FlightState, "airspeedKnots" | "altitudeMeter
   };
 }
 
-export function createFlightState(): FlightState {
+export function createFlightState(start: FlightStart = "airborne", runwayGroundHeightMetres = 0): FlightState {
+  const runwayStart = start === "runway";
   return withTelemetry({
     simulationTime: 0,
-    positionNed: { x: -530, y: 0, z: -145 },
-    velocityNed: { x: 118, y: 0, z: 0 },
+    positionNed: runwayStart ? { x: -690, y: 0, z: -(runwayGroundHeightMetres + 2.48) } : { x: -530, y: 0, z: -145 },
+    velocityNed: runwayStart ? zero() : { x: 118, y: 0, z: 0 },
     orientation: identityOrientation(),
     angularVelocityBody: zero(),
     elevator: 0,
     aileron: 0,
     rudder: 0,
     pitchTrim: 0,
-    throttle: 0.18,
-    engineSpool: 0.18,
-    onGround: false,
+    throttle: runwayStart ? 0 : 0.18,
+    engineSpool: runwayStart ? 0 : 0.18,
+    onGround: runwayStart,
   });
 }
 
