@@ -45,7 +45,10 @@ export interface FlightState {
   /** Latched pilot lever position and lagged engine response. */
   throttle: number;
   engineSpool: number;
+  /** True airspeed through the still-air flight model. */
   airspeedKnots: number;
+  /** Ideal subsonic pitot/calibrated speed; IAS without instrument or position error. */
+  indicatedAirspeedKnots: number;
   /** Altitude above the local NED datum; retained for FDM calculations and diagnostics. */
   altitudeMeters: number;
   /** Height of the aircraft CG above the active collision surface. */
@@ -90,6 +93,10 @@ const maxThrustNewtons = 96_000;
 const throttleRatePerSecond = 0.38;
 const pitchTrimRatePerSecond = 0.18;
 const seaLevelDensityKgM3 = 1.225;
+const seaLevelPressurePascals = 101_325;
+const seaLevelTemperatureKelvin = 288.15;
+const specificGasConstant = 287.05;
+const heatCapacityRatio = 1.4;
 const referenceWeightNewtons = massKg * gravity;
 
 const gearContacts = [
@@ -168,6 +175,19 @@ function interpolateCurve(curve: ReadonlyArray<readonly [number, number]>, input
 
 function airDensity(altitudeMeters: number): number {
   return clamp(seaLevelDensityKgM3 * Math.exp(-Math.max(-600, altitudeMeters) / 8_500), 0.34, 1.36);
+}
+
+function idealIndicatedSpeedKnots(trueSpeedMps: number, altitudeMeters: number): number {
+  // Convert ideal subsonic pitot impact pressure back to its sea-level speed.
+  // This is CAS/ideal IAS, not a model of instrument or position error.
+  const temperature = seaLevelTemperatureKelvin - 0.0065 * clamp(altitudeMeters, 0, 11_000);
+  const staticPressure = airDensity(altitudeMeters) * specificGasConstant * temperature;
+  const soundSpeed = Math.sqrt(heatCapacityRatio * specificGasConstant * temperature);
+  const mach = trueSpeedMps / soundSpeed;
+  const impactPressure = staticPressure * (Math.pow(1 + 0.2 * mach * mach, 3.5) - 1);
+  const indicatedSpeedMps = Math.sqrt(5 * (seaLevelTemperatureKelvin * heatCapacityRatio * specificGasConstant)
+    * (Math.pow(impactPressure / seaLevelPressurePascals + 1, 2 / 7) - 1));
+  return indicatedSpeedMps * 1.943844;
 }
 
 function attitude(orientation: Orientation): Pick<FlightState, "pitchRadians" | "rollRadians" | "headingRadians"> {
@@ -303,7 +323,7 @@ function resolveGroundPenetration(state: FlightState, environment: FlightEnviron
 }
 
 function withTelemetry(
-  state: Omit<FlightState, "airspeedKnots" | "altitudeMeters" | "heightAboveGroundMeters" | "loadFactor" | "angleOfAttackRadians" | "sideslipRadians" | "pitchRadians" | "rollRadians" | "headingRadians" | "verticalSpeedMps">,
+  state: Omit<FlightState, "airspeedKnots" | "indicatedAirspeedKnots" | "altitudeMeters" | "heightAboveGroundMeters" | "loadFactor" | "angleOfAttackRadians" | "sideslipRadians" | "pitchRadians" | "rollRadians" | "headingRadians" | "verticalSpeedMps">,
   aerodynamic?: ReturnType<typeof aerodynamicModel>,
   environment: FlightEnvironment = flatFlightEnvironment,
 ): FlightState {
@@ -317,6 +337,7 @@ function withTelemetry(
   return {
     ...state,
     airspeedKnots: speed * 1.943844,
+    indicatedAirspeedKnots: idealIndicatedSpeedKnots(speed, altitudeMeters),
     altitudeMeters,
     heightAboveGroundMeters: Math.max(0, altitudeMeters - groundHeight),
     loadFactor: liftNewtons / referenceWeightNewtons,

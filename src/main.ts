@@ -571,7 +571,7 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
 }
 
 function updateFlightReadout(state: FlightState): void {
-  airspeedElement.textContent = `${Math.round(state.airspeedKnots)} KT`;
+  airspeedElement.textContent = `${Math.round(state.indicatedAirspeedKnots)} KIAS`;
   altitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT`;
   loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G`;
   throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
@@ -579,7 +579,7 @@ function updateFlightReadout(state: FlightState): void {
   bankElement.textContent = `${Math.round(state.rollRadians * 180 / Math.PI)}°`;
   angleOfAttackElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
   trimElement.textContent = `${Math.round(state.pitchTrim * 100)}%`;
-  pilotSpeedElement.textContent = `${Math.round(state.airspeedKnots)} KT`;
+  pilotSpeedElement.textContent = `${Math.round(state.indicatedAirspeedKnots)} KT`;
   pilotAltitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT AGL`;
   pilotHeadingElement.textContent = `${String(Math.round(((state.headingRadians * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, "0")}°`;
   pilotVsiElement.textContent = `${state.verticalSpeedMps >= 0 ? "+" : ""}${Math.round(state.verticalSpeedMps * 196.85)} FPM`;

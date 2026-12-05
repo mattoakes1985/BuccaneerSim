@@ -40,8 +40,18 @@ test("six-degree-of-freedom state is deterministic across 60 and 120 Hz presenta
   closeTo(sixty.positionNed.y, oneTwenty.positionNed.y);
   closeTo(sixty.positionNed.z, oneTwenty.positionNed.z);
   closeTo(sixty.airspeedKnots, oneTwenty.airspeedKnots);
+  closeTo(sixty.indicatedAirspeedKnots, oneTwenty.indicatedAirspeedKnots);
   closeTo(sixty.headingRadians, oneTwenty.headingRadians);
   closeTo(sixty.orientation.w, oneTwenty.orientation.w);
+});
+
+test("ideal indicated airspeed equals true speed near sea level and falls with air density", () => {
+  const seaLevel = stepFlight({ ...createFlightState(), positionNed: { x: 0, y: 0, z: -2.48 } }, neutral);
+  const highAltitude = stepFlight({ ...createFlightState(), positionNed: { x: 0, y: 0, z: -6_000 } }, neutral);
+  closeTo(seaLevel.indicatedAirspeedKnots, seaLevel.airspeedKnots, 0.1);
+  assert.ok(highAltitude.indicatedAirspeedKnots < highAltitude.airspeedKnots * 0.75);
+  assert.ok(highAltitude.indicatedAirspeedKnots > highAltitude.airspeedKnots * 0.55);
+  assert.ok(Math.abs(highAltitude.airspeedKnots - seaLevel.airspeedKnots) < 0.1);
 });
 
 test("pitch input commands an elevator and pitch moment, then the released surface centres without auto-levelling", () => {
