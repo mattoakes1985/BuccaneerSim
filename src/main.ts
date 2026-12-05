@@ -352,33 +352,16 @@ function createPlanformPrism(
   return mesh;
 }
 
-function createLowSweptWing(scene: Scene, name: string, side: number, material: PBRMaterial, parent: TransformNode): Mesh {
-  // Buccaneer-inspired fixed, folding low wing: it is intentionally not a
-  // variable-sweep planform. Local +Z is the aircraft's nose.
-  return createPlanformPrism(scene, name, [
-    [side * 1.0, 3.25],
-    [side * 2.4, 2.95],
-    [side * 7.0, 0.15],
-    [side * 6.82, -1.55],
-    [side * 2.25, -2.45],
-    [side * 1.02, -2.9],
-  ], side, 0.18, -0.15, material, parent);
-}
+type LoftStation = readonly [z: number, centreX: number, centreY: number, radiusX: number, radiusY: number];
 
-function createAreaRuledFuselage(scene: Scene, parent: TransformNode, material: PBRMaterial): void {
-  const mesh = new Mesh("area-ruled-fuselage", scene);
-  const stations: Array<readonly [number, number, number, number]> = [
-    [-9.85, 0.08, 0.11, 0], [-9.2, 0.68, 0.75, 0], [-7.4, 1.18, 1.05, 0],
-    [-5.2, 1.44, 1.16, 0], [-3.3, 1.42, 1.13, 0], [-1.1, 1.17, 0.94, 0],
-    [1.1, 1.30, 1.04, 0], [3.4, 1.20, 1.0, 0], [5.4, 0.98, 0.85, 0.02],
-    [7.4, 0.70, 0.67, -0.08], [9.05, 0.29, 0.36, -0.08], [9.78, 0.025, 0.035, -0.05],
-  ];
-  const sides = 24;
+function createEllipticalLoft(scene: Scene, name: string, parent: TransformNode, material: PBRMaterial, stations: LoftStation[]): Mesh {
+  const mesh = new Mesh(name, scene);
+  const sides = 32;
   const positions: number[] = [];
   const indices: number[] = [];
-  for (const [z, radiusX, radiusY, centreY] of stations) for (let i = 0; i < sides; i += 1) {
+  for (const [z, centreX, centreY, radiusX, radiusY] of stations) for (let i = 0; i < sides; i += 1) {
     const angle = i * 2 * Math.PI / sides;
-    positions.push(Math.cos(angle) * radiusX, centreY + Math.sin(angle) * radiusY, z);
+    positions.push(centreX + Math.cos(angle) * radiusX, centreY + Math.sin(angle) * radiusY, z);
   }
   for (let ring = 0; ring < stations.length - 1; ring += 1) for (let i = 0; i < sides; i += 1) {
     const a = ring * sides + i;
@@ -396,6 +379,68 @@ function createAreaRuledFuselage(scene: Scene, parent: TransformNode, material: 
   data.applyToMesh(mesh);
   mesh.parent = parent;
   mesh.material = material;
+  return mesh;
+}
+
+function createLowSweptWing(scene: Scene, name: string, side: number, material: PBRMaterial, parent: TransformNode): Mesh {
+  // Span stations make a real tapered wing volume rather than a flat six-sided plate.
+  // Coordinates are an original visual interpretation of the reference planform.
+  const sections: Array<readonly [span: number, leadingZ: number, trailingZ: number, y: number, thickness: number]> = [
+    [0.98, 3.5, -3.05, -0.21, 0.48],
+    [2.35, 3.1, -2.7, -0.16, 0.44],
+    [4.35, 1.72, -2.05, -0.05, 0.28],
+    [6.69, 0.25, -1.25, 0.08, 0.12],
+  ];
+  const chordFractions = [0, 0.18, 0.42, 0.7, 1];
+  const positions: number[] = [];
+  const indices: number[] = [];
+  const rowWidth = chordFractions.length;
+  for (const surface of [1, -1]) for (const [span, leadingZ, trailingZ, centreY, thickness] of sections) {
+    for (const fraction of chordFractions) {
+      const camber = Math.sin(Math.PI * fraction);
+      positions.push(side * span, centreY + surface * thickness * camber * 0.5, leadingZ + (trailingZ - leadingZ) * fraction);
+    }
+  }
+  const surfaceSize = sections.length * rowWidth;
+  for (let surface = 0; surface < 2; surface += 1) for (let span = 0; span < sections.length - 1; span += 1) for (let chord = 0; chord < rowWidth - 1; chord += 1) {
+    const a = surface * surfaceSize + span * rowWidth + chord;
+    const b = a + rowWidth;
+    const c = a + 1;
+    const d = b + 1;
+    if ((surface === 0) === (side > 0)) indices.push(a, b, c, c, b, d);
+    else indices.push(a, c, b, c, d, b);
+  }
+  for (let span = 0; span < sections.length - 1; span += 1) for (const chord of [0, rowWidth - 1]) {
+    const a = span * rowWidth + chord;
+    const b = (span + 1) * rowWidth + chord;
+    indices.push(a, b, a + surfaceSize, b, b + surfaceSize, a + surfaceSize);
+  }
+  for (let chord = 0; chord < rowWidth - 1; chord += 1) {
+    const a = (sections.length - 1) * rowWidth + chord;
+    indices.push(a, a + 1, a + surfaceSize, a + 1, a + 1 + surfaceSize, a + surfaceSize);
+  }
+  const mesh = new Mesh(name, scene);
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  const normals: number[] = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  data.normals = normals;
+  data.applyToMesh(mesh);
+  mesh.parent = parent;
+  mesh.material = material;
+  return mesh;
+}
+
+function createAreaRuledFuselage(scene: Scene, parent: TransformNode, material: PBRMaterial): void {
+  createEllipticalLoft(scene, "area-ruled-fuselage", parent, material, [
+    [-9.82, 0, 0, 0.06, 0.09], [-9.2, 0, 0, 0.49, 0.58],
+    [-7.65, 0, 0.01, 0.91, 0.88], [-5.7, 0, 0.02, 1.21, 1.02],
+    [-3.9, 0, 0, 1.30, 1.05], [-1.5, 0, 0, 1.08, 0.91],
+    [0.6, 0, 0.02, 1.17, 0.97], [2.6, 0, 0.04, 1.10, 0.92],
+    [4.9, 0, 0.05, 0.94, 0.78], [7.05, 0, -0.02, 0.66, 0.62],
+    [8.65, 0, -0.07, 0.37, 0.38], [9.63, 0, -0.07, 0.015, 0.02],
+  ]);
 }
 
 function createVerticalFin(scene: Scene, material: PBRMaterial, parent: TransformNode): Mesh {
@@ -446,7 +491,7 @@ function createLandingGear(scene: Scene, aircraft: TransformNode, strut: PBRMate
 }
 
 function createBuccaneerAirframe(scene: Scene): TransformNode {
-  const aircraft = new TransformNode("buccaneer-s2-inspired-airframe", scene);
+  const aircraft = new TransformNode("buccaneer-s2-exterior", scene);
   const paint = new PBRMaterial("aircraft-paint", scene);
   paint.albedoColor = new Color3(0.205, 0.275, 0.285);
   paint.metallic = 0.12;
@@ -461,7 +506,7 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   canopy.albedoColor = new Color3(0.018, 0.09, 0.105);
   canopy.metallic = 0.4;
   canopy.roughness = 0.18;
-  canopy.alpha = 0.84;
+  canopy.alpha = 0.72;
   const intakeDark = new PBRMaterial("intake-dark", scene);
   intakeDark.albedoColor = new Color3(0.009, 0.014, 0.015);
   intakeDark.metallic = 0.05;
@@ -475,30 +520,41 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   tyre.metallic = 0.04;
   tyre.roughness = 0.86;
 
-  // Overall extents are approximately 20.0 m long over a 14.0 m span (1.43),
-  // intentionally close to the public S.2 length/span relationship without
-  // pretending this original mesh is an exact reproduction.
+  // 19.45 m length and 13.38 m spread span are within the public S.2 envelope.
+  // Detailed surfaces remain an original visual interpretation, not engineering data.
   createAreaRuledFuselage(scene, aircraft, paint);
-  const radome = MeshBuilder.CreateSphere("pointed-radome", { diameter: 0.65, segments: 20 }, scene);
-  radome.scaling = new Vector3(0.85, 0.85, 1.6);
-  radome.position = new Vector3(0, -0.06, 9.45);
+  const radome = MeshBuilder.CreateSphere("pointed-radome", { diameter: 0.48, segments: 20 }, scene);
+  radome.scaling = new Vector3(0.72, 0.72, 1.2);
+  radome.position = new Vector3(0, -0.07, 9.42);
   radome.parent = aircraft;
   radome.material = underside;
-  for (const [name, z] of [["front", 5.42], ["rear", 2.85]] as const) {
-    const bubble = MeshBuilder.CreateSphere(`${name}-cockpit-glazing`, { diameter: 1.86, segments: 24 }, scene);
-    bubble.scaling = new Vector3(0.72, 0.56, 1.46);
-    bubble.position = new Vector3(0, 1.0, z);
-    bubble.parent = aircraft;
-    bubble.material = canopy;
-    const sill = MeshBuilder.CreateBox(`${name}-canopy-sill`, { width: 1.55, height: 0.08, depth: 2.45 }, scene);
-    sill.position = new Vector3(0, 1.04, z);
-    sill.parent = aircraft;
-    sill.material = underside;
-  }
+  const cockpitWell = MeshBuilder.CreateBox("tandem-cockpit-well", { width: 1.38, height: 0.12, depth: 5.8 }, scene);
+  cockpitWell.position = new Vector3(0, 1.02, 4.1);
+  cockpitWell.parent = aircraft;
+  cockpitWell.material = underside;
+  createEllipticalLoft(scene, "single-tandem-canopy", aircraft, canopy, [
+    [0.92, 0, 1.04, 0.04, 0.08], [1.65, 0, 1.17, 0.59, 0.37],
+    [2.72, 0, 1.3, 0.72, 0.58], [4.1, 0, 1.31, 0.74, 0.61],
+    [5.38, 0, 1.23, 0.69, 0.53], [6.45, 0, 1.08, 0.53, 0.32],
+    [7.02, 0, 1.0, 0.04, 0.05],
+  ]);
+  const canopyBow = MeshBuilder.CreateTorus("canopy-division-bow", { diameter: 1.63, thickness: 0.07, tessellation: 32 }, scene);
+  canopyBow.rotation.x = Math.PI / 2;
+  canopyBow.scaling.z = 0.68;
+  canopyBow.position = new Vector3(0, 1.31, 4.08);
+  canopyBow.parent = aircraft;
+  canopyBow.material = underside;
 
   createLowSweptWing(scene, "port-fixed-swept-wing", -1, paint, aircraft);
   createLowSweptWing(scene, "starboard-fixed-swept-wing", 1, paint, aircraft);
   createVerticalFin(scene, paint, aircraft);
+  for (const side of [-1, 1]) {
+    const fold = MeshBuilder.CreateLines(`wing-fold-seam-${side}`, {
+      points: [new Vector3(side * 4.38, 0.11, 1.62), new Vector3(side * 4.38, 0.11, -1.95)],
+    }, scene);
+    fold.color = new Color3(0.08, 0.12, 0.12);
+    fold.parent = aircraft;
+  }
   for (const side of [-1, 1]) {
     createPlanformPrism(scene, `high-tailplane-${side}`, [
       [side * 0.14, -6.45],
@@ -508,26 +564,37 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
     ], side, 0.15, 2.34, paint, aircraft);
   }
 
+  // The closed split airbrake forms the distinctive bullet fairing at the tail.
+  for (const side of [-1, 1]) createEllipticalLoft(scene, `closed-tail-airbrake-${side}`, aircraft, paint, [
+    [-10.01, side * 0.3, -0.01, 0.035, 0.05],
+    [-9.53, side * 0.32, -0.01, 0.28, 0.34],
+    [-8.82, side * 0.38, -0.01, 0.38, 0.42],
+  ]);
+
   for (const side of [-1, 1]) {
-    const intakeNacelle = MeshBuilder.CreateSphere(`elliptical-intake-nacelle-${side}`, { diameter: 2.3, segments: 20 }, scene);
-    intakeNacelle.scaling = new Vector3(0.64, 0.58, 1.52);
-    intakeNacelle.position = new Vector3(side * 1.43, -0.32, 1.2);
-    intakeNacelle.parent = aircraft;
-    intakeNacelle.material = paint;
-    const aftDuct = MeshBuilder.CreateSphere(`wing-root-engine-duct-${side}`, { diameter: 2.0, segments: 20 }, scene);
-    aftDuct.scaling = new Vector3(0.73, 0.58, 2.25);
-    aftDuct.position = new Vector3(side * 1.54, -0.34, -1.58);
-    aftDuct.parent = aircraft;
-    aftDuct.material = paint;
-    const intakeFace = MeshBuilder.CreateCylinder(`elliptical-intake-mouth-${side}`, { height: 0.15, diameter: 1.24, tessellation: 24 }, scene);
+    createEllipticalLoft(scene, `integrated-spey-duct-${side}`, aircraft, paint, [
+      [-4.38, side * 1.62, -0.22, 0.48, 0.45],
+      [-3.75, side * 1.63, -0.2, 0.66, 0.55],
+      [-1.55, side * 1.69, -0.15, 0.81, 0.61],
+      [0.55, side * 1.72, -0.11, 0.91, 0.69],
+      [2.25, side * 1.77, -0.08, 0.94, 0.75],
+      [2.9, side * 1.79, -0.08, 0.9, 0.72],
+    ]);
+    const intakeFace = MeshBuilder.CreateCylinder(`elliptical-intake-mouth-${side}`, { height: 0.04, diameter: 1.55, tessellation: 32 }, scene);
     intakeFace.rotation.x = Math.PI / 2;
-    intakeFace.scaling = new Vector3(1.18, 0.7, 1);
-    intakeFace.position = new Vector3(side * 1.43, -0.32, 2.78);
+    intakeFace.scaling = new Vector3(1.1, 0.86, 1);
+    intakeFace.position = new Vector3(side * 1.79, -0.08, 2.93);
     intakeFace.parent = aircraft;
     intakeFace.material = intakeDark;
-    const nozzle = MeshBuilder.CreateCylinder(`spey-nozzle-${side}`, { height: 0.5, diameter: 0.9, tessellation: 20 }, scene);
+    const intakeLip = MeshBuilder.CreateTorus(`elliptical-intake-lip-${side}`, { diameter: 1.78, thickness: 0.12, tessellation: 32 }, scene);
+    intakeLip.rotation.x = Math.PI / 2;
+    intakeLip.scaling.z = 0.8;
+    intakeLip.position = new Vector3(side * 1.79, -0.08, 2.96);
+    intakeLip.parent = aircraft;
+    intakeLip.material = underside;
+    const nozzle = MeshBuilder.CreateCylinder(`spey-nozzle-${side}`, { height: 0.16, diameter: 0.94, tessellation: 24 }, scene);
     nozzle.rotation.x = Math.PI / 2;
-    nozzle.position = new Vector3(side * 1.54, -0.34, -4.13);
+    nozzle.position = new Vector3(side * 1.62, -0.22, -4.4);
     nozzle.parent = aircraft;
     nozzle.material = exhaust;
   }
@@ -663,8 +730,8 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
   landingGear?.setEnabled(state.onGround);
   aircraft.setEnabled(cameraMode !== 1);
   // This camera is tied to the actual body axes, so a manoeuvre cannot render differently from the FDM.
-  camera.upVector.copyFrom(cameraMode === 2 || cameraMode === 3 ? Vector3.Up() : up);
-  camera.fov = cameraMode === 3 ? 0.7 : 0.88;
+  camera.upVector.copyFrom(cameraMode >= 2 ? Vector3.Up() : up);
+  camera.fov = cameraMode === 3 || cameraMode === 4 ? 0.7 : 0.88;
   if (cameraMode === 1) {
     camera.position.copyFrom(aircraft.position.add(forward.scale(3.5)).add(up.scale(1.55)));
     camera.setTarget(camera.position.add(forward.scale(1000)));
@@ -680,16 +747,21 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
     camera.setTarget(aircraft.position.add(forward.scale(8)));
     return;
   }
+  if (cameraMode === 4) {
+    camera.position.copyFrom(aircraft.position.add(forward.scale(34)).add(up.scale(4)));
+    camera.setTarget(aircraft.position.add(up.scale(0.6)));
+    return;
+  }
   // A raised ground camera shows the real apron and runway dimensions rather
   // than filling the frame with an exaggerated foreground trapezoid.
   const groundCamera = state.onGround;
   const cameraPosition = aircraft.position
-    .subtract(forward.scale(groundCamera ? 46 : 33))
-    .add(up.scale(groundCamera ? 13 : 7))
+    .subtract(forward.scale(groundCamera ? 31 : 33))
+    .add(up.scale(groundCamera ? 10 : 7))
     .add(right.scale(-5));
   camera.position.copyFrom(cameraPosition);
   camera.setTarget(aircraft.position
-    .add(forward.scale(groundCamera ? 85 : 28))
+    .add(forward.scale(groundCamera ? 60 : 28))
     .add(up.scale(groundCamera ? 2 : 1)));
 }
 
@@ -715,7 +787,7 @@ async function start(): Promise<void> {
       mission = createStrikeMission();
       radar.setEnabled(true);
     }
-    if (input.consumeViewToggle()) cameraMode = (cameraMode + 1) % 4;
+    if (input.consumeViewToggle()) cameraMode = (cameraMode + 1) % 5;
     pilotViewElement.hidden = cameraMode !== 1;
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
