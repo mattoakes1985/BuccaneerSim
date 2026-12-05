@@ -9,7 +9,9 @@
 
 * **Task ID:** FR1 (see `plans/foundation-reset.md`)
 * **Outcome:** Integrate a licensed Buccaneer model and judge it against the aircraft bar.
-* **Status:** Blocked until the source GLB is supplied.
+* **Status:** Model integrated; awaiting the user's verdict on the aircraft bar. Not merged.
+* **Evidence:** `evidence/FR1-model-in-game.png` (software WebGL2 render; no performance claim).
+* **Open:** wing fold, control surfaces, airbrake and bay do not animate; gear shows only on the ground; wheel positions only approximate the physics contacts; roles of gear meshes were inferred from their positions; livery is camouflaged (S.2B style), not Royal Navy S.2.
 
 ## Quality bar status
 

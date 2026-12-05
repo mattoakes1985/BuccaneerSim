@@ -123,3 +123,12 @@ Record only choices that should not be rediscovered by a future agent.
 * **Alternatives rejected:** More refinement of the same methods. Moving to FlightGear stays a fallback.
 * **Consequences:** Supersedes the original-art invariant and any earlier decision that conflicts. Old handling thresholds are characterisation only.
 * **Revisit when:** A milestone fails its bar twice.
+
+## ADR-FR1 — Licensed Buccaneer model and glTF loader
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Ship manilov.ap's CC BY 4.0 model with on-screen credit, and add `@babylonjs/loaders` to load it.
+* **Why now:** The code-built airframe could not meet the aircraft bar.
+* **Consequences:** Credit must stay visible. The user's other reference images and SB-3 mod art are not redistributable and are not in the repository.
+* **Revisit when:** The user rejects the model or it breaks the frame budget.

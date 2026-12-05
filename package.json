@@ -11,7 +11,8 @@
     "flight:card": "node scripts/s2-flight-card.mjs"
   },
   "dependencies": {
-    "@babylonjs/core": "^8.0.0"
+    "@babylonjs/core": "^8.0.0",
+    "@babylonjs/loaders": "^8.56.2"
   },
   "devDependencies": {
     "@0x62/jsbsim-wasm": "1.2.4-beta.4",
