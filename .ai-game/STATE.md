@@ -34,8 +34,8 @@
 
 ## Next candidate tasks
 
-1. F3.1 — Build one collision-true base → coastal landmark → recovery route with one explicit success/failure outcome; do not make a larger theatre first.
+1. F1.4 — Add a forward flight view with horizon, pitch/bank/heading and energy instruments, then run matched pulse/release manoeuvres. The hands-on EF2000 reference in `.ai-game/research/2026-12-05-ef2000-playable-observation.md` shows why this feedback is necessary.
 2. F1.2c — Have a human run the written handling card and tune only from exact recorded take-off, level/turn, approach, stall/recovery and touchdown observations; do not call values Buccaneer-like yet.
-3. V3.2 — Choose one production-airframe visual investment (original authored mesh detail, materials or a tested LOD), with an explicit browser triangle/texture/frame-time budget; do not add all three at once.
-4. F2.1 — Add gamepad/HOTAS discovery, calibration, deadzones and remappable profiles after the raw keyboard human playtest.
+3. F3.1 — Build one collision-true base → coastal landmark → recovery route with explicit success/failure and retry.
+4. V3.2 — Choose one original aircraft detail or terrain investment with a browser budget.
 
