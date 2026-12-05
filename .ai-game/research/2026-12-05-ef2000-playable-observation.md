@@ -2,7 +2,7 @@
 
 * **Date:** 2026-12-05
 * **Reference:** [Retro Online EF2000 V2.0](https://retroonline.net/DOSX/EF2000%20V2.0), launched after the user confirmed ownership of a legal copy.
-* **Routes actually played:** Main menu → Quick Combat, first mission, live cockpit; then Simulator → Free Flight → St Petersburg air tour, ground start, taxi, takeoff and manoeuvring until terrain impact.
+* **Routes actually played:** Quick Combat mission 1 twice; Simulator → Free Flight → St Petersburg air tour, ground start, taxi, takeoff and manoeuvring until terrain impact.
 * **Purpose:** Observe control and feedback principles. This is not a source of Buccaneer flight coefficients or assets.
 
 ## Direct observations
@@ -22,6 +22,24 @@
 * A brief `Right` press at altitude produced a strong bank. After release the view continued into a steep bank and descent; it did not visibly snap level. A countering `Left` press overshot to the opposite bank. The dive accelerated to Mach indications above 1 while the height readout fell; repeated pull-back inputs increased indicated G, but terrain impact ended the sortie. The failure view offered `E - END MISSION`, `C - CANCEL MENU` and `Q - QUIT`.
 * This was a real-time, single-attempt keyboard playtest through a browser emulator. Input durations and capture gaps were not controlled; the exact flight laws, rotation speed, climb rate and stall behaviour cannot be inferred from it. The useful comparison is the tight coupling of input, attitude/energy cues and visible consequences.
 
+## Second airborne sortie: visual and camera review
+
+This Quick Combat run was flown at low altitude while switching views. It ended in terrain impact. The observations below describe the browser emulator's visible presentation, not original display resolution or aircraft accuracy.
+
+* **Aircraft exterior:** The player external view (`F4`) kept the whole aircraft large enough to read its pointed nose, foreplanes, delta wing, single fin, canopy and rear engine area. Muted grey panels, canopy glazing, markings and stores gave the simple polygon model a specific aircraft identity. The wingman view (`F5`) showed a head-on silhouette and formation context. A distant rear view (`F9`) showed the twin exhausts and wing span against terrain. This model is visibly low polygon and dark in the chosen grey-weather mission, but its planform remains legible.
+* **Camera language:** `F1` showed the pilot's forward cockpit; `F2` removed cockpit framing for a full-screen HUD; `F3` looked aft over the airframe; `F4` showed a view labelled movable external; `F5` showed the wingman externally; `F6` showed a fly-by view; `F8` showed a distant missile-launch view; `F9` a distant browse view; `F10` the clean HUD; `F11` padlocked the wingman. `F7` did not visibly change the fly-by image during this run. In the padlock view, the wing and canopy edge remained visible while the camera tracked another aircraft. These views answer different pilot questions rather than merely changing zoom.
+* **Cockpit interior:** The pilot view had a thick canopy arch, a HUD combiner frame suspended over the landscape, and a dark instrument coaming. The HUD kept speed, G, radar height, heading, pitch ladder and target symbology in the forward line of sight. Looking down with numpad `2` exposed dense labelled button banks, two circular engine-style gauges, three lower display areas, and a large coloured moving map with coast/land, route line and red range rings. The panel is pixelated and mostly unlit, yet the instrument hierarchy makes it feel like an aircraft workstation. The central upper screen appeared black in this mission; the lower moving map was active.
+* **World and atmosphere:** Low-altitude flight made rounded hills, valleys and a continuous horizon visibly move beneath the aircraft. Broad, repeating rectangular terrain patches and coarse surface texture were obvious at this height. The grey sky was flat and the dark terrain hid details, so this is not a high-fidelity visual target. The terrain did, however, supply speed, height and collision cues in every forward and external view.
+* **Live comparison:** The deployed Buccaneer Sim, viewed at its current runway start, has a much richer cloud image and smoother modern shading. Its default rear camera shows a small aircraft with a broad, simple silhouette, a flat distant ground plane, one floating orange gate and almost no nearby objects for scale. Its diagnostic text spans the top of the screen, while there is no comparable pilot cockpit, HUD combiner, moving map or purposeful view sequence in the observed controls. In the airborne start the sky fills nearly the entire frame while the readout says about 8 ft AGL; the view gives little visual support for that low altitude. The runway start restores ground contact, but the scene remains sparse. The problem is compositional and structural as well as asset fidelity.
+
+### Visual priorities suggested by this comparison
+
+1. Establish a forward pilot view with a readable horizon, canopy/HUD frame and essential flight instruments; preserve the exterior camera for aircraft appreciation.
+2. Make the original Buccaneer silhouette legible at normal gameplay distance and from front, side, top and rear views before spending on surface detail.
+3. Add a small set of camera modes with defined uses: pilot, clean HUD, close exterior, and a wider observer view. Keep the aircraft and horizon framed consistently.
+4. Give the low-level route distinct, collision-true scale cues: runway furniture, coastline, buildings or ships with believable relative dimensions. Improve terrain materials and lighting only after these forms read clearly.
+5. Move developer timing/backend telemetry out of the primary play view; reserve screen space for navigation, energy, mission and failure feedback.
+
 ## Comparison with the current browser build
 
 | Player need | EF2000 observation | Buccaneer Sim current state | Next bounded task |
@@ -30,7 +48,9 @@
 | Read energy and consequence | Speed, G and altitude share the primary view. | Numbers exist, but no vertical speed, heading or control-demand indication. | Add IAS/AGL/vertical speed/heading and a compact control/throttle indication to a flight HUD. |
 | Get into a flight and recover from failure | Short mission setup and explicit Game Over/retry. | R/T reset exists; the mission gate never ends in a success/failure debrief. | Build one small sortie with start, objective, failure and retry. |
 | Judge handling | Strong bank response and visible terrain motion in cockpit. | Keyboard shaping and coefficients have deterministic checks, but no human flight card or sourced airframe model. | Run matched pulse/release/energy/takeoff cards in a forward view before further coefficient tuning. |
+| Recognise the aircraft | Exterior views show a readable and specific planform even with few polygons. | The default rear view makes the aircraft small and its original silhouette hard to judge. | Validate Buccaneer identity in multiple gameplay-distance camera angles. |
+| Read the world at low altitude | Hills and terrain patches move continuously below cockpit and fly-by cameras. | The runway and ground are sparse; the airborne view can show mostly sky at a displayed 8 ft AGL. | Add collision-true near-field landmarks and tune camera framing against them. |
 
 ## Boundary
 
-This is an interface and player-loop comparison, not an instruction to reproduce EF2000's artwork, Eurofighter geometry, mission text, combat systems or measured performance. Two short sorties cannot prove the original game's full control laws or validate the current prototype's handling.
+This is an interface and player-loop comparison, not an instruction to reproduce EF2000's artwork, Eurofighter geometry, mission text, combat systems or measured performance. These short sorties cannot prove the original game's full control laws or validate the current prototype's handling.
