@@ -32,19 +32,27 @@
           <div><dt>PITCH TRIM</dt><dd id="trim">0%</dd></div>
         </dl>
       <div class="pilot-view" id="pilotView" aria-label="Pilot flight instruments">
-        <div class="pilot-view__frame">
-          <div class="pilot-view__flight-mark">◯<span>+</span></div>
-          <div class="pilot-view__speed"><small>IAS</small><strong id="pilotSpeed">0 KT</strong></div>
-          <div class="pilot-view__altitude"><small>RAD ALT</small><strong id="pilotAltitude">0 FT AGL</strong></div>
-          <div class="pilot-view__heading"><small>HDG</small><strong id="pilotHeading">000°</strong></div>
-          <div class="pilot-view__vsi"><small>V/S</small><strong id="pilotVsi">0 FPM</strong></div>
-          <div class="pilot-view__load"><small>LOAD</small><strong id="pilotLoad">1.0 G</strong></div>
-          <div class="pilot-view__power"><small>ENGINE</small><strong id="pilotThrottle">0% PWR</strong></div>
-          <div class="pilot-view__aoa"><small>AOA</small><strong id="pilotAoA">0.0°</strong></div>
-          <div class="pilot-view__trim"><small>TRIM</small><strong id="pilotTrim">0%</strong></div>
-          <div class="pilot-view__attitude" id="pilotAttitude">PITCH 0° · BANK 0°</div>
-        </div>
+        <div class="pilot-view__canopy"><span class="pilot-view__canopy-spine"></span></div>
+        <div class="pilot-view__sight"><span></span></div>
         <div class="pilot-view__coaming"></div>
+        <div class="pilot-view__left-console" aria-hidden="true"></div>
+        <div class="pilot-view__right-console" aria-hidden="true"></div>
+        <div class="pilot-view__panel">
+          <div class="pilot-view__panel-top"><span>BUCCANEER S.2 · PILOT</span><span>FLIGHT INSTRUMENTS</span></div>
+          <div class="pilot-view__gauges">
+            <div class="pilot-view__gauge"><small>AIRSPEED</small><strong id="pilotSpeed">0 KT</strong><em>KNOTS IAS</em></div>
+            <div class="pilot-view__gauge"><small>HEADING</small><strong id="pilotHeading">000°</strong><em>DEGREES</em></div>
+            <div class="pilot-view__instrument-block">
+              <div><small>ATTITUDE</small><strong id="pilotAttitude">PITCH 0° · BANK 0°</strong></div>
+              <div><small>RADAR ALT</small><strong id="pilotAltitude">0 FT AGL</strong></div>
+              <div><small>V / S</small><strong id="pilotVsi">0 FPM</strong></div>
+              <div><small>ENGINE</small><strong id="pilotThrottle">0% PWR</strong></div>
+            </div>
+            <div class="pilot-view__gauge pilot-view__gauge--small"><small>LOAD</small><strong id="pilotLoad">1.0 G</strong></div>
+            <div class="pilot-view__gauge pilot-view__gauge--small"><small>AOA</small><strong id="pilotAoA">0.0°</strong></div>
+          </div>
+          <div class="pilot-view__aux">PITCH TRIM <strong id="pilotTrim">0%</strong> · ONE STORE · NAVAL STRIKE</div>
+        </div>
       </div>
       <p class="hud__hint">C CHASE / PILOT / PROFILE / PLAN / FRONT · R AIR START · T RUNWAY · ↓ PULL UP · ↑ PUSH DOWN · ←/→ BANK · +/- POWER · SPACE RELEASE</p>
       </section>

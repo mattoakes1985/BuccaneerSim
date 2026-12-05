@@ -38,26 +38,45 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 
 .is-pilot-view .readout { display: none; }
 .pilot-view[hidden] { display: none; }
-.pilot-view { position: absolute; inset: 0; color: #c9f6df; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-shadow: 0 0 10px rgba(28, 226, 139, .5); }
-.pilot-view__frame { position: absolute; width: min(54vw, 550px); height: min(38vh, 350px); left: 50%; top: 44%; transform: translate(-50%, -50%); border: 12px solid rgba(14, 24, 27, .92); border-bottom-width: 24px; border-radius: 20px 20px 8px 8px; box-shadow: inset 0 0 0 1px rgba(174, 216, 205, .18), 0 15px 30px rgba(0,0,0,.35); }
-.pilot-view__frame::before { content: ""; position: absolute; inset: 9px; border: 1px solid rgba(137, 226, 176, .22); }
-.pilot-view__frame > div:not(.pilot-view__flight-mark) { position: absolute; font-size: clamp(.8rem, 1.45vw, 1.15rem); letter-spacing: .09em; }
-.pilot-view__frame small { display: block; color: #85c9aa; font-size: .66em; letter-spacing: .2em; }
-.pilot-view__frame strong { font-weight: 650; }
-.pilot-view__flight-mark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 1.7rem; line-height: 1; opacity: .9; }
-.pilot-view__flight-mark span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: .9rem; }
-.pilot-view__speed { left: 5%; top: 37%; }
-.pilot-view__altitude { right: 5%; top: 37%; text-align: right; }
-.pilot-view__heading { left: 44%; bottom: 6%; text-align: center; }
-.pilot-view__vsi { right: 5%; top: 54%; text-align: right; }
-.pilot-view__load { left: 5%; top: 54%; }
-.pilot-view__power { left: 5%; bottom: 6%; }
-.pilot-view__aoa { left: 5%; top: 6%; }
-.pilot-view__trim { right: 5%; bottom: 6%; text-align: right; }
-.pilot-view__attitude { right: 5%; top: 6%; }
-.pilot-view__coaming { position: absolute; left: 3%; right: 3%; bottom: -16vh; height: 33vh; border: 12px solid #111d1e; border-bottom: 0; border-radius: 45% 45% 0 0 / 28% 28% 0 0; background: radial-gradient(circle at 29% 71%, #10191a 0 5%, #425052 5.2% 6%, transparent 6.2%), radial-gradient(circle at 50% 69%, #10191a 0 6%, #425052 6.2% 7%, transparent 7.2%), radial-gradient(circle at 71% 71%, #10191a 0 5%, #425052 5.2% 6%, transparent 6.2%), linear-gradient(#2e3a3b, #0b1315 65%); box-shadow: 0 -12px 24px rgba(0,0,0,.5); }
+.pilot-view { position: absolute; inset: 0; color: #e1e7d5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.pilot-view__canopy { position: absolute; inset: -20% 3% 22%; border: clamp(12px, 2vw, 30px) solid #172021; border-bottom: 0; border-radius: 48% 48% 0 0 / 40% 40% 0 0; box-shadow: inset 0 0 0 3px #536061, 0 0 20px #020607; opacity: .94; }
+.pilot-view__canopy-spine { position: absolute; left: 50%; top: 0; bottom: 12%; width: clamp(10px, 1.4vw, 20px); transform: translateX(-50%); background: linear-gradient(90deg, #101719, #414f50 52%, #101719); clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%); }
+.pilot-view__sight { position: absolute; left: 50%; top: 22%; width: clamp(92px, 10vw, 150px); height: clamp(100px, 17vh, 170px); transform: translateX(-50%); border: 8px solid #1b2524; border-bottom: 18px solid #131b1a; border-radius: 13px 13px 4px 4px; background: linear-gradient(140deg, rgba(130, 177, 166, .1), transparent 62%); box-shadow: 0 0 0 2px #596361, 0 10px 16px #07101188; }
+.pilot-view__sight span { position: absolute; width: 26px; height: 26px; left: 50%; top: 52%; transform: translate(-50%, -50%); border: 1px solid #b4d2b3aa; border-radius: 50%; }
+.pilot-view__sight span::before, .pilot-view__sight span::after { content: ""; position: absolute; background: #b4d2b3aa; }
+.pilot-view__sight span::before { width: 1px; height: 38px; left: 12px; top: -7px; }
+.pilot-view__sight span::after { width: 38px; height: 1px; top: 12px; left: -7px; }
+.pilot-view__coaming { position: absolute; left: -3%; right: -3%; bottom: 22%; height: 17%; border: 10px solid #0e1717; border-radius: 50% 50% 0 0 / 90% 90% 0 0; background: linear-gradient(#364141, #111b1b); box-shadow: 0 -12px 30px #030809a8; }
+.pilot-view__panel { position: absolute; left: 4%; right: 4%; bottom: -1%; height: 29%; padding: .7rem 2rem 1rem; border: 8px solid #101818; border-radius: 28% 28% 0 0 / 15% 15% 0 0; background: linear-gradient(#303a37, #202a28 12%, #182321 70%, #0d1514); box-shadow: inset 0 2px 0 #7a837c, 0 -8px 24px #010605a8; text-shadow: 0 1px 2px #000; }
+.pilot-view__panel-top { display: flex; justify-content: space-between; margin: 0 auto .35rem; width: 88%; color: #a8ada0; font-size: .62rem; letter-spacing: .15em; }
+.pilot-view__gauges { display: flex; align-items: center; justify-content: center; gap: clamp(5px, 1.1vw, 18px); height: 77%; }
+.pilot-view__gauge { display: flex; flex: 0 1 min(13vw, 160px); aspect-ratio: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: center; border: clamp(4px, .6vw, 9px) solid #515b56; border-radius: 50%; background: radial-gradient(circle at 48% 45%, #26332e, #090e0d 70%); box-shadow: inset 0 0 0 3px #0a100f, inset 0 0 14px #000, 0 2px 4px #000; text-align: center; }
+.pilot-view__gauge--small { flex-basis: min(9vw, 112px); }
+.pilot-view__gauge small { color: #b3bcae; font-size: clamp(.42rem, .72vw, .65rem); letter-spacing: .08em; }
+.pilot-view__gauge strong { max-width: 90%; margin: .35rem 0; font-size: clamp(.56rem, 1.15vw, 1.12rem); line-height: 1.15; color: #f0f2dd; }
+.pilot-view__gauge em { color: #a5ad9f; font-size: clamp(.35rem, .58vw, .56rem); font-style: normal; }
+.pilot-view__aux { display: flex; justify-content: space-around; color: #aab5a6; font-size: clamp(.48rem, .75vw, .7rem); letter-spacing: .11em; }
+.pilot-view__aux strong { color: #e6ecd9; }
 .is-pilot-view .hud__brand { z-index: 1; }
-.is-pilot-view .hud__hint { z-index: 1; font-size: .68rem; }
+.is-pilot-view .hud__hint { display: none; }
+
+/* The pilot seat reference has an arched canopy and a dense rectangular centre panel. */
+.pilot-view__canopy { inset: -32% 1% 33%; border-radius: 50% 50% 0 0 / 46% 46% 0 0; }
+.pilot-view__canopy-spine { display: none; }
+.pilot-view__sight { top: 17%; width: clamp(80px, 8vw, 116px); height: clamp(88px, 14vh, 135px); border-width: 6px; border-bottom-width: 14px; }
+.pilot-view__coaming { bottom: 34%; height: 19%; }
+.pilot-view__panel { left: 11%; right: 11%; height: 39%; padding: .55rem 1.2rem .6rem; border-radius: 16% 16% 0 0 / 9% 9% 0 0; }
+.pilot-view__gauges { height: 82%; gap: clamp(5px, .8vw, 14px); }
+.pilot-view__gauge { flex-basis: min(11vw, 130px); }
+.pilot-view__gauge--small { flex-basis: min(8.5vw, 100px); }
+.pilot-view__instrument-block { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(30vw, 350px); height: 89%; padding: .35rem; gap: .35rem; border: 6px solid #606961; border-radius: 5px; background: #151d1a; box-shadow: inset 0 0 0 2px #080d0b, 0 3px 8px #000; }
+.pilot-view__instrument-block div { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle, #2b3930, #0c120e 76%); border: 2px solid #404b43; border-radius: 50%; text-align: center; }
+.pilot-view__instrument-block small { color: #b1bdae; font-size: clamp(.42rem, .65vw, .62rem); }
+.pilot-view__instrument-block strong { max-width: 85%; margin-top: .32rem; font-size: clamp(.55rem, .9vw, .88rem); line-height: 1.15; }
+.pilot-view__aux { text-align: center; }
+.pilot-view__left-console, .pilot-view__right-console { position: absolute; bottom: 0; width: 16%; height: 36%; background: repeating-linear-gradient(90deg, transparent 0 20px, #a0884b 21px 23px, transparent 24px 34px), linear-gradient(#3b443c, #111b19); border: 7px solid #101817; box-shadow: inset 0 0 0 2px #67736a; opacity: .94; }
+.pilot-view__left-console { left: -1%; clip-path: polygon(0 17%, 100% 0, 100% 100%, 0 100%); }
+.pilot-view__right-console { right: -1%; clip-path: polygon(0 0, 100% 17%, 100% 100%, 0 100%); }
 
 .startup { position: fixed; inset: 0; display: grid; place-items: center; background: #08131b; color: #e39c43; font-size: .75rem; font-weight: 700; letter-spacing: .2em; transition: opacity .55s ease, visibility .55s ease; }
 .startup.is-hidden { opacity: 0; visibility: hidden; }
@@ -66,6 +85,8 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
   .hud { flex-direction: column; gap: 1.25rem; }
   .readout { width: min(100%, 22rem); grid-template-columns: repeat(2, minmax(7rem, 1fr)); }
   .hud__hint { display: none; }
-  .pilot-view__frame { width: 88vw; height: 44vh; }
-  .pilot-view__coaming { left: 0; right: 0; }
+  .pilot-view__panel { left: 1%; right: 1%; height: 34%; padding: .4rem; }
+  .pilot-view__panel-top, .pilot-view__gauge em, .pilot-view__gauge--small, .pilot-view__left-console, .pilot-view__right-console { display: none; }
+  .pilot-view__gauge { flex-basis: 21vw; }
+  .pilot-view__instrument-block { width: 51vw; height: 83%; }
 }

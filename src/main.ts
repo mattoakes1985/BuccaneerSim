@@ -519,6 +519,15 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   tyre.albedoColor = new Color3(0.012, 0.014, 0.014);
   tyre.metallic = 0.04;
   tyre.roughness = 0.86;
+  const roundelBlue = new PBRMaterial("naval-roundel-blue", scene);
+  roundelBlue.albedoColor = new Color3(0.035, 0.12, 0.31);
+  roundelBlue.roughness = 0.82;
+  const roundelWhite = new PBRMaterial("naval-roundel-white", scene);
+  roundelWhite.albedoColor = new Color3(0.78, 0.79, 0.73);
+  roundelWhite.roughness = 0.82;
+  const roundelRed = new PBRMaterial("naval-roundel-red", scene);
+  roundelRed.albedoColor = new Color3(0.54, 0.065, 0.055);
+  roundelRed.roughness = 0.82;
 
   // 19.45 m length and 13.38 m spread span are within the public S.2 envelope.
   // Detailed surfaces remain an original visual interpretation, not engineering data.
@@ -533,17 +542,30 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   cockpitWell.parent = aircraft;
   cockpitWell.material = underside;
   createEllipticalLoft(scene, "single-tandem-canopy", aircraft, canopy, [
-    [0.92, 0, 1.04, 0.04, 0.08], [1.65, 0, 1.17, 0.59, 0.37],
-    [2.72, 0, 1.3, 0.72, 0.58], [4.1, 0, 1.31, 0.74, 0.61],
-    [5.38, 0, 1.23, 0.69, 0.53], [6.45, 0, 1.08, 0.53, 0.32],
+    [0.92, 0, 1.04, 0.04, 0.08], [1.65, 0, 1.33, 0.59, 0.42],
+    [2.72, 0, 1.47, 0.72, 0.67], [4.1, 0, 1.48, 0.74, 0.71],
+    [5.38, 0, 1.45, 0.69, 0.61], [6.45, 0, 1.22, 0.53, 0.36],
     [7.02, 0, 1.0, 0.04, 0.05],
   ]);
   const canopyBow = MeshBuilder.CreateTorus("canopy-division-bow", { diameter: 1.63, thickness: 0.07, tessellation: 32 }, scene);
   canopyBow.rotation.x = Math.PI / 2;
   canopyBow.scaling.z = 0.68;
-  canopyBow.position = new Vector3(0, 1.31, 4.08);
+  canopyBow.position = new Vector3(0, 1.48, 4.08);
   canopyBow.parent = aircraft;
   canopyBow.material = underside;
+  for (const [name, z, diameter] of [["rear", 1.9, 1.43], ["front", 6.25, 1.15]] as const) {
+    const bow = MeshBuilder.CreateTorus(`${name}-canopy-bow`, { diameter, thickness: 0.065, tessellation: 32 }, scene);
+    bow.rotation.x = Math.PI / 2;
+    bow.scaling.z = 0.75;
+    bow.position = new Vector3(0, name === "front" ? 1.25 : 1.43, z);
+    bow.parent = aircraft;
+    bow.material = underside;
+  }
+  const windscreenFrame = MeshBuilder.CreateLines("windscreen-base-frame", {
+    points: [new Vector3(-0.53, 1.13, 6.43), new Vector3(0, 1.12, 6.76), new Vector3(0.53, 1.13, 6.43)],
+  }, scene);
+  windscreenFrame.color = new Color3(0.075, 0.105, 0.105);
+  windscreenFrame.parent = aircraft;
 
   createLowSweptWing(scene, "port-fixed-swept-wing", -1, paint, aircraft);
   createLowSweptWing(scene, "starboard-fixed-swept-wing", 1, paint, aircraft);
@@ -554,6 +576,16 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
     }, scene);
     fold.color = new Color3(0.08, 0.12, 0.12);
     fold.parent = aircraft;
+    const flap = MeshBuilder.CreateLines(`inboard-flap-seam-${side}`, {
+      points: [new Vector3(side * 2.43, 0.05, -1.39), new Vector3(side * 4.27, 0.12, -1.52)],
+    }, scene);
+    flap.color = new Color3(0.075, 0.105, 0.105);
+    flap.parent = aircraft;
+    const aileron = MeshBuilder.CreateLines(`outboard-aileron-seam-${side}`, {
+      points: [new Vector3(side * 4.47, 0.12, -1.47), new Vector3(side * 6.48, 0.17, -1.16)],
+    }, scene);
+    aileron.color = new Color3(0.075, 0.105, 0.105);
+    aileron.parent = aircraft;
   }
   for (const side of [-1, 1]) {
     createPlanformPrism(scene, `high-tailplane-${side}`, [
@@ -563,6 +595,11 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
       [side * 0.17, -7.86],
     ], side, 0.15, 2.34, paint, aircraft);
   }
+  const tailplaneBullet = MeshBuilder.CreateSphere("tailplane-bullet-fairing", { diameter: 0.5, segments: 16 }, scene);
+  tailplaneBullet.scaling = new Vector3(0.7, 0.65, 2.5);
+  tailplaneBullet.position = new Vector3(0, 2.53, -7.72);
+  tailplaneBullet.parent = aircraft;
+  tailplaneBullet.material = underside;
 
   // The closed split airbrake forms the distinctive bullet fairing at the tail.
   for (const side of [-1, 1]) createEllipticalLoft(scene, `closed-tail-airbrake-${side}`, aircraft, paint, [
@@ -597,6 +634,38 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
     nozzle.position = new Vector3(side * 1.62, -0.22, -4.4);
     nozzle.parent = aircraft;
     nozzle.material = exhaust;
+  }
+
+  // The rotary bomb bay is a long centreline feature on the lower fuselage.
+  // These seams show its envelope without implying an animated bay system.
+  for (const side of [-1, 1]) {
+    const bayEdge = MeshBuilder.CreateLines(`bomb-bay-edge-${side}`, {
+      points: [new Vector3(side * 0.68, -0.88, 1.28), new Vector3(side * 0.74, -0.98, -1.85), new Vector3(side * 0.62, -0.86, -3.2)],
+    }, scene);
+    bayEdge.color = new Color3(0.035, 0.065, 0.065);
+    bayEdge.parent = aircraft;
+    const pylon = MeshBuilder.CreateBox(`underwing-pylon-${side}`, { width: 0.12, height: 0.34, depth: 0.9 }, scene);
+    pylon.position = new Vector3(side * 3.55, -0.36, -0.25);
+    pylon.parent = aircraft;
+    pylon.material = underside;
+    // Original geometry uses the period Royal Navy three-colour roundel as a
+    // recognition cue; it does not copy any supplied illustration or serial.
+    for (const [name, radius, material, offset] of [
+      ["blue", 0.38, roundelBlue, 0],
+      ["white", 0.25, roundelWhite, 0.008],
+      ["red", 0.12, roundelRed, 0.016],
+    ] as const) {
+      const marking = MeshBuilder.CreateDisc(`fuselage-roundel-${side}-${name}`, { radius, tessellation: 32 }, scene);
+      marking.rotation.y = side * Math.PI / 2;
+      marking.position = new Vector3(side * (1.18 + offset), 0.14, 5.48);
+      marking.parent = aircraft;
+      marking.material = material;
+      const wingMarking = MeshBuilder.CreateDisc(`wing-roundel-${side}-${name}`, { radius: radius * 1.2, tessellation: 32 }, scene);
+      wingMarking.rotation.x = Math.PI / 2;
+      wingMarking.position = new Vector3(side * 4.94, 0.2 + offset, -0.43);
+      wingMarking.parent = aircraft;
+      wingMarking.material = material;
+    }
   }
 
   const gear = createLandingGear(scene, aircraft, underside, tyre);
@@ -731,15 +800,15 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
   aircraft.setEnabled(cameraMode !== 1);
   // This camera is tied to the actual body axes, so a manoeuvre cannot render differently from the FDM.
   camera.upVector.copyFrom(cameraMode >= 2 ? Vector3.Up() : up);
-  camera.fov = cameraMode === 3 || cameraMode === 4 ? 0.7 : 0.88;
+  camera.fov = cameraMode >= 2 ? 0.7 : 0.88;
   if (cameraMode === 1) {
-    camera.position.copyFrom(aircraft.position.add(forward.scale(3.5)).add(up.scale(1.55)));
+    camera.position.copyFrom(aircraft.position.add(forward.scale(5.1)).add(up.scale(1.68)));
     camera.setTarget(camera.position.add(forward.scale(1000)));
     return;
   }
   if (cameraMode === 2) {
-    camera.position.copyFrom(aircraft.position.add(right.scale(38)).add(up.scale(10)).subtract(forward.scale(12)));
-    camera.setTarget(aircraft.position.add(forward.scale(3)));
+    camera.position.copyFrom(aircraft.position.add(right.scale(25)).add(up.scale(4)).subtract(forward.scale(2)));
+    camera.setTarget(aircraft.position.add(up.scale(0.4)));
     return;
   }
   if (cameraMode === 3) {
@@ -756,12 +825,12 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
   // than filling the frame with an exaggerated foreground trapezoid.
   const groundCamera = state.onGround;
   const cameraPosition = aircraft.position
-    .subtract(forward.scale(groundCamera ? 31 : 33))
-    .add(up.scale(groundCamera ? 10 : 7))
+    .subtract(forward.scale(groundCamera ? 26 : 25))
+    .add(up.scale(groundCamera ? 8 : 5))
     .add(right.scale(-5));
   camera.position.copyFrom(cameraPosition);
   camera.setTarget(aircraft.position
-    .add(forward.scale(groundCamera ? 60 : 28))
+    .add(forward.scale(groundCamera ? 46 : 22))
     .add(up.scale(groundCamera ? 2 : 1)));
 }
 
