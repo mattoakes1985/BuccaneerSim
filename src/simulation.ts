@@ -1,149 +1,395 @@
+/**
+ * Deterministic, original six-degree-of-freedom handling prototype.
+ *
+ * The state is expressed in a local North/East/Down (NED) frame and body axes
+ * are forward/right/down. Coefficients below are deliberately labelled as a
+ * naval-strike *prototype*: they are not a claim about the historic Buccaneer.
+ * They exist so controls act on surfaces, forces and moments—not attitudes.
+ */
 export const SIMULATION_STEP_SECONDS = 1 / 120;
 
-export interface FlightControls { pitch: number; roll: number; yaw: number; throttle: number; }
+export interface FlightControls {
+  /** Positive is stick aft / pitch up. */
+  pitch: number;
+  /** Positive is stick right / right wing down. */
+  roll: number;
+  /** Positive is right rudder. */
+  yaw: number;
+  /** A persistent throttle-command rate, rather than an absolute throttle. */
+  throttle: number;
+  /** Optional wheel brake command for later keyboard/gamepad profiles. */
+  brakes?: number;
+}
+
 export interface Vec3 { x: number; y: number; z: number; }
+export interface Orientation { x: number; y: number; z: number; w: number; }
+
 export interface FlightState {
   simulationTime: number;
-  position: Vec3;
-  velocity: Vec3;
+  /** Authoritative local position: north, east, down in metres. */
+  positionNed: Vec3;
+  /** Authoritative local velocity: north, east, down in metres/second. */
+  velocityNed: Vec3;
+  /** Unit quaternion rotating body vectors into NED vectors. */
+  orientation: Orientation;
+  /** Body angular velocity p/q/r in radians per second. */
+  angularVelocityBody: Vec3;
+  /** Normalised surface positions. A released key centres these—not the aeroplane. */
+  elevator: number;
+  aileron: number;
+  rudder: number;
+  /** Latched pilot lever position and lagged engine response. */
+  throttle: number;
+  engineSpool: number;
+  airspeedKnots: number;
+  altitudeMeters: number;
+  loadFactor: number;
+  angleOfAttackRadians: number;
+  sideslipRadians: number;
   pitchRadians: number;
   rollRadians: number;
   headingRadians: number;
-  pitchRateRadiansPerSecond: number;
-  rollRateRadiansPerSecond: number;
-  throttle: number;
-  airspeedKnots: number;
-  loadFactor: number;
-  angleOfAttackRadians: number;
   verticalSpeedMps: number;
   onGround: boolean;
 }
+
 export interface FixedStepResult { state: FlightState; remainingSeconds: number; steps: number; }
 
-// Deliberately a readable flight box, not a claim about the historic aircraft.
+export interface FlightEnvironment {
+  /** Ground elevation in metres above the local NED origin. Defaults to sea level. */
+  groundHeightMetres?: (northMetres: number, eastMetres: number) => number;
+}
+
+export interface FlightPresentation {
+  /** Babylon/world coordinates: east, up, north. */
+  position: Vec3;
+  forward: Vec3;
+  right: Vec3;
+  up: Vec3;
+}
+
+export const neutralControls: FlightControls = Object.freeze({ pitch: 0, roll: 0, yaw: 0, throttle: 0, brakes: 0 });
+export const flatFlightEnvironment: FlightEnvironment = Object.freeze({ groundHeightMetres: () => 0 });
+
 const massKg = 11_500;
+const gravity = 9.80665;
 const wingAreaSquareMetres = 46;
-const airDensity = 1.225;
-const gravity = 9.81;
+const wingSpanMetres = 13.4;
+const meanChordMetres = 3.65;
+const inertiaKgM2 = { x: 72_000, y: 190_000, z: 225_000 };
 const maxThrustNewtons = 96_000;
-const gearHeightMetres = 2.5;
-const maxPitchRadians = 0.55;
-const maxBankRadians = 1.22;
-const maxPitchRate = 0.48;
-const maxRollRate = 1.08;
-const trimPitchRadians = 0.022;
+const throttleRatePerSecond = 0.38;
+const seaLevelDensityKgM3 = 1.225;
+const referenceWeightNewtons = massKg * gravity;
 
-export const neutralControls: FlightControls = Object.freeze({ pitch: 0, roll: 0, yaw: 0, throttle: 0 });
+const gearContacts = [
+  { x: 4.8, y: 0, z: 2.35 },
+  { x: -1.7, y: -2.15, z: 2.48 },
+  { x: -1.7, y: 2.15, z: 2.48 },
+];
 
+const liftCurve: ReadonlyArray<readonly [degrees: number, coefficient: number]> = [
+  [-24, -1.02], [-16, -0.68], [-10, -0.28], [-5, 0.04], [0, 0.31], [5, 0.61],
+  [10, 0.95], [14, 1.20], [17, 1.31], [20, 1.22], [25, 0.90], [32, 0.55], [40, 0.22],
+];
+
+const zero = (): Vec3 => ({ x: 0, y: 0, z: 0 });
 const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 const scale = (value: Vec3, amount: number): Vec3 => ({ x: value.x * amount, y: value.y * amount, z: value.z * amount });
+const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
 const length = (value: Vec3): number => Math.hypot(value.x, value.y, value.z);
 const clamp = (value: number, minimum: number, maximum: number): number => Math.max(minimum, Math.min(maximum, value));
+const radians = (degrees: number): number => degrees * Math.PI / 180;
 const normalize = (value: Vec3): Vec3 => {
   const magnitude = length(value);
-  return magnitude > 0.0001 ? scale(value, 1 / magnitude) : { x: 0, y: 0, z: 1 };
+  return magnitude > 1e-8 ? scale(value, 1 / magnitude) : { x: 1, y: 0, z: 0 };
 };
-const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-const approach = (current: number, target: number, responsePerSecond: number, seconds: number): number => current + (target - current) * (1 - Math.exp(-responsePerSecond * seconds));
+const approach = (current: number, target: number, responsePerSecond: number, seconds: number): number =>
+  current + (target - current) * (1 - Math.exp(-responsePerSecond * seconds));
+const wrapPi = (value: number): number => {
+  let result = value;
+  while (result > Math.PI) result -= Math.PI * 2;
+  while (result <= -Math.PI) result += Math.PI * 2;
+  return result;
+};
 
-function axes(pitchRadians: number, headingRadians: number, rollRadians: number): { forward: Vec3; right: Vec3; lift: Vec3 } {
-  const forward = normalize({ x: Math.sin(headingRadians) * Math.cos(pitchRadians), y: Math.sin(pitchRadians), z: Math.cos(headingRadians) * Math.cos(pitchRadians) });
-  const right = normalize({ x: Math.cos(headingRadians), y: 0, z: -Math.sin(headingRadians) });
-  const up = normalize(cross(forward, right));
-  // Positive roll banks right and tilts lift towards the right-hand turn.
-  const lift = normalize(add(scale(up, Math.cos(rollRadians)), scale(right, Math.sin(rollRadians))));
-  return { forward, right, lift };
+const identityOrientation = (): Orientation => ({ x: 0, y: 0, z: 0, w: 1 });
+const conjugate = (orientation: Orientation): Orientation => ({ x: -orientation.x, y: -orientation.y, z: -orientation.z, w: orientation.w });
+const multiplyOrientation = (a: Orientation, b: Orientation): Orientation => ({
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+});
+const normalizeOrientation = (orientation: Orientation): Orientation => {
+  const magnitude = Math.hypot(orientation.x, orientation.y, orientation.z, orientation.w);
+  return magnitude > 1e-8
+    ? { x: orientation.x / magnitude, y: orientation.y / magnitude, z: orientation.z / magnitude, w: orientation.w / magnitude }
+    : identityOrientation();
+};
+const rotate = (orientation: Orientation, value: Vec3): Vec3 => {
+  const axis = { x: orientation.x, y: orientation.y, z: orientation.z };
+  const twiceCross = scale(cross(axis, value), 2);
+  return add(value, add(scale(twiceCross, orientation.w), cross(axis, twiceCross)));
+};
+const rotateInverse = (orientation: Orientation, value: Vec3): Vec3 => rotate(conjugate(orientation), value);
+const integrateOrientation = (orientation: Orientation, angularVelocityBody: Vec3, seconds: number): Orientation => {
+  const derivative = multiplyOrientation(orientation, { ...angularVelocityBody, w: 0 });
+  return normalizeOrientation({
+    x: orientation.x + derivative.x * seconds * 0.5,
+    y: orientation.y + derivative.y * seconds * 0.5,
+    z: orientation.z + derivative.z * seconds * 0.5,
+    w: orientation.w + derivative.w * seconds * 0.5,
+  });
+};
+
+function interpolateCurve(curve: ReadonlyArray<readonly [number, number]>, input: number): number {
+  if (input <= curve[0][0]) return curve[0][1];
+  for (let index = 1; index < curve.length; index += 1) {
+    const [rightInput, rightValue] = curve[index];
+    const [leftInput, leftValue] = curve[index - 1];
+    if (input <= rightInput) {
+      const amount = (input - leftInput) / (rightInput - leftInput);
+      return leftValue + (rightValue - leftValue) * amount;
+    }
+  }
+  return curve[curve.length - 1][1];
+}
+
+function airDensity(altitudeMeters: number): number {
+  return clamp(seaLevelDensityKgM3 * Math.exp(-Math.max(-600, altitudeMeters) / 8_500), 0.34, 1.36);
+}
+
+function attitude(orientation: Orientation): Pick<FlightState, "pitchRadians" | "rollRadians" | "headingRadians"> {
+  const forward = rotate(orientation, { x: 1, y: 0, z: 0 });
+  const right = rotate(orientation, { x: 0, y: 1, z: 0 });
+  const down = rotate(orientation, { x: 0, y: 0, z: 1 });
+  return {
+    headingRadians: wrapPi(Math.atan2(forward.y, forward.x)),
+    pitchRadians: Math.atan2(-forward.z, Math.hypot(forward.x, forward.y)),
+    rollRadians: Math.atan2(right.z, down.z),
+  };
+}
+
+function boundedControls(controls: FlightControls): Required<FlightControls> {
+  return {
+    pitch: clamp(controls.pitch, -1, 1),
+    roll: clamp(controls.roll, -1, 1),
+    yaw: clamp(controls.yaw, -1, 1),
+    throttle: clamp(controls.throttle, -1, 1),
+    brakes: clamp(controls.brakes ?? 0, 0, 1),
+  };
+}
+
+function aerodynamicModel(
+  velocityBody: Vec3,
+  angularVelocityBody: Vec3,
+  elevator: number,
+  aileron: number,
+  rudder: number,
+  altitudeMeters: number,
+): { forceBody: Vec3; momentBody: Vec3; angleOfAttackRadians: number; sideslipRadians: number; liftNewtons: number } {
+  const speed = Math.max(length(velocityBody), 0.5);
+  const alpha = clamp(Math.atan2(velocityBody.z, Math.max(velocityBody.x, 0.25)), radians(-28), radians(42));
+  const beta = clamp(Math.asin(clamp(velocityBody.y / speed, -0.95, 0.95)), radians(-35), radians(35));
+  const dynamicPressure = 0.5 * airDensity(altitudeMeters) * speed * speed;
+  const qS = dynamicPressure * wingAreaSquareMetres;
+  const pHat = angularVelocityBody.x * wingSpanMetres / (2 * Math.max(speed, 28));
+  const qHat = angularVelocityBody.y * meanChordMetres / (2 * Math.max(speed, 28));
+  const rHat = angularVelocityBody.z * wingSpanMetres / (2 * Math.max(speed, 28));
+
+  const baseLiftCoefficient = interpolateCurve(liftCurve, alpha * 180 / Math.PI);
+  const liftCoefficient = clamp(baseLiftCoefficient + elevator * 0.38 + qHat * 4.1, -1.15, 1.48);
+  const dragCoefficient = 0.042 + 0.082 * liftCoefficient * liftCoefficient + 0.42 * beta * beta + 0.012 * Math.abs(elevator);
+  const sideCoefficient = -0.56 * beta - 0.25 * rHat + 0.06 * rudder;
+  const liftNewtons = qS * liftCoefficient;
+  const dragNewtons = qS * dragCoefficient;
+  const dragForce = scale(normalize(velocityBody), -dragNewtons);
+  const forceBody = add(dragForce, { x: 0, y: qS * sideCoefficient, z: -liftNewtons });
+
+  // The rate terms are intentionally strong enough to give an unassisted digital-control
+  // player a damped airframe rather than an accumulating arcade roll.
+  const rollCoefficient = -0.055 * beta - 2.2 * pHat + 0.08 * rHat + 0.018 * aileron + 0.004 * rudder;
+  const pitchCoefficient = -0.78 * alpha - 18.0 * qHat + 0.52 * elevator;
+  const yawCoefficient = 0.16 * beta - 0.035 * pHat - 1.05 * rHat - 0.004 * aileron + 0.040 * rudder;
+  const momentBody = {
+    x: qS * wingSpanMetres * rollCoefficient,
+    y: qS * meanChordMetres * pitchCoefficient,
+    z: qS * wingSpanMetres * yawCoefficient,
+  };
+  return { forceBody, momentBody, angleOfAttackRadians: alpha, sideslipRadians: beta, liftNewtons };
+}
+
+function engineThrust(engineSpool: number, altitudeMeters: number, speedMps: number): number {
+  const densityFactor = clamp(airDensity(altitudeMeters) / seaLevelDensityKgM3, 0.48, 1.05);
+  const speedFactor = clamp(1.06 - speedMps / 730, 0.58, 1.06);
+  return maxThrustNewtons * (0.035 + 0.965 * engineSpool) * densityFactor * speedFactor;
+}
+
+function groundReaction(
+  state: FlightState,
+  controls: Required<FlightControls>,
+  environment: FlightEnvironment,
+): { forceBody: Vec3; momentBody: Vec3; onGround: boolean } {
+  const groundHeight = environment.groundHeightMetres ?? flatFlightEnvironment.groundHeightMetres!;
+  let forceBody = zero();
+  let momentBody = zero();
+  let onGround = false;
+
+  for (const contact of gearContacts) {
+    const contactNed = add(state.positionNed, rotate(state.orientation, contact));
+    const groundDown = -groundHeight(contactNed.x, contactNed.y);
+    const penetration = contactNed.z - groundDown;
+    if (penetration <= 0) continue;
+    onGround = true;
+    const rotationalVelocityBody = cross(state.angularVelocityBody, contact);
+    const contactVelocityNed = add(state.velocityNed, rotate(state.orientation, rotationalVelocityBody));
+    const normalNewtons = Math.min(
+      referenceWeightNewtons * 7,
+      650_000 * penetration + 72_000 * Math.max(0, contactVelocityNed.z),
+    );
+    const tangentialVelocity = { x: contactVelocityNed.x, y: contactVelocityNed.y, z: 0 };
+    const requestedFriction = scale(tangentialVelocity, -(8_500 + controls.brakes * 36_000));
+    const maximumFriction = normalNewtons * (0.65 + controls.brakes * 0.25);
+    const frictionMagnitude = length(requestedFriction);
+    const friction = frictionMagnitude > maximumFriction
+      ? scale(requestedFriction, maximumFriction / frictionMagnitude)
+      : requestedFriction;
+    const contactForceNed = { x: friction.x, y: friction.y, z: -normalNewtons };
+    const contactForceBody = rotateInverse(state.orientation, contactForceNed);
+    forceBody = add(forceBody, contactForceBody);
+    momentBody = add(momentBody, cross(contact, contactForceBody));
+  }
+  return { forceBody, momentBody, onGround };
+}
+
+function resolveGroundPenetration(state: FlightState, environment: FlightEnvironment): { positionNed: Vec3; velocityNed: Vec3; onGround: boolean } {
+  const groundHeight = environment.groundHeightMetres ?? flatFlightEnvironment.groundHeightMetres!;
+  let deepestPenetration = 0;
+  for (const contact of gearContacts) {
+    const point = add(state.positionNed, rotate(state.orientation, contact));
+    deepestPenetration = Math.max(deepestPenetration, point.z - -groundHeight(point.x, point.y));
+  }
+  if (deepestPenetration <= 0) return { positionNed: state.positionNed, velocityNed: state.velocityNed, onGround: state.onGround };
+  return {
+    positionNed: { ...state.positionNed, z: state.positionNed.z - deepestPenetration },
+    velocityNed: { ...state.velocityNed, z: Math.min(state.velocityNed.z, 0) },
+    onGround: true,
+  };
+}
+
+function withTelemetry(state: Omit<FlightState, "airspeedKnots" | "altitudeMeters" | "loadFactor" | "angleOfAttackRadians" | "sideslipRadians" | "pitchRadians" | "rollRadians" | "headingRadians" | "verticalSpeedMps">, aerodynamic?: ReturnType<typeof aerodynamicModel>): FlightState {
+  const bodyVelocity = rotateInverse(state.orientation, state.velocityNed);
+  const speed = length(bodyVelocity);
+  const alpha = aerodynamic?.angleOfAttackRadians ?? Math.atan2(bodyVelocity.z, Math.max(bodyVelocity.x, 0.25));
+  const beta = aerodynamic?.sideslipRadians ?? Math.asin(clamp(bodyVelocity.y / Math.max(speed, 0.5), -0.95, 0.95));
+  const liftNewtons = aerodynamic?.liftNewtons ?? 0;
+  return {
+    ...state,
+    airspeedKnots: speed * 1.943844,
+    altitudeMeters: -state.positionNed.z,
+    loadFactor: liftNewtons / referenceWeightNewtons,
+    angleOfAttackRadians: alpha,
+    sideslipRadians: beta,
+    verticalSpeedMps: -state.velocityNed.z,
+    ...attitude(state.orientation),
+  };
 }
 
 export function createFlightState(): FlightState {
-  return {
+  return withTelemetry({
     simulationTime: 0,
-    position: { x: 0, y: 145, z: -530 },
-    velocity: { x: 0, y: 0, z: 118 },
-    pitchRadians: 0.022,
-    rollRadians: 0,
-    headingRadians: 0,
-    pitchRateRadiansPerSecond: 0,
-    rollRateRadiansPerSecond: 0,
-    throttle: 0.46,
-    airspeedKnots: 229,
-    loadFactor: 1,
-    angleOfAttackRadians: 0.022,
-    verticalSpeedMps: 0,
+    positionNed: { x: -530, y: 0, z: -145 },
+    velocityNed: { x: 118, y: 0, z: 0 },
+    orientation: identityOrientation(),
+    angularVelocityBody: zero(),
+    elevator: 0,
+    aileron: 0,
+    rudder: 0,
+    throttle: 0.18,
+    engineSpool: 0.18,
     onGround: false,
-  };
+  });
 }
 
-export function stepFlight(previous: FlightState, controls: FlightControls): FlightState {
-  const bounded = {
-    pitch: clamp(controls.pitch, -1, 1), roll: clamp(controls.roll, -1, 1),
-    yaw: clamp(controls.yaw, -1, 1), throttle: clamp(controls.throttle, -1, 1),
-  };
+/** Advances exactly one 120 Hz physics tick. */
+export function stepFlight(previous: FlightState, controls: FlightControls, environment: FlightEnvironment = flatFlightEnvironment): FlightState {
+  const input = boundedControls(controls);
   const step = SIMULATION_STEP_SECONDS;
-  const speed = Math.max(length(previous.velocity), 1);
-  const throttle = clamp(previous.throttle + bounded.throttle * 0.32 * step, 0, 1);
-
-  // Keyboard inputs command a temporary attitude. Releasing a key returns towards trim,
-  // so a brief tap does not leave a new player in an unrecoverable climb or bank.
-  const targetPitch = trimPitchRadians + bounded.pitch * 0.20;
-  const targetRoll = bounded.roll * 0.68;
-  const pitchRate = clamp(
-    approach(previous.pitchRateRadiansPerSecond, (targetPitch - previous.pitchRadians) * 4.2, 7.5, step),
-    -maxPitchRate, maxPitchRate,
-  );
-  const rollRate = clamp(
-    approach(previous.rollRateRadiansPerSecond, (targetRoll - previous.rollRadians) * 5.0, 8.0, step),
-    -maxRollRate, maxRollRate,
-  );
-  const pitchRadians = clamp(previous.pitchRadians + pitchRate * step, -maxPitchRadians, maxPitchRadians);
-  const rollRadians = clamp(previous.rollRadians + rollRate * step, -maxBankRadians, maxBankRadians);
-  const coordinatedTurn = Math.tan(rollRadians) * gravity / Math.max(speed, 48);
-  const headingRadians = previous.headingRadians + (coordinatedTurn + bounded.yaw * 0.12) * step;
-  const body = axes(pitchRadians, headingRadians, rollRadians);
-
-  const flightPathRadians = Math.asin(clamp(previous.velocity.y / speed, -0.9, 0.9));
-  const angleOfAttackRadians = clamp(pitchRadians - flightPathRadians, -0.12, 0.28);
-  const dynamicPressure = 0.5 * airDensity * speed * speed;
-  const liftCoefficient = clamp(0.17 + angleOfAttackRadians * 4.25, -0.2, 1.22);
-  const dragCoefficient = 0.05 + 0.055 * liftCoefficient * liftCoefficient;
-  const liftNewtons = speed < 28 ? 0 : dynamicPressure * wingAreaSquareMetres * liftCoefficient;
-  const dragNewtons = dynamicPressure * wingAreaSquareMetres * dragCoefficient;
-  const thrustNewtons = throttle * maxThrustNewtons * clamp(1.08 - speed / 520, 0.48, 1.08);
-  const force = add(
-    add(scale(body.forward, thrustNewtons), scale(body.lift, liftNewtons)),
-    add(scale(normalize(previous.velocity), -dragNewtons), { x: 0, y: -massKg * gravity, z: 0 }),
-  );
-  let velocity = add(previous.velocity, scale(force, step / massKg));
-  let position = add(previous.position, scale(velocity, step));
-  let onGround = false;
-
-  if (position.y <= gearHeightMetres) {
-    position = { ...position, y: gearHeightMetres };
-    const horizontalVelocity = { x: velocity.x, y: 0, z: velocity.z };
-    const canLiftOff = liftNewtons > massKg * gravity * 1.04 && length(horizontalVelocity) > 62;
-    if (canLiftOff) velocity = { ...velocity, y: Math.max(velocity.y, 0.6) };
-    else {
-      onGround = true;
-      velocity = scale(horizontalVelocity, Math.max(0, 1 - step * (0.42 + (1 - throttle) * 0.36)));
-    }
-  }
-
-  return {
-    simulationTime: previous.simulationTime + step, position, velocity, pitchRadians, rollRadians, headingRadians,
-    pitchRateRadiansPerSecond: pitchRate, rollRateRadiansPerSecond: rollRate, throttle,
-    airspeedKnots: length(velocity) * 1.94384,
-    loadFactor: liftNewtons / (massKg * gravity), angleOfAttackRadians, verticalSpeedMps: velocity.y, onGround,
+  const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, 1);
+  const engineSpool = approach(previous.engineSpool, throttle, throttle > previous.engineSpool ? 2.25 : 0.82, step);
+  const elevator = approach(previous.elevator, input.pitch, 7.2, step);
+  const aileron = approach(previous.aileron, input.roll, 9.0, step);
+  const rudder = approach(previous.rudder, input.yaw, 6.4, step);
+  const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
+  const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z);
+  const ground = groundReaction(previous, input, environment);
+  const thrust = engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody));
+  const forceBody = add(add(aero.forceBody, { x: thrust, y: 0, z: 0 }), ground.forceBody);
+  const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: referenceWeightNewtons });
+  const velocityNed = add(previous.velocityNed, scale(forceNed, step / massKg));
+  const positionNed = add(previous.positionNed, scale(velocityNed, step));
+  const momentBody = add(aero.momentBody, ground.momentBody);
+  const angularMomentum = {
+    x: inertiaKgM2.x * previous.angularVelocityBody.x,
+    y: inertiaKgM2.y * previous.angularVelocityBody.y,
+    z: inertiaKgM2.z * previous.angularVelocityBody.z,
   };
+  const gyroscopic = cross(previous.angularVelocityBody, angularMomentum);
+  const angularAcceleration = {
+    x: (momentBody.x - gyroscopic.x) / inertiaKgM2.x,
+    y: (momentBody.y - gyroscopic.y) / inertiaKgM2.y,
+    z: (momentBody.z - gyroscopic.z) / inertiaKgM2.z,
+  };
+  const angularVelocityBody = add(previous.angularVelocityBody, scale(angularAcceleration, step));
+  const orientation = integrateOrientation(previous.orientation, angularVelocityBody, step);
+  const unresolved = {
+    simulationTime: previous.simulationTime + step,
+    positionNed,
+    velocityNed,
+    orientation,
+    angularVelocityBody,
+    elevator,
+    aileron,
+    rudder,
+    throttle,
+    engineSpool,
+    onGround: ground.onGround,
+  };
+  const resolved = resolveGroundPenetration(withTelemetry(unresolved, aero), environment);
+  return withTelemetry({ ...unresolved, ...resolved }, aerodynamicModel(
+    rotateInverse(orientation, resolved.velocityNed), angularVelocityBody, elevator, aileron, rudder, -resolved.positionNed.z,
+  ));
 }
 
-export function advanceFixedStep(state: FlightState, controls: FlightControls, remainingSeconds: number, frameSeconds: number): FixedStepResult {
+export function advanceFixedStep(
+  state: FlightState,
+  controls: FlightControls,
+  remainingSeconds: number,
+  frameSeconds: number,
+  environment: FlightEnvironment = flatFlightEnvironment,
+): FixedStepResult {
   let accumulator = remainingSeconds + Math.min(Math.max(frameSeconds, 0), 0.25);
   let nextState = state;
   let steps = 0;
   while (accumulator >= SIMULATION_STEP_SECONDS) {
-    nextState = stepFlight(nextState, controls);
+    nextState = stepFlight(nextState, controls, environment);
     accumulator -= SIMULATION_STEP_SECONDS;
     steps += 1;
   }
   return { state: nextState, remainingSeconds: accumulator, steps };
+}
+
+/** Converts authoritative NED state to the Babylon scene's east/up/north coordinates. */
+export function flightPresentation(state: FlightState): FlightPresentation {
+  const toRender = (value: Vec3): Vec3 => ({ x: value.y, y: -value.z, z: value.x });
+  const forward = rotate(state.orientation, { x: 1, y: 0, z: 0 });
+  const right = rotate(state.orientation, { x: 0, y: 1, z: 0 });
+  const down = rotate(state.orientation, { x: 0, y: 0, z: 1 });
+  return {
+    position: toRender(state.positionNed),
+    forward: toRender(forward),
+    right: toRender(right),
+    up: scale(toRender(down), -1),
+  };
 }

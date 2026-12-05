@@ -20,7 +20,14 @@ import {
 } from "@babylonjs/core";
 import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
-import { advanceFixedStep, createFlightState, type FlightControls, type FlightState } from "./simulation";
+import {
+  advanceFixedStep,
+  createFlightState,
+  flightPresentation,
+  type FlightControls,
+  type FlightEnvironment,
+  type FlightState,
+} from "./simulation";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
@@ -55,7 +62,7 @@ const samples: number[] = [];
 function createInputCapture(): { controls: () => FlightControls; consumeReset: () => boolean } {
   const pressed = new Set<string>();
   let resetQueued = false;
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "KeyR"]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "Space", "KeyR"]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
@@ -73,6 +80,7 @@ function createInputCapture(): { controls: () => FlightControls; consumeReset: (
       roll: axis("ArrowRight", "ArrowLeft"),
       yaw: axis("Period", "Comma") || axis("KeyD", "KeyA"),
       throttle: axis("Equal", "Minus") || axis("NumpadAdd", "NumpadSubtract") || axis("KeyW", "KeyS"),
+      brakes: Number(pressed.has("Space")),
     }),
     consumeReset: () => {
       const requested = resetQueued;
@@ -331,17 +339,18 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
 
 function updateFlightReadout(state: FlightState): void {
   airspeedElement.textContent = `${Math.round(state.airspeedKnots)} KT`;
-  altitudeElement.textContent = `${Math.round((state.position.y - 2.5) * 3.28084)} FT`;
+  altitudeElement.textContent = `${Math.round(state.altitudeMeters * 3.28084)} FT`;
   loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G`;
   throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
 }
 
 function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boolean): boolean {
-  if (!gatePassed && Vector3.Distance(new Vector3(state.position.x, state.position.y, state.position.z), gate) < 55) {
+  const position = flightPresentation(state).position;
+  if (!gatePassed && Vector3.Distance(new Vector3(position.x, position.y, position.z), gate) < 55) {
     missionElement.textContent = "NAV GATE PASSED · RETURN WESTFIELD";
     return true;
   }
-  if (gatePassed && state.position.z < -340 && state.position.y < 110) {
+  if (gatePassed && position.z < -340 && position.y < 110) {
     missionElement.textContent = "RECOVERY APPROACH · WESTFIELD RUNWAY";
   } else if (!gatePassed) {
     missionElement.textContent = "NAV GATE AHEAD · HOLD LOW AND FAST";
@@ -350,22 +359,18 @@ function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boo
 }
 
 function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState): void {
-  aircraft.position.copyFromFloats(state.position.x, state.position.y, state.position.z);
-  const forward = new Vector3(
-    Math.sin(state.headingRadians) * Math.cos(state.pitchRadians),
-    Math.sin(state.pitchRadians),
-    Math.cos(state.headingRadians) * Math.cos(state.pitchRadians),
-  ).normalize();
-  const right = new Vector3(Math.cos(state.headingRadians), 0, -Math.sin(state.headingRadians));
-  const up = Vector3.Cross(forward, right).normalize();
-  const visualUp = up.scale(Math.cos(state.rollRadians)).add(right.scale(Math.sin(state.rollRadians))).normalize();
-  // Babylon's look quaternion points the local -Z direction at its argument; flip it so the model's radome (+Z) leads the physics vector.
-  aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), visualUp);
-  // Keep the horizon level while the aircraft pitches or rolls: the player needs ground reference to judge energy.
-  const horizonForward = new Vector3(Math.sin(state.headingRadians), 0, Math.cos(state.headingRadians));
-  const cameraPosition = aircraft.position.subtract(horizonForward.scale(46)).add(new Vector3(0, 7, 0)).add(right.scale(-6));
+  const presentation = flightPresentation(state);
+  aircraft.position.copyFromFloats(presentation.position.x, presentation.position.y, presentation.position.z);
+  const forward = new Vector3(presentation.forward.x, presentation.forward.y, presentation.forward.z).normalize();
+  const right = new Vector3(presentation.right.x, presentation.right.y, presentation.right.z).normalize();
+  const up = new Vector3(presentation.up.x, presentation.up.y, presentation.up.z).normalize();
+  // The proxy model's radome is local +Z; Babylon's helper faces local -Z at its argument.
+  aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
+  // This camera is tied to the actual body axes, so a manoeuvre cannot render differently from the FDM.
+  camera.upVector.copyFrom(up);
+  const cameraPosition = aircraft.position.subtract(forward.scale(46)).add(up.scale(7)).add(right.scale(-6));
   camera.position.copyFrom(cameraPosition);
-  camera.setTarget(aircraft.position.add(horizonForward.scale(110)).add(new Vector3(0, -12, 0)));
+  camera.setTarget(aircraft.position.add(forward.scale(110)).add(up.scale(-12)));
 }
 
 async function start(): Promise<void> {
@@ -373,6 +378,9 @@ async function start(): Promise<void> {
   backendElement.textContent = backend;
   const { scene, camera, aircraft, gate } = buildScene(engine);
   const input = createInputCapture();
+  const terrainEnvironment: FlightEnvironment = {
+    groundHeightMetres: (northMetres, eastMetres) => terrainHeight(eastMetres, northMetres),
+  };
   let flightState = createFlightState();
   let remainingSimulationSeconds = 0;
   let gatePassed = false;
@@ -383,7 +391,7 @@ async function start(): Promise<void> {
       flightState = createFlightState();
       gatePassed = false;
     }
-    const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000);
+    const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     updateFlightPresentation(aircraft, camera, flightState);

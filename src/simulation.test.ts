@@ -1,63 +1,116 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { advanceFixedStep, createFlightState, stepFlight, type FlightControls, type FlightState } from "./simulation.ts";
+import {
+  advanceFixedStep,
+  createFlightState,
+  flightPresentation,
+  stepFlight,
+  type FlightControls,
+  type FlightState,
+} from "./simulation.ts";
 
-const controls: FlightControls = { pitch: 0.16, roll: -0.24, yaw: 0.08, throttle: 0.22 };
+const manoeuvreControls: FlightControls = { pitch: 0.16, roll: -0.24, yaw: 0.08, throttle: 0.22 };
+const neutral: FlightControls = { pitch: 0, roll: 0, yaw: 0, throttle: 0 };
+
+function closeTo(actual: number, expected: number, tolerance = 1e-8): void {
+  assert.ok(Math.abs(actual - expected) <= tolerance, `expected ${actual} to equal ${expected} within ${tolerance}`);
+}
 
 function simulateWithFrameCadence(frameSeconds: number, frameCount: number): FlightState {
   let state = createFlightState();
   let remainder = 0;
   for (let frame = 0; frame < frameCount; frame += 1) {
-    const advanced = advanceFixedStep(state, controls, remainder, frameSeconds);
+    const advanced = advanceFixedStep(state, manoeuvreControls, remainder, frameSeconds);
     state = advanced.state;
     remainder = advanced.remainingSeconds;
   }
   return state;
 }
 
-function closeTo(actual: number, expected: number, tolerance = 1e-8): void {
-  assert.ok(Math.abs(actual - expected) <= tolerance, `expected ${actual} to equal ${expected} within ${tolerance}`);
+function tick(state: FlightState, controls: FlightControls, count: number): FlightState {
+  let next = state;
+  for (let index = 0; index < count; index += 1) next = stepFlight(next, controls);
+  return next;
 }
 
-test("force-driven state matches for 60 Hz and 120 Hz presentation", () => {
+test("six-degree-of-freedom state is deterministic across 60 and 120 Hz presentation", () => {
   const sixty = simulateWithFrameCadence(1 / 60, 480);
   const oneTwenty = simulateWithFrameCadence(1 / 120, 960);
-  closeTo(sixty.position.x, oneTwenty.position.x);
-  closeTo(sixty.position.y, oneTwenty.position.y);
-  closeTo(sixty.position.z, oneTwenty.position.z);
+  closeTo(sixty.positionNed.x, oneTwenty.positionNed.x);
+  closeTo(sixty.positionNed.y, oneTwenty.positionNed.y);
+  closeTo(sixty.positionNed.z, oneTwenty.positionNed.z);
   closeTo(sixty.airspeedKnots, oneTwenty.airspeedKnots);
   closeTo(sixty.headingRadians, oneTwenty.headingRadians);
+  closeTo(sixty.orientation.w, oneTwenty.orientation.w);
 });
 
-test("power and pitch produce an observable climb response", () => {
-  let state = createFlightState();
-  const initialAltitude = state.position.y;
-  for (let tick = 0; tick < 720; tick += 1) state = stepFlight(state, { pitch: 0.32, roll: 0, yaw: 0, throttle: 0.55 });
-  assert.ok(state.position.y > initialAltitude + 8, "pitch and power should climb");
-  assert.ok(state.loadFactor > 0.2 && state.loadFactor < 4);
+test("pitch input commands an elevator and pitch moment, then the released surface centres without auto-levelling", () => {
+  const initial = createFlightState();
+  const held = tick(initial, { ...neutral, pitch: 0.55 }, 60);
+  assert.ok(held.elevator > 0.5, "stick aft should move the elevator");
+  assert.ok(held.angularVelocityBody.y > 0.2, "elevator should create a nose-up pitch rate");
+  assert.ok(held.pitchRadians > 0.08, "the airframe should actually pitch up");
+
+  const released = tick(held, neutral, 120);
+  assert.ok(Math.abs(released.elevator) < 0.01, "releasing a key should centre the surface");
+  assert.ok(released.pitchRadians > 0.12, "releasing a key must not select a wings-level/pitch-trim target");
 });
 
-test("high power adds speed in near-level flight", () => {
-  let state = createFlightState();
-  const initialSpeed = state.airspeedKnots;
-  for (let tick = 0; tick < 720; tick += 1) state = stepFlight(state, { pitch: 0, roll: 0, yaw: 0, throttle: 0.7 });
-  assert.ok(state.airspeedKnots > initialSpeed, "power should add energy when not converted into climb");
+test("roll input produces a body roll and neutral controls retain the bank instead of injecting an auto-level command", () => {
+  const held = tick(createFlightState(), { ...neutral, roll: 1 }, 240);
+  assert.ok(held.aileron > 0.98);
+  assert.ok(held.rollRadians > 0.18, "right aileron should bank the aircraft right");
+
+  const released = tick(held, neutral, 120);
+  assert.ok(Math.abs(released.aileron) < 0.001, "neutral input centres the aileron");
+  assert.ok(released.rollRadians > 0.18, "the FDM, not an attitude target, owns the resulting bank");
 });
 
-test("released keyboard pitch and roll return towards a flyable trim", () => {
-  let state = createFlightState();
-  for (let tick = 0; tick < 72; tick += 1) state = stepFlight(state, { pitch: 1, roll: 1, yaw: 0, throttle: 0 });
-  const commandedPitch = Math.abs(state.pitchRadians);
-  const commandedRoll = Math.abs(state.rollRadians);
-  for (let tick = 0; tick < 480; tick += 1) state = stepFlight(state, { pitch: 0, roll: 0, yaw: 0, throttle: 0 });
-  assert.ok(Math.abs(state.pitchRadians - 0.022) < commandedPitch, "released pitch should move back toward trim");
-  assert.ok(Math.abs(state.rollRadians) < commandedRoll, "released roll should move back toward wings-level");
-  assert.equal(state.onGround, false, "a short control tap should not force an immediate crash");
+test("rudder generates yaw rate and sideslip through the aerodynamic model", () => {
+  const state = tick(createFlightState(), { ...neutral, yaw: 1 }, 120);
+  assert.ok(state.rudder > 0.99);
+  assert.ok(state.angularVelocityBody.z > 0.15, "right rudder should produce right yaw rate");
+  assert.ok(state.headingRadians > 0.1, "yaw must change heading through rigid-body motion");
+  assert.ok(state.sideslipRadians < -0.08, "the turn must create measurable aerodynamic sideslip");
 });
 
-test("flat runway contact prevents ground penetration", () => {
-  const state = { ...createFlightState(), position: { x: 0, y: 2.45, z: 0 }, velocity: { x: 45, y: -22, z: 0 } };
-  const result = stepFlight(state, { pitch: 0, roll: 0, yaw: 0, throttle: -1 });
-  assert.ok(result.position.y >= 2.5);
-  assert.equal(result.onGround, true);
+test("throttle is a latched command with engine spool before speed changes", () => {
+  const initial = createFlightState();
+  const commanded = tick(initial, { ...neutral, throttle: 1 }, 240);
+  assert.ok(commanded.throttle > initial.throttle + 0.65, "the lever should retain an increased setting");
+  assert.ok(commanded.engineSpool < commanded.throttle, "engine response must lag the lever");
+
+  const accelerated = tick(commanded, neutral, 960);
+  assert.ok(accelerated.engineSpool > commanded.engineSpool + 0.1, "the engine should continue spooling after the key is released");
+  closeTo(accelerated.engineSpool, commanded.throttle, 0.002);
+  assert.ok(accelerated.airspeedKnots > initial.airspeedKnots + 35, "power should add kinetic energy without an airspeed target");
+});
+
+test("the lift curve falls beyond its peak rather than allowing unbounded high-alpha lift", () => {
+  const nearPeak = stepFlight({ ...createFlightState(), velocityNed: { x: 90, y: 0, z: 28 } }, neutral);
+  const stalled = stepFlight({ ...createFlightState(), velocityNed: { x: 80, y: 0, z: 46 } }, neutral);
+  assert.ok(nearPeak.angleOfAttackRadians > 0.28 && nearPeak.angleOfAttackRadians < 0.34);
+  assert.ok(stalled.angleOfAttackRadians > 0.48);
+  assert.ok(stalled.loadFactor < nearPeak.loadFactor * 0.65, "post-peak lift should reduce at high angle of attack");
+});
+
+test("three-point gear contact prevents runway penetration", () => {
+  const touchdown = stepFlight({
+    ...createFlightState(),
+    positionNed: { x: 0, y: 0, z: -2.45 },
+    velocityNed: { x: 45, y: 0, z: 12 },
+  }, { ...neutral, throttle: -1 });
+  assert.equal(touchdown.onGround, true);
+  assert.ok(touchdown.positionNed.z <= -2.35, "gear contact should keep the aircraft CG above the runway plane");
+  assert.ok(touchdown.velocityNed.z <= 0, "ground correction must remove downward penetration velocity");
+});
+
+test("presentation derives its transform from the same authoritative orientation and NED position", () => {
+  const state = tick(createFlightState(), { ...neutral, roll: 0.6, pitch: 0.2 }, 90);
+  const presentation = flightPresentation(state);
+  closeTo(presentation.position.x, state.positionNed.y);
+  closeTo(presentation.position.y, -state.positionNed.z);
+  closeTo(presentation.position.z, state.positionNed.x);
+  closeTo(Math.hypot(presentation.forward.x, presentation.forward.y, presentation.forward.z), 1, 1e-6);
+  closeTo(Math.hypot(presentation.up.x, presentation.up.y, presentation.up.z), 1, 1e-6);
 });

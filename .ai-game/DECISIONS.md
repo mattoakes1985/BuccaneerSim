@@ -74,3 +74,13 @@ Record only choices that should not be rediscovered by a future agent.
 * **Consequences:** The next FDM task needs a real input-to-surface path, persistent throttle, trim/configuration telemetry and separate accessibility settings. The EF2000-inspired keyboard layout may remain, but not its hidden attitude substitution.
 * **Revisit when:** Recorded novice playtests show a specific assistance feature is needed and that feature can be added without changing the unassisted aircraft state.
 
+## ADR-007 — Original six-degree-of-freedom prototype precedes any claimed aircraft data model
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Use an original deterministic NED/body-axis rigid-body prototype as the live player FDM until an owned, sourced aircraft-data model can pass the same manoeuvre card.
+* **Why now:** The target-attitude box was structurally incapable of representing surfaces, angular momentum, sideslip, engine lag, post-peak lift or landing gear contact. The browser JSBSim laboratory is viable, but does not provide lawful or validated Buccaneer data.
+* **Alternatives rejected:** Retuning target pitch/bank controls; shipping an opaque beta XML FDM without source data; copying an upstream aircraft configuration; delaying all playable handling until a complete historic-data programme exists.
+* **Consequences:** The player path now integrates forces and moments at 120 Hz through raw elevator/aileron/rudder/throttle inputs. Its coefficients are expressly provisional and must never be presented as historic Buccaneer performance. The renderer maps the same authoritative orientation/position used by the FDM.
+* **Revisit when:** A source/assumption ledger and human manoeuvre card show that an original JSBSim or successor data model is demonstrably more credible without regressing determinism, browser delivery or input semantics.
+
