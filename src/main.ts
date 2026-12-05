@@ -24,12 +24,14 @@ import {
   advanceFixedStep,
   createFlightState,
   flightPresentation,
+  SIMULATION_STEP_SECONDS,
   type FlightControls,
   type FlightEnvironment,
   type FlightStart,
   type FlightState,
 } from "./simulation";
 import { keyboardAxisTargets } from "./controlMap";
+import { STRIKE_TARGET, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
@@ -89,13 +91,14 @@ const pilotAttitudeElement = pilotAttitude;
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
 
-function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined; consumeViewToggle: () => boolean } {
+function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean } {
   const pressed = new Set<string>();
   let startQueued: FlightStart | undefined;
   let viewToggleQueued = false;
+  let releaseQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT"]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT", "Space"]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
@@ -103,6 +106,7 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
     if (event.code === "KeyR") startQueued = "airborne";
     else if (event.code === "KeyT") startQueued = "runway";
     else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
+    else if (event.code === "Space" && !event.repeat) releaseQueued = true;
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
@@ -147,6 +151,11 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
     consumeViewToggle: () => {
       const requested = viewToggleQueued;
       viewToggleQueued = false;
+      return requested;
+    },
+    consumeRelease: () => {
+      const requested = releaseQueued;
+      releaseQueued = false;
       return requested;
     },
   };
@@ -302,13 +311,26 @@ function createRunway(scene: Scene): void {
   }
 }
 
-function createNavigationGate(scene: Scene): Vector3 {
-  const position = new Vector3(0, 108, 220);
-  const gateMaterial = standardMaterial(scene, "nav-gate", new Color3(0.06, 0.07, 0.06), new Color3(0.9, 0.25, 0.03));
-  const ring = MeshBuilder.CreateTorus("navigation-gate", { diameter: 92, thickness: 2.2, tessellation: 48 }, scene);
-  ring.position = position;
-  ring.material = gateMaterial;
-  return position;
+function createStrikeTarget(scene: Scene): { radar: Mesh; bomb: Mesh } {
+  const ground = worldGroundHeight(STRIKE_TARGET.eastMetres, STRIKE_TARGET.northMetres);
+  const concrete = standardMaterial(scene, "radar-pad-material", new Color3(0.22, 0.24, 0.22), new Color3(0.015, 0.02, 0.015));
+  const targetMark = standardMaterial(scene, "target-mark-material", new Color3(0.38, 0.12, 0.06), new Color3(0.38, 0.05, 0.01));
+  const pad = MeshBuilder.CreateBox("coastal-radar-pad", { width: 42, height: 1.2, depth: 42 }, scene);
+  pad.position = new Vector3(0, ground + 0.6, STRIKE_TARGET.northMetres);
+  pad.material = concrete;
+  const radar = MeshBuilder.CreateSphere("coastal-radar-dome", { diameter: 13, segments: 16 }, scene);
+  radar.position = new Vector3(0, ground + 8, STRIKE_TARGET.northMetres);
+  radar.material = standardMaterial(scene, "radar-dome-material", new Color3(0.76, 0.74, 0.63), new Color3(0.07, 0.05, 0.03));
+  const mast = MeshBuilder.CreateCylinder("radar-mast", { height: 11, diameter: 2 }, scene);
+  mast.position = new Vector3(0, ground + 6, STRIKE_TARGET.northMetres);
+  mast.material = concrete;
+  const ring = MeshBuilder.CreateTorus("strike-target-ring", { diameter: STRIKE_TARGET.radiusMetres * 2, thickness: 1.5, tessellation: 48 }, scene);
+  ring.position = new Vector3(0, ground + 0.8, STRIKE_TARGET.northMetres);
+  ring.material = targetMark;
+  const bomb = MeshBuilder.CreateSphere("released-store", { diameter: 1.5, segments: 8 }, scene);
+  bomb.material = standardMaterial(scene, "store-material", new Color3(0.07, 0.08, 0.08), new Color3(0.01, 0.01, 0.01));
+  bomb.setEnabled(false);
+  return { radar, bomb };
 }
 
 type PlanformPoint = readonly [number, number];
@@ -506,7 +528,7 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   return aircraft;
 }
 
-function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera; aircraft: TransformNode; gate: Vector3 } {
+function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera; aircraft: TransformNode; radar: Mesh; bomb: Mesh } {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -538,7 +560,7 @@ function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera;
 
   createTerrain(scene);
   createRunway(scene);
-  const gate = createNavigationGate(scene);
+  const { radar, bomb } = createStrikeTarget(scene);
   const aircraft = createBuccaneerAirframe(scene);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
@@ -553,7 +575,7 @@ function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera;
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, gate };
+  return { scene, camera, aircraft, radar, bomb };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -590,18 +612,29 @@ function updateFlightReadout(state: FlightState): void {
   pilotAttitudeElement.textContent = `PITCH ${Math.round(state.pitchRadians * 180 / Math.PI)}° · BANK ${Math.round(state.rollRadians * 180 / Math.PI)}°`;
 }
 
-function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boolean): boolean {
-  const position = flightPresentation(state).position;
-  if (!gatePassed && Vector3.Distance(new Vector3(position.x, position.y, position.z), gate) < 55) {
-    missionElement.textContent = "NAV GATE PASSED · RETURN WESTFIELD";
-    return true;
+function updateMissionReadout(state: FlightState, mission: StrikeMissionState, groundHeight: (north: number, east: number) => number): void {
+  if (mission.phase === "hit") {
+    missionElement.textContent = "RADAR DISABLED · STRIKE COMPLETE · R RETRY";
+  } else if (mission.phase === "miss") {
+    missionElement.textContent = `STRIKE MISSED BY ${Math.round(mission.missDistanceMetres ?? 0)} M · R RETRY`;
+  } else if (mission.phase === "falling") {
+    missionElement.textContent = "WEAPON AWAY · TRACKING IMPACT";
+  } else {
+    const rangeMetres = Math.hypot(state.positionNed.x - STRIKE_TARGET.northMetres, state.positionNed.y - STRIKE_TARGET.eastMetres);
+    const impact = predictedBombImpact(state, groundHeight);
+    const error = impact ? Math.hypot(impact.x - STRIKE_TARGET.northMetres, impact.y - STRIKE_TARGET.eastMetres) : null;
+    if (error !== null && error <= STRIKE_TARGET.radiusMetres) {
+      missionElement.textContent = `RELEASE CUE · SPACE DROP · RADAR ${Math.round(rangeMetres)} M`;
+    } else if (impact) {
+      const lateral = Math.abs(impact.y - STRIKE_TARGET.eastMetres);
+      const guidance = lateral > STRIKE_TARGET.radiusMetres
+        ? `AIM ${Math.round(lateral)} M OFF LINE`
+        : impact.x < STRIKE_TARGET.northMetres ? `IMPACT ${Math.round(STRIKE_TARGET.northMetres - impact.x)} M SHORT` : `IMPACT ${Math.round(impact.x - STRIKE_TARGET.northMetres)} M LONG`;
+      missionElement.textContent = `COASTAL RADAR ${Math.round(rangeMetres)} M · ${guidance}`;
+    } else {
+      missionElement.textContent = `COASTAL RADAR ${Math.round(rangeMetres)} M · CLIMB FOR RELEASE`;
+    }
   }
-  if (gatePassed && position.z < -340 && position.y < 110) {
-    missionElement.textContent = "RECOVERY APPROACH · WESTFIELD RUNWAY";
-  } else if (!gatePassed) {
-    missionElement.textContent = "NAV GATE AHEAD · HOLD LOW AND FAST";
-  }
-  return gatePassed;
 }
 
 function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState, pilotMode: boolean): void {
@@ -638,14 +671,15 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
 async function start(): Promise<void> {
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
-  const { scene, camera, aircraft, gate } = buildScene(engine);
+  const { scene, camera, aircraft, radar, bomb } = buildScene(engine);
   const input = createInputCapture();
+  const groundHeight = (northMetres: number, eastMetres: number) => worldGroundHeight(eastMetres, northMetres);
   const terrainEnvironment: FlightEnvironment = {
-    groundHeightMetres: (northMetres, eastMetres) => worldGroundHeight(eastMetres, northMetres),
+    groundHeightMetres: groundHeight,
   };
   let flightState = createFlightState();
   let remainingSimulationSeconds = 0;
-  let gatePassed = false;
+  let mission = createStrikeMission();
   let pilotMode = true;
   const startedAt = performance.now();
 
@@ -653,7 +687,8 @@ async function start(): Promise<void> {
     const requestedStart = input.consumeStart();
     if (requestedStart) {
       flightState = createFlightState(requestedStart, requestedStart === "runway" ? runwaySurfaceHeightMetres : 0);
-      gatePassed = false;
+      mission = createStrikeMission();
+      radar.setEnabled(true);
     }
     if (input.consumeViewToggle()) pilotMode = !pilotMode;
     pilotViewElement.hidden = !pilotMode;
@@ -661,9 +696,14 @@ async function start(): Promise<void> {
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
+    if (input.consumeRelease()) mission = releaseBomb(mission, flightState, groundHeight);
+    for (let step = 0; step < advanced.steps; step += 1) mission = stepStrikeMission(mission, groundHeight, SIMULATION_STEP_SECONDS);
+    bomb.setEnabled(mission.phase === "falling" && mission.bomb !== null);
+    if (mission.bomb) bomb.position.copyFromFloats(mission.bomb.positionNed.y, -mission.bomb.positionNed.z, mission.bomb.positionNed.x);
+    if (mission.phase === "hit") radar.setEnabled(false);
     updateFlightPresentation(aircraft, camera, flightState, pilotMode);
     updateFlightReadout(flightState);
-    gatePassed = updateMissionReadout(flightState, gate, gatePassed);
+    updateMissionReadout(flightState, mission, groundHeight);
     scene.render();
     updateFrameReadout(engine, performance.now() - startedAt);
   });

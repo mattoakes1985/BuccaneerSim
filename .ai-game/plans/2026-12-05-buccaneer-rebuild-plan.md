@@ -13,6 +13,12 @@
 * [BAE Systems' Buccaneer history](https://www.baesystems.com/heritage/page/blackburn-buccaneer) gives the S.2 reference span of 13.41 m and length of 19.33 m, and identifies the area-ruled fuselage, tandem crew, rotating bomb bay, wing-root engines, large elliptical S.2 intakes, boundary-layer control and split tail airbrake. These are shape and system constraints, not sufficient aerodynamic coefficients.
 * [Dumfries Aviation Museum](https://www.dumfriesaviationmuseum.com/the-collection/aircraft/blackburn-buccaneer-s2b/) describes the original requirement as low-level strike/attack from carriers and land bases. Strike navigation, target approach, release and egress should therefore lead the game loop; air combat can be a threat or later secondary capability.
 
+## Gameplay priority correction, 2026-12-05
+
+The navigation gate passed during hands-off flight and had no player decision or failure state. G1 replaces it with a short radar strike: the player reads impact guidance, releases one store, sees hit or miss, and retries. This establishes a real interaction, but it is still a training slice on a small map.
+
+The next gameplay gate is a complete sortie with briefing, launch or air start, several navigation legs, a target run, one or more threats, egress, recovery and a debrief. Each phase needs a clear success/failure condition and a way to retry without reloading the page. The larger theatre and credible handling are dependencies for a long mission; do not hide their absence behind more HUD text or visual effects.
+
 ## 1. Flight physics and controls
 
 ### F0 — Establish a trustworthy handling reference
