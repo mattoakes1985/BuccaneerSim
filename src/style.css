@@ -39,7 +39,7 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 .is-pilot-view .readout { display: none; }
 .pilot-view[hidden] { display: none; }
 .pilot-view { position: absolute; inset: 0; color: #c9f6df; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-shadow: 0 0 10px rgba(28, 226, 139, .5); }
-.pilot-view__frame { position: absolute; width: min(72vw, 760px); height: min(50vh, 470px); left: 50%; top: 50%; transform: translate(-50%, -50%); border: 9px solid rgba(18, 28, 31, .8); border-bottom-width: 22px; border-radius: 18px 18px 8px 8px; box-shadow: inset 0 0 0 1px rgba(174, 216, 205, .18), 0 15px 30px rgba(0,0,0,.35); }
+.pilot-view__frame { position: absolute; width: min(54vw, 550px); height: min(38vh, 350px); left: 50%; top: 44%; transform: translate(-50%, -50%); border: 12px solid rgba(14, 24, 27, .92); border-bottom-width: 24px; border-radius: 20px 20px 8px 8px; box-shadow: inset 0 0 0 1px rgba(174, 216, 205, .18), 0 15px 30px rgba(0,0,0,.35); }
 .pilot-view__frame::before { content: ""; position: absolute; inset: 9px; border: 1px solid rgba(137, 226, 176, .22); }
 .pilot-view__frame > div:not(.pilot-view__flight-mark) { position: absolute; font-size: clamp(.8rem, 1.45vw, 1.15rem); letter-spacing: .09em; }
 .pilot-view__frame small { display: block; color: #85c9aa; font-size: .66em; letter-spacing: .2em; }
@@ -55,7 +55,7 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 .pilot-view__aoa { left: 5%; top: 6%; }
 .pilot-view__trim { right: 5%; bottom: 6%; text-align: right; }
 .pilot-view__attitude { right: 5%; top: 6%; }
-.pilot-view__coaming { position: absolute; left: 14%; right: 14%; bottom: -9vh; height: 23vh; border-radius: 50% 50% 0 0; background: linear-gradient(#1e2c30, #0a1218 65%); box-shadow: 0 -12px 24px rgba(0,0,0,.5); }
+.pilot-view__coaming { position: absolute; left: 3%; right: 3%; bottom: -16vh; height: 33vh; border: 12px solid #111d1e; border-bottom: 0; border-radius: 45% 45% 0 0 / 28% 28% 0 0; background: radial-gradient(circle at 29% 71%, #10191a 0 5%, #425052 5.2% 6%, transparent 6.2%), radial-gradient(circle at 50% 69%, #10191a 0 6%, #425052 6.2% 7%, transparent 7.2%), radial-gradient(circle at 71% 71%, #10191a 0 5%, #425052 5.2% 6%, transparent 6.2%), linear-gradient(#2e3a3b, #0b1315 65%); box-shadow: 0 -12px 24px rgba(0,0,0,.5); }
 .is-pilot-view .hud__brand { z-index: 1; }
 .is-pilot-view .hud__hint { z-index: 1; font-size: .68rem; }
 
