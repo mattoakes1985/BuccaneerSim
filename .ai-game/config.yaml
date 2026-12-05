@@ -22,7 +22,7 @@ proof_ladder:
   # Declare how this project gathers each proof type.
   l0_static: "npm run typecheck and npm run build"
   l1_launch: "Open the Vite development route without relevant console errors"
-  l2_deterministic: "npm run test verifies fixed-step determinism, raw-surface/moment input semantics, engine spool/energy, post-peak lift, ground contact, renderer mapping and the JSBSim integrity fixture"
+  l2_deterministic: "npm run test verifies fixed-step determinism, raw-surface/moment input semantics, persistent pitch trim, engine spool/energy, post-peak lift, ground contact, renderer mapping and the JSBSim integrity fixture"
   l3_visual: "Capture the P0.1 canonical dusk-coast visual-test scene in a real browser"
   l4_performance: "Use the in-game frame-time sampler on the P0.1 canonical scene after a 10-second warm-up"
   l5_human_playtest: "Run a written F1.2 take-off, level/turn, recovery and touchdown card before calling handling Buccaneer-like"
@@ -34,7 +34,7 @@ truth_scenarios:
     launch_or_route: "Open / and use the default chase-camera scene for at least 10 seconds."
   - id: "F1.1-raw-control-contract"
     purpose: "Prove that fixed-step raw controls reach surfaces, forces and moments instead of selecting a target attitude."
-    launch_or_route: "Run node --test src/simulation.test.ts; then open /, briefly hold Up, Right, . and +, release, and observe that surfaces centre while the aircraft retains its physical response and throttle remains latched."
+    launch_or_route: "Run node --test src/simulation.test.ts; then open /, briefly hold Up, Right, . and +, release, then hold ] and release. Observe that surfaces centre while the aircraft retains its physical response, throttle stays latched and pitch trim remains visible."
   - id: "F0.1-jsbsim-browser-probe"
     purpose: "Prove the browser can load JSBSim WebAssembly, initialise an original test configuration and advance its fixed simulation clock."
     launch_or_route: "Run npm run dev, open /jsbsim-spike.html, and verify loaded/initialized are true with 120 completed steps."

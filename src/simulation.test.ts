@@ -56,6 +56,16 @@ test("pitch input commands an elevator and pitch moment, then the released surfa
   assert.ok(released.pitchRadians > 0.12, "releasing a key must not select a wings-level/pitch-trim target");
 });
 
+test("pitch trim persists an elevator-neutral offset after its keys are released", () => {
+  const trimmed = tick(createFlightState(), { ...neutral, pitchTrim: 1 }, 120);
+  assert.ok(trimmed.pitchTrim > 0.17, "nose-up trim should accumulate as a persistent control setting");
+
+  const released = tick(trimmed, neutral, 120);
+  closeTo(released.pitchTrim, trimmed.pitchTrim, 1e-8);
+  assert.ok(released.elevator > 0.16, "centred stick should retain the selected trim offset");
+  assert.ok(released.pitchRadians > trimmed.pitchRadians, "trim must work through the airframe, not a displayed attitude target");
+});
+
 test("roll input produces a body roll and neutral controls retain the bank instead of injecting an auto-level command", () => {
   const held = tick(createFlightState(), { ...neutral, roll: 1 }, 240);
   assert.ok(held.aileron > 0.98);

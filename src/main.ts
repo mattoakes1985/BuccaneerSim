@@ -38,10 +38,14 @@ const airspeedReadout = document.querySelector<HTMLElement>("#airspeed");
 const altitudeReadout = document.querySelector<HTMLElement>("#altitude");
 const loadFactorReadout = document.querySelector<HTMLElement>("#loadFactor");
 const throttleReadout = document.querySelector<HTMLElement>("#throttle");
+const pitchReadout = document.querySelector<HTMLElement>("#pitch");
+const bankReadout = document.querySelector<HTMLElement>("#bank");
+const angleOfAttackReadout = document.querySelector<HTMLElement>("#angleOfAttack");
+const trimReadout = document.querySelector<HTMLElement>("#trim");
 const missionReadout = document.querySelector<HTMLElement>("#mission");
 const startup = document.querySelector<HTMLElement>("#startup");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !missionReadout || !startup) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -53,6 +57,10 @@ const airspeedElement = airspeedReadout;
 const altitudeElement = altitudeReadout;
 const loadFactorElement = loadFactorReadout;
 const throttleElement = throttleReadout;
+const pitchElement = pitchReadout;
+const bankElement = bankReadout;
+const angleOfAttackElement = angleOfAttackReadout;
+const trimElement = trimReadout;
 const missionElement = missionReadout;
 const startupElement = startup;
 
@@ -62,7 +70,7 @@ const samples: number[] = [];
 function createInputCapture(): { controls: () => FlightControls; consumeReset: () => boolean } {
   const pressed = new Set<string>();
   let resetQueued = false;
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "Space", "KeyR"]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyS", "KeyA", "KeyD", "BracketLeft", "BracketRight", "Space", "KeyR"]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
@@ -81,6 +89,7 @@ function createInputCapture(): { controls: () => FlightControls; consumeReset: (
       yaw: axis("Period", "Comma") || axis("KeyD", "KeyA"),
       throttle: axis("Equal", "Minus") || axis("NumpadAdd", "NumpadSubtract") || axis("KeyW", "KeyS"),
       brakes: Number(pressed.has("Space")),
+      pitchTrim: axis("BracketRight", "BracketLeft"),
     }),
     consumeReset: () => {
       const requested = resetQueued;
@@ -342,6 +351,10 @@ function updateFlightReadout(state: FlightState): void {
   altitudeElement.textContent = `${Math.round(state.altitudeMeters * 3.28084)} FT`;
   loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G`;
   throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
+  pitchElement.textContent = `${Math.round(state.pitchRadians * 180 / Math.PI)}°`;
+  bankElement.textContent = `${Math.round(state.rollRadians * 180 / Math.PI)}°`;
+  angleOfAttackElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
+  trimElement.textContent = `${Math.round(state.pitchTrim * 100)}%`;
 }
 
 function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boolean): boolean {

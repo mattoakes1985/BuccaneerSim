@@ -19,6 +19,8 @@ export interface FlightControls {
   throttle: number;
   /** Optional wheel brake command for later keyboard/gamepad profiles. */
   brakes?: number;
+  /** Persistent nose-up/nose-down trim-rate command. */
+  pitchTrim?: number;
 }
 
 export interface Vec3 { x: number; y: number; z: number; }
@@ -38,6 +40,8 @@ export interface FlightState {
   elevator: number;
   aileron: number;
   rudder: number;
+  /** Persistent neutral-elevator offset, in normalised surface-command units. */
+  pitchTrim: number;
   /** Latched pilot lever position and lagged engine response. */
   throttle: number;
   engineSpool: number;
@@ -68,7 +72,7 @@ export interface FlightPresentation {
   up: Vec3;
 }
 
-export const neutralControls: FlightControls = Object.freeze({ pitch: 0, roll: 0, yaw: 0, throttle: 0, brakes: 0 });
+export const neutralControls: FlightControls = Object.freeze({ pitch: 0, roll: 0, yaw: 0, throttle: 0, brakes: 0, pitchTrim: 0 });
 export const flatFlightEnvironment: FlightEnvironment = Object.freeze({ groundHeightMetres: () => 0 });
 
 const massKg = 11_500;
@@ -79,6 +83,7 @@ const meanChordMetres = 3.65;
 const inertiaKgM2 = { x: 72_000, y: 190_000, z: 225_000 };
 const maxThrustNewtons = 96_000;
 const throttleRatePerSecond = 0.38;
+const pitchTrimRatePerSecond = 0.18;
 const seaLevelDensityKgM3 = 1.225;
 const referenceWeightNewtons = massKg * gravity;
 
@@ -178,6 +183,7 @@ function boundedControls(controls: FlightControls): Required<FlightControls> {
     yaw: clamp(controls.yaw, -1, 1),
     throttle: clamp(controls.throttle, -1, 1),
     brakes: clamp(controls.brakes ?? 0, 0, 1),
+    pitchTrim: clamp(controls.pitchTrim ?? 0, -1, 1),
   };
 }
 
@@ -306,6 +312,7 @@ export function createFlightState(): FlightState {
     elevator: 0,
     aileron: 0,
     rudder: 0,
+    pitchTrim: 0,
     throttle: 0.18,
     engineSpool: 0.18,
     onGround: false,
@@ -318,7 +325,8 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const step = SIMULATION_STEP_SECONDS;
   const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, 1);
   const engineSpool = approach(previous.engineSpool, throttle, throttle > previous.engineSpool ? 2.25 : 0.82, step);
-  const elevator = approach(previous.elevator, input.pitch, 7.2, step);
+  const pitchTrim = clamp(previous.pitchTrim + input.pitchTrim * pitchTrimRatePerSecond * step, -0.32, 0.32);
+  const elevator = approach(previous.elevator, clamp(input.pitch + pitchTrim, -1, 1), 7.2, step);
   const aileron = approach(previous.aileron, input.roll, 9.0, step);
   const rudder = approach(previous.rudder, input.yaw, 6.4, step);
   const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
@@ -352,6 +360,7 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
     elevator,
     aileron,
     rudder,
+    pitchTrim,
     throttle,
     engineSpool,
     onGround: ground.onGround,
