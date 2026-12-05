@@ -27,7 +27,9 @@ import {
   advanceFixedStep,
   createFlightState,
   flightPresentation,
+  FLAP_SETTINGS,
   SIMULATION_STEP_SECONDS,
+  selectConfiguration,
   type FlightControls,
   type FlightEnvironment,
   type FlightStart,
@@ -53,8 +55,10 @@ const angleOfAttackReadout = document.querySelector<HTMLElement>("#angleOfAttack
 const trimReadout = document.querySelector<HTMLElement>("#trim");
 const missionReadout = document.querySelector<HTMLElement>("#mission");
 const startup = document.querySelector<HTMLElement>("#startup");
+const configurationReadout = document.querySelector<HTMLElement>("#configuration");
+const massReadout = document.querySelector<HTMLElement>("#mass");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup || !configurationReadout || !massReadout) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -72,18 +76,31 @@ const angleOfAttackElement = angleOfAttackReadout;
 const trimElement = trimReadout;
 const missionElement = missionReadout;
 const startupElement = startup;
+const configurationElement = configurationReadout;
+const massElement = massReadout;
 
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
 
-function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean } {
+const CONFIGURATION_KEYS = ["KeyG", "KeyF", "KeyV", "KeyB", "KeyX"];
+
+function applySelection(state: FlightState, code: string): FlightState {
+  if (code === "KeyG") return selectConfiguration(state, { gearDown: !state.gearDown });
+  if (code === "KeyF") return selectConfiguration(state, { flapSetting: state.flapSetting + 1 });
+  if (code === "KeyV") return selectConfiguration(state, { flapSetting: state.flapSetting - 1 });
+  if (code === "KeyB") return selectConfiguration(state, { blow: !state.blow });
+  return selectConfiguration(state, { airbrake: !state.airbrake });
+}
+
+function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean; consumeSelections: () => string[] } {
+  let selectionQueue: string[] = [];
   const pressed = new Set<string>();
   let startQueued: FlightStart | undefined;
   let viewToggleQueued = false;
   let releaseQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT", "Space"]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT", "Space", ...CONFIGURATION_KEYS]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
@@ -92,6 +109,7 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
     else if (event.code === "KeyT") startQueued = "runway";
     else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
     else if (event.code === "Space" && !event.repeat) releaseQueued = true;
+    else if (CONFIGURATION_KEYS.includes(event.code)) { if (!event.repeat) selectionQueue.push(event.code); }
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
@@ -137,6 +155,11 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
       const requested = viewToggleQueued;
       viewToggleQueued = false;
       return requested;
+    },
+    consumeSelections: () => {
+      const queued = selectionQueue;
+      selectionQueue = [];
+      return queued;
     },
     consumeRelease: () => {
       const requested = releaseQueued;
@@ -394,6 +417,14 @@ function updateFlightReadout(state: FlightState): void {
   bankElement.textContent = `${Math.round(state.rollRadians * 180 / Math.PI)}°`;
   angleOfAttackElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
   trimElement.textContent = `${Math.round(state.pitchTrim * 100)}%`;
+  const moving = (position: number, selected: boolean): string => Math.abs(position - (selected ? 1 : 0)) > 0.01 ? "…" : "";
+  configurationElement.textContent = [
+    `GEAR ${state.gearDown ? "DN" : "UP"}${moving(state.gearPosition, state.gearDown)}`,
+    `FLAP ${FLAP_SETTINGS[state.flapSetting].name}${Math.abs(state.flapPosition - state.flapSetting) > 0.01 ? "…" : ""}`,
+    `BLOW ${state.blow ? "ON" : "OFF"}`,
+    `BRAKE ${state.airbrake ? "OUT" : "IN"}`,
+  ].join(" · ");
+  massElement.textContent = `${Math.round(state.massKg * 2.20462 / 100) * 100} LB`;
 }
 
 function updateMissionReadout(state: FlightState, mission: StrikeMissionState, groundHeight: (north: number, east: number) => number): void {
@@ -429,7 +460,7 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
   const up = new Vector3(presentation.up.x, presentation.up.y, presentation.up.z).normalize();
   // The airframe's radome is local +Z; Babylon's helper faces local -Z at its argument.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
-  for (const mesh of (aircraft.metadata?.gearMeshes ?? []) as AbstractMesh[]) mesh.setEnabled(state.onGround);
+  for (const mesh of (aircraft.metadata?.gearMeshes ?? []) as AbstractMesh[]) mesh.setEnabled(state.gearPosition > 0.5);
   aircraft.setEnabled(cameraMode !== 1);
   // This camera is tied to the actual body axes, so a manoeuvre cannot render differently from the FDM.
   camera.upVector.copyFrom(cameraMode >= 2 ? Vector3.Up() : up);
@@ -493,6 +524,7 @@ async function start(): Promise<void> {
     if (input.consumeViewToggle()) cameraMode = (cameraMode + 1) % 5;
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     pilotCockpit.root.setEnabled(cameraMode === 1);
+    for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;

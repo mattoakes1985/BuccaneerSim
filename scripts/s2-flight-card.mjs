@@ -1,44 +1,23 @@
-/**
- * Deterministic comparison card for the provisional FDM.
- * Reference points: AP.4744B-AN, Part III, Chapters 1 and 3.
- * These manual figures are indicated speeds at stated all-up weights; the
- * current prototype lacks the stated mass and high-lift configurations, so
- * its new ideal IAS telemetry alone cannot validate the manual cases.
- */
-import { createFlightState, stepFlight, SIMULATION_STEP_SECONDS } from "../src/simulation.ts";
+/** Prints the model against the reference cases. See reference-cases.mjs for what this does and does not show. */
+import { createFlightState, stepFlight } from "../src/simulation.ts";
+import { REFERENCE_CASES, runCase, takeOff } from "./reference-cases.mjs";
 
 const neutral = { pitch: 0, roll: 0, yaw: 0, throttle: 0 };
-const degrees = radians => radians * 180 / Math.PI;
-const feetPerMinute = metresPerSecond => metresPerSecond * 196.8504;
-const rounded = value => Math.round(value * 10) / 10;
-
-const references = [
-  ["Blown departure", "48,000 lb AUW; clean exterior; sea-level ISA", "142 KIAS unstick"],
-  ["Unblown departure", "46,000 lb AUW; 15-10-10", "about 160 KIAS unstick"],
-  ["Blown approach", "33,000 lb AUW; 30-20-20", "130 KIAS datum"],
-  ["Unblown approach", "33,000 lb AUW; 45-10-10; airfield", "146 KIAS datum"],
-];
-
-let runway = createFlightState("runway");
-let liftoff;
-for (let tick = 0; tick < 3_600; tick += 1) {
-  const priorGround = runway.onGround;
-  runway = stepFlight(runway, { ...neutral, throttle: 1, pitch: runway.airspeedKnots > 135 ? 0.28 : 0 });
-  if (priorGround && !runway.onGround) {
-    liftoff = { seconds: rounded(runway.simulationTime), knotsTas: rounded(runway.airspeedKnots), knotsIas: rounded(runway.indicatedAirspeedKnots), pitchDegrees: rounded(degrees(runway.pitchRadians)) };
-    break;
-  }
+console.log("AP.4744B-AN (S.2) reference cases, 120 Hz, ISA sea level, no wind");
+for (const reference of REFERENCE_CASES) {
+  const knots = runCase(reference);
+  const run = reference.kind === "takeoff" ? takeOff(reference) : null;
+  console.log(`  ${reference.id} ${reference.label}: manual ${reference.referenceKnots} KIAS, model ${knots.toFixed(1)} (${(knots - reference.referenceKnots).toFixed(1)})${run ? `, ground run ${Math.round(run.runMetres)} m in ${run.seconds.toFixed(1)} s` : ""}`);
 }
 
-let powered = createFlightState();
-const poweredStart = { knotsTas: rounded(powered.airspeedKnots), knotsIas: rounded(powered.indicatedAirspeedKnots) };
-for (let tick = 0; tick < 22 / SIMULATION_STEP_SECONDS; tick += 1) {
-  powered = stepFlight(powered, { ...neutral, throttle: tick < 2 / SIMULATION_STEP_SECONDS ? 1 : 0 });
-}
+let level = createFlightState();
+for (let tick = 0; tick < 3_600; tick += 1) level = stepFlight(level, neutral);
+console.log(`\nHands-off air start, 30 s: ${level.indicatedAirspeedKnots.toFixed(0)} KIAS, altitude ${level.altitudeMeters.toFixed(1)} m (from 145), pitch ${(level.pitchRadians * 180 / Math.PI).toFixed(1)}°`);
 
-console.log("Royal Navy S.2 reference card — AP.4744B-AN, Part III");
-for (const [phase, condition, reference] of references) console.log(`  ${phase}: ${condition} → ${reference}`);
-console.log("\nCurrent prototype observations (120 Hz; flat sea-level runway; no wind):");
-console.log(`  Runway: ${liftoff ? `${liftoff.knotsIas} KIAS / ${liftoff.knotsTas} KT TAS at ${liftoff.seconds} s, pitch ${liftoff.pitchDegrees}°` : "no lift-off within 30 s"}`);
-console.log(`  Power response: ${poweredStart.knotsIas} → ${rounded(powered.indicatedAirspeedKnots)} KIAS (${poweredStart.knotsTas} → ${rounded(powered.airspeedKnots)} KT TAS) over 22 s; pitch ${rounded(degrees(powered.pitchRadians))}°; vertical speed ${Math.round(feetPerMinute(powered.verticalSpeedMps))} ft/min; altitude ${rounded(powered.altitudeMeters)} m`);
-console.log("\nGrade: NOT COMPARABLE — live model has fixed provisional mass and no selectable flap/BLC/gear state. IAS is an ideal subsonic calculation without pitot installation/instrument errors; approach configuration cannot be run.");
+let fast = createFlightState("airborne", 0, { speedMps: 200 });
+for (let tick = 0; tick < 14_400; tick += 1) {
+  // Full power, holding height with a simple pilot, to find the level speed.
+  const demand = Math.max(-1, Math.min(1, -fast.verticalSpeedMps * 0.08 - (fast.altitudeMeters - 145) * 0.01 - fast.angularVelocityBody.y * 2));
+  fast = stepFlight(fast, { ...neutral, throttle: 1, pitch: demand });
+}
+console.log(`Full-power level speed after 120 s: ${fast.indicatedAirspeedKnots.toFixed(0)} KIAS at ${fast.altitudeMeters.toFixed(0)} m (published S.2B maximum about 580 kt)`);

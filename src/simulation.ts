@@ -1,10 +1,13 @@
 /**
- * Deterministic, original six-degree-of-freedom handling prototype.
+ * Deterministic six-degree-of-freedom Buccaneer S.2B model.
  *
  * The state is expressed in a local North/East/Down (NED) frame and body axes
- * are forward/right/down. Coefficients below are deliberately labelled as a
- * naval-strike *prototype*: they are not a claim about the historic Buccaneer.
- * They exist so controls act on surfaces, forces and moments—not attitudes.
+ * are forward/right/down. Provenance of the numbers:
+ *  - published: wing area, span, thrust and all-up weights;
+ *  - calibrated: flap/blow lift increments, chosen so the four AP.4744B-AN
+ *    (S.2) take-off and approach speeds come out right;
+ *  - estimated: everything else, including inertias, drag, moments, gear
+ *    geometry and stick gearing. None of it is Buccaneer flight-test data.
  */
 export const SIMULATION_STEP_SECONDS = 1 / 120;
 
@@ -23,11 +26,40 @@ export interface FlightControls {
   pitchTrim?: number;
 }
 
+/** Flap / aileron droop / tailplane flap, in degrees, as the Aircrew Notes write them. */
+export const FLAP_SETTINGS = [
+  { name: "UP", lift: 0, blowLift: 0, drag: 0, pitchMoment: 0 },
+  { name: "15-10-10", lift: 0.22, blowLift: 0.20, drag: 0.020, pitchMoment: -0.020 },
+  { name: "30-20-20", lift: 0.28, blowLift: 0.24, drag: 0.060, pitchMoment: -0.040 },
+  { name: "45-10-10", lift: 0.30, blowLift: 0.24, drag: 0.090, pitchMoment: -0.060 },
+  { name: "45-25-25", lift: 0.38, blowLift: 0.26, drag: 0.110, pitchMoment: -0.070 },
+] as const;
+
+export interface Configuration {
+  gearDown: boolean;
+  /** Index into FLAP_SETTINGS. */
+  flapSetting: number;
+  /** Boundary layer control (blown wing). */
+  blow: boolean;
+  airbrake: boolean;
+}
+
+export interface FlightOptions extends Partial<Configuration> {
+  massKg?: number;
+  speedMps?: number;
+  altitudeMetres?: number;
+}
+
 export interface Vec3 { x: number; y: number; z: number; }
 export interface Orientation { x: number; y: number; z: number; w: number; }
 
-export interface FlightState {
+export interface FlightState extends Configuration {
   simulationTime: number;
+  massKg: number;
+  /** Actual positions, which lag the selections. Gear and airbrake are 0..1. */
+  gearPosition: number;
+  flapPosition: number;
+  airbrakePosition: number;
   /** Authoritative local position: north, east, down in metres. */
   positionNed: Vec3;
   /** Authoritative local velocity: north, east, down in metres/second. */
@@ -83,27 +115,47 @@ export type FlightStart = "airborne" | "runway";
 export const neutralControls: FlightControls = Object.freeze({ pitch: 0, roll: 0, yaw: 0, throttle: 0, brakes: 0, pitchTrim: 0 });
 export const flatFlightEnvironment: FlightEnvironment = Object.freeze({ groundHeightMetres: () => 0 });
 
-const massKg = 11_500;
 const gravity = 9.80665;
-const wingAreaSquareMetres = 46;
-const wingSpanMetres = 13.4;
-const meanChordMetres = 3.65;
-const inertiaKgM2 = { x: 72_000, y: 190_000, z: 225_000 };
-const maxThrustNewtons = 96_000;
+// Published: 514.7 sq ft wing, 13.41 m span, two Speys totalling about 100 kN.
+const wingAreaSquareMetres = 47.83;
+const wingSpanMetres = 13.41;
+const meanChordMetres = wingAreaSquareMetres / wingSpanMetres;
+const maxThrustNewtons = 100_100;
+/** 46,000 lb normal take-off weight (AP.4744B-AN, S.2). */
+export const TAKEOFF_MASS_KG = 20_865;
+/** Estimated mid-sortie weight for the air start. */
+export const CRUISE_MASS_KG = 18_000;
+// Estimated inertias at take-off weight; scaled linearly with mass.
+const inertiaAtTakeoffKgM2 = { x: 65_000, y: 250_000, z: 295_000 };
 const throttleRatePerSecond = 0.38;
 const pitchTrimRatePerSecond = 0.18;
+const trimLimits = [-0.5, 0.8] as const;
+const pitchStiffness = 0.78;
+const elevatorPower = 0.35;
+const maximumStickGearing = 0.7;
+const gearingExponent = 0.8;
+const aileronPower = 0.12;
 const seaLevelDensityKgM3 = 1.225;
 const seaLevelPressurePascals = 101_325;
 const seaLevelTemperatureKelvin = 288.15;
 const specificGasConstant = 287.05;
 const heatCapacityRatio = 1.4;
-const referenceWeightNewtons = massKg * gravity;
-
+// Estimated gear geometry. Spring rates follow static load share, so the
+// aircraft rests level, 2.48 m above the runway at take-off weight.
+const gearStaticDeflection = 0.10;
+const gearHeight = 2.48 + gearStaticDeflection;
+const noseGearX = 5.4;
+const mainGearX = -0.6;
+const mainShare = noseGearX / (noseGearX - mainGearX) / 2;
 const gearContacts = [
-  { x: 4.8, y: 0, z: 2.35 },
-  { x: -1.7, y: -2.15, z: 2.48 },
-  { x: -1.7, y: 2.15, z: 2.48 },
+  { x: noseGearX, y: 0, z: gearHeight, share: 1 - 2 * mainShare },
+  { x: mainGearX, y: -1.8, z: gearHeight, share: mainShare },
+  { x: mainGearX, y: 1.8, z: gearHeight, share: mainShare },
 ];
+const bellyContacts = gearContacts.map(contact => ({ ...contact, z: 1.4 }));
+const gearStiffness = TAKEOFF_MASS_KG * gravity / gearStaticDeflection;
+const gearDamping = 2 * 0.7 * Math.sqrt(gearStiffness * TAKEOFF_MASS_KG);
+const maximumGearTravel = 0.35;
 
 const liftCurve: ReadonlyArray<readonly [degrees: number, coefficient: number]> = [
   [-24, -1.02], [-16, -0.68], [-10, -0.28], [-5, 0.04], [0, 0.31], [5, 0.61],
@@ -212,6 +264,35 @@ function boundedControls(controls: FlightControls): Required<FlightControls> {
   };
 }
 
+interface AeroConfiguration { liftIncrement: number; dragIncrement: number; pitchMoment: number; }
+
+function aeroConfiguration(state: Pick<FlightState, "flapPosition" | "blow" | "gearPosition" | "airbrakePosition">): AeroConfiguration {
+  const lower = FLAP_SETTINGS[Math.floor(state.flapPosition)];
+  const upper = FLAP_SETTINGS[Math.ceil(state.flapPosition)];
+  const amount = state.flapPosition - Math.floor(state.flapPosition);
+  const mix = (pick: (setting: typeof FLAP_SETTINGS[number]) => number): number => pick(lower) + (pick(upper) - pick(lower)) * amount;
+  return {
+    liftIncrement: mix(setting => setting.lift + (state.blow ? setting.blowLift : 0)),
+    dragIncrement: mix(setting => setting.drag) + 0.025 * state.gearPosition + 0.075 * state.airbrakePosition,
+    pitchMoment: mix(setting => setting.pitchMoment),
+  };
+}
+
+const soundSpeedAt = (altitudeMeters: number): number =>
+  Math.sqrt(heatCapacityRatio * specificGasConstant * (seaLevelTemperatureKelvin - 0.0065 * clamp(altitudeMeters, 0, 11_000)));
+
+function liftAndDrag(alpha: number, qHat: number, configuration: AeroConfiguration, mach: number): { lift: number; drag: number } {
+  const lift = clamp(interpolateCurve(liftCurve, alpha * 180 / Math.PI) + configuration.liftIncrement + qHat * 1.2, -1.15, 2.0);
+  const waveDrag = 2 * Math.max(0, mach - 0.84) ** 2;
+  return { lift, drag: 0.023 + 0.11 * lift * lift + waveDrag + configuration.dragIncrement };
+}
+
+/** Artificial feel: the same stick travel commands less tailplane as speed rises. */
+const stickGearing = (speedMps: number, altitudeMeters: number): number => {
+  const equivalentSpeed = speedMps * Math.sqrt(airDensity(altitudeMeters) / seaLevelDensityKgM3);
+  return maximumStickGearing * Math.min(1, (90 / Math.max(equivalentSpeed, 1)) ** gearingExponent);
+};
+
 function aerodynamicModel(
   velocityBody: Vec3,
   angularVelocityBody: Vec3,
@@ -219,6 +300,7 @@ function aerodynamicModel(
   aileron: number,
   rudder: number,
   altitudeMeters: number,
+  configuration: AeroConfiguration,
 ): { forceBody: Vec3; momentBody: Vec3; angleOfAttackRadians: number; sideslipRadians: number; liftNewtons: number } {
   const speed = Math.max(length(velocityBody), 0.5);
   const alpha = clamp(Math.atan2(velocityBody.z, Math.max(velocityBody.x, 0.25)), radians(-28), radians(42));
@@ -229,26 +311,22 @@ function aerodynamicModel(
   const qHat = angularVelocityBody.y * meanChordMetres / (2 * Math.max(speed, 28));
   const rHat = angularVelocityBody.z * wingSpanMetres / (2 * Math.max(speed, 28));
 
-  const baseLiftCoefficient = interpolateCurve(liftCurve, alpha * 180 / Math.PI);
-  // Elevator primarily changes pitch moment. Wing lift follows the resulting
-  // angle of attack; injecting a large elevator term directly into lift made a
-  // short key tap produce an immediate, unearned multi-G acceleration.
-  const liftCoefficient = clamp(baseLiftCoefficient + qHat * 1.2, -1.15, 1.48);
-  const dragCoefficient = 0.042 + 0.082 * liftCoefficient * liftCoefficient + 0.42 * beta * beta + 0.012 * Math.abs(elevator);
+  // The tailplane changes pitching moment only; lift follows the resulting angle of attack.
+  const coefficients = liftAndDrag(alpha, qHat, configuration, speed / soundSpeedAt(altitudeMeters));
+  const dragCoefficient = coefficients.drag + 0.42 * beta * beta + 0.012 * Math.abs(elevator);
   const sideCoefficient = -0.56 * beta - 0.25 * rHat + 0.06 * rudder;
-  const liftNewtons = qS * liftCoefficient;
-  const dragNewtons = qS * dragCoefficient;
-  const dragForce = scale(normalize(velocityBody), -dragNewtons);
-  const forceBody = add(dragForce, { x: 0, y: qS * sideCoefficient, z: -liftNewtons });
+  const liftNewtons = qS * coefficients.lift;
+  // Lift acts perpendicular to the airflow in the aircraft's plane of symmetry.
+  const dragForce = scale(normalize(velocityBody), -qS * dragCoefficient);
+  const forceBody = add(dragForce, {
+    x: liftNewtons * Math.sin(alpha),
+    y: qS * sideCoefficient,
+    z: -liftNewtons * Math.cos(alpha),
+  });
 
-  // The rate terms are intentionally strong enough to give an unassisted digital-control
-  // player a damped airframe rather than an accumulating arcade roll.
-  // Digital keys are binary, so their relative authority matters as much as the
-  // raw-control contract.  These prototype terms deliberately make a brief
-  // elevator pulse recoverable, give aileron enough bank authority to be the
-  // primary turn input, and keep rudder useful for alignment rather than turns.
-  const rollCoefficient = -0.032 * beta - 2.2 * pHat + 0.08 * rHat + 0.045 * aileron + 0.0015 * rudder;
-  const pitchCoefficient = -0.78 * alpha - 18.0 * qHat + 0.20 * elevator;
+  // Strong rate damping keeps binary keyboard input flyable; these terms are estimates.
+  const rollCoefficient = -0.032 * beta - 2.2 * pHat + 0.08 * rHat + aileronPower * aileron + 0.0015 * rudder;
+  const pitchCoefficient = configuration.pitchMoment - pitchStiffness * alpha - 18.0 * qHat + elevatorPower * elevator;
   const yawCoefficient = 0.13 * beta - 0.035 * pHat - 1.05 * rHat - 0.004 * aileron + 0.022 * rudder;
   const momentBody = {
     x: qS * wingSpanMetres * rollCoefficient,
@@ -258,10 +336,36 @@ function aerodynamicModel(
   return { forceBody, momentBody, angleOfAttackRadians: alpha, sideslipRadians: beta, liftNewtons };
 }
 
-function engineThrust(engineSpool: number, altitudeMeters: number, speedMps: number): number {
+function availableThrust(altitudeMeters: number, speedMps: number): number {
   const densityFactor = clamp(airDensity(altitudeMeters) / seaLevelDensityKgM3, 0.48, 1.05);
   const speedFactor = clamp(1.06 - speedMps / 730, 0.58, 1.06);
-  return maxThrustNewtons * (0.035 + 0.965 * engineSpool) * densityFactor * speedFactor;
+  return maxThrustNewtons * densityFactor * speedFactor;
+}
+
+const engineThrust = (engineSpool: number, altitudeMeters: number, speedMps: number): number =>
+  availableThrust(altitudeMeters, speedMps) * (0.035 + 0.965 * engineSpool);
+
+/** Level, unaccelerated flight for a given speed, weight and configuration. */
+export function levelTrim(speedMps: number, altitudeMetres: number, massKg: number, selection: Pick<Configuration, "flapSetting" | "blow" | "gearDown">): {
+  angleOfAttackRadians: number; pitchTrim: number; throttle: number;
+} {
+  const configuration = aeroConfiguration({ flapPosition: selection.flapSetting, blow: selection.blow, gearPosition: selection.gearDown ? 1 : 0, airbrakePosition: 0 });
+  const qS = 0.5 * airDensity(altitudeMetres) * speedMps ** 2 * wingAreaSquareMetres;
+  const mach = speedMps / soundSpeedAt(altitudeMetres);
+  let low = radians(-10);
+  let high = radians(17);
+  let thrust = 0;
+  let pitchTrim = 0;
+  for (let iteration = 0; iteration < 40; iteration += 1) {
+    const alpha = (low + high) / 2;
+    const coefficients = liftAndDrag(alpha, 0, configuration, mach);
+    pitchTrim = (pitchStiffness * alpha - configuration.pitchMoment) / elevatorPower;
+    thrust = qS * (coefficients.drag + 0.012 * Math.abs(pitchTrim)) / Math.cos(alpha);
+    if (qS * coefficients.lift + thrust * Math.sin(alpha) > massKg * gravity) high = alpha;
+    else low = alpha;
+  }
+  const throttle = clamp((thrust / availableThrust(altitudeMetres, speedMps) - 0.035) / 0.965, 0, 1);
+  return { angleOfAttackRadians: (low + high) / 2, pitchTrim: clamp(pitchTrim, ...trimLimits), throttle };
 }
 
 function groundReaction(
@@ -273,33 +377,30 @@ function groundReaction(
   let forceBody = zero();
   let momentBody = zero();
   let onGround = false;
+  const heading = attitude(state.orientation).headingRadians;
+  const along = { x: Math.cos(heading), y: Math.sin(heading), z: 0 };
+  const across = { x: -along.y, y: along.x, z: 0 };
 
-  for (const contact of gearContacts) {
+  for (const contact of state.gearPosition > 0.95 ? gearContacts : bellyContacts) {
     const contactNed = add(state.positionNed, rotate(state.orientation, contact));
     const groundDown = -groundHeight(contactNed.x, contactNed.y);
     const penetration = contactNed.z - groundDown;
     if (penetration <= 0) continue;
     onGround = true;
     const rotationalVelocityBody = cross(state.angularVelocityBody, contact);
-    const contactVelocityNed = add(state.velocityNed, rotate(state.orientation, rotationalVelocityBody));
-    const normalNewtons = Math.min(
-      referenceWeightNewtons * 7,
-      650_000 * penetration + 72_000 * Math.max(0, contactVelocityNed.z),
+    const velocity = add(state.velocityNed, rotate(state.orientation, rotationalVelocityBody));
+    const normalNewtons = clamp(
+      contact.share * (gearStiffness * penetration + gearDamping * velocity.z),
+      0,
+      state.massKg * gravity * 5,
     );
-    const tangentialVelocity = { x: contactVelocityNed.x, y: contactVelocityNed.y, z: 0 };
-    // Rolling resistance is intentionally tiny without brakes. Earlier versions used a
-    // tyre-force placeholder that made a runway take-off physically impossible.
-    const requestedFriction = scale(tangentialVelocity, -(115 + controls.brakes * 36_000));
-    // Positional contact correction leaves a resting wheel at virtually zero penetration.
-    // Retain its static normal load only for friction; do not inject vertical force that
-    // would stop lift-off once the aerodynamics can support the aircraft.
-    const frictionNormal = Math.max(normalNewtons, state.onGround ? referenceWeightNewtons / gearContacts.length : 0);
-    const maximumFriction = frictionNormal * (controls.brakes > 0 ? 0.85 : 0.025);
-    const frictionMagnitude = length(requestedFriction);
-    const friction = frictionMagnitude > maximumFriction
-      ? scale(requestedFriction, maximumFriction / frictionMagnitude)
-      : requestedFriction;
-    const contactForceNed = { x: friction.x, y: friction.y, z: -normalNewtons };
+    const rollingSpeed = velocity.x * along.x + velocity.y * along.y;
+    const sideSpeed = velocity.x * across.x + velocity.y * across.y;
+    const braking = state.gearPosition > 0.95 ? controls.brakes : 1;
+    const rollingLimit = normalNewtons * (0.02 + 0.38 * braking);
+    const rollingForce = -clamp(rollingSpeed * 40_000, -rollingLimit, rollingLimit);
+    const sideForce = -clamp(sideSpeed * 40_000, -normalNewtons * 0.5, normalNewtons * 0.5);
+    const contactForceNed = add(add(scale(along, rollingForce), scale(across, sideForce)), { x: 0, y: 0, z: -normalNewtons });
     const contactForceBody = rotateInverse(state.orientation, contactForceNed);
     forceBody = add(forceBody, contactForceBody);
     momentBody = add(momentBody, cross(contact, contactForceBody));
@@ -307,16 +408,17 @@ function groundReaction(
   return { forceBody, momentBody, onGround };
 }
 
+/** Backstop for impacts beyond the gear's travel; normal support comes from the springs. */
 function resolveGroundPenetration(state: FlightState, environment: FlightEnvironment): { positionNed: Vec3; velocityNed: Vec3; onGround: boolean } {
   const groundHeight = environment.groundHeightMetres ?? flatFlightEnvironment.groundHeightMetres!;
   let deepestPenetration = 0;
-  for (const contact of gearContacts) {
+  for (const contact of state.gearPosition > 0.95 ? gearContacts : bellyContacts) {
     const point = add(state.positionNed, rotate(state.orientation, contact));
     deepestPenetration = Math.max(deepestPenetration, point.z - -groundHeight(point.x, point.y));
   }
-  if (deepestPenetration <= 0) return { positionNed: state.positionNed, velocityNed: state.velocityNed, onGround: state.onGround };
+  if (deepestPenetration <= maximumGearTravel) return { positionNed: state.positionNed, velocityNed: state.velocityNed, onGround: state.onGround };
   return {
-    positionNed: { ...state.positionNed, z: state.positionNed.z - deepestPenetration },
+    positionNed: { ...state.positionNed, z: state.positionNed.z - (deepestPenetration - maximumGearTravel) },
     velocityNed: { ...state.velocityNed, z: Math.min(state.velocityNed.z, 0) },
     onGround: true,
   };
@@ -340,7 +442,7 @@ function withTelemetry(
     indicatedAirspeedKnots: idealIndicatedSpeedKnots(speed, altitudeMeters),
     altitudeMeters,
     heightAboveGroundMeters: Math.max(0, altitudeMeters - groundHeight),
-    loadFactor: liftNewtons / referenceWeightNewtons,
+    loadFactor: liftNewtons / (state.massKg * gravity),
     angleOfAttackRadians: alpha,
     sideslipRadians: beta,
     verticalSpeedMps: -state.velocityNed.z,
@@ -348,23 +450,56 @@ function withTelemetry(
   };
 }
 
-export function createFlightState(start: FlightStart = "airborne", runwayGroundHeightMetres = 0): FlightState {
+export function createFlightState(start: FlightStart = "airborne", runwayGroundHeightMetres = 0, options: FlightOptions = {}): FlightState {
   const runwayStart = start === "runway";
+  const massKg = options.massKg ?? (runwayStart ? TAKEOFF_MASS_KG : CRUISE_MASS_KG);
+  const gearDown = options.gearDown ?? runwayStart;
+  const flapSetting = options.flapSetting ?? (runwayStart ? 1 : 0);
+  const blow = options.blow ?? false;
+  const speed = options.speedMps ?? 118;
+  const altitude = options.altitudeMetres ?? 145;
+  const trim = runwayStart ? null : levelTrim(speed, altitude, massKg, { flapSetting, blow, gearDown });
+  const pitchTrim = trim?.pitchTrim ?? 0.2;
+  const throttle = trim?.throttle ?? 0;
+  const halfPitch = (trim?.angleOfAttackRadians ?? 0) / 2;
+  const restingHeight = gearHeight - gearStaticDeflection * massKg / TAKEOFF_MASS_KG;
   return withTelemetry({
     simulationTime: 0,
-    positionNed: runwayStart ? { x: -690, y: 0, z: -(runwayGroundHeightMetres + 2.48) } : { x: -530, y: 0, z: -145 },
-    velocityNed: runwayStart ? zero() : { x: 118, y: 0, z: 0 },
-    orientation: identityOrientation(),
+    massKg,
+    gearDown,
+    flapSetting,
+    blow,
+    airbrake: options.airbrake ?? false,
+    gearPosition: gearDown ? 1 : 0,
+    flapPosition: flapSetting,
+    airbrakePosition: options.airbrake ? 1 : 0,
+    positionNed: runwayStart ? { x: -690, y: 0, z: -(runwayGroundHeightMetres + restingHeight) } : { x: -530, y: 0, z: -altitude },
+    velocityNed: runwayStart ? zero() : { x: speed, y: 0, z: 0 },
+    orientation: { x: 0, y: Math.sin(halfPitch), z: 0, w: Math.cos(halfPitch) },
     angularVelocityBody: zero(),
-    elevator: 0,
+    elevator: pitchTrim,
     aileron: 0,
     rudder: 0,
-    pitchTrim: 0,
-    throttle: runwayStart ? 0 : 0.18,
-    engineSpool: runwayStart ? 0 : 0.18,
+    pitchTrim,
+    throttle,
+    engineSpool: throttle,
     onGround: runwayStart,
   }, undefined, runwayStart ? { groundHeightMetres: () => runwayGroundHeightMetres } : flatFlightEnvironment);
 }
+
+/** Applies a pilot selection. The gear cannot be raised with weight on the wheels. */
+export function selectConfiguration(state: FlightState, change: Partial<Configuration>): FlightState {
+  return {
+    ...state,
+    gearDown: state.onGround ? state.gearDown : change.gearDown ?? state.gearDown,
+    flapSetting: Math.round(clamp(change.flapSetting ?? state.flapSetting, 0, FLAP_SETTINGS.length - 1)),
+    blow: change.blow ?? state.blow,
+    airbrake: change.airbrake ?? state.airbrake,
+  };
+}
+
+const travel = (current: number, target: number, rate: number): number =>
+  current + clamp(target - current, -rate * SIMULATION_STEP_SECONDS, rate * SIMULATION_STEP_SECONDS);
 
 /** Advances exactly one 120 Hz physics tick. */
 export function stepFlight(previous: FlightState, controls: FlightControls, environment: FlightEnvironment = flatFlightEnvironment): FlightState {
@@ -372,17 +507,24 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const step = SIMULATION_STEP_SECONDS;
   const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, 1);
   const engineSpool = approach(previous.engineSpool, throttle, throttle > previous.engineSpool ? 2.25 : 0.82, step);
-  const pitchTrim = clamp(previous.pitchTrim + input.pitchTrim * pitchTrimRatePerSecond * step, -0.32, 0.32);
-  const elevator = approach(previous.elevator, clamp(input.pitch + pitchTrim, -1, 1), 7.2, step);
+  const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
+  const gearing = stickGearing(length(velocityBody), -previous.positionNed.z);
+  const pitchTrim = clamp(previous.pitchTrim + input.pitchTrim * pitchTrimRatePerSecond * Math.max(0.2, gearing) * step, ...trimLimits);
+  const elevator = approach(previous.elevator, clamp(input.pitch * gearing + pitchTrim, -1, 1), 7.2, step);
+  const gearPosition = travel(previous.gearPosition, previous.gearDown ? 1 : 0, 0.2);
+  const flapPosition = travel(previous.flapPosition, previous.flapSetting, 0.35);
+  const airbrakePosition = travel(previous.airbrakePosition, previous.airbrake ? 1 : 0, 0.7);
+  const configuration = aeroConfiguration({ flapPosition, blow: previous.blow, gearPosition, airbrakePosition });
+  const inertiaScale = previous.massKg / TAKEOFF_MASS_KG;
+  const inertiaKgM2 = { x: inertiaAtTakeoffKgM2.x * inertiaScale, y: inertiaAtTakeoffKgM2.y * inertiaScale, z: inertiaAtTakeoffKgM2.z * inertiaScale };
   const aileron = approach(previous.aileron, input.roll, 9.0, step);
   const rudder = approach(previous.rudder, input.yaw, 6.4, step);
-  const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
-  const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z);
+  const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration);
   const ground = groundReaction(previous, input, environment);
   const thrust = engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody));
   const forceBody = add(add(aero.forceBody, { x: thrust, y: 0, z: 0 }), ground.forceBody);
-  const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: referenceWeightNewtons });
-  const velocityNed = add(previous.velocityNed, scale(forceNed, step / massKg));
+  const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: previous.massKg * gravity });
+  const velocityNed = add(previous.velocityNed, scale(forceNed, step / previous.massKg));
   const positionNed = add(previous.positionNed, scale(velocityNed, step));
   const momentBody = add(aero.momentBody, ground.momentBody);
   const angularMomentum = {
@@ -400,6 +542,14 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const orientation = integrateOrientation(previous.orientation, angularVelocityBody, step);
   const unresolved = {
     simulationTime: previous.simulationTime + step,
+    massKg: previous.massKg,
+    gearDown: previous.gearDown,
+    flapSetting: previous.flapSetting,
+    blow: previous.blow,
+    airbrake: previous.airbrake,
+    gearPosition,
+    flapPosition,
+    airbrakePosition,
     positionNed,
     velocityNed,
     orientation,
@@ -414,7 +564,7 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   };
   const resolved = resolveGroundPenetration(withTelemetry(unresolved, aero, environment), environment);
   return withTelemetry({ ...unresolved, ...resolved }, aerodynamicModel(
-    rotateInverse(orientation, resolved.velocityNed), angularVelocityBody, elevator, aileron, rudder, -resolved.positionNed.z,
+    rotateInverse(orientation, resolved.velocityNed), angularVelocityBody, elevator, aileron, rudder, -resolved.positionNed.z, configuration,
   ), environment);
 }
 

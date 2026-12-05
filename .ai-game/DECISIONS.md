@@ -132,3 +132,13 @@ Record only choices that should not be rediscovered by a future agent.
 * **Why now:** The code-built airframe could not meet the aircraft bar.
 * **Consequences:** Credit must stay visible. The user's other reference images and SB-3 mod art are not redistributable and are not in the repository.
 * **Revisit when:** The user rejects the model or it breaks the frame budget.
+
+## ADR-FR2 — Keep the 120 Hz integrator; replace its aircraft data
+
+* **Date:** 2026-12-05
+* **Status:** Proposed until the user has flown it
+* **Decision:** Do not move to JSBSim now. Keep the deterministic integrator and add S.2B weights, flap/droop/tailplane settings, BLC, gear, airbrake, a level-trim solver and sprung landing gear.
+* **Why:** JSBSim supplies no Buccaneer data, so switching engines would add integration risk without adding accuracy.
+* **Provenance:** Area, span, thrust: published S.2B summaries. Weights and four speeds: AP.4744B-AN (S.2). Lift increments: calibrated to those speeds using assumed attitudes (7.5 deg unstick pitch, 4.5 deg approach angle of attack) and an assumed 30-20-20 setting for D1. Inertia, drag, moments, gear geometry, stick gearing, aileron power: estimated.
+* **Consequences:** The four cases are a calibration regression, not validation. No fuel burn, stores, bleed-thrust loss, flap limit speeds, asymmetric engine or aeroelastic effects.
+* **Revisit when:** A source with aerodynamic data appears, or the user's flying shows the structure itself cannot produce the behaviour.

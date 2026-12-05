@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+// Threshold labels: SOURCED comes from a cited figure; CHARACTERISATION records how the
+// model currently behaves, so a sourced correction may change it.
+import { REFERENCE_CASES, runCase } from "../scripts/reference-cases.mjs";
 import {
+  CRUISE_MASS_KG,
+  TAKEOFF_MASS_KG,
   advanceFixedStep,
+  levelTrim,
+  selectConfiguration,
   createFlightState,
   flightPresentation,
   stepFlight,
@@ -54,28 +61,26 @@ test("ideal indicated airspeed equals true speed near sea level and falls with a
   assert.ok(Math.abs(highAltitude.airspeedKnots - seaLevel.airspeedKnots) < 0.1);
 });
 
-test("pitch input commands an elevator and pitch moment, then the released surface centres without auto-levelling", () => {
+test("pitch input moves the tailplane and pitches the airframe, with no auto-levelling on release", () => {
+  // CHARACTERISATION
   const initial = createFlightState();
   const firstTick = stepFlight(initial, { ...neutral, pitch: 0.55 });
-  assert.ok(firstTick.loadFactor < 1.15, "elevator deflection must not create a full-wing lift jump before angle of attack changes");
+  assert.ok(firstTick.loadFactor < 1.15, "tailplane deflection must not create a lift jump before angle of attack changes");
   const held = tick(initial, { ...neutral, pitch: 0.55 }, 60);
-  assert.ok(held.elevator > 0.5, "stick aft should move the elevator");
-  assert.ok(held.angularVelocityBody.y > 0.12, "elevator should create a nose-up pitch rate");
-  assert.ok(held.pitchRadians > 0.035, "the airframe should actually pitch up");
-
+  assert.ok(held.elevator > initial.elevator + 0.2, "stick aft should move the tailplane");
+  assert.ok(held.angularVelocityBody.y > 0.05, "the tailplane should create a nose-up pitch rate");
   const released = tick(held, neutral, 120);
-  assert.ok(Math.abs(released.elevator) < 0.01, "releasing a key should centre the surface");
-  assert.ok(released.pitchRadians > 0.07, "releasing a key must not select a wings-level/pitch-trim target");
+  assert.ok(Math.abs(released.elevator - released.pitchTrim) < 0.01, "releasing the stick returns the tailplane to trim");
+  assert.ok(released.pitchRadians > initial.pitchRadians + 0.03, "release must not select an attitude target");
 });
 
-test("pitch trim persists an elevator-neutral offset after its keys are released", () => {
-  const trimmed = tick(createFlightState(), { ...neutral, pitchTrim: 1 }, 120);
-  assert.ok(trimmed.pitchTrim > 0.17, "nose-up trim should accumulate as a persistent control setting");
-
+test("pitch trim persists after its keys are released", () => {
+  const initial = createFlightState();
+  const trimmed = tick(initial, { ...neutral, pitchTrim: 1 }, 120);
+  assert.ok(trimmed.pitchTrim > initial.pitchTrim + 0.05);
   const released = tick(trimmed, neutral, 120);
-  closeTo(released.pitchTrim, trimmed.pitchTrim, 1e-8);
-  assert.ok(released.elevator > 0.16, "centred stick should retain the selected trim offset");
-  assert.ok(released.pitchRadians > trimmed.pitchRadians, "trim must work through the airframe, not a displayed attitude target");
+  closeTo(released.pitchTrim, trimmed.pitchTrim);
+  assert.ok(released.pitchRadians > initial.pitchRadians, "trim must work through the airframe");
 });
 
 test("roll input produces a body roll and neutral controls retain the bank instead of injecting an auto-level command", () => {
@@ -96,32 +101,20 @@ test("rudder generates yaw rate and sideslip through the aerodynamic model", () 
   assert.ok(state.sideslipRadians < -0.08, "the turn must create measurable aerodynamic sideslip");
 });
 
-test("digital pitch, roll and yaw holds retain a recoverable relative authority", () => {
-  const baseline = tick(createFlightState(), neutral, 1_200);
-  assert.ok(Math.abs(baseline.rollRadians) < 0.02, "hands-off flight must not develop a surprise bank");
-  assert.ok(baseline.airspeedKnots > 210, "hands-off flight must retain usable energy over ten seconds");
-
-  const pitchHeld = tick(createFlightState(), { ...neutral, pitch: 1 }, 60);
-  const pitchReleased = tick(pitchHeld, neutral, 240);
-  assert.ok(pitchReleased.pitchRadians > 0.08 && pitchReleased.pitchRadians < 0.18, "a half-second pitch pulse should be visible but recoverable");
-  assert.ok(pitchReleased.altitudeMeters > 160, "a pitch pulse should have a readable vertical consequence");
-  assert.ok(Math.abs(pitchReleased.elevator) < 0.01, "the pitch surface should centre after the pulse");
-
-  const rollHeld = tick(createFlightState(), { ...neutral, roll: 1 }, 120);
-  const rollReleased = tick(rollHeld, neutral, 240);
-  assert.ok(rollReleased.rollRadians > 0.25, "aileron should establish a useful keyboard bank");
-  assert.ok(rollReleased.headingRadians > 0.035, "bank should produce an observable turn consequence");
-
-  const yawHeld = tick(createFlightState(), { ...neutral, yaw: 1 }, 120);
-  assert.ok(yawHeld.headingRadians > 0.08, "rudder should provide an alignment/yaw response");
-  assert.ok(Math.abs(yawHeld.sideslipRadians) > 0.06 && Math.abs(yawHeld.sideslipRadians) < 0.14, "rudder sideslip should be visible without being excessive");
-  assert.ok(Math.abs(yawHeld.rollRadians) < rollHeld.rollRadians * 0.35, "rudder must not replace aileron as the main bank command");
+test("the air start is trimmed for hands-off level flight", () => {
+  // CHARACTERISATION: trim solver and integrator agree.
+  const initial = createFlightState();
+  assert.equal(initial.massKg, CRUISE_MASS_KG);
+  const later = tick(initial, neutral, 3_600);
+  closeTo(later.altitudeMeters, initial.altitudeMeters, 3);
+  closeTo(later.indicatedAirspeedKnots, initial.indicatedAirspeedKnots, 3);
+  closeTo(later.rollRadians, 0, 0.02);
 });
 
 test("throttle is a latched command with engine spool before speed changes", () => {
   const initial = createFlightState();
   const commanded = tick(initial, { ...neutral, throttle: 1 }, 240);
-  assert.ok(commanded.throttle > initial.throttle + 0.65, "the lever should retain an increased setting");
+  assert.ok(commanded.throttle > Math.min(0.95, initial.throttle + 0.65), "the lever should retain an increased setting");
   assert.ok(commanded.engineSpool < commanded.throttle, "engine response must lag the lever");
 
   const accelerated = tick(commanded, neutral, 960);
@@ -138,33 +131,67 @@ test("the lift curve falls beyond its peak rather than allowing unbounded high-a
   assert.ok(stalled.loadFactor < nearPeak.loadFactor * 0.65, "post-peak lift should reduce at high angle of attack");
 });
 
-test("three-point gear contact prevents runway penetration", () => {
-  const touchdown = stepFlight({
-    ...createFlightState(),
-    positionNed: { x: 0, y: 0, z: -2.45 },
-    velocityNed: { x: 45, y: 0, z: 12 },
-  }, { ...neutral, throttle: -1 });
-  assert.equal(touchdown.onGround, true);
-  assert.ok(touchdown.positionNed.z <= -2.35, "gear contact should keep the aircraft CG above the runway plane");
-  assert.ok(touchdown.velocityNed.z <= 0, "ground correction must remove downward penetration velocity");
+test("the aircraft rests on its gear and a firm touchdown is absorbed", () => {
+  const parked = tick(createFlightState("runway"), neutral, 600);
+  assert.equal(parked.onGround, true);
+  closeTo(parked.heightAboveGroundMeters, 2.48, 0.03);
+  closeTo(parked.pitchRadians, 0, 0.01);
+
+  let state = createFlightState("airborne", 0, { gearDown: true, flapSetting: 2, blow: true, massKg: 15_000, speedMps: 70, altitudeMetres: 2.6 });
+  state = { ...state, velocityNed: { ...state.velocityNed, z: 3 } };
+  for (let index = 0; index < 600; index += 1) {
+    state = stepFlight(state, { ...neutral, throttle: -1, brakes: 1 });
+    assert.ok(state.heightAboveGroundMeters > 1.9, "gear travel must keep the fuselage off the runway");
+  }
+  assert.equal(state.onGround, true);
 });
 
-test("runway start can accelerate and lift off through power and elevator", () => {
+test("brakes stop a rolling aircraft", () => {
   let state = createFlightState("runway");
-  assert.equal(state.onGround, true);
-  assert.equal(state.throttle, 0);
+  state = { ...state, velocityNed: { x: 60, y: 0, z: 0 } };
+  state = tick(state, { ...neutral, brakes: 1 }, 3_000);
+  assert.ok(state.airspeedKnots < 2);
+});
+
+test("the four manual take-off and approach cases are within 8 knots", () => {
+  // SOURCED speeds (AP.4744B-AN, S.2); the 8 kt tolerance is this project's choice.
+  for (const reference of REFERENCE_CASES) {
+    const knots = runCase(reference);
+    assert.ok(Math.abs(knots - reference.referenceKnots) <= 8, `${reference.id}: ${knots} against ${reference.referenceKnots}`);
+  }
+});
+
+test("blow and flap lower the angle of attack needed at approach speed", () => {
+  const speed = 140 * 0.514444;
+  const alpha = (flapSetting: number, blow: boolean) => levelTrim(speed, 5, 14_969, { flapSetting, blow, gearDown: true }).angleOfAttackRadians;
+  assert.ok(alpha(2, true) < alpha(2, false));
+  assert.ok(alpha(2, false) < alpha(0, false));
+});
+
+test("configuration moves over time, and the gear cannot be raised on the ground", () => {
+  const runway = createFlightState("runway");
+  assert.equal(runway.massKg, TAKEOFF_MASS_KG);
+  assert.equal(selectConfiguration(runway, { gearDown: false }).gearDown, true);
+  const selected = selectConfiguration(createFlightState(), { gearDown: true, flapSetting: 9, airbrake: true });
+  assert.equal(selected.flapSetting, 4);
+  const moving = tick(selected, neutral, 120);
+  assert.ok(moving.gearPosition > 0 && moving.gearPosition < 1);
+  assert.ok(moving.flapPosition > 0 && moving.flapPosition < 1);
+  const clean = tick(createFlightState(), neutral, 600);
+  assert.ok(tick(selected, neutral, 600).airspeedKnots < clean.airspeedKnots - 10, "gear, flap and airbrake add drag");
+});
+
+test("runway start lifts off with full power and held back stick", () => {
+  let state = createFlightState("runway");
   closeTo(state.heightAboveGroundMeters, 2.48);
   closeTo(createFlightState("runway", -4.75).heightAboveGroundMeters, 2.48);
-  for (let index = 0; index < 1_680; index += 1) {
-    state = stepFlight(state, {
-      ...neutral,
-      throttle: 1,
-      pitch: state.airspeedKnots > 135 ? 0.28 : 0,
-    });
+  let liftoffKnots = 0;
+  for (let index = 0; index < 3_600; index += 1) {
+    state = stepFlight(state, { ...neutral, throttle: 1, pitch: state.indicatedAirspeedKnots > 140 ? 0.5 : 0 });
+    if (!liftoffKnots && !state.onGround) liftoffKnots = state.indicatedAirspeedKnots;
   }
-  assert.equal(state.onGround, false, "lift must remove the aircraft from its wheel contacts");
-  assert.ok(state.heightAboveGroundMeters > 5, "a power-on rotation should clear the runway plane with a positive climb");
-  assert.ok(state.airspeedKnots > 145, "take-off energy must come from thrust rather than a target-speed animation");
+  assert.ok(liftoffKnots > 140 && liftoffKnots < 175, `lift-off at ${liftoffKnots}`);
+  assert.ok(state.heightAboveGroundMeters > 20);
 });
 
 test("presentation derives its transform from the same authoritative orientation and NED position", () => {

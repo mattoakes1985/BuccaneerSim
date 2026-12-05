@@ -163,7 +163,7 @@ export function createPilotCockpit(scene: Scene, camera: FreeCamera): { root: Tr
   const needles: Needle[] = [];
   const degrees = (radians: number): number => radians * 180 / Math.PI;
   needles.push(createGauge(scene, instruments, "airspeed", -0.67, -0.39, 0.13, "IAS", ["0", "300", "600"], (state) => state.indicatedAirspeedKnots, 0, 600, trim, needleMaterial));
-  needles.push(createGauge(scene, instruments, "engine", -0.67, -0.68, 0.12, "RPM", ["0", "50", "100"], (state) => state.throttle * 100, 0, 100, trim, needleMaterial));
+  needles.push(createGauge(scene, instruments, "engine", -0.67, -0.68, 0.12, "RPM", ["0", "50", "100"], (state) => state.engineSpool * 100, 0, 100, trim, needleMaterial));
   needles.push(createGauge(scene, instruments, "attitude-pitch", -0.18, -0.39, 0.13, "PITCH", ["-30", "0", "+30"], (state) => degrees(state.pitchRadians), -30, 30, trim, needleMaterial));
   needles.push(createGauge(scene, instruments, "heading", 0.18, -0.39, 0.13, "HDG", ["0", "180", "360"], (state) => (degrees(state.headingRadians) + 360) % 360, 0, 360, trim, needleMaterial));
   needles.push(createGauge(scene, instruments, "radar-altitude", -0.18, -0.65, 0.12, "RAD ALT", ["0", "1", "2K"], (state) => state.heightAboveGroundMeters * 3.28084, 0, 2000, trim, needleMaterial));

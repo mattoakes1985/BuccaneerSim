@@ -27,6 +27,14 @@ npm run build
 * `+` / `-` — increase / decrease persistent throttle
 * `[` / `]` — trim nose down / up
 * `W` — wheel brake while held
+* `G` — gear up / down (locked down on the ground)
+* `F` / `V` — flap, aileron droop and tailplane flap one step down / up (UP, 15-10-10, 30-20-20, 45-10-10, 45-25-25)
+* `B` — blown wing (BLC) on / off
+* `X` — airbrake in / out
+
+The air start is clean at 18,000 kg; the runway start is 20,865 kg (46,000 lb) with 15-10-10 set.
+`npm run flight:card` compares the model with four S.2 Aircrew Notes speeds. The lift increments were
+calibrated to those speeds, so this checks calibration rather than proving the model.
 * `C` — toggle pilot and chase views
 * `R` / `T` — reset to airborne / runway start
 

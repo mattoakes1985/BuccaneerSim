@@ -34,7 +34,7 @@ h1 { font-size: clamp(1.1rem, 2vw, 1.6rem); letter-spacing: .1em; margin: .28rem
 dt, dd { margin: 0; }
 dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .05em; }
 
-.hud__hint { position: absolute; left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
+.hud__hint { position: absolute; right: clamp(1rem, 2.2vw, 2.5rem); left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
 
 .is-pilot-view .readout, .is-pilot-view .hud__brand, .is-pilot-view .hud__hint { display: none; }
 
