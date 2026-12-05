@@ -1,13 +1,13 @@
 # Commit this file with the project. Fill in values before the first implementation task.
 project:
   name: "Buccaneer Sim"
-  one_sentence_goal: "A browser-first naval strike flight simulator with fast-entry controls, a readable combat theatre, and cinematic high-fidelity rendering."
+  one_sentence_goal: "A browser Blackburn Buccaneer S.2 low-level strike sim with the coherence of EF2000 and better graphics."
   target_platform: "Modern desktop browsers with WebGPU preferred and WebGL2 fallback"
 
 constraints:
   # Keep this short: only constraints that must survive every AI turn.
   - "Keep simulation truth independent from rendering and interface presentation."
-  - "Build an original aircraft, theatre, avionics and art package; references inform playability, not copied expression."
+  - "Use licensed third-party assets and data where they beat hand-built ones; record licence and credit."
   - "Prioritise a stable, readable low-level flight experience over broad scenery or systems count."
   - "Commit every verified task milestone locally before beginning the next task."
 
@@ -17,6 +17,24 @@ commands:
   build: "npm run build"
   test: "npm run test"
   lint_or_typecheck: "npm run typecheck"
+
+quality_bar:
+  - id: "aircraft"
+    reference: "S.2 three-view drawings and photographs"
+    pass_condition: "User recognises it as a Buccaneer from chase, side, plan and front"
+    method_can_reach_it_because: "Authored 3D model, not runtime primitives"
+  - id: "flight"
+    reference: "AP.4744B-AN cases in research/F0.2"
+    pass_condition: "Departure and approach cases comparable, then flown by the user"
+    method_can_reach_it_because: "Data-driven model with mass and configuration states; some coefficients will be estimates"
+  - id: "world"
+    reference: "Real coastline and elevation"
+    pass_condition: "Ten-minute low-level route reads as a real place"
+    method_can_reach_it_because: "Open elevation data with tiled streaming and placed objects"
+  - id: "cockpit"
+    reference: "S.2 pilot cockpit photographs"
+    pass_condition: "User can fly and release a weapon from pilot view"
+    method_can_reach_it_because: "Modelled panel with attitude and bank instruments"
 
 proof_ladder:
   # Declare how this project gathers each proof type.
@@ -54,5 +72,5 @@ budgets:
   implementation_run_time_or_credit_limit: "Medium: one focused P0.1 setup/rendering pass, then stop."
   target_frame_time_or_interaction_latency: "Record a baseline in P0.1; choose a hardware-qualified target after measurement."
   target_initial_load_time: "Record a baseline in P0.1; defer an asset budget until a scene ships assets."
-  target_asset_transfer_budget: "No production assets permitted in P0.1."
+  target_asset_transfer_budget: "Measure on first asset integration; compress before shipping."
 

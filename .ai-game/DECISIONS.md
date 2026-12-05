@@ -114,3 +114,12 @@ Record only choices that should not be rediscovered by a future agent.
 * **Consequences:** The deterministic F1.2b card locks in a player-control envelope: a 0.5 s pitch pulse is visible but recoverable, a one-second aileron hold establishes useful bank, and a one-second rudder hold has substantially lower bank authority. A human test remains required.
 * **Revisit when:** Recorded human play shows a specific usability problem, or a source-led airframe model supplies validated control derivatives.
 
+## ADR-FR — Foundation reset
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Replace the procedural aircraft, formula terrain, current flight coefficients and cockpit; allow licensed assets and data; keep the browser shell and fixed-step loop.
+* **Why now:** Repeated bounded passes left every quality bar unmet. The live mass (11,500 kg) is below published empty weight (about 13,600 kg).
+* **Alternatives rejected:** More refinement of the same methods. Moving to FlightGear stays a fallback.
+* **Consequences:** Supersedes the original-art invariant and any earlier decision that conflicts. Old handling thresholds are characterisation only.
+* **Revisit when:** A milestone fails its bar twice.

@@ -7,15 +7,13 @@
 
 ## Active task
 
-* **Task ID:** A2.3
-* **Turn type:** I1 exterior implementation
-* **Outcome:** Replace the current schematic exterior with a more convincing original S.2 silhouette guided by the supplied drawings and measured GLB reference.
-* **Allowed scope:** Airframe mesh and exterior materials in `src/main.ts`; matched browser views and evidence.
-* **Explicit exclusions:** Third-party geometry or textures, cockpit instruments, flight physics, terrain and missions.
-* **Acceptance proof:** Local plan, side, front and chase views inspected against references; no relevant browser errors; warmed frame time; `npm run typecheck`, `npm run test`, `npm run build`, `git diff --check`.
-* **Run budget:** Medium; one bounded exterior shape pass and one correction pass if needed.
-* **Stop condition:** Commit the verified exterior milestone and record remaining fidelity gaps before starting cockpit work.
-* **Status:** Bounded exterior shape pass implemented and reviewed; recognisability improved, but faithful S.2 geometry acceptance remains unmet.
+* **Task ID:** FR1 (see `plans/foundation-reset.md`)
+* **Outcome:** Integrate a licensed Buccaneer model and judge it against the aircraft bar.
+* **Status:** Blocked until the source GLB is supplied.
+
+## Quality bar status
+
+All four bars (aircraft, flight, world, cockpit) are unmet. Repeated passes on the previous methods are closed.
 
 ## Latest verified state
 
@@ -32,14 +30,10 @@
 ## Invariants
 
 * Simulation state will be authoritative; rendering and HUD observe it.
-* The aircraft, theatre, artwork and avionics must be original; reference games and historic aircraft inform principles only.
+* Licensed third-party assets and data are allowed with recorded licence and credit.
 * Visual quality must scale from WebGPU to a WebGL2 fallback without changing simulation truth.
 * Commit every verified milestone locally before starting the next task.
 
 ## Next candidate tasks
 
-1. W1 — Author coastline, elevation, runway surroundings and scale landmarks across a long route; test tile transitions and route frame times on both backends.
-2. A2.4 — Replace overlapping procedural fuselage/duct lofts with a continuous authored S.2 exterior surface and correct the rear taper. Validate matched side/plan/front/chase silhouettes, materials, LODs and browser performance before calling it faithful. Cockpit detail follows exterior acceptance.
-3. F2.2 — Source the 48,000 lb clean S.2 fuel/stores mass breakdown and implement mass and gear/flap/droop/BLC state against D1/D2/A1/A2 in the flight card.
-4. F1.2c-human — A human pilot completes takeoff, turn, approach and touchdown before playability is claimed. Defer G2 sortie expansion until the simulator foundation passes these checks.
-
+Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are superseded.
