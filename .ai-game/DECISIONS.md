@@ -47,10 +47,30 @@ Record only choices that should not be rediscovered by a future agent.
 ## ADR-004 — EF2000-style primary keyboard flight contract
 
 * **Date:** 2026-12-04
-* **Status:** Accepted
+* **Status:** Superseded
 * **Decision:** Use cursor arrows for pitch/roll, +/- for throttle and comma/period for rudder, with keyboard input returning towards a flyable trim after release.
 * **Why now:** The first prototype mixed common game keys into primary flight control and stored accidental attitude, making its handling neither readable nor easy to recover.
 * **Alternatives rejected:** Permanent key-driven attitude makes brief input destructive; a mouse-steered aircraft conflicts with EF2000's separate UI mouse model; a HOTAS-only scheme excludes the browser-first quick-start.
 * **Consequences:** Keyboard play is assisted but the force model remains authoritative. Gamepad/HOTAS axes, deadzones, curves and user remapping are a future task.
-* **Revisit when:** A human handling test shows sustained turns or approaches need explicit trim/autopilot controls, or an analogue input layer ships.
+* **Revisit when:** Superseded by ADR-006 after the flight-model review found that this assistance masked, rather than clarified, airframe behaviour.
+
+## ADR-005 — JSBSim WebAssembly remains a bounded FDM laboratory dependency
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Retain `@0x62/jsbsim-wasm@1.2.4-beta.4` as a development-only browser-FDM laboratory dependency, with an original integrity probe and no bundled third-party aircraft data.
+* **Why now:** The existing target-attitude flight box cannot become credible by coefficient retuning. The browser probe proved that Vite can load JSBSim, populate its virtual filesystem, initialise an original model and advance it at 120 Hz.
+* **Alternatives rejected:** Assuming a native-only FDM would be impossible in the browser; copying an upstream aircraft model with uncertain redistribution terms; replacing the live game immediately with an unvalidated XML model.
+* **Consequences:** A future aircraft-model task may use JSBSim behind an explicit data/source ledger. The beta package, Vite exclusion and browser probe must remain tested; a successful smoke probe is not evidence that an aircraft flies credibly.
+* **Revisit when:** An original naval-strike FDM passes the declared manoeuvre card, or the package's beta/API status becomes a measured maintenance blocker.
+
+## ADR-006 — Raw airframe controls first; assistance is explicit and optional
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Pitch, roll, yaw and power inputs must command control surfaces or rates through the FDM; releasing a digital key must neutralise the command, not force the aircraft back to a target attitude. Recovery/attitude assistance, if added, must be named and separately selectable.
+* **Why now:** The prior return-to-trim behaviour made keyboard handling appear safe while bypassing the very dynamics the player needs to learn and judge.
+* **Alternatives rejected:** Hidden auto-levelling as the default simulation path; a joystick-only control scheme; retaining the flight box merely because it is easy to recover.
+* **Consequences:** The next FDM task needs a real input-to-surface path, persistent throttle, trim/configuration telemetry and separate accessibility settings. The EF2000-inspired keyboard layout may remain, but not its hidden attitude substitution.
+* **Revisit when:** Recorded novice playtests show a specific assistance feature is needed and that feature can be added without changing the unassisted aircraft state.
 

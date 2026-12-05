@@ -7,12 +7,13 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/simulation.test.ts"
+    "test": "node --test src/*.test.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^8.0.0"
   },
   "devDependencies": {
+    "@0x62/jsbsim-wasm": "1.2.4-beta.4",
     "typescript": "^5.8.0",
     "vite": "^7.0.0"
   }

@@ -3,27 +3,27 @@
 ## Product
 
 * **One-sentence goal:** A browser-first naval strike flight simulator with fast-entry controls, a readable combat theatre, and cinematic high-fidelity rendering.
-* **Current phase:** Phase 2 — theatre art and readability.
+* **Current phase:** Flight-dynamics reset — browser FDM foundation.
 
 ## Active task
 
-* **Task ID:** P2.2
-* **Turn type:** I1
-* **Outcome:** Restore genuine world-space aircraft presentation after the visual pass introduced a camera-facing imposter.
-* **Allowed scope:** Remove the imposter asset and render path; preserve the authoritative 3D transform, coastal atmosphere and existing flight simulation; update records and proof.
-* **Explicit exclusions:** Exact or licensed aircraft reproduction, another billboard or screenshot-only workaround, weapons, radar, damage, cockpit switchology, campaign, multiplayer and final terrain assets.
-* **Acceptance proof:** `npm run test`, `npm run typecheck`, `npm run build`, and a real-browser control input that visibly advances the 3D flight mesh with no console errors.
-* **Run budget:** Small corrective pass.
-* **Stop condition:** The camera-facing aircraft is gone and the visible vehicle again occupies simulation world space; record the remaining true-3D asset gap and stop.
+* **Task ID:** F0.1
+* **Turn type:** R1
+* **Outcome:** Decide whether a browser-native nonlinear FDM can be loaded and advanced through the actual Vite delivery path before rewriting the simulator.
+* **Allowed scope:** JSBSim WebAssembly dependency evaluation, original non-aircraft integrity configuration, Node/browser smoke proof, Vite compatibility configuration, decision record and evidence.
+* **Explicit exclusions:** Shipping an upstream aircraft model, calling the probe a Buccaneer model, replacing the player aircraft, visual work, terrain, weapons, avionics or gameplay.
+* **Acceptance proof:** `npm run test`, `npm run typecheck`, `npm run build`, and `jsbsim-spike.html` visibly reporting a loaded, initialised 120-step result in a Vite browser.
+* **Run budget:** Medium technical decision spike.
+* **Stop condition:** Record whether the Vite browser path is technically viable, its licensing/data caveats and the smallest next production task; do not expand into a flight model in this spike.
 * **Status:** Complete
 
 ## Latest verified state
 
-* **Date:** 2026-12-04
-* **Build/check command and result:** `npm run typecheck` and `npm run build` passed on 2026-12-04; `npm run test` remained green with 5 tests in the preceding controls milestone.
-* **Visual/behavioural evidence:** `.ai-game/evidence/P2.2-2026-12-04-true-3d-flight-mesh.md` — WebGPU browser input advanced the mission with a visible world-space aircraft mesh and no console errors.
-* **Performance evidence:** Re-measure after the future true-3D hero asset; P2.1's atmosphere-only baseline was 16.7 ms median / 17.8 ms 1% low.
-* **Known failure or limitation:** The visible aircraft is a low-detail 3D prototype, not an authored hero model; the horizon plate is not navigable terrain; force coefficients remain unvalidated tuning values; the initial rendering bundle is 1,305.37 kB gzip before the remaining atmosphere image and needs an asset-loading budget.
+* **Date:** 2026-12-05
+* **Build/check command and result:** `npm run test` passed 6 tests, `npm run typecheck` passed and `npm run build` passed on 2026-12-05.
+* **Visual/behavioural evidence:** `.ai-game/evidence/F0.1-2026-12-05-jsbsim-browser-spike.md` — Vite's real browser route reported `loaded: true`, `initialized: true`, 120 fixed steps and approximately one simulated second.
+* **Performance evidence:** The integrity probe completed 120 JSBSim steps in the browser. A full-frame-time route is deliberately deferred until an aircraft FDM is connected.
+* **Known failure or limitation:** The live simulator still uses the invalidated target-attitude flight box. The JSBSim integration is beta and currently proves only a small original test vehicle; it includes no aircraft data. The visible aircraft is low-detail, the horizon plate is not navigable terrain and the scenery/physics scales remain unvalidated.
 
 ## Invariants
 
@@ -34,7 +34,8 @@
 
 ## Next candidate tasks
 
-1. P3.1 — Replace the chase-distance imposter with an authored original naval strike 3D hero-aircraft, materials and LOD prototype.
-2. P2.2 — Add navigable terrain, water, vegetation and route landmarks that agree with visual collision/mission truth.
-3. P4.1 — Add gamepad/HOTAS discovery, calibration, deadzones and remappable profiles after a keyboard human playtest.
+1. F1.1 — Define an original, data-led naval-strike FDM state/control contract and flight-test card; replace target attitude with raw input semantics.
+2. F1.2 — Add a second deterministic backend test for trim, power-on/off energy, coordinated turn, stall onset/recovery and ground-contact behaviour.
+3. F2.1 — Add gamepad/HOTAS discovery, calibration, deadzones and remappable profiles after the raw keyboard human playtest.
+4. F3.1 — Build one collision-true base → coastal landmark → recovery route only after F1 handling passes.
 
