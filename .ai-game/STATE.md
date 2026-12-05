@@ -3,23 +3,24 @@
 ## Product
 
 * **One-sentence goal:** A browser-first naval strike flight simulator with fast-entry controls, a readable combat theatre, and cinematic high-fidelity rendering.
-* **Current phase:** A2.2 source-led S.2 geometry and 3D pilot cockpit pass; faithful art target remains open.
+* **Current phase:** A2.3a supplied-GLB proportion audit complete; faithful authored S.2 art target remains open.
 
 ## Active task
 
-* **Task ID:** A2.2
-* **Turn type:** I1
-* **Outcome:** Replace the oversized canopy and CSS cockpit with a more proportionate S.2 airframe and physical 3D pilot station guided by the user's drawings and photos.
-* **Allowed scope:** Fuselage, wing, canopy and camera proportions; original 3D cockpit shell and live gauges; removal of CSS mock cockpit; browser evidence.
-* **Explicit exclusions:** Flight physics, terrain, mission logic, unlicensed third-party art and historical fidelity claim.
-* **Acceptance proof:** Local WebGPU chase, profile, plan, front and pilot views; no console errors; warmed frame time; `npm run typecheck`, `npm run test`, `npm run build`, `git diff --check`.
-* **Run budget:** Medium; one corrective geometry and cockpit pass.
-* **Stop condition:** Commit and deploy the verified milestone, then continue with an authored asset pass before seeking S.2 fidelity acceptance.
-* **Status:** Implemented locally; browser and automated checks passed. User's faithful S.2 quality bar remains unmet.
+* **Task ID:** A2.3a
+* **Turn type:** R1 reference audit
+* **Outcome:** Inspect the user-supplied GLB and record usable exterior proportions, provenance and limitations for an original S.2 mesh.
+* **Allowed scope:** Read-only asset inspection; derivative review silhouettes; research and evidence notes.
+* **Explicit exclusions:** Shipping or adapting the third-party GLB, changing aircraft/cockpit geometry, flight physics, terrain or missions.
+* **Acceptance proof:** GLB opens; aligned plan, side and front silhouettes; recorded dimensions and licence; `git diff --check`.
+* **Run budget:** Medium; one bounded asset audit.
+* **Stop condition:** Commit the reference card and review evidence, then begin the authored A2.3 mesh as a separate task.
+* **Status:** Audit complete; source model is useful for broad proportions, but S.2 variant and cockpit accuracy remain unverified.
 
 ## Latest verified state
 
 * **Date:** 2026-12-05
+* **Supplied model audit:** `.ai-game/research/A2.3a-supplied-glb-reference.md` records a 19.35 × 13.68 unit aligned exterior envelope, three review silhouettes, CC BY 4.0 provenance and the limits of variant/material inspection. No source mesh is shipped.
 * **Build/check command and result:** A2.2 passed `npm run typecheck`, `npm run test` (18/18), `npm run build` and `git diff --check` on 2026-12-05. Existing Vite large-chunk warning remains; no FDM force coefficient changed.
 * **Visual/behavioural evidence:** `.ai-game/evidence/A2.2-2026-12-05-airframe-cockpit-review.md` — local WebGPU chase, pilot, profile, plan and front inspection; the CSS cockpit was removed and a 3D panel/canopy assembly observed; no console errors. Earlier reference ledger: `.ai-game/research/A0-s2-exterior-reference-board.md`.
 * **Reference flight observation:** `.ai-game/research/2026-12-05-ef2000-playable-observation.md` — EF2000 Free Flight was flown from ground start to terrain impact; two later Quick Combat sorties reviewed cameras, cockpit, HUD and an intercept with weapon fire against the deployed Buccaneer scene. The deployed sky is a flat painted backdrop. This is a player/visual reference, not validation of Buccaneer dynamics or EF2000 combat results.
