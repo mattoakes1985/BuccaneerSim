@@ -311,10 +311,10 @@ function createLowSweptWing(scene: Scene, name: string, side: number, material: 
 function createVerticalFin(scene: Scene, material: PBRMaterial, parent: TransformNode): Mesh {
   const mesh = new Mesh("high-swept-fin", scene);
   const profile: Array<readonly [number, number]> = [
-    [-7.05, 0.58],
-    [-10.55, 0.62],
-    [-9.72, 5.04],
-    [-7.82, 4.98],
+    [-5.88, 0.48],
+    [-9.28, 0.52],
+    [-8.72, 2.62],
+    [-6.58, 2.56],
   ];
   const halfThickness = 0.16;
   const positions: number[] = [];
@@ -339,37 +339,38 @@ function createLandingGear(scene: Scene, aircraft: TransformNode, strut: PBRMate
   gear.parent = aircraft;
   const addWheel = (name: string, x: number, z: number, strutHeight: number): void => {
     const leg = MeshBuilder.CreateCylinder(`${name}-leg`, { height: strutHeight, diameter: 0.13, tessellation: 10 }, scene);
-    leg.position = new Vector3(x, -1.18 - strutHeight / 2, z);
+    leg.position = new Vector3(x, -1.05 - strutHeight / 2, z);
     leg.parent = gear;
     leg.material = strut;
-    const wheel = MeshBuilder.CreateTorus(`${name}-wheel`, { diameter: 0.72, thickness: 0.16, tessellation: 14 }, scene);
+    const wheel = MeshBuilder.CreateTorus(`${name}-wheel`, { diameter: 0.66, thickness: 0.14, tessellation: 14 }, scene);
     wheel.rotation.z = Math.PI / 2;
-    wheel.position = new Vector3(x, -2.44, z);
+    // The wheel's lowest point meets the FDM's 2.48 m visual ground offset.
+    wheel.position = new Vector3(x, -2.15, z);
     wheel.parent = gear;
     wheel.material = tyre;
   };
-  addWheel("nose-gear", 0, 7.18, 1.02);
-  addWheel("port-main-gear", -1.58, -2.35, 0.7);
-  addWheel("starboard-main-gear", 1.58, -2.35, 0.7);
+  addWheel("nose-gear", 0, 6.55, 0.92);
+  addWheel("port-main-gear", -1.48, -2.02, 0.62);
+  addWheel("starboard-main-gear", 1.48, -2.02, 0.62);
   return gear;
 }
 
 function createBuccaneerAirframe(scene: Scene): TransformNode {
   const aircraft = new TransformNode("buccaneer-s2-inspired-airframe", scene);
   const paint = new PBRMaterial("aircraft-paint", scene);
-  paint.albedoColor = new Color3(0.16, 0.22, 0.235);
-  paint.metallic = 0.42;
-  paint.roughness = 0.4;
+  paint.albedoColor = new Color3(0.205, 0.275, 0.285);
+  paint.metallic = 0.28;
+  paint.roughness = 0.5;
   paint.backFaceCulling = false;
   const underside = new PBRMaterial("aircraft-underside", scene);
-  underside.albedoColor = new Color3(0.075, 0.105, 0.11);
-  underside.metallic = 0.3;
-  underside.roughness = 0.58;
+  underside.albedoColor = new Color3(0.082, 0.12, 0.125);
+  underside.metallic = 0.2;
+  underside.roughness = 0.64;
   underside.backFaceCulling = false;
   const canopy = new PBRMaterial("tandem-canopy", scene);
-  canopy.albedoColor = new Color3(0.012, 0.075, 0.09);
-  canopy.metallic = 0.62;
-  canopy.roughness = 0.13;
+  canopy.albedoColor = new Color3(0.018, 0.09, 0.105);
+  canopy.metallic = 0.4;
+  canopy.roughness = 0.18;
   canopy.alpha = 0.84;
   const intakeDark = new PBRMaterial("intake-dark", scene);
   intakeDark.albedoColor = new Color3(0.009, 0.014, 0.015);
@@ -384,33 +385,37 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   tyre.metallic = 0.04;
   tyre.roughness = 0.86;
 
-  const centreFuselage = MeshBuilder.CreateCylinder("area-ruled-fuselage", { height: 15.4, diameterTop: 2.35, diameterBottom: 2.82, tessellation: 32 }, scene);
+  // Overall extents are approximately 20.0 m long over a 14.0 m span (1.43),
+  // intentionally close to the public S.2 length/span relationship without
+  // pretending this original mesh is an exact reproduction.
+  const centreFuselage = MeshBuilder.CreateCylinder("area-ruled-fuselage", { height: 12.7, diameterTop: 2.32, diameterBottom: 2.72, tessellation: 32 }, scene);
   centreFuselage.rotation.x = Math.PI / 2;
-  centreFuselage.position.z = -0.55;
+  centreFuselage.position.z = -0.1;
   centreFuselage.parent = aircraft;
   centreFuselage.material = paint;
-  const tailcone = MeshBuilder.CreateCylinder("tapered-rear-fuselage", { height: 4.6, diameterTop: 2.58, diameterBottom: 1.48, tessellation: 28 }, scene);
+  const tailcone = MeshBuilder.CreateCylinder("tapered-rear-fuselage", { height: 3.5, diameterTop: 2.5, diameterBottom: 1.42, tessellation: 28 }, scene);
   tailcone.rotation.x = Math.PI / 2;
-  tailcone.position.z = -8.55;
+  tailcone.position.z = -7.45;
   tailcone.parent = aircraft;
   tailcone.material = paint;
   const forwardFuselage = MeshBuilder.CreateSphere("forward-fuselage", { diameter: 2.6, segments: 28 }, scene);
-  forwardFuselage.scaling = new Vector3(0.92, 0.94, 2.6);
-  forwardFuselage.position = new Vector3(0, 0.02, 7.25);
+  forwardFuselage.scaling = new Vector3(0.92, 0.94, 2.25);
+  forwardFuselage.position = new Vector3(0, 0.02, 6.12);
   forwardFuselage.parent = aircraft;
   forwardFuselage.material = paint;
   const radome = MeshBuilder.CreateSphere("pointed-radome", { diameter: 1.76, segments: 24 }, scene);
-  radome.scaling = new Vector3(0.74, 0.78, 2.22);
-  radome.position = new Vector3(0, -0.06, 11.28);
+  radome.scaling = new Vector3(0.74, 0.78, 1.7);
+  radome.position = new Vector3(0, -0.06, 9.28);
   radome.parent = aircraft;
   radome.material = underside;
   const canopyMesh = MeshBuilder.CreateSphere("long-tandem-canopy", { diameter: 1.78, segments: 24 }, scene);
-  canopyMesh.scaling = new Vector3(0.82, 0.54, 3.18);
-  canopyMesh.position = new Vector3(0, 1.22, 4.48);
+  canopyMesh.scaling = new Vector3(0.82, 0.54, 2.62);
+  canopyMesh.position = new Vector3(0, 1.15, 3.72);
   canopyMesh.parent = aircraft;
   canopyMesh.material = canopy;
   const canopyRail = MeshBuilder.CreateBox("canopy-centre-rail", { width: 0.1, height: 0.08, depth: 5.1 }, scene);
-  canopyRail.position = new Vector3(0, 1.92, 4.48);
+  canopyRail.scaling.z = 0.82;
+  canopyRail.position = new Vector3(0, 1.78, 3.72);
   canopyRail.parent = aircraft;
   canopyRail.material = underside;
 
@@ -419,28 +424,28 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   createVerticalFin(scene, paint, aircraft);
   for (const side of [-1, 1]) {
     createPlanformPrism(scene, `high-tailplane-${side}`, [
-      [side * 0.15, -7.72],
-      [side * 4.32, -8.46],
-      [side * 4.12, -9.82],
-      [side * 0.18, -9.52],
-    ], side, 0.16, 4.62, paint, aircraft);
+      [side * 0.14, -6.45],
+      [side * 3.24, -7.02],
+      [side * 3.12, -8.12],
+      [side * 0.17, -7.86],
+    ], side, 0.15, 2.34, paint, aircraft);
   }
 
   for (const side of [-1, 1]) {
     const intakeNacelle = MeshBuilder.CreateSphere(`elliptical-intake-nacelle-${side}`, { diameter: 2.3, segments: 20 }, scene);
     intakeNacelle.scaling = new Vector3(0.57, 0.66, 1.42);
-    intakeNacelle.position = new Vector3(side * 1.42, -0.03, 1.72);
+    intakeNacelle.position = new Vector3(side * 1.42, -0.03, 1.38);
     intakeNacelle.parent = aircraft;
     intakeNacelle.material = paint;
     const intakeFace = MeshBuilder.CreateCylinder(`elliptical-intake-mouth-${side}`, { height: 0.15, diameter: 1.24, tessellation: 24 }, scene);
     intakeFace.rotation.x = Math.PI / 2;
     intakeFace.scaling = new Vector3(1.18, 0.7, 1);
-    intakeFace.position = new Vector3(side * 1.42, -0.03, 3.18);
+    intakeFace.position = new Vector3(side * 1.42, -0.03, 2.84);
     intakeFace.parent = aircraft;
     intakeFace.material = intakeDark;
     const nozzle = MeshBuilder.CreateCylinder(`spey-nozzle-${side}`, { height: 0.72, diameter: 0.66, tessellation: 20 }, scene);
     nozzle.rotation.x = Math.PI / 2;
-    nozzle.position = new Vector3(side * 0.66, -0.12, -10.72);
+    nozzle.position = new Vector3(side * 0.62, -0.12, -9.32);
     nozzle.parent = aircraft;
     nozzle.material = exhaust;
   }

@@ -94,3 +94,13 @@ Record only choices that should not be rediscovered by a future agent.
 * **Consequences:** Visual terrain is limited to the heightfield's present resolution and material budget, but altitude, runway contact and scenery agree. Art changes must preserve the shared terrain query or add a tested replacement.
 * **Revisit when:** A measured readable-theatre task requires tiled terrain, heightmap streaming or detail objects and can demonstrate that each LOD preserves collision/mission truth.
 
+## ADR-009 — Public dimensions constrain silhouette ratios, not simulation claims
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Use the public S.2 length/span/height relationship only as a broad ratio envelope for the original gameplay model; retain an explicit statement that the mesh and FDM are not exact historical reproductions.
+* **Why now:** The prior generic geometry had an approximately 1.7 length/span ratio and an oversized high tail, which read as a different aircraft category in the chase camera.
+* **Alternatives rejected:** Copying an external mesh or three-view; continuing to adjust primitives only by aesthetic preference; treating visual ratio alignment as validation of the FDM.
+* **Consequences:** The V3.1 parameterised model targets 1.40–1.48 length/span and a roughly 5 m visual wheel-to-fin height. This improves recognisability while keeping the art original and the handling assumptions independent.
+* **Revisit when:** An owned/licensed art programme establishes a higher-fidelity reference and browser-budgeted LOD policy.
+
