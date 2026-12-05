@@ -84,3 +84,13 @@ Record only choices that should not be rediscovered by a future agent.
 * **Consequences:** The player path now integrates forces and moments at 120 Hz through raw elevator/aileron/rudder/throttle inputs. Its coefficients are expressly provisional and must never be presented as historic Buccaneer performance. The renderer maps the same authoritative orientation/position used by the FDM.
 * **Revisit when:** A source/assumption ledger and human manoeuvre card show that an original JSBSim or successor data model is demonstrably more credible without regressing determinism, browser delivery or input semantics.
 
+## ADR-008 — One terrain heightfield serves both collision and presentation
+
+* **Date:** 2026-12-05
+* **Status:** Accepted
+* **Decision:** Generate the visible terrain mesh from the same `terrainHeight` / `worldGroundHeight` function queried by the FDM, with a separate sea plane only below that land surface.
+* **Why now:** The prior camera-facing coastal image made the runway view attractive at a distance while misrepresenting local ground and scale. The first collision-true runway test exposed that contradiction immediately.
+* **Alternatives rejected:** Retaining a scenic backdrop; using an unrelated visual terrain mesh; importing an unbounded terrain/streaming stack before one readable route works.
+* **Consequences:** Visual terrain is limited to the heightfield's present resolution and material budget, but altitude, runway contact and scenery agree. Art changes must preserve the shared terrain query or add a tested replacement.
+* **Revisit when:** A measured readable-theatre task requires tiled terrain, heightmap streaming or detail objects and can demonstrate that each LOD preserves collision/mission truth.
+
