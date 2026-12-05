@@ -135,7 +135,8 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
       const requested = startQueued;
       startQueued = undefined;
       if (requested) {
-        pressed.clear();
+        // Keep keys physically held after the reset request. Clearing the set
+        // here could discard a pull-up/bank input pressed in the same frame.
         keyboardAxes.pitch = 0;
         keyboardAxes.roll = 0;
         keyboardAxes.yaw = 0;
