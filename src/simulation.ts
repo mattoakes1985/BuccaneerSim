@@ -46,7 +46,10 @@ export interface FlightState {
   throttle: number;
   engineSpool: number;
   airspeedKnots: number;
+  /** Altitude above the local NED datum; retained for FDM calculations and diagnostics. */
   altitudeMeters: number;
+  /** Height of the aircraft CG above the active collision surface. */
+  heightAboveGroundMeters: number;
   loadFactor: number;
   angleOfAttackRadians: number;
   sideslipRadians: number;
@@ -292,16 +295,23 @@ function resolveGroundPenetration(state: FlightState, environment: FlightEnviron
   };
 }
 
-function withTelemetry(state: Omit<FlightState, "airspeedKnots" | "altitudeMeters" | "loadFactor" | "angleOfAttackRadians" | "sideslipRadians" | "pitchRadians" | "rollRadians" | "headingRadians" | "verticalSpeedMps">, aerodynamic?: ReturnType<typeof aerodynamicModel>): FlightState {
+function withTelemetry(
+  state: Omit<FlightState, "airspeedKnots" | "altitudeMeters" | "heightAboveGroundMeters" | "loadFactor" | "angleOfAttackRadians" | "sideslipRadians" | "pitchRadians" | "rollRadians" | "headingRadians" | "verticalSpeedMps">,
+  aerodynamic?: ReturnType<typeof aerodynamicModel>,
+  environment: FlightEnvironment = flatFlightEnvironment,
+): FlightState {
   const bodyVelocity = rotateInverse(state.orientation, state.velocityNed);
   const speed = length(bodyVelocity);
   const alpha = aerodynamic?.angleOfAttackRadians ?? Math.atan2(bodyVelocity.z, Math.max(bodyVelocity.x, 0.25));
   const beta = aerodynamic?.sideslipRadians ?? Math.asin(clamp(bodyVelocity.y / Math.max(speed, 0.5), -0.95, 0.95));
   const liftNewtons = aerodynamic?.liftNewtons ?? 0;
+  const altitudeMeters = -state.positionNed.z;
+  const groundHeight = (environment.groundHeightMetres ?? flatFlightEnvironment.groundHeightMetres!)(state.positionNed.x, state.positionNed.y);
   return {
     ...state,
     airspeedKnots: speed * 1.943844,
-    altitudeMeters: -state.positionNed.z,
+    altitudeMeters,
+    heightAboveGroundMeters: Math.max(0, altitudeMeters - groundHeight),
     loadFactor: liftNewtons / referenceWeightNewtons,
     angleOfAttackRadians: alpha,
     sideslipRadians: beta,
@@ -325,7 +335,7 @@ export function createFlightState(start: FlightStart = "airborne", runwayGroundH
     throttle: runwayStart ? 0 : 0.18,
     engineSpool: runwayStart ? 0 : 0.18,
     onGround: runwayStart,
-  });
+  }, undefined, runwayStart ? { groundHeightMetres: () => runwayGroundHeightMetres } : flatFlightEnvironment);
 }
 
 /** Advances exactly one 120 Hz physics tick. */
@@ -374,10 +384,10 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
     engineSpool,
     onGround: ground.onGround,
   };
-  const resolved = resolveGroundPenetration(withTelemetry(unresolved, aero), environment);
+  const resolved = resolveGroundPenetration(withTelemetry(unresolved, aero, environment), environment);
   return withTelemetry({ ...unresolved, ...resolved }, aerodynamicModel(
     rotateInverse(orientation, resolved.velocityNed), angularVelocityBody, elevator, aileron, rudder, -resolved.positionNed.z,
-  ));
+  ), environment);
 }
 
 export function advanceFixedStep(

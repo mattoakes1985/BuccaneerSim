@@ -368,7 +368,7 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
 
 function updateFlightReadout(state: FlightState): void {
   airspeedElement.textContent = `${Math.round(state.airspeedKnots)} KT`;
-  altitudeElement.textContent = `${Math.round(state.altitudeMeters * 3.28084)} FT`;
+  altitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT`;
   loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G`;
   throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
   pitchElement.textContent = `${Math.round(state.pitchRadians * 180 / Math.PI)}°`;

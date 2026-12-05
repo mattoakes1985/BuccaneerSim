@@ -119,6 +119,8 @@ test("runway start can accelerate and lift off through power and elevator", () =
   let state = createFlightState("runway");
   assert.equal(state.onGround, true);
   assert.equal(state.throttle, 0);
+  closeTo(state.heightAboveGroundMeters, 2.48);
+  closeTo(createFlightState("runway", -4.75).heightAboveGroundMeters, 2.48);
   for (let index = 0; index < 1_440; index += 1) {
     state = stepFlight(state, {
       ...neutral,
@@ -127,7 +129,7 @@ test("runway start can accelerate and lift off through power and elevator", () =
     });
   }
   assert.equal(state.onGround, false, "lift must remove the aircraft from its wheel contacts");
-  assert.ok(state.altitudeMeters > 3.5, "a power-on rotation should clear the runway plane");
+  assert.ok(state.heightAboveGroundMeters > 3.5, "a power-on rotation should clear the runway plane");
   assert.ok(state.airspeedKnots > 145, "take-off energy must come from thrust rather than a target-speed animation");
 });
 

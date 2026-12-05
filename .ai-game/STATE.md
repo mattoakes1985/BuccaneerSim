@@ -21,7 +21,7 @@
 
 * **Date:** 2026-12-05
 * **Build/check command and result:** `npm run typecheck`, `npm run test` (11 passing tests) and `npm run build` passed on 2026-12-05.
-* **Visual/behavioural evidence:** `.ai-game/evidence/F1.3-2026-12-05-runway-start.md` — Vite/WebGPU `T` produced the stationary runway start at 0 KT with the visible runway used by the collision-height query.
+* **Visual/behavioural evidence:** `.ai-game/evidence/F1.3-2026-12-05-runway-start.md` — Vite/WebGPU `T` produced the stationary runway start at 0 KT, with the visible runway used by the collision-height query and `ALT AGL 8 FT` derived from it.
 * **Performance evidence:** The HUD sampler must be recorded during the human F1.2b card; no new performance target is claimed by this ground pass.
 * **Known failure or limitation:** Coefficients are original provisional design values, not a validated Buccaneer data set. There is no sweep/flap/gear configuration state, wind/turbulence, landing/taxi playtest, gamepad/HOTAS calibration or closed-loop human handling evidence. The visible aircraft remains a low-detail proxy. The static coastal background and simple terrain mesh are visibly incoherent at runway height; that is the next visual-truth task, not an acceptable finished result.
 
