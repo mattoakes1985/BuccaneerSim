@@ -13,8 +13,6 @@ import {
   PBRMaterial,
   Quaternion,
   Scene,
-  Sprite,
-  SpriteManager,
   StandardMaterial,
   TransformNode,
   Vector3,
@@ -266,21 +264,7 @@ function createAircraftProxy(scene: Scene): TransformNode {
   return aircraft;
 }
 
-function createHeroAircraftImposter(scene: Scene): Sprite {
-  const manager = new SpriteManager(
-    "hero-aircraft-imposter-manager",
-    "/assets/naval-strike-imposter-v1.png",
-    1,
-    { width: 1752, height: 897 },
-    scene,
-  );
-  const hero = new Sprite("hero-aircraft-imposter", manager);
-  hero.width = 26;
-  hero.height = 13.3;
-  return hero;
-}
-
-function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera; aircraft: TransformNode; heroAircraft: Sprite; gate: Vector3 } {
+function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera; aircraft: TransformNode; gate: Vector3 } {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -315,9 +299,6 @@ function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera;
   createRunway(scene);
   const gate = createNavigationGate(scene);
   const aircraft = createAircraftProxy(scene);
-  // The procedural mesh remains the transform/LOD anchor; the high-detail imposter is used at the fixed chase distance.
-  aircraft.getChildMeshes().forEach((mesh) => { mesh.isVisible = false; });
-  const heroAircraft = createHeroAircraftImposter(scene);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
   glow.intensity = 0.32;
@@ -331,7 +312,7 @@ function buildScene(engine: AbstractEngine): { scene: Scene; camera: FreeCamera;
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, heroAircraft, gate };
+  return { scene, camera, aircraft, gate };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -368,7 +349,7 @@ function updateMissionReadout(state: FlightState, gate: Vector3, gatePassed: boo
   return gatePassed;
 }
 
-function updateFlightPresentation(aircraft: TransformNode, heroAircraft: Sprite, camera: FreeCamera, state: FlightState): void {
+function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState): void {
   aircraft.position.copyFromFloats(state.position.x, state.position.y, state.position.z);
   const forward = new Vector3(
     Math.sin(state.headingRadians) * Math.cos(state.pitchRadians),
@@ -380,8 +361,6 @@ function updateFlightPresentation(aircraft: TransformNode, heroAircraft: Sprite,
   const visualUp = up.scale(Math.cos(state.rollRadians)).add(right.scale(Math.sin(state.rollRadians))).normalize();
   // Babylon's look quaternion points the local -Z direction at its argument; flip it so the model's radome (+Z) leads the physics vector.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), visualUp);
-  heroAircraft.position.copyFrom(aircraft.position);
-  heroAircraft.angle = state.rollRadians * 0.34;
   // Keep the horizon level while the aircraft pitches or rolls: the player needs ground reference to judge energy.
   const horizonForward = new Vector3(Math.sin(state.headingRadians), 0, Math.cos(state.headingRadians));
   const cameraPosition = aircraft.position.subtract(horizonForward.scale(46)).add(new Vector3(0, 7, 0)).add(right.scale(-6));
@@ -392,7 +371,7 @@ function updateFlightPresentation(aircraft: TransformNode, heroAircraft: Sprite,
 async function start(): Promise<void> {
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
-  const { scene, camera, aircraft, heroAircraft, gate } = buildScene(engine);
+  const { scene, camera, aircraft, gate } = buildScene(engine);
   const input = createInputCapture();
   let flightState = createFlightState();
   let remainingSimulationSeconds = 0;
@@ -407,7 +386,7 @@ async function start(): Promise<void> {
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
-    updateFlightPresentation(aircraft, heroAircraft, camera, flightState);
+    updateFlightPresentation(aircraft, camera, flightState);
     updateFlightReadout(flightState);
     gatePassed = updateMissionReadout(flightState, gate, gatePassed);
     scene.render();

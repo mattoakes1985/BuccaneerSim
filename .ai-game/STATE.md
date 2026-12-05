@@ -7,23 +7,23 @@
 
 ## Active task
 
-* **Task ID:** P2.1
+* **Task ID:** P2.2
 * **Turn type:** I1
-* **Outcome:** Replace the empty flat-colour test world with an original, coherent low-level coastal theatre presentation.
-* **Allowed scope:** Original generated atmosphere plate, procedural sea/terrain/landmarks, shadow and colour-grade tuning, camera framing, art records and visual proof.
-* **Explicit exclusions:** Exact or licensed aircraft reproduction, weapons, radar, damage, cockpit switchology, campaign, multiplayer, gamepad/HOTAS input and a final scanned terrain dataset.
-* **Acceptance proof:** `npm run typecheck`, `npm run build` and a real-browser capture with a visible coast, sea, depth cue and aircraft silhouette.
-* **Run budget:** Medium — one focused theatre art pass.
-* **Stop condition:** A default chase view reads as an atmospheric coastal range rather than a blank-blue visual spike; record limitations and stop.
+* **Outcome:** Restore genuine world-space aircraft presentation after the visual pass introduced a camera-facing imposter.
+* **Allowed scope:** Remove the imposter asset and render path; preserve the authoritative 3D transform, coastal atmosphere and existing flight simulation; update records and proof.
+* **Explicit exclusions:** Exact or licensed aircraft reproduction, another billboard or screenshot-only workaround, weapons, radar, damage, cockpit switchology, campaign, multiplayer and final terrain assets.
+* **Acceptance proof:** `npm run test`, `npm run typecheck`, `npm run build`, and a real-browser control input that visibly advances the 3D flight mesh with no console errors.
+* **Run budget:** Small corrective pass.
+* **Stop condition:** The camera-facing aircraft is gone and the visible vehicle again occupies simulation world space; record the remaining true-3D asset gap and stop.
 * **Status:** Complete
 
 ## Latest verified state
 
 * **Date:** 2026-12-04
 * **Build/check command and result:** `npm run typecheck` and `npm run build` passed on 2026-12-04; `npm run test` remained green with 5 tests in the preceding controls milestone.
-* **Visual/behavioural evidence:** `.ai-game/evidence/P2.1-2026-12-04-coastal-art-pass.md` — WebGPU browser capture showed a coastal horizon, detailed exterior presentation, route progression and no console errors.
-* **Performance evidence:** 16.7 ms median / 17.8 ms 1% low after warm-up in the P2.1 browser capture.
-* **Known failure or limitation:** The exterior is a generated chase-distance imposter, not an authored 3D aircraft; the horizon plate is not navigable terrain; force coefficients remain unvalidated tuning values; the initial rendering bundle is 1,305.50 kB gzip before the two image assets and needs an asset-loading budget.
+* **Visual/behavioural evidence:** `.ai-game/evidence/P2.2-2026-12-04-true-3d-flight-mesh.md` — WebGPU browser input advanced the mission with a visible world-space aircraft mesh and no console errors.
+* **Performance evidence:** Re-measure after the future true-3D hero asset; P2.1's atmosphere-only baseline was 16.7 ms median / 17.8 ms 1% low.
+* **Known failure or limitation:** The visible aircraft is a low-detail 3D prototype, not an authored hero model; the horizon plate is not navigable terrain; force coefficients remain unvalidated tuning values; the initial rendering bundle is 1,305.37 kB gzip before the remaining atmosphere image and needs an asset-loading budget.
 
 ## Invariants
 
