@@ -363,18 +363,64 @@ function createEllipticalLoft(scene: Scene, name: string, parent: TransformNode,
   return mesh;
 }
 
+function createCanopyShell(scene: Scene, parent: TransformNode, material: PBRMaterial): void {
+  // A shallow upper glazing shell follows the tandem cockpit sill. The previous
+  // complete oval loft read as a large, sealed capsule from the chase camera.
+  const stations: Array<readonly [z: number, sill: number, halfWidth: number, crown: number]> = [
+    [3.72, 1.02, 0.03, 0.04], [4.00, 1.04, 0.38, 0.30],
+    [4.45, 1.05, 0.52, 0.43], [5.00, 1.05, 0.54, 0.48],
+    [5.55, 1.06, 0.52, 0.44], [6.02, 1.04, 0.47, 0.35],
+    [6.55, 1.00, 0.35, 0.20], [7.05, 0.92, 0.02, 0.02],
+  ];
+  const segments = 16;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (const [z, sill, halfWidth, crown] of stations) for (let i = 0; i <= segments; i += 1) {
+    const angle = Math.PI * i / segments;
+    positions.push(Math.cos(angle) * halfWidth, sill + Math.sin(angle) * crown, z);
+  }
+  const row = segments + 1;
+  for (let station = 0; station < stations.length - 1; station += 1) for (let i = 0; i < segments; i += 1) {
+    const a = station * row + i;
+    const b = a + row;
+    indices.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const mesh = new Mesh("tandem-glazing-shell", scene);
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  const normals: number[] = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  data.normals = normals;
+  data.applyToMesh(mesh);
+  mesh.parent = parent;
+  mesh.material = material;
+}
+
+function createCanopyFrame(scene: Scene, parent: TransformNode, material: PBRMaterial, name: string, z: number, sill: number, halfWidth: number, crown: number): void {
+  const points: Vector3[] = [];
+  for (let i = 0; i <= 16; i += 1) {
+    const angle = Math.PI * i / 16;
+    points.push(new Vector3(Math.cos(angle) * halfWidth, sill + Math.sin(angle) * crown, z));
+  }
+  const frame = MeshBuilder.CreateTube(name, { path: points, radius: 0.026, tessellation: 8 }, scene);
+  frame.parent = parent;
+  frame.material = material;
+}
+
 function createLowSweptWing(scene: Scene, name: string, side: number, material: PBRMaterial, parent: TransformNode): Mesh {
   // Span/chord stations follow the supplied S.2 plan view's fixed inner panel,
   // fold break and broad, swept outer panel. This is model geometry, not an FDM surface.
   const sections: Array<readonly [span: number, leadingZ: number, trailingZ: number, y: number, thickness: number]> = [
-    [1.00, 3.25, -3.20, -0.22, 0.48],
-    [1.65, 3.22, -3.18, -0.20, 0.48],
-    [2.45, 2.82, -2.92, -0.17, 0.43],
-    [3.45, 2.15, -2.52, -0.11, 0.35],
-    [4.38, 1.55, -2.13, -0.04, 0.27],
-    [5.25, 0.96, -1.83, 0.01, 0.20],
-    [6.10, 0.38, -1.55, 0.07, 0.14],
-    [6.69, -0.05, -1.34, 0.10, 0.07],
+    [1.00, 2.92, -3.42, -0.22, 0.48],
+    [1.65, 2.80, -3.38, -0.20, 0.47],
+    [2.45, 2.30, -3.22, -0.17, 0.42],
+    [3.45, 1.48, -3.00, -0.11, 0.34],
+    [4.38, 0.78, -3.22, -0.04, 0.26],
+    [5.25, 0.16, -3.42, 0.01, 0.19],
+    [6.10, -0.48, -3.64, 0.07, 0.13],
+    [6.58, -0.91, -3.78, 0.09, 0.08],
+    [6.69, -1.20, -3.52, 0.10, 0.04],
   ];
   const chordFractions = [0, 0.08, 0.18, 0.3, 0.44, 0.58, 0.72, 0.86, 1];
   const positions: number[] = [];
@@ -419,15 +465,15 @@ function createLowSweptWing(scene: Scene, name: string, side: number, material: 
 
 function createAreaRuledFuselage(scene: Scene, parent: TransformNode, material: PBRMaterial): void {
   createEllipticalLoft(scene, "area-ruled-fuselage", parent, material, [
-    [-9.82, 0, 0, 0.05, 0.06], [-9.45, 0, -0.02, 0.28, 0.34],
-    [-8.9, 0, -0.02, 0.52, 0.54], [-8.1, 0, 0.01, 0.76, 0.70],
-    [-7.1, 0, 0.03, 0.97, 0.83], [-5.7, 0, 0.02, 1.18, 0.95],
-    [-4.3, 0, 0, 1.25, 1.02], [-2.8, 0, -0.01, 1.20, 0.99],
-    [-1.4, 0, -0.01, 1.07, 0.92], [0.3, 0, 0.01, 1.08, 0.93],
-    [1.8, 0, 0.02, 1.05, 0.89], [3.2, 0, 0.04, 0.99, 0.84],
-    [4.7, 0, 0.06, 0.91, 0.76], [6.2, 0, 0.05, 0.75, 0.66],
-    [7.35, 0, -0.02, 0.59, 0.55], [8.35, 0, -0.08, 0.40, 0.40],
-    [9.08, 0, -0.09, 0.22, 0.24], [9.63, 0, -0.09, 0.015, 0.02],
+    [-9.68, 0, 0, 0.04, 0.05], [-9.35, 0, -0.02, 0.25, 0.29],
+    [-8.85, 0, -0.02, 0.43, 0.42], [-8.15, 0, 0.01, 0.63, 0.59],
+    [-7.2, 0, 0.03, 0.87, 0.75], [-5.7, 0, 0.02, 1.17, 0.93],
+    [-4.2, 0, 0, 1.25, 1.00], [-2.8, 0, -0.01, 1.18, 0.98],
+    [-1.4, 0, -0.01, 1.03, 0.90], [0.3, 0, 0.01, 1.05, 0.90],
+    [1.8, 0, 0.02, 1.02, 0.86], [3.2, 0, 0.04, 0.92, 0.78],
+    [4.7, 0, 0.06, 0.84, 0.70], [6.2, 0, 0.05, 0.66, 0.59],
+    [7.35, 0, -0.02, 0.52, 0.49], [8.35, 0, -0.08, 0.33, 0.34],
+    [9.08, 0, -0.09, 0.15, 0.17], [9.57, 0, -0.09, 0.012, 0.015],
   ]);
 }
 
@@ -500,6 +546,7 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   intakeDark.albedoColor = new Color3(0.009, 0.014, 0.015);
   intakeDark.metallic = 0.05;
   intakeDark.roughness = 0.72;
+  intakeDark.backFaceCulling = false;
   const exhaust = new PBRMaterial("engine-exhaust", scene);
   exhaust.albedoColor = new Color3(0.035, 0.043, 0.046);
   exhaust.metallic = 0.7;
@@ -521,38 +568,28 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   // 19.45 m length and 13.38 m spread span are within the public S.2 envelope.
   // Detailed surfaces remain an original visual interpretation, not engineering data.
   createAreaRuledFuselage(scene, aircraft, paint);
-  const radome = MeshBuilder.CreateSphere("pointed-radome", { diameter: 0.48, segments: 20 }, scene);
-  radome.scaling = new Vector3(0.72, 0.72, 1.2);
-  radome.position = new Vector3(0, -0.07, 9.42);
-  radome.parent = aircraft;
-  radome.material = underside;
-  const cockpitWell = MeshBuilder.CreateBox("tandem-cockpit-well", { width: 1.36, height: 0.12, depth: 4.15 }, scene);
-  cockpitWell.position = new Vector3(0, 1.0, 5.15);
+  createEllipticalLoft(scene, "radome-cap", aircraft, underside, [
+    [8.45, 0, -0.08, 0.29, 0.30], [8.8, 0, -0.09, 0.21, 0.22],
+    [9.16, 0, -0.09, 0.12, 0.12], [9.57, 0, -0.09, 0.012, 0.015],
+  ]);
+  const cockpitWell = MeshBuilder.CreateBox("tandem-cockpit-well", { width: 1.08, height: 0.08, depth: 3.32 }, scene);
+  cockpitWell.position = new Vector3(0, 1.0, 5.37);
   cockpitWell.parent = aircraft;
   cockpitWell.material = underside;
-  createEllipticalLoft(scene, "single-tandem-canopy", aircraft, canopy, [
-    [3.05, 0, 1.03, 0.04, 0.06], [3.35, 0, 1.24, 0.52, 0.34],
-    [3.75, 0, 1.39, 0.64, 0.54], [4.30, 0, 1.45, 0.66, 0.64],
-    [4.78, 0, 1.48, 0.68, 0.66], [5.35, 0, 1.49, 0.68, 0.61],
-    [5.95, 0, 1.42, 0.62, 0.48], [6.45, 0, 1.27, 0.51, 0.32],
-    [6.83, 0, 1.04, 0.04, 0.05],
-  ]);
-  const canopyBow = MeshBuilder.CreateTorus("canopy-division-bow", { diameter: 1.63, thickness: 0.07, tessellation: 32 }, scene);
-  canopyBow.rotation.x = Math.PI / 2;
-  canopyBow.scaling.z = 0.68;
-  canopyBow.position = new Vector3(0, 1.46, 4.82);
-  canopyBow.parent = aircraft;
-  canopyBow.material = underside;
-  for (const [name, z, diameter] of [["rear", 3.38, 1.26], ["front", 6.37, 1.08]] as const) {
-    const bow = MeshBuilder.CreateTorus(`${name}-canopy-bow`, { diameter, thickness: 0.065, tessellation: 32 }, scene);
-    bow.rotation.x = Math.PI / 2;
-    bow.scaling.z = 0.75;
-    bow.position = new Vector3(0, name === "front" ? 1.27 : 1.3, z);
-    bow.parent = aircraft;
-    bow.material = underside;
+  createCanopyShell(scene, aircraft, canopy);
+  createCanopyFrame(scene, aircraft, underside, "rear-canopy-frame", 4.03, 1.04, 0.40, 0.31);
+  createCanopyFrame(scene, aircraft, underside, "crew-divider-frame", 5.05, 1.05, 0.54, 0.48);
+  createCanopyFrame(scene, aircraft, underside, "windscreen-frame", 6.56, 1.00, 0.35, 0.20);
+  for (const side of [-1, 1]) {
+    const sill = MeshBuilder.CreateTube(`canopy-sill-${side}`, {
+      path: [new Vector3(side * 0.38, 1.04, 4.03), new Vector3(side * 0.54, 1.05, 5.05), new Vector3(side * 0.47, 1.04, 6.02), new Vector3(side * 0.35, 1.00, 6.56)],
+      radius: 0.03, tessellation: 8,
+    }, scene);
+    sill.parent = aircraft;
+    sill.material = underside;
   }
   const windscreenFrame = MeshBuilder.CreateLines("windscreen-base-frame", {
-    points: [new Vector3(-0.53, 1.13, 6.43), new Vector3(0, 1.12, 6.76), new Vector3(0.53, 1.13, 6.43)],
+    points: [new Vector3(-0.35, 1.00, 6.56), new Vector3(0, 0.94, 7.05), new Vector3(0.35, 1.00, 6.56)],
   }, scene);
   windscreenFrame.color = new Color3(0.075, 0.105, 0.105);
   windscreenFrame.parent = aircraft;
@@ -562,27 +599,27 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   createVerticalFin(scene, paint, aircraft);
   for (const side of [-1, 1]) {
     const fold = MeshBuilder.CreateLines(`wing-fold-seam-${side}`, {
-      points: [new Vector3(side * 4.38, 0.11, 1.62), new Vector3(side * 4.38, 0.11, -1.95)],
+      points: [new Vector3(side * 4.38, 0.11, 0.73), new Vector3(side * 4.38, 0.11, -3.15)],
     }, scene);
     fold.color = new Color3(0.08, 0.12, 0.12);
     fold.parent = aircraft;
     const flap = MeshBuilder.CreateLines(`inboard-flap-seam-${side}`, {
-      points: [new Vector3(side * 2.43, 0.05, -1.39), new Vector3(side * 4.27, 0.12, -1.52)],
+      points: [new Vector3(side * 2.43, 0.05, -2.90), new Vector3(side * 4.27, 0.12, -2.96)],
     }, scene);
     flap.color = new Color3(0.075, 0.105, 0.105);
     flap.parent = aircraft;
     const aileron = MeshBuilder.CreateLines(`outboard-aileron-seam-${side}`, {
-      points: [new Vector3(side * 4.47, 0.12, -1.47), new Vector3(side * 6.48, 0.17, -1.16)],
+      points: [new Vector3(side * 4.47, 0.12, -2.96), new Vector3(side * 6.48, 0.17, -3.46)],
     }, scene);
     aileron.color = new Color3(0.075, 0.105, 0.105);
     aileron.parent = aircraft;
   }
   for (const side of [-1, 1]) {
     createPlanformPrism(scene, `high-tailplane-${side}`, [
-      [side * 0.14, -6.45],
-      [side * 3.24, -7.02],
-      [side * 3.12, -8.12],
-      [side * 0.17, -7.86],
+      [side * 0.14, -6.71],
+      [side * 2.27, -7.49],
+      [side * 2.20, -8.27],
+      [side * 0.17, -7.87],
     ], side, 0.15, 2.34, paint, aircraft);
   }
   const tailplaneBullet = MeshBuilder.CreateSphere("tailplane-bullet-fairing", { diameter: 0.5, segments: 16 }, scene);
@@ -591,37 +628,38 @@ function createBuccaneerAirframe(scene: Scene): TransformNode {
   tailplaneBullet.parent = aircraft;
   tailplaneBullet.material = underside;
 
-  // The closed split airbrake forms the distinctive bullet fairing at the tail.
-  for (const side of [-1, 1]) createEllipticalLoft(scene, `closed-tail-airbrake-${side}`, aircraft, paint, [
-    [-10.01, side * 0.3, -0.01, 0.035, 0.05],
-    [-9.53, side * 0.32, -0.01, 0.28, 0.34],
-    [-8.82, side * 0.38, -0.01, 0.38, 0.42],
+  // In the closed state the clamshell airbrake reads as one narrow tail cone.
+  createEllipticalLoft(scene, "closed-split-tail-airbrake", aircraft, paint, [
+    [-9.96, 0, -0.02, 0.02, 0.03],
+    [-9.48, 0, -0.02, 0.29, 0.29],
+    [-8.82, 0, -0.01, 0.48, 0.45],
   ]);
 
   for (const side of [-1, 1]) {
     createEllipticalLoft(scene, `integrated-spey-duct-${side}`, aircraft, paint, [
-      [-4.38, side * 1.62, -0.22, 0.48, 0.45],
-      [-3.75, side * 1.63, -0.2, 0.66, 0.55],
-      [-1.55, side * 1.69, -0.15, 0.81, 0.61],
-      [0.55, side * 1.72, -0.11, 0.91, 0.69],
-      [2.25, side * 1.77, -0.08, 0.94, 0.75],
-      [2.9, side * 1.79, -0.08, 0.9, 0.72],
+      [-4.65, side * 1.18, -0.21, 0.35, 0.37],
+      [-3.75, side * 1.21, -0.2, 0.48, 0.46],
+      [-1.55, side * 1.30, -0.15, 0.62, 0.53],
+      [0.55, side * 1.34, -0.11, 0.70, 0.60],
+      [2.25, side * 1.38, -0.08, 0.69, 0.60],
+      [2.94, side * 1.40, -0.08, 0.60, 0.68],
     ]);
-    const intakeFace = MeshBuilder.CreateCylinder(`elliptical-intake-mouth-${side}`, { height: 0.04, diameter: 1.55, tessellation: 32 }, scene);
-    intakeFace.rotation.x = Math.PI / 2;
-    intakeFace.scaling = new Vector3(1.1, 0.86, 1);
-    intakeFace.position = new Vector3(side * 1.79, -0.08, 2.93);
+    const intakeFace = MeshBuilder.CreateDisc(`elliptical-intake-mouth-${side}`, { radius: 0.58, tessellation: 40 }, scene);
+    intakeFace.scaling.y = 1.17;
+    intakeFace.position = new Vector3(side * 1.40, -0.08, 2.97);
     intakeFace.parent = aircraft;
     intakeFace.material = intakeDark;
-    const intakeLip = MeshBuilder.CreateTorus(`elliptical-intake-lip-${side}`, { diameter: 1.78, thickness: 0.12, tessellation: 32 }, scene);
-    intakeLip.rotation.x = Math.PI / 2;
-    intakeLip.scaling.z = 0.8;
-    intakeLip.position = new Vector3(side * 1.79, -0.08, 2.96);
+    const lipPoints: Vector3[] = [];
+    for (let point = 0; point <= 40; point += 1) {
+      const angle = point * Math.PI * 2 / 40;
+      lipPoints.push(new Vector3(side * 1.40 + 0.61 * Math.cos(angle), -0.08 + 0.72 * Math.sin(angle), 2.99));
+    }
+    const intakeLip = MeshBuilder.CreateTube(`elliptical-intake-lip-${side}`, { path: lipPoints, radius: 0.045, tessellation: 8 }, scene);
     intakeLip.parent = aircraft;
     intakeLip.material = underside;
-    const nozzle = MeshBuilder.CreateCylinder(`spey-nozzle-${side}`, { height: 0.16, diameter: 0.94, tessellation: 24 }, scene);
+    const nozzle = MeshBuilder.CreateCylinder(`spey-nozzle-${side}`, { height: 0.16, diameter: 0.78, tessellation: 24 }, scene);
     nozzle.rotation.x = Math.PI / 2;
-    nozzle.position = new Vector3(side * 1.62, -0.22, -4.4);
+    nozzle.position = new Vector3(side * 1.18, -0.21, -4.67);
     nozzle.parent = aircraft;
     nozzle.material = exhaust;
   }
