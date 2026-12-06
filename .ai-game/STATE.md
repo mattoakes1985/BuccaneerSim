@@ -7,7 +7,10 @@
 
 ## Active task
 
-* **Branch `claude/ground-and-airfield` (2026-12-06, not merged, not live):** ground handling (roll keys steer on the ground, brakes and friction limit), airfield dressing and VASI, pilot head movement, cockpit's own lighting and shadows, moving control column, windscreen pillars, framed sight on the cockpit centreline. User verdict pending. User also reported the cockpit looks 2D in places and blocky; the low-polygon, photo-textured source model limits what can be fixed.
+* **Phone controls (2026-12-06, merged at the user's request):** right-thumb flight stick, left throttle lever, gear, flap, airbrake, brake on ground, release, view and a menu; styled after Gremlin Hunter but laid out for flying. Tested only in emulated phone sizes; real-phone performance, feel and iOS behaviour unverified. No rudder on phone.
+* **Future idea (user):** live flight and maritime traffic. Needs a server proxy and source terms checked.
+
+* **Merged and live 2026-12-06 (38100d8, dep-dcabh2e8bjmc739i0dog):** ground handling (roll keys steer on the ground, brakes and friction limit), airfield dressing and VASI, pilot head movement, cockpit's own lighting and shadows, moving control column, windscreen pillars, framed sight on the cockpit centreline. User verdict pending. User also reported the cockpit looks 2D in places and blocky; the low-polygon, photo-textured source model limits what can be fixed.
 
 * **Task ID:** FR4 cockpit and follow camera (requested 2026-12-06), merged to `main`.
 * **Status:** Merged (5361eb3) and deployed 2026-12-06 (dep-dcaarvdg1s2s73e0a23g, live). Not yet judged.

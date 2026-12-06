@@ -1,0 +1,49 @@
+/* Phone controls, after Gremlin Hunter's glass panels and sticks. */
+.is-touch .hud__brand, .is-touch .readout, .is-touch .hud__hint { display: none; }
+.is-touch .hud { background: none; }
+.is-touch #renderCanvas, .is-touch #app { height: 100dvh; }
+.is-touch { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+.touch { --acid: #d5ee55; --left: calc(env(safe-area-inset-left) + 10px); --right: calc(env(safe-area-inset-right) + 10px);
+  --top: calc(env(safe-area-inset-top) + 8px); --bottom: calc(env(safe-area-inset-bottom) + 10px);
+  position: fixed; inset: 0; pointer-events: none; font: 600 .68rem/1 system-ui, -apple-system, sans-serif; color: #eef2f4; }
+.touch > * { position: absolute; }
+.touch [hidden] { display: none !important; }
+.touch button, .t-lever, .t-strip { border: 1px solid rgba(255,255,255,.18); border-radius: 12px;
+  background: rgba(14,18,24,.46); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.touch button { pointer-events: auto; touch-action: none; min-width: 58px; min-height: 40px; padding: 0 8px; color: inherit; font: inherit; letter-spacing: .04em;
+  -webkit-tap-highlight-color: transparent; }
+.touch button:active { transform: scale(.96); border-color: var(--acid); }
+.touch button.is-on { border-color: var(--acid); color: var(--acid); }
+
+.t-strip { top: var(--top); left: var(--left); display: flex; gap: 10px; padding: 7px 10px; font-size: .55rem; color: #9aa3ad; }
+.t-strip b { margin-right: 2px; font: 700 .85rem ui-monospace, Menlo, monospace; color: #fff; }
+.t-top { top: var(--top); right: var(--right); display: flex; gap: 6px; }
+.t-menu { top: calc(var(--top) + 48px); right: var(--right); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.t-lever { left: var(--left); bottom: var(--bottom); width: 52px; height: min(190px, 48vh); pointer-events: auto; touch-action: none; }
+.t-fill { position: absolute; left: 23px; bottom: 18px; width: 4px; border-radius: 2px; background: var(--acid); height: calc((100% - 36px) * var(--level, 0)); }
+.t-handle { position: absolute; left: 6px; right: 6px; height: 18px; margin-bottom: -9px; border-radius: 6px; bottom: calc(18px + (100% - 36px) * var(--level, 0));
+  background: radial-gradient(circle at 35% 30%, #fff, var(--acid)); box-shadow: 0 0 14px color-mix(in srgb, var(--acid) 60%, transparent); }
+.t-lever span { position: absolute; top: -16px; width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
+.t-config { left: calc(var(--left) + 60px); bottom: var(--bottom); display: grid; gap: 6px; }
+
+.t-zone { right: 0; bottom: 0; width: 44%; height: 68%; pointer-events: auto; touch-action: none; }
+.t-ring { position: absolute; right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 8px); width: 120px; height: 120px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.06); opacity: .45; pointer-events: none; }
+.t-ring.is-held { opacity: .85; }
+.t-knob { position: absolute; left: 39px; top: 39px; width: 40px; height: 40px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--acid)); box-shadow: 0 0 18px color-mix(in srgb, var(--acid) 60%, transparent); }
+.t-release { right: calc(var(--right) + 150px); bottom: var(--bottom); }
+.t-brake { left: 50%; bottom: var(--bottom); transform: translateX(-50%); min-width: 84px; }
+.touch .t-brake:active { transform: translateX(-50%) scale(.96); }
+.t-turn { display: none; top: 22%; width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
+
+@media (orientation: portrait) {
+  .t-turn { display: block; }
+  .t-strip { top: calc(var(--top) + 48px); }
+  .t-menu { top: calc(var(--top) + 48px); }
+  .t-release { right: var(--right); bottom: calc(var(--bottom) + 160px); }
+  .t-brake { bottom: calc(var(--bottom) + 210px); }
+  .t-zone { width: 52%; height: 45%; }
+}

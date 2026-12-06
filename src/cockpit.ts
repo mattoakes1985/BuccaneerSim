@@ -120,7 +120,7 @@ function lightCockpit(scene: Scene, meshes: Mesh[]): void {
   sun.includedOnlyMeshes = meshes;
   sky.includedOnlyMeshes = meshes;
 
-  const shadows = new ShadowGenerator(2048, sun);
+  const shadows = new ShadowGenerator(window.matchMedia("(pointer: coarse)").matches ? 1024 : 2048, sun);
   shadows.usePercentageCloserFiltering = true;
   shadows.bias = 0.002;
   shadows.normalBias = 0.02;

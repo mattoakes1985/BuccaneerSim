@@ -43,6 +43,7 @@ import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
 import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import "./style.css";
+import { createTouchControls, isTouchDevice } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -339,15 +340,22 @@ const CHASE = 0, PILOT = 1;
 /** Mouse or trackpad drag to look around; double click to look ahead again. */
 function createLook(target: HTMLElement): { yaw: number; pitch: number; reset: () => void } {
   const look = { yaw: 0, pitch: 0, reset: () => { look.yaw = 0; look.pitch = 0; } };
-  let held = false;
-  target.addEventListener("pointerdown", (event) => { held = true; target.setPointerCapture(event.pointerId); });
-  target.addEventListener("pointerup", () => { held = false; });
-  target.addEventListener("pointercancel", () => { held = false; });
+  let held: { id: number; x: number; y: number } | null = null;
+  target.addEventListener("pointerdown", (event) => {
+    if (held) return;
+    held = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    target.setPointerCapture(event.pointerId);
+  });
+  const release = (event: PointerEvent): void => { if (held?.id === event.pointerId) held = null; };
+  target.addEventListener("pointerup", release);
+  target.addEventListener("pointercancel", release);
   target.addEventListener("dblclick", look.reset);
   target.addEventListener("pointermove", (event) => {
-    if (!held) return;
-    look.yaw = Math.max(-2.7, Math.min(2.7, look.yaw + event.movementX * 0.005));
-    look.pitch = Math.max(-1.1, Math.min(1.1, look.pitch - event.movementY * 0.005));
+    if (held?.id !== event.pointerId) return;
+    look.yaw = Math.max(-2.7, Math.min(2.7, look.yaw + (event.clientX - held.x) * 0.005));
+    look.pitch = Math.max(-1.1, Math.min(1.1, look.pitch - (event.clientY - held.y) * 0.005));
+    held.x = event.clientX;
+    held.y = event.clientY;
   });
   return look;
 }
@@ -443,6 +451,9 @@ async function start(): Promise<void> {
   const chase: { state?: ChaseState } = {};
   const head: { state: HeadState } = { state: createHead() };
   const input = createInputCapture();
+  const touch = isTouchDevice() ? createTouchControls() : undefined;
+  // A phone's full pixel density costs far more than it shows.
+  if (touch) engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
   const startFlight = (start: FlightStart): FlightState => start === "runway"
     ? createFlightState("runway", terrain.runwaySurfaceMetres, RUNWAY_START)
@@ -464,6 +475,7 @@ async function start(): Promise<void> {
       target.setEnabled(true);
       chase.state = undefined;
       look.reset();
+      touch?.reset();
     }
     if (input.consumeViewToggle()) {
       cameraMode = (cameraMode + 1) % 5;
@@ -471,7 +483,7 @@ async function start(): Promise<void> {
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
-    const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
+    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle) }, remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     if (input.consumeRelease()) mission = releaseBomb(mission, flightState, groundHeight);
@@ -485,6 +497,7 @@ async function start(): Promise<void> {
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
     updateFlightReadout(flightState);
+    touch?.update(flightState);
     updateMissionReadout(flightState, mission, groundHeight);
     scene.render();
     if (cameraMode === PILOT) {
