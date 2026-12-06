@@ -41,3 +41,12 @@ export const PSI_TILT = Math.atan2(mountY(TOP_MOUNTS.psiRight) - mountY(TOP_MOUN
 
 /** One powder-coat finish for every authored casing, housing and wall in the cockpit: dark, slightly blue, matt metal. */
 export const POWDER_COAT = { r: 0.07, g: 0.075, b: 0.085, metallic: 0.3, roughness: 0.55 } as const;
+
+/** Each top-mounted instrument has its own casing: real ones differ in squareness, depth, hood length and how they sit. */
+export const MOUNT_STYLE = {
+  asi: { tilt: 0.05, lift: 0.004, padX: 0.018, padY: 0.016, round: 0.3, hood: 0.05 },
+  radar: { tilt: -0.04, lift: 0, padX: 0.022, padY: 0.01, round: 0.2, hood: 0.03 },
+  timer: { tilt: 0.09, lift: 0.006, padX: 0.012, padY: 0.012, round: 0.1, hood: 0.06 },
+  psi: { tilt: 0, lift: 0, padX: 0.01, padY: 0.01, round: 0.6, hood: 0.04 },
+  standby: { tilt: -0.03, lift: -0.002, padX: 0.008, padY: 0.008, round: 1, hood: 0.02 },
+} as const;

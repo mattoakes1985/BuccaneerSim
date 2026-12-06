@@ -1,4 +1,4 @@
-import { POWDER_COAT, PSI_TILT, TOP_MOUNTS, TOP_Z, mountY, tiltAt } from "./shroud";
+import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, TOP_MOUNTS, TOP_Z, mountY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -195,7 +195,10 @@ DIALS.push(
 DIALS.find(d => d.x === TOP_MOUNTS.asi.x)!.z = TOP_Z;
 for (const d of DIALS) {
   if (d.z !== TOP_Z) continue;
-  d.tilt = d.x === TOP_MOUNTS.psiLeft.x || d.x === TOP_MOUNTS.psiRight.x ? PSI_TILT : tiltAt(d.x);
+  const key = (Object.keys(TOP_MOUNTS) as Array<keyof typeof TOP_MOUNTS>).find(k => TOP_MOUNTS[k].x === d.x)!;
+  const style = key === "psiLeft" || key === "psiRight" ? MOUNT_STYLE.psi : MOUNT_STYLE[key];
+  d.tilt = (style === MOUNT_STYLE.psi ? PSI_TILT : tiltAt(d.x)) + style.tilt;
+  d.y += style.lift;
 }
 
 /** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */

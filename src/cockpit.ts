@@ -3,7 +3,7 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
-import { POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
+import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -312,8 +312,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
-  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number): void => {
-    const rad = Math.min(halfW, halfH) * 0.45, pts: Vector3[] = [];
+  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number, round = 0.6, hoodLen = 0.032): void => {
+    const rad = Math.min(halfW, halfH) * (0.15 + 0.3 * round), pts: Vector3[] = [];
     for (const [ox, oy, a0] of [[halfW - rad, halfH - rad, 0], [-halfW + rad, halfH - rad, 90], [-halfW + rad, -halfH + rad, 180], [halfW - rad, -halfH + rad, 270]] as const) {
       for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
     }
@@ -322,22 +322,25 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     keep(body, satin, cx, cy, -5.8085); body.rotation.z = tilt;
     // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
     const loop = (hw: number, hh: number, z: number): Vector3[] => {
-      const rr = Math.min(hw, hh) * 0.45, out2: Vector3[] = [];
+      const rr = Math.min(hw, hh) * (0.15 + 0.3 * round), out2: Vector3[] = [];
       for (const [ox, oy, a0] of [[hw - rr, hh - rr, 0], [-hw + rr, hh - rr, 90], [-hw + rr, -hh + rr, 180], [hw - rr, -hh + rr, 270]] as const) {
         for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; out2.push(new Vector3(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr, z)); }
       }
       out2.push(out2[0].clone()); return out2;
     };
-    const wall = 0.005, z0 = -5.79, z1 = -5.758;
+    const wall = 0.005, z0 = -5.79, z1 = z0 + hoodLen;
     const hood = MeshBuilder.CreateRibbon(`${name}-hood`, { pathArray: [loop(halfW, halfH, z0), loop(halfW, halfH, z1), loop(halfW - wall, halfH - wall, z1), loop(halfW - wall, halfH - wall, z0)], sideOrientation: Mesh.DOUBLESIDE }, scene);
     hood.material = satin; hood.position.set(cx, cy, 0); hood.rotation.z = tilt; hood.parent = parent; out.push(hood);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
     if (key === "psiRight") continue;
     if (key === "psiLeft") {
-      const r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
-      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + 0.01, m.r + 0.01, PSI_TILT);
-    } else housing(`top-case-${key}`, m.x, mountY(m), m.r + 0.01, m.r + 0.01, tiltAt(m.x));
+      const st = MOUNT_STYLE.psi, r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
+      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + st.padX, m.r + st.padY, PSI_TILT, st.round, st.hood);
+    } else {
+      const st = MOUNT_STYLE[key as "asi" | "radar" | "timer" | "standby"];
+      housing(`top-case-${key}`, m.x, mountY(m) + st.lift, m.r + st.padX, m.r + st.padY, tiltAt(m.x) + st.tilt, st.round, st.hood);
+    }
   }
   // A soft shadow under the arc, across the upper instruments: follows the ceiling's curve.
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
@@ -472,6 +475,10 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       if (Math.abs(c.r - c.g) < 0.05 && Math.abs(c.g - c.b) < 0.06 && c.r > 0.15 && c.r < 0.75) {
         mat.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); mat.metallic = POWDER_COAT.metallic; mat.roughness = POWDER_COAT.roughness;
       }
+    }
+    // The reference photos were taken with flash: real panels are a muted, darker grey under the shroud.
+    for (const mat of new Set(result.meshes.map(m => m.material))) {
+      if (mat instanceof PBRMaterial && mat.albedoTexture && mat.alpha >= 1) mat.albedoColor = new Color3(0.6, 0.62, 0.64);
     }
     const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
     const dials = buildDials(scene, model);
