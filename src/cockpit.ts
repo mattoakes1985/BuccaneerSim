@@ -321,13 +321,13 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     }
     pts.push(pts[0].clone()); return pts;
   };
-  const padTop = gl.bottom - 0.006, padBottom = 0.985;
-  const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.092, 0.07, (padTop - padBottom) / 2, 0.022), path: [new Vector3(0, 0, -0.04), new Vector3(0, 0, 0.03)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-  keep(pad, rubber, gx, (padTop + padBottom) / 2, gl.bottomZ + 0.012);
+  const padTop = gl.bottom - 0.014, padBottom = 0.948;
+  const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.078, 0.062, (padTop - padBottom) / 2, 0.02), path: [new Vector3(0, 0, -0.04), new Vector3(0, 0, 0.018)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  keep(pad, rubber, gx, (padTop + padBottom) / 2, gl.bottomZ + 0.004);
   // Steel bowl on top of the pad that the glass rises from, with a dark lens inside.
-  const bowl = MeshBuilder.CreateCylinder("hud-bowl", { diameter: 0.115, height: 0.024, tessellation: 28 }, scene);
-  keep(bowl, steel, gx, padTop + 0.004, gl.bottomZ + 0.006);
-  keep(MeshBuilder.CreateCylinder("hud-bowl-lens", { diameter: 0.092, height: 0.004, tessellation: 28 }, scene), pbr("hud-bowl-glass", 0.01, 0.03, 0.035, 0.1, 0.5), gx, padTop + 0.017, gl.bottomZ + 0.006);
+  const bowl = MeshBuilder.CreateCylinder("hud-bowl", { diameter: 0.098, height: 0.016, tessellation: 28 }, scene);
+  keep(bowl, steel, gx, padTop + 0.002, gl.bottomZ + 0.004);
+  keep(MeshBuilder.CreateCylinder("hud-bowl-lens", { diameter: 0.078, height: 0.004, tessellation: 28 }, scene), pbr("hud-bowl-glass", 0.01, 0.03, 0.035, 0.1, 0.5), gx, padTop + 0.011, gl.bottomZ + 0.004);
   // Two slim posts carry the glass; nothing surrounds it. Each stands on a small base plate on the shroud.
   const slope = Math.atan2(gl.topZ - gl.bottomZ, gl.top - gl.bottom);
   const bowlY = gl.bottom - 0.012;
