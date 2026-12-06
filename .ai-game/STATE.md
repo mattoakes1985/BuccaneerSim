@@ -7,7 +7,7 @@
 
 ## Active task
 
-* **Branch `claude/pwa-resize` (2026-12-06, not merged):** home-screen app landscape stretch fix (fixed-position app, resize on every viewport signal) and a modelled close-range coaster for the target (`src/vessels.ts`). Fix unverified on a real iPhone. Wake is still a flat slab. Carrier and other close-up models are next.
+* **Branch `claude/pwa-resize` (2026-12-06, not merged):** home-screen app landscape stretch fix (unverified on a real iPhone); seven moving ships on circular courses (`src/fleet.ts`, `src/vessels.ts`: coaster, frigate, tanker, two trawlers) with painted wakes, none crossing land (checked against terrain); bomb aiming leads the moving target; cockpit bow rebuilt smooth with a rubber seal (original arch facets removed in `scripts/build-cockpit.py`). Open: ships do not sink when hit; no ship wake effect on the sea shader; carrier, weapons, aircraft animation and missions to plan.
 
 * **Phone controls (2026-12-06, merged at the user's request):** right-thumb flight stick, left throttle lever, gear, flap, airbrake, brake on ground, release, view and a menu; styled after Gremlin Hunter but laid out for flying. Tested only in emulated phone sizes; real-phone performance, feel and iOS behaviour unverified. No rudder on phone.
 * **Future idea (user):** live flight and maritime traffic. Needs a server proxy and source terms checked.

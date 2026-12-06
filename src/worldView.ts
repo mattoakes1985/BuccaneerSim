@@ -19,8 +19,8 @@ import {
 } from "./terrain";
 import { createAirfield, paintAirfield } from "./airfield";
 import manifestJson from "./terrainManifest.json";
-import { STRIKE_TARGET } from "./strikeMission";
-import { createShip } from "./vessels";
+import { createShip, type Vessel } from "./vessels";
+import { FLEET, shipMotion } from "./fleet";
 
 const manifest = manifestJson as TerrainManifest;
 const chunkMetres = manifest.chunkCells * manifest.cellMetres;
@@ -590,9 +590,15 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
   });
   const updateSea = createSea(scene);
   const airfield = createAirfield(scene);
-  const target = createShip(scene, "target-vessel", STRIKE_TARGET.eastMetres, STRIKE_TARGET.northMetres, 0.5);
-  createShip(scene, "coaster-east", 9_500, 6_200, -1.7);
-  createShip(scene, "coaster-west", -8_000, 7_000, 1.4);
+  const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
+  const target = ships[0].vessel.root;
+  const placeShips = (seconds: number): void => {
+    for (const { vessel, ship } of ships) {
+      const at = shipMotion(ship, seconds);
+      vessel.place(at.north, at.east, at.heading, seconds);
+    }
+  };
+  placeShips(0);
   const updateWoodland = createWoodland(scene, store);
   const updateBuildings = createBuildings(scene, store);
   let first = true;
@@ -600,6 +606,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
   return {
     target,
     update: (x, z, seconds) => {
+      placeShips(seconds);
       // One rebuild per frame after the first, nearest first, to avoid hitches.
       const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; distance: number }> = [];
       for (const chunk of chunks) {

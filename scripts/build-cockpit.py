@@ -260,7 +260,13 @@ load(ROOT/"Models/interior.xml", trans(-9.16, 0.0, 0.02))
 load(ROOT/"Instruments/stick.xml", mul(trans(-9.16, 0.0, 0.02), trans(-0.05, 0.0, -0.05)))
 # Canopy bow, canopy glass and windscreen come from the exterior model.
 emit(ROOT/"Models/buccaneers2.ac", IDENT, set(),
-     {"canopy-frame", "canopy-glass", "front-glass", "wires", "AG_LOD_100_mat06", "CG_LOD_100_mat00", "BD_LOD_100_mat29"})
+     {"canopy-frame", "canopy-glass", "front-glass", "wires", "BD_LOD_100_mat29"})
+# The windscreen arch of the bow is rebuilt smooth by the game (the original is a dozen flat facets).
+for name, source, groups, above in nodes:
+    if name == "canopy-frame":
+        for key, (pos, nor, uv) in list(groups.items()):
+            keep = [i for i in range(0, len(pos), 3) if max(p[2] for p in pos[i:i + 3]) > -5.4]
+            groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
 # An animated name may be a group in the AC file: resolve it to the meshes beneath it.
 for a in animations:
     found = []

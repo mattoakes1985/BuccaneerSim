@@ -31,7 +31,7 @@ import {
   type FlightState,
 } from "./simulation";
 import { keyboardAxisTargets } from "./controlMap";
-import { STRIKE_TARGET, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
+import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import { createWorld, loadTerrain } from "./worldView";
 import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
@@ -41,6 +41,7 @@ import { createBomb } from "./vessels";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
 import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
+import { FLEET, shipMotion } from "./fleet";
 import "./style.css";
 import { createTouchControls, isTouchDevice } from "./touch";
 
@@ -305,14 +306,16 @@ function updateMissionReadout(state: FlightState, mission: StrikeMissionState, g
   } else {
     const rangeMetres = Math.hypot(state.positionNed.x - STRIKE_TARGET.northMetres, state.positionNed.y - STRIKE_TARGET.eastMetres);
     const impact = predictedBombImpact(state, groundHeight);
-    const error = impact ? Math.hypot(impact.x - STRIKE_TARGET.northMetres, impact.y - STRIKE_TARGET.eastMetres) : null;
+    const aim = impact ? targetAfter(impact.time) : STRIKE_TARGET;
+    const aimNorth = "north" in aim ? aim.north : aim.northMetres, aimEast = "east" in aim ? aim.east : aim.eastMetres;
+    const error = impact ? Math.hypot(impact.x - aimNorth, impact.y - aimEast) : null;
     if (error !== null && error <= STRIKE_TARGET.radiusMetres) {
       missionElement.textContent = `RELEASE CUE · SPACE DROP · RADAR ${Math.round(rangeMetres)} M`;
     } else if (impact) {
-      const lateral = Math.abs(impact.y - STRIKE_TARGET.eastMetres);
+      const lateral = Math.abs(impact.y - aimEast);
       const guidance = lateral > STRIKE_TARGET.radiusMetres
         ? `AIM ${Math.round(lateral)} M OFF LINE`
-        : impact.x < STRIKE_TARGET.northMetres ? `IMPACT ${Math.round(STRIKE_TARGET.northMetres - impact.x)} M SHORT` : `IMPACT ${Math.round(impact.x - STRIKE_TARGET.northMetres)} M LONG`;
+        : impact.x < aimNorth ? `IMPACT ${Math.round(aimNorth - impact.x)} M SHORT` : `IMPACT ${Math.round(impact.x - aimNorth)} M LONG`;
       missionElement.textContent = `TARGET VESSEL ${Math.round(rangeMetres)} M · ${guidance}`;
     } else {
       missionElement.textContent = `TARGET VESSEL ${Math.round(rangeMetres)} M · CLIMB FOR RELEASE`;
@@ -471,6 +474,8 @@ async function start(): Promise<void> {
     const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle) }, remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
+    const steaming = shipMotion(FLEET[0], (performance.now() - startedAt) / 1000);
+    setStrikeTarget(steaming.north, steaming.east, steaming.northMps, steaming.eastMps);
     if (input.consumeRelease()) mission = releaseBomb(mission, flightState, groundHeight);
     for (let step = 0; step < advanced.steps; step += 1) mission = stepStrikeMission(mission, groundHeight, SIMULATION_STEP_SECONDS);
     bomb.setEnabled(mission.phase === "falling" && mission.bomb !== null);
@@ -492,7 +497,8 @@ async function start(): Promise<void> {
     scene.render();
     if (cameraMode === PILOT) {
       const impact = mission.phase === "ready" ? predictedBombImpact(flightState, groundHeight) : null;
-      const onTarget = impact && Math.hypot(impact.x - STRIKE_TARGET.northMetres, impact.y - STRIKE_TARGET.eastMetres) <= STRIKE_TARGET.radiusMetres;
+      const lead = impact ? targetAfter(impact.time) : null;
+      const onTarget = impact && lead && Math.hypot(impact.x - lead.north, impact.y - lead.east) <= STRIKE_TARGET.radiusMetres;
       const range = Math.hypot(flightState.positionNed.x - STRIKE_TARGET.northMetres, flightState.positionNed.y - STRIKE_TARGET.eastMetres);
       sight.draw(camera, pilotCockpit.glass, flightState, {
         impact: impact ? { x: impact.y, y: groundHeight(impact.x, impact.y), z: impact.x } : null,

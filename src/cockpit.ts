@@ -9,6 +9,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Curve3 } from "@babylonjs/core/Maths/math.path";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -75,6 +76,38 @@ export interface PilotCockpit {
   update: (state: FlightState, seconds: number) => void;
 }
 
+/** The rear edge of the windscreen glass, port to starboard: the bow frame rises from it (metres, model frame). */
+const WINDSCREEN_ARCH = [
+  [-0.452, 0.76, -5.683], [-0.438, 0.868, -5.707], [-0.41, 1.002, -5.743], [-0.355, 1.109, -5.769], [-0.287, 1.199, -5.791],
+  [-0.196, 1.263, -5.809], [-0.107, 1.289, -5.812], [-0.032, 1.297, -5.815], [0.042, 1.294, -5.813], [0.132, 1.263, -5.809],
+  [0.222, 1.199, -5.789], [0.29, 1.109, -5.767], [0.345, 1.002, -5.741], [0.372, 0.868, -5.705], [0.387, 0.76, -5.681],
+];
+
+/** The canopy bow: a smooth frame round the windscreen with a deep inner face and a rubber seal along its rear edge. */
+function buildBow(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh[] {
+  paint.backFaceCulling = false;
+  paint.twoSidedLighting = true;
+  const curve = Curve3.CreateCatmullRomSpline(WINDSCREEN_ARCH.map(p => Vector3.FromArray(p)), 8, false).getPoints();
+  const centre = new Vector3(-0.03, 0.55, 0);
+  const section = (depth: number, outward: number): Vector3[] => curve.map(p => {
+    const inward = new Vector3(centre.x - p.x, centre.y - p.y, 0).normalize();
+    return new Vector3(p.x - inward.x * outward, p.y - inward.y * outward, p.z + depth);
+  });
+  // From the glass edge back along the inner face, out across the rear face, and round the outer edge.
+  const rows = [section(0, 0), section(0.045, 0), section(0.1, 0.004), section(0.118, 0.03), section(0.118, 0.085), section(0.05, 0.1), section(0, 0.095)];
+  const frame = MeshBuilder.CreateRibbon("bow-frame", { pathArray: rows, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  frame.material = paint;
+  frame.parent = parent;
+  const seal = MeshBuilder.CreateTube("bow-seal", { path: section(0.112, 0.006), radius: 0.011, tessellation: 10, cap: Mesh.CAP_ALL }, scene);
+  const rubber = new PBRMaterial("bow-seal", scene);
+  rubber.albedoColor = new Color3(0.02, 0.02, 0.022);
+  rubber.metallic = 0;
+  rubber.roughness = 0.85;
+  seal.material = rubber;
+  seal.parent = parent;
+  return [frame, seal];
+}
+
 /** The windscreen's two front pillars and the sight frame, which the model does not have. */
 function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
@@ -88,8 +121,10 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
     return mesh;
   };
   // Pillar paths follow the creases of the model's windscreen glass.
+  const bow = buildBow(scene, parent, paint);
   const g = SIGHT_GLASS, left = EYE.x - g.halfWidth - 0.006, right = EYE.x + g.halfWidth + 0.006;
   return [
+    ...bow,
     tube("pillar-left", [[-0.248, 0.687, -6.699], [-0.187, 0.8, -6.565], [-0.147, 1.052, -6.189], [-0.107, 1.289, -5.812]], 0.011),
     tube("pillar-right", [[0.188, 0.687, -6.698], [0.126, 0.8, -6.565], [0.084, 1.052, -6.188], [0.042, 1.289, -5.812]], 0.011),
     tube("sight-left", [[left, 1.0, g.bottomZ], [left, g.bottom, g.bottomZ], [left, g.top, g.topZ]], 0.0028),
