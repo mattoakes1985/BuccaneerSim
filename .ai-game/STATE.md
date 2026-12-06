@@ -7,9 +7,9 @@
 
 ## Active task
 
-* **Task ID:** FR3 (see `plans/foundation-reset.md`), branch `claude/fr3-world`
+* **Task ID:** FR3 (see `plans/foundation-reset.md`), merged to `main` (4e39dda)
 * **Outcome:** Real Moray coast, terrain, sea, buildings and woodland.
-* **Status:** Built, not merged, not yet judged by the user.
+* **Status:** Merged and deployed on 2026-12-06 (Render dep-dcaaead9el5s738o0h10, live). Not yet judged by the user.
 * **Evidence:** `evidence/FR3-moray.png` (software WebGL2); 23 tests, typecheck, build.
 * **Open:** frame rate and WebGPU rendering unchecked on real hardware; step visible in the sea horizon from some views; no crash detection (flying into hills only bounces); trees and buildings appear only near the aircraft.
 * **Earlier:** FR2 flight merged; user: "handling is alright for now. it can get better".
