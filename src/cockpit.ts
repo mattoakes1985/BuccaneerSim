@@ -462,6 +462,17 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       mesh.alwaysSelectAsActiveMesh = true;
       mesh.isPickable = false;
     }
+    // Plain grey casing paint in the model becomes the cockpit's single powder-coat finish; printed faces keep their textures.
+    const seen = new Set<unknown>();
+    for (const mesh of result.meshes) {
+      const mat = mesh.material;
+      if (!mat || seen.has(mat) || !(mat instanceof PBRMaterial) || mat.albedoTexture || mat.alpha < 1) continue;
+      seen.add(mat);
+      const c = mat.albedoColor;
+      if (Math.abs(c.r - c.g) < 0.05 && Math.abs(c.g - c.b) < 0.06 && c.r > 0.15 && c.r < 0.75) {
+        mat.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); mat.metallic = POWDER_COAT.metallic; mat.roughness = POWDER_COAT.roughness;
+      }
+    }
     const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
     const dials = buildDials(scene, model);
     updaters.push(dials.update);
