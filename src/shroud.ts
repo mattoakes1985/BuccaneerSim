@@ -26,11 +26,13 @@ export const outerY = (x: number): number => SHROUD.cy + Math.sqrt(Math.max(0, (
 export const TOP_Z = -5.78;
 export const TOP_MOUNTS = {
   asi: { x: -0.215, r: 0.04 },
-  radar: { x: -0.315, r: 0.032 },
-  timer: { x: 0.092, r: 0.03 },
-  psiLeft: { x: 0.178, r: 0.032 },
-  psiRight: { x: 0.248, r: 0.032 },
-  standby: { x: 0.322, r: 0.03 },
+  // Left to right as in the museum photographs: airspeed indicator, the sight, then the radar altimeter block
+  // (small green LOS dial and the big radar altimeter in one housing), the square crosshair box, the pressure-gauge pair.
+  los: { x: 0.062, r: 0.017 },
+  radar: { x: 0.112, r: 0.026 },
+  timer: { x: 0.184, r: 0.028 },
+  psiLeft: { x: 0.25, r: 0.026 },
+  psiRight: { x: 0.308, r: 0.026 },
 } as const;
 export const mountY = (m: { x: number; r: number }): number => outerY(m.x) + m.r + 0.004;
 
@@ -45,8 +47,7 @@ export const POWDER_COAT = { r: 0.1, g: 0.115, b: 0.15, metallic: 0.1, roughness
 /** Each top-mounted instrument has its own casing: real ones differ in squareness, depth, hood length and how they sit. */
 export const MOUNT_STYLE = {
   asi: { tilt: 0.06, lift: 0.004, padX: 0.016, padY: 0.016, round: 0.35, hood: 0.028, yaw: 0.18, pitch: -0.3 },
-  radar: { tilt: -0.14, lift: -0.004, padX: 0.006, padY: 0.026, round: 0.1, hood: 0.014, yaw: 0.38, pitch: -0.05 },
+  radar: { tilt: 0, lift: 0, padX: 0.012, padY: 0.02, round: 0.12, hood: 0.034, yaw: -0.08, pitch: -0.3 },
   timer: { tilt: 0.14, lift: 0.008, padX: 0.012, padY: 0.02, round: 0, hood: 0.03, yaw: -0.1, pitch: -0.36 },
   psi: { tilt: 0, lift: 0, padX: 0.004, padY: 0.018, round: 0.8, hood: 0.022, yaw: 0, pitch: -0.2 },
-  standby: { tilt: -0.12, lift: 0.004, padX: 0.016, padY: 0.016, round: 1, hood: 0.01, yaw: -0.4, pitch: 0.02 },
 } as const;
