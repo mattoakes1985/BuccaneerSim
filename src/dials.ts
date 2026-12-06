@@ -1,4 +1,4 @@
-import { PSI_TILT, TOP_MOUNTS, TOP_Z, mountY, tiltAt } from "./shroud";
+import { POWDER_COAT, PSI_TILT, TOP_MOUNTS, TOP_Z, mountY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -203,7 +203,7 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   const meshes: Mesh[] = [];
   const updaters: Array<(s: FlightState) => void> = [];
   const housing = new PBRMaterial("dial-housing", scene);
-  housing.backFaceCulling = false; housing.albedoColor = new Color3(0.07, 0.075, 0.08); housing.metallic = 0.6; housing.roughness = 0.4;
+  housing.backFaceCulling = false; housing.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); housing.metallic = POWDER_COAT.metallic; housing.roughness = POWDER_COAT.roughness;
   const glassMat = new PBRMaterial("dial-glass-3d", scene);
   glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
   for (const [index, dial] of DIALS.entries()) {

@@ -11,8 +11,8 @@ export const SHROUD = {
   /** Where the arc is cut away for the HUD housing, and where its two runs end against the side panels. */
   notch: { left: -0.092, right: 0.032 },
   /** The runs carry on round the barrel into the body at each side (degrees from +x, anticlockwise). */
-  ends: { left: -0.5, right: 0.45 },
-  endAngle: { left: 146 * Math.PI / 180, right: 38 * Math.PI / 180 },
+  ends: { left: -0.64, right: 0.6 },
+  endAngle: { left: 168 * Math.PI / 180, right: 12 * Math.PI / 180 },
 };
 
 /** Angle (radians, anticlockwise from +x) of the point on the barrel at model x. */
@@ -38,3 +38,6 @@ export const mountY = (m: { x: number; r: number }): number => outerY(m.x) + m.r
 export const tiltAt = (x: number): number => angleAt(x) - Math.PI / 2;
 /** The two pressure gauges share one housing, so share one tilt: along the line joining their centres. */
 export const PSI_TILT = Math.atan2(mountY(TOP_MOUNTS.psiRight) - mountY(TOP_MOUNTS.psiLeft), TOP_MOUNTS.psiRight.x - TOP_MOUNTS.psiLeft.x);
+
+/** One powder-coat finish for every authored casing, housing and wall in the cockpit: dark, slightly blue, matt metal. */
+export const POWDER_COAT = { r: 0.07, g: 0.075, b: 0.085, metallic: 0.3, roughness: 0.55 } as const;

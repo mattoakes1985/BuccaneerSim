@@ -3,7 +3,7 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
-import { PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
+import { POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -191,10 +191,10 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
 
 /** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
 function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
-  const X0 = -0.66, X1 = 0.6, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
+  const X0 = -0.7, X1 = 0.66, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
   const arc: number[][] = [];
   for (let x = SHROUD.ends.left; x <= SHROUD.ends.right + 1e-9; x += 0.04) arc.push([x, innerY(x)]);
-  const top = [[-0.64, 0.5], [-0.6, 0.64], [-0.56, 0.72], ...arc, [0.49, 0.74], [0.56, 0.62], [0.58, 0.5]];
+  const top = [[-0.66, 0.5], ...arc, [0.62, 0.5]];
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
   const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
@@ -232,7 +232,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const pbr = (name: string, r: number, g: number, b: number, rough: number, metallic: number): PBRMaterial => {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
-  const satin = pbr("hud-satin", 0.035, 0.036, 0.04, 0.45, 0.2);
+  const satin = pbr("hud-satin", POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b, POWDER_COAT.roughness, POWDER_COAT.metallic);
   const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
   shade.unlit = true;
   shade.backFaceCulling = false;
@@ -292,7 +292,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const run = (from: number, to: number, tag: string, freeEnd: "from" | "to"): Mesh => {
     const steps = 24, zr = zRear - t / 2;
     // The free end fades away: the wall thins and slides back to its rear edge, so it dissolves into the body.
-    const fade = (i: number): number => { const d = freeEnd === "from" ? i / steps : 1 - i / steps, k = Math.min(1, d / 0.4); return k * k * (3 - 2 * k); };
+    const fade = (i: number): number => { const d = freeEnd === "from" ? i / steps : 1 - i / steps, k = Math.min(1, d / 0.15); return k * k * (3 - 2 * k); };
     const around = (u: number, z: number, i: number): Vector3 => { const a = from + (to - from) * i / steps, f = fade(i); return new Vector3(bx + (R + u * f) * Math.cos(a), by + (R + u * f) * Math.sin(a), zr + (z - zr) * f); };
     const rings = section.map(([u, z]) => Array.from({ length: steps + 1 }, (_, i) => around(u, z, i)));
     const pieces = [MeshBuilder.CreateRibbon(`panel-shroud-${tag}`, { pathArray: rings }, scene)];
@@ -308,7 +308,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const solidMesh = Mesh.MergeMeshes([leftRun, rightRun], true, true) as Mesh;
   solidMesh.name = "panel-shroud";
   const wall = new StandardMaterial("shroud-wall", scene);
-  wall.diffuseColor = new Color3(0.07, 0.075, 0.082); wall.specularColor = new Color3(0.18, 0.18, 0.2); wall.specularPower = 24; wall.backFaceCulling = false; wall.twoSidedLighting = true;
+  wall.diffuseColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); wall.specularColor = new Color3(0.12, 0.12, 0.14); wall.specularPower = 16; wall.backFaceCulling = false; wall.twoSidedLighting = true;
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
@@ -369,7 +369,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
 
 function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
-  paint.albedoColor = new Color3(0.055, 0.06, 0.06);
+  paint.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b);
   paint.metallic = 0.1;
   paint.roughness = 0.55;
   const tube = (name: string, points: number[][], radius: number): Mesh => {

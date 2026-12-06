@@ -330,6 +330,18 @@ for a in animations:
     if any(part.startswith("stbd_coaming_panel/") for part in a["parts"]):
         a["centre"] = list(move_panel(a["centre"]))
         a["axis"] = turn_axis(a["axis"])
+# The model carries a static copy of the control column as well as the animated one: keep only the animated one.
+def in_static_stick(p):
+    return -0.06 <= p[0] <= 0.0 and 0.43 <= p[1] <= 0.64 and -5.73 <= p[2] <= -5.63
+for name, source, groups, above in nodes:
+    if source == "stick":
+        continue
+    for key, (pos, nor, uv) in list(groups.items()):
+        keep = [i for i in range(0, len(pos), 3) if not all(in_static_stick(p) for p in pos[i:i + 3])]
+        if not keep:
+            del groups[key]
+        elif len(keep) * 3 != len(pos):
+            groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
 nodes[:] = [n for n in nodes if n[2]]  # meshes emptied by the filters above
 # An animated name may be a group in the AC file: resolve it to the meshes beneath it.
 for a in animations:
