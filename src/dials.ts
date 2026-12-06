@@ -231,11 +231,32 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   housing.backFaceCulling = false; housing.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); housing.metallic = POWDER_COAT.metallic; housing.roughness = POWDER_COAT.roughness;
   const glassMat = new PBRMaterial("dial-glass-3d", scene);
   glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
+  // Contact shadow: a soft dark halo around each can, where the bezel meets the panel and light cannot reach.
+  const halo = new DynamicTexture("dial-contact", { width: 128, height: 128 }, scene, true);
+  { const c = halo.getContext() as unknown as CanvasRenderingContext2D; const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.62, "rgba(0,0,0,0)"); gr.addColorStop(0.675, "rgba(0,0,0,0.72)"); gr.addColorStop(0.85, "rgba(0,0,0,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = gr; c.fillRect(0, 0, 128, 128); halo.hasAlpha = true; halo.update(); }
+  const haloMat = new StandardMaterial("dial-contact-mat", scene);
+  haloMat.diffuseTexture = halo; haloMat.useAlphaFromDiffuseTexture = true; haloMat.emissiveColor = Color3.Black(); haloMat.specularColor = Color3.Black(); haloMat.disableLighting = true; haloMat.backFaceCulling = false;
+  // Glass sheen: a soft streak and a bright patch, as light catches the curved crystal.
+  const sheen = new DynamicTexture("dial-sheen", { width: 256, height: 256 }, scene, true);
+  { const c = sheen.getContext() as unknown as CanvasRenderingContext2D;
+    c.clearRect(0, 0, 256, 256); c.save(); c.beginPath(); c.arc(128, 128, 126, 0, Math.PI * 2); c.clip();
+    const streak = c.createLinearGradient(40, 20, 150, 150); streak.addColorStop(0, "rgba(255,255,255,0)"); streak.addColorStop(0.45, "rgba(255,255,255,0.28)"); streak.addColorStop(0.62, "rgba(255,255,255,0.05)"); streak.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = streak; c.fillRect(0, 0, 256, 256);
+    const patch = c.createRadialGradient(80, 70, 0, 80, 70, 70); patch.addColorStop(0, "rgba(255,255,255,0.4)"); patch.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = patch; c.fillRect(0, 0, 256, 256);
+    const rim = c.createRadialGradient(128, 128, 100, 128, 128, 128); rim.addColorStop(0, "rgba(0,0,0,0)"); rim.addColorStop(1, "rgba(0,0,0,0.5)"); c.fillStyle = rim; c.fillRect(0, 0, 256, 256); c.restore();
+    sheen.hasAlpha = true; sheen.update(); }
+  const sheenMat = new StandardMaterial("dial-sheen-mat", scene);
+  sheenMat.diffuseTexture = sheen; sheenMat.useAlphaFromDiffuseTexture = true; sheenMat.emissiveColor = new Color3(1, 1, 1); sheenMat.emissiveTexture = sheen; sheenMat.specularColor = Color3.Black(); sheenMat.disableLighting = true; sheenMat.backFaceCulling = false;
   for (const [index, dial] of DIALS.entries()) {
     const root = new Mesh(`dial-root-${index}`, scene);
     root.parent = parent; root.position.set(dial.x, dial.y, dial.z ?? PANEL_Z); root.rotation.set(dial.pitch ?? 0, dial.yaw ?? 0, dial.tilt ?? 0); meshes.push(root);
     const at = (m: Mesh, z: number): Mesh => { m.parent = root; m.position.set(0, 0, z); meshes.push(m); return m; };
     // A short can behind the glass, so the face is recessed rather than printed flat.
+    const shadowDisc = MeshBuilder.CreateDisc(`dial-contact-${index}`, { radius: dial.radius * 1.6, tessellation: 40 }, scene);
+    shadowDisc.rotation.y = Math.PI; shadowDisc.material = haloMat; at(shadowDisc, -0.0012);
     const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
     can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
     const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: dial.window ? 1024 : 512 }, scene, true);
@@ -275,6 +296,8 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
     });
     const glass = MeshBuilder.CreateDisc(`dial-glass-disc-${index}`, { radius: dial.radius, tessellation: 40 }, scene);
     glass.rotation.y = Math.PI; glass.material = glassMat; at(glass, 0.0065);
+    const gloss = MeshBuilder.CreateDisc(`dial-sheen-disc-${index}`, { radius: dial.radius * 0.98, tessellation: 40 }, scene);
+    gloss.rotation.y = Math.PI; gloss.material = sheenMat; at(gloss, 0.0069);
     const ring = MeshBuilder.CreateTorus(`dial-ring-${index}`, { diameter: dial.radius * 2.05, thickness: 0.004, tessellation: 40 }, scene);
     ring.rotation.x = Math.PI / 2; ring.material = scene.getMaterialByName("cockpit-bezel"); at(ring, 0.0045);
   }
