@@ -300,8 +300,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     }
     return Mesh.MergeMeshes(pieces, true, true) as Mesh;
   };
-  const leftRun = run(angleAt(SHROUD.ends.left), angleAt(SHROUD.notch.left), "left");
-  const rightRun = run(angleAt(SHROUD.notch.right), angleAt(SHROUD.ends.right), "right");
+  const leftRun = run(SHROUD.endAngle.left, angleAt(SHROUD.notch.left), "left");
+  const rightRun = run(angleAt(SHROUD.notch.right), SHROUD.endAngle.right, "right");
   const solidMesh = Mesh.MergeMeshes([leftRun, rightRun], true, true) as Mesh;
   solidMesh.name = "panel-shroud";
   const wall = new StandardMaterial("shroud-wall", scene);
