@@ -14,7 +14,7 @@ import type { Scene } from "@babylonjs/core/scene";
 import { FLAP_SETTINGS, type FlightState } from "./simulation";
 
 /** Everything is enlarged about the eye so it stays beyond the near clip plane; the view is unchanged. */
-const SCALE = 3;
+const SCALE = 20;
 const PANEL = { width: 1.24, height: 0.54, top: -0.15, z: 0.72, px: 2048, py: 892 };
 
 type Ctx = CanvasRenderingContext2D;

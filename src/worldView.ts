@@ -442,6 +442,8 @@ function createSea(scene: Scene): (x: number, z: number, seconds: number) => voi
   material.detailMap.texture = chop;
   material.detailMap.isEnabled = true;
   material.detailMap.bumpLevel = 0.7;
+  // Where low land and sea are too close for the depth buffer to separate, let the land win.
+  material.zOffsetUnits = 8;
   sea.material = material;
   sea.isPickable = false;
   const fraction = (value: number): number => value - Math.floor(value);

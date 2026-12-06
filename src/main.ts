@@ -233,7 +233,9 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   scene.fogColor = new Color3(...HORIZON_COLOUR);
   const camera = new FreeCamera("chase-camera", new Vector3(0, 152, -562), scene);
   camera.fov = 0.88;
-  camera.minZ = 0.5;
+  // Depth precision at range is proportional to the near distance. Nothing is drawn closer than this:
+  // the chase camera stays well back and the cockpit is enlarged to match.
+  camera.minZ = 6;
   camera.maxZ = 100_000;
 
   const sun = new DirectionalLight("sun", new Vector3(-0.45, -0.75, 0.42), scene);
@@ -255,6 +257,8 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   glow.intensity = 0.32;
   const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
   pipeline.fxaaEnabled = true;
+  // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
+  pipeline.samples = 4;
   pipeline.bloomEnabled = true;
   pipeline.bloomThreshold = 0.94;
   pipeline.bloomWeight = 0.06;

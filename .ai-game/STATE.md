@@ -14,6 +14,8 @@
 * **Open:** frame rate and WebGPU unchecked on real hardware; no pilot-view check on a narrow window.
 * **Earlier:** FR3 merged; user: "much better now". Stutter, frame rate and sea height cue not yet reported.
 
+* **User 2026-12-06:** distant terrain "flickers intensely"; cockpit "needs proper work", too many squares. Flicker fix on `claude/flicker` (near plane 6 m, sea depth offset, 4x multisampling): not reproducible in software rendering, so unverified until the user flies it. Cockpit not passed.
+
 ## Quality bar status
 
 Aircraft passed by the user. Flight, world and cockpit are unmet. Repeated passes on the previous methods are closed.
