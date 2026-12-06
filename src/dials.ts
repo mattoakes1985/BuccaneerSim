@@ -20,6 +20,11 @@ interface Dial {
   hands: Hand[];
   /** A card that turns behind the glass instead of hands, in degrees. */
   card?: (s: FlightState) => number;
+  /** A picture that scrolls and rolls (artificial horizon): window height as a fraction of the picture, and the drive. */
+  window?: number;
+  drive?: (face: Mesh, texture: DynamicTexture, s: FlightState) => void;
+  /** Fixed marks painted over a moving face (aircraft symbol, lubber line). */
+  overlay?: (g: CanvasRenderingContext2D) => void;
 }
 
 const ticks = (g: CanvasRenderingContext2D, count: number, majorEvery: number, from: number, sweep: number, label?: (n: number) => string): void => {
@@ -111,6 +116,49 @@ DIALS.push(
   },
 );
 
+const horizonFace = (g: CanvasRenderingContext2D): void => {
+  // 512 x 1024 covering -90 to +90 degrees of pitch: sky above the horizon, ground below.
+  g.fillStyle = "#aab6c0"; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = "#16171a"; g.fillRect(0, 512, 512, 512);
+  g.strokeStyle = "#f2f2ee"; g.fillStyle = "#f2f2ee"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "bold 22px Arial";
+  for (let deg = -80; deg <= 80; deg += 5) {
+    const y = 512 - deg * 1024 / 180, major = deg % 10 === 0;
+    g.lineWidth = deg === 0 ? 6 : 3;
+    const half = deg === 0 ? 256 : major ? 70 : 34;
+    g.beginPath(); g.moveTo(256 - half, y); g.lineTo(256 + half, y); g.stroke();
+    if (major && deg !== 0) { g.fillText(String(Math.abs(deg)), 256 - 100, y); g.fillText(String(Math.abs(deg)), 256 + 100, y); }
+  }
+};
+const aircraftSymbol = (g: CanvasRenderingContext2D): void => {
+  const shade = g.createRadialGradient(256, 256, 190, 256, 256, 256);
+  shade.addColorStop(0, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,0.45)");
+  g.fillStyle = shade; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = "#ff9a1e"; g.lineWidth = 12; g.lineCap = "round";
+  g.beginPath(); g.moveTo(110, 256); g.lineTo(215, 256); g.moveTo(297, 256); g.lineTo(402, 256); g.moveTo(215, 256); g.lineTo(256, 290); g.lineTo(297, 256); g.stroke();
+};
+const horizon = (x: number, y: number, radius: number): Dial => ({
+  x, y, radius, hands: [], window: 0.4, face: horizonFace, overlay: aircraftSymbol,
+  drive: (face, texture, s) => {
+    texture.vOffset = 0.5 + s.pitchRadians / Math.PI - 0.2;
+    face.rotation.z = -s.rollRadians;
+  },
+});
+const compassCard = (x: number, y: number, radius: number): Dial => ({
+  x, y, radius, hands: [], card: s => -s.headingRadians / DEG,
+  face: g => { base(g); ticks(g, 72, 6, 0, 360, n => { const d = n * 5; return d % 90 === 0 ? "NESW"[d / 90 % 4] : String(d / 10); }); },
+  overlay: g => {
+    g.fillStyle = "#ff9a1e"; g.beginPath(); g.moveTo(256, 30); g.lineTo(240, 6); g.lineTo(272, 6); g.fill();
+    g.strokeStyle = "#ff9a1e"; g.lineWidth = 12; g.lineCap = "round";
+    g.beginPath(); g.moveTo(256, 190); g.lineTo(256, 330); g.moveTo(206, 256); g.lineTo(306, 256); g.moveTo(236, 330); g.lineTo(276, 330); g.stroke();
+  },
+});
+DIALS.splice(DIALS.findIndex(d => d.card), 1);
+DIALS.push(horizon(-0.093, 0.735, 0.036), horizon(0.105, 0.85, 0.026), compassCard(0.06, 0.735, 0.044), compassCard(0.208, 0.918, 0.03));
+for (const [x, y] of [[0.111, 1.006], [0.189, 0.989]]) {
+  const g: Gauge = { x, y, radius: 0.032, title: "P.S.I.", max: 120, step: 20, minorPerStep: 4, from: 25, to: 335, label: v => String(v), value: s => 20 + 70 * s.engineSpool };
+  DIALS.push({ x, y, radius: g.radius, face: gaugeFace(g), hands: [hand(WHITE, 0.88, 12, 0.18, ratio(g))] });
+}
+
 /** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */
 export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[]; update: (s: FlightState) => void } {
   const meshes: Mesh[] = [];
@@ -124,15 +172,27 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
     // A short can behind the glass, so the face is recessed rather than printed flat.
     const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
     can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
-    const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: 512 }, scene, true);
+    const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: dial.window ? 1024 : 512 }, scene, true);
     dial.face(texture.getContext() as unknown as CanvasRenderingContext2D);
     texture.update();
     texture.uScale = -1; texture.uOffset = 1;
+    if (dial.window) texture.vScale = dial.window;
+    if (dial.drive) texture.hasAlpha = false;
     const faceMat = new StandardMaterial(`dial-face-mat-${index}`, scene);
     faceMat.diffuseTexture = texture; faceMat.emissiveTexture = texture; faceMat.emissiveColor = new Color3(0.55, 0.55, 0.55);
     faceMat.specularColor = Color3.Black(); faceMat.backFaceCulling = false;
     const face = MeshBuilder.CreateDisc(`dial-face-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
     face.rotation.y = Math.PI; face.material = faceMat; at(face, 0.003);
+    if (dial.drive) updaters.push(s => (dial.drive as NonNullable<Dial["drive"]>)(face, texture, s));
+    if (dial.overlay) {
+      const lay = new DynamicTexture(`dial-overlay-${index}`, { width: 512, height: 512 }, scene, true);
+      dial.overlay(lay.getContext() as unknown as CanvasRenderingContext2D); lay.hasAlpha = true; lay.update();
+      lay.uScale = -1; lay.uOffset = 1;
+      const lm = new StandardMaterial(`dial-overlay-mat-${index}`, scene);
+      lm.diffuseTexture = lay; lm.emissiveTexture = lay; lm.emissiveColor = new Color3(0.8, 0.8, 0.8); lm.useAlphaFromDiffuseTexture = true; lm.specularColor = Color3.Black(); lm.backFaceCulling = false;
+      const over = MeshBuilder.CreateDisc(`dial-overlay-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
+      over.rotation.y = Math.PI; over.material = lm; at(over, 0.0042);
+    }
     if (dial.card) updaters.push(s => { face.rotation.z = (dial.card as (s: FlightState) => number)(s) * DEG; });
     dial.hands.forEach((hand, n) => {
       const pivot = new Mesh(`dial-hand-pivot-${index}-${n}`, scene);

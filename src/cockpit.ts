@@ -9,6 +9,8 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials } from "./dials";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Curve3 } from "@babylonjs/core/Maths/math.path";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
@@ -185,6 +187,64 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
   return out;
 }
 
+/** The sight's black tube housing and its combining glass, and the shade over the instrument panel. */
+function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
+  const pbr = (name: string, r: number, g: number, b: number, rough: number, metallic: number): PBRMaterial => {
+    const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
+  };
+  const satin = pbr("hud-satin", 0.035, 0.036, 0.04, 0.45, 0.2);
+  const shade = pbr("panel-shade", 0.05, 0.055, 0.06, 0.6, 0.2);
+  shade.backFaceCulling = false;
+  const out: Mesh[] = [];
+  const keep = <T extends Mesh>(mesh: T, material: PBRMaterial, x: number, y: number, z: number): T => {
+    mesh.material = material; mesh.position.set(x, y, z); mesh.parent = parent; out.push(mesh); return mesh;
+  };
+  const cx = -0.03;
+  // Housing: a flanged box with a rounded top and a chrome-ringed lens barrel facing the pilot.
+  keep(MeshBuilder.CreateBox("hud-flange", { width: 0.14, height: 0.008, depth: 0.15 }, scene), satin, cx, 0.924, -5.815);
+  keep(MeshBuilder.CreateBox("hud-box", { width: 0.105, height: 0.07, depth: 0.13 }, scene), satin, cx, 0.963, -5.82);
+  keep(MeshBuilder.CreateBox("hud-cap", { width: 0.085, height: 0.012, depth: 0.1 }, scene), satin, cx, 1.004, -5.825);
+  const lens = MeshBuilder.CreateDisc("hud-lens", { radius: 0.026, tessellation: 24 }, scene);
+  const lensMat = pbr("hud-lens-glass", 0.02, 0.05, 0.06, 0.05, 0.6);
+  lens.rotation.y = Math.PI; keep(lens, lensMat, cx, 0.963, -5.754);
+  // The combining glass: a faint tinted pane inside the sight frame.
+  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth;
+  const pane = MeshBuilder.CreatePlane("hud-pane", { size: 1, updatable: true }, scene);
+  pane.updateVerticesData("position", [left, g.bottom, g.bottomZ, right, g.bottom, g.bottomZ, right, g.top, g.topZ, left, g.top, g.topZ]);
+  const tint = new PBRMaterial("hud-pane-tint", scene);
+  tint.albedoColor = new Color3(0.6, 0.85, 0.8); tint.alpha = 0.1; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
+  pane.material = tint; pane.parent = parent; out.push(pane);
+  keep(MeshBuilder.CreateBox("hud-channel", { width: 0.152, height: 0.012, depth: 0.014 }, scene), satin, EYE.x, g.bottom - 0.006, g.bottomZ + 0.002);
+  // The shade: a curved coaming overhanging the instruments, with a lip, so they sit in its shadow.
+  const arc: Vector3[] = [];
+  for (let n = 0; n <= 14; n += 1) {
+    const x = -0.36 + 0.66 * n / 14, bow = 0.03 * Math.sin(Math.PI * n / 14) ** 0.6;
+    arc.push(new Vector3(x, 0.975 + 0.008 * Math.sin(Math.PI * n / 14), -5.8 + bow));
+  }
+  const rows = [arc, arc.map(p => new Vector3(p.x, p.y - 0.004, p.z + 0.01)), arc.map(p => new Vector3(p.x, p.y - 0.018, p.z + 0.004))];
+  const hood = MeshBuilder.CreateRibbon("panel-hood", { pathArray: rows, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  hood.material = shade; hood.receiveShadows = false; hood.parent = parent; out.push(hood);
+  // A soft shadow gradient across the upper instruments.
+  const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
+  const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
+  const fade = gc.createLinearGradient(0, 0, 0, 128);
+  fade.addColorStop(0, "rgba(0,0,0,0.6)"); fade.addColorStop(1, "rgba(0,0,0,0)");
+  gc.fillStyle = fade; gc.fillRect(0, 0, 8, 128); gradient.hasAlpha = true; gradient.update();
+  const shadow = MeshBuilder.CreatePlane("panel-shadow", { width: 0.66, height: 0.1 }, scene);
+  const sm = new StandardMaterial("panel-shadow-mat", scene);
+  sm.diffuseTexture = gradient; sm.useAlphaFromDiffuseTexture = true; sm.emissiveColor = Color3.Black(); sm.specularColor = Color3.Black(); sm.backFaceCulling = false; sm.disableLighting = true;
+  shadow.material = sm; shadow.rotation.y = Math.PI; shadow.position.set(-0.03, 0.918, -5.7985); shadow.parent = parent; out.push(shadow);
+  // The striped grab handle on the left coaming.
+  const yellow = pbr("handle-yellow", 0.8, 0.62, 0.05, 0.5, 0), black = pbr("handle-black", 0.03, 0.03, 0.03, 0.6, 0);
+  const from = new Vector3(-0.46, 0.8, -5.72), to = new Vector3(-0.45, 0.76, -5.5);
+  for (let n = 0; n < 10; n += 1) {
+    const a = Vector3.Lerp(from, to, n / 10), b = Vector3.Lerp(from, to, (n + 1) / 10 + 0.002);
+    const seg = MeshBuilder.CreateTube(`handle-${n}`, { path: [a, b], radius: 0.01, tessellation: 12, cap: Mesh.CAP_ALL }, scene);
+    seg.material = n % 2 ? black : yellow; seg.parent = parent; out.push(seg);
+  }
+  return out;
+}
+
 function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(0.055, 0.06, 0.06);
@@ -203,6 +263,7 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
     ...bow,
     ...buildBezels(scene, parent),
     ...buildConsole(scene, parent),
+    ...buildHudAndHood(scene, parent),
     // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
     ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
       const foot = MeshBuilder.CreateBox(`bow-foot-${n}`, { width: 0.05, height: 0.07, depth: 0.05 }, scene);
