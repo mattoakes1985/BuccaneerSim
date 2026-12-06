@@ -3,7 +3,7 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
-import { POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
+import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -195,6 +195,9 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const arc: number[][] = [];
   for (let x = SHROUD.ends.left; x <= SHROUD.ends.right + 1e-9; x += 0.04) arc.push([x, innerY(x)]);
   const top = [[-0.66, 0.5], ...arc, [0.62, 0.5]];
+  // The panel's lower edge is raised across the middle, leaving the footwell open beneath it, as in the photographs.
+  const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const bottomY = (x: number): number => 0.5 + 0.145 * smooth(-0.42, -0.38, x) * (1 - smooth(0.4, 0.44, x));
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
   const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
@@ -214,8 +217,8 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const plate = new Mesh("panel-plate", scene);
   const vd = new VertexData(), positions: number[] = [], uv: number[] = [], indices: number[] = [], normals: number[] = [];
   edge.forEach((p, i) => {
-    positions.push(p.x, Y0, p.z, p.x, p.y, p.z);
-    uv.push((p.x - X0) / (X1 - X0), 0, (p.x - X0) / (X1 - X0), (p.y - Y0) / (Y1 - Y0));
+    positions.push(p.x, bottomY(p.x), p.z, p.x, p.y, p.z);
+    uv.push((p.x - X0) / (X1 - X0), (bottomY(p.x) - Y0) / (Y1 - Y0), (p.x - X0) / (X1 - X0), (p.y - Y0) / (Y1 - Y0));
     normals.push(0, 0, 1, 0, 0, 1);
     if (i > 0) { const a = (i - 1) * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   });
@@ -233,6 +236,17 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
   const satin = pbr("hud-satin", POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b, POWDER_COAT.roughness, POWDER_COAT.metallic);
+  // Used paint: grain, scuffs, worn edges and grime, shared by every casing.
+  const wear = new DynamicTexture("casing-wear", { width: 256, height: 256 }, scene, true);
+  const wg = wear.getContext() as unknown as CanvasRenderingContext2D;
+  wg.fillStyle = "#17181c"; wg.fillRect(0, 0, 256, 256);
+  let wseed = 11; const wr = (): number => (wseed = (wseed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5000; i += 1) { const v = 14 + wr() * 44; wg.fillStyle = `rgba(${v},${v},${v + 4},0.35)`; wg.fillRect(wr() * 256, wr() * 256, 1 + wr() * 2, 1); }
+  wg.lineCap = "round";
+  for (let i = 0; i < 70; i += 1) { wg.strokeStyle = `rgba(150,150,148,${0.1 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 1.2; const x = wr() * 256, y = wr() * 256, a = wr() * Math.PI, l = 6 + wr() * 30; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); wg.stroke(); }
+  for (let i = 0; i < 12; i += 1) { const x = wr() * 256, y = wr() * 256, r = 14 + wr() * 40, b = wg.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, "rgba(40,34,26,0.45)"); b.addColorStop(1, "rgba(40,34,26,0)"); wg.fillStyle = b; wg.fillRect(x - r, y - r, r * 2, r * 2); }
+  wear.update(); wear.uScale = 3; wear.vScale = 3;
+  satin.albedoTexture = wear; satin.albedoColor = new Color3(1, 1, 1);
   const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
   shade.unlit = true;
   shade.backFaceCulling = false;
@@ -312,32 +326,35 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
-  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number): void => {
-    const rad = Math.min(halfW, halfH) * 0.45, pts: Vector3[] = [];
+  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number, round = 0.6, hoodLen = 0.032, yaw = 0, pitch = 0): void => {
+    const rad = Math.min(halfW, halfH) * (0.15 + 0.3 * round), pts: Vector3[] = [];
     for (const [ox, oy, a0] of [[halfW - rad, halfH - rad, 0], [-halfW + rad, halfH - rad, 90], [-halfW + rad, -halfH + rad, 180], [halfW - rad, -halfH + rad, 270]] as const) {
       for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
     }
     pts.push(pts[0].clone());
     const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    keep(body, satin, cx, cy, -5.8085); body.rotation.z = tilt;
+    keep(body, satin, cx, cy, -5.8085); body.rotation.set(pitch, yaw, tilt);
     // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
     const loop = (hw: number, hh: number, z: number): Vector3[] => {
-      const rr = Math.min(hw, hh) * 0.45, out2: Vector3[] = [];
+      const rr = Math.min(hw, hh) * (0.15 + 0.3 * round), out2: Vector3[] = [];
       for (const [ox, oy, a0] of [[hw - rr, hh - rr, 0], [-hw + rr, hh - rr, 90], [-hw + rr, -hh + rr, 180], [hw - rr, -hh + rr, 270]] as const) {
         for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; out2.push(new Vector3(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr, z)); }
       }
       out2.push(out2[0].clone()); return out2;
     };
-    const wall = 0.005, z0 = -5.79, z1 = -5.758;
+    const wall = 0.005, z0 = -0.012, z1 = z0 + hoodLen;
     const hood = MeshBuilder.CreateRibbon(`${name}-hood`, { pathArray: [loop(halfW, halfH, z0), loop(halfW, halfH, z1), loop(halfW - wall, halfH - wall, z1), loop(halfW - wall, halfH - wall, z0)], sideOrientation: Mesh.DOUBLESIDE }, scene);
-    hood.material = satin; hood.position.set(cx, cy, 0); hood.rotation.z = tilt; hood.parent = parent; out.push(hood);
+    hood.material = satin; hood.position.set(cx, cy, -5.78); hood.rotation.set(pitch, yaw, tilt); hood.parent = parent; out.push(hood);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
     if (key === "psiRight") continue;
     if (key === "psiLeft") {
-      const r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
-      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + 0.01, m.r + 0.01, PSI_TILT);
-    } else housing(`top-case-${key}`, m.x, mountY(m), m.r + 0.01, m.r + 0.01, tiltAt(m.x));
+      const st = MOUNT_STYLE.psi, r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
+      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + st.padX, m.r + st.padY, PSI_TILT, st.round, st.hood, st.yaw, st.pitch);
+    } else {
+      const st = MOUNT_STYLE[key as "asi" | "radar" | "timer" | "standby"];
+      housing(`top-case-${key}`, m.x, mountY(m) + st.lift, m.r + st.padX, m.r + st.padY, tiltAt(m.x) + st.tilt, st.round, st.hood, st.yaw, st.pitch);
+    }
   }
   // A soft shadow under the arc, across the upper instruments: follows the ceiling's curve.
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
@@ -461,6 +478,21 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       mesh.renderingGroupId = 1; // drawn over the world, so terrain can never poke through
       mesh.alwaysSelectAsActiveMesh = true;
       mesh.isPickable = false;
+    }
+    // Plain grey casing paint in the model becomes the cockpit's single powder-coat finish; printed faces keep their textures.
+    const seen = new Set<unknown>();
+    for (const mesh of result.meshes) {
+      const mat = mesh.material;
+      if (!mat || seen.has(mat) || !(mat instanceof PBRMaterial) || mat.albedoTexture || mat.alpha < 1) continue;
+      seen.add(mat);
+      const c = mat.albedoColor;
+      if (Math.abs(c.r - c.g) < 0.05 && Math.abs(c.g - c.b) < 0.06 && c.r > 0.15 && c.r < 0.75) {
+        mat.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); mat.metallic = POWDER_COAT.metallic; mat.roughness = POWDER_COAT.roughness;
+      }
+    }
+    // The reference photos were taken with flash: real panels are a muted, darker grey under the shroud.
+    for (const mat of new Set(result.meshes.map(m => m.material))) {
+      if (mat instanceof PBRMaterial && mat.albedoTexture && mat.alpha >= 1) mat.albedoColor = new Color3(0.6, 0.62, 0.64);
     }
     const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
     const dials = buildDials(scene, model);
