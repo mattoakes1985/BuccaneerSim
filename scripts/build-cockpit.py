@@ -307,9 +307,19 @@ for name, source, groups, above in nodes:
         elif len(keep) * 3 != len(pos):
             groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
 # The autopilot panel sits on the arc in the model; in the aircraft it is part of the dashboard face, under the coaming.
-PANEL_C, PANEL_S, PANEL_SHIFT = (0.33, 0.875, -5.78), 0.75, (0.035, -0.13, 0.0)
+# Barrel the panel hangs under (same numbers as src/shroud.ts). The panel lies along the inside of the arch.
+BARREL_C, BARREL_R = (-0.03, 0.45), 0.55
+PANEL_AT, PANEL_TURN, PANEL_RADIUS = (0.33, 0.875), math.radians(-40), 0.52
+_o = (PANEL_AT[0] - BARREL_C[0], PANEL_AT[1] - BARREL_C[1])
+_len = math.hypot(*_o)
+_target = (BARREL_C[0] + _o[0] / _len * PANEL_RADIUS, BARREL_C[1] + _o[1] / _len * PANEL_RADIUS)
 def move_panel(p):
-    return tuple(c + (v - c) * PANEL_S + d for v, c, d in zip(p, PANEL_C, PANEL_SHIFT))
+    dx, dy = p[0] - PANEL_AT[0], p[1] - PANEL_AT[1]
+    c, s_ = math.cos(PANEL_TURN), math.sin(PANEL_TURN)
+    return (_target[0] + dx * c - dy * s_, _target[1] + dx * s_ + dy * c, p[2])
+def turn_axis(a):
+    c, s_ = math.cos(PANEL_TURN), math.sin(PANEL_TURN)
+    return [a[0] * c - a[1] * s_, a[0] * s_ + a[1] * c, a[2]]
 def in_panel_box(p):
     return 0.19 <= p[0] <= 0.42 and 0.80 <= p[1] <= 0.97 and -5.82 <= p[2] <= -5.74
 for name, source, groups, above in nodes:
@@ -319,7 +329,7 @@ for name, source, groups, above in nodes:
 for a in animations:
     if any(part.startswith("stbd_coaming_panel/") for part in a["parts"]):
         a["centre"] = list(move_panel(a["centre"]))
-        if a["kind"] == "translate": a["scale"] = round(a["scale"] * PANEL_S, 4)
+        a["axis"] = turn_axis(a["axis"])
 nodes[:] = [n for n in nodes if n[2]]  # meshes emptied by the filters above
 # An animated name may be a group in the AC file: resolve it to the meshes beneath it.
 for a in animations:

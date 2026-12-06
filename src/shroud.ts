@@ -11,7 +11,7 @@ export const SHROUD = {
   /** Where the arc is cut away for the HUD housing, and where its two runs end against the side panels. */
   notch: { left: -0.092, right: 0.032 },
   /** The runs carry on round the barrel into the body at each side (degrees from +x, anticlockwise). */
-  ends: { left: -0.34, right: 0.38 },
+  ends: { left: -0.5, right: 0.45 },
   endAngle: { left: 152 * Math.PI / 180, right: 32 * Math.PI / 180 },
 };
 
