@@ -125,8 +125,11 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const g = SIGHT_GLASS, left = EYE.x - g.halfWidth - 0.006, right = EYE.x + g.halfWidth + 0.006;
   return [
     ...bow,
-    tube("pillar-left", [[-0.248, 0.687, -6.699], [-0.187, 0.8, -6.565], [-0.147, 1.052, -6.189], [-0.107, 1.289, -5.812]], 0.011),
-    tube("pillar-right", [[0.188, 0.687, -6.698], [0.126, 0.8, -6.565], [0.084, 1.052, -6.188], [0.042, 1.289, -5.812]], 0.011),
+    // The wiper's spindle and housing, so its arm starts on the scuttle instead of in mid air.
+    tube("wiper-spindle", [[0.099, 0.7, -6.7], [0.099, 0.77, -6.616]], 0.0085),
+    tube("wiper-housing", [[0.099, 0.688, -6.71], [0.099, 0.74, -6.652]], 0.0185),
+    tube("pillar-left", [[-0.248, 0.687, -6.699], [-0.187, 0.8, -6.565], [-0.147, 1.052, -6.189], [-0.107, 1.289, -5.812], [-0.103, 1.326, -5.806]], 0.011),
+    tube("pillar-right", [[0.188, 0.687, -6.698], [0.126, 0.8, -6.565], [0.084, 1.052, -6.188], [0.042, 1.289, -5.812], [0.039, 1.326, -5.806]], 0.011),
     tube("sight-left", [[left, 1.0, g.bottomZ], [left, g.bottom, g.bottomZ], [left, g.top, g.topZ]], 0.0028),
     tube("sight-right", [[right, 1.0, g.bottomZ], [right, g.bottom, g.bottomZ], [right, g.top, g.topZ]], 0.0028),
     tube("sight-top", [[left, g.top, g.topZ], [right, g.top, g.topZ]], 0.0036),

@@ -273,6 +273,9 @@ export interface Vessel {
   place: (north: number, east: number, heading: number, seconds: number) => void;
 }
 
+/** Overall size multipliers: a Buccaneer is about 19 m, so these ships read as 135 m, 250 m and 36 m. */
+const SIZE: Record<ShipKind, number> = { coaster: 1, frigate: 1.2, tanker: 1.4, trawler: 1.2 };
+
 export function createShip(scene: Scene, kind: ShipKind, name: string): Vessel {
   const spec = SPECS[kind];
   const k = new Kit(scene, name);
@@ -281,6 +284,7 @@ export function createShip(scene: Scene, kind: ShipKind, name: string): Vessel {
   const root = k.finish();
   const wake = createWake(scene, name, spec.length, spec.beam);
   wake.parent = root;
+  root.scaling.setAll(SIZE[kind]);
   // The sea motion is a slow roll and pitch, bigger for a small ship.
   const lively = Math.min(1, 60 / spec.length);
   const phase = name.length * 1.7;
