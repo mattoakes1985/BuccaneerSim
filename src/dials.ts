@@ -169,11 +169,19 @@ const compassCard = (x: number, y: number, radius: number): Dial => ({
   },
 });
 DIALS.splice(DIALS.findIndex(d => d.card), 1);
-DIALS.push(horizon(-0.093, 0.735, 0.036), { ...horizon(0.105, 0.85, 0.028), overlay: adiOverlay }, compassCard(0.06, 0.735, 0.044), compassCard(0.208, 0.918, 0.03));
+DIALS.push(horizon(-0.093, 0.735, 0.036), { ...horizon(0.105, 0.85, 0.028), overlay: adiOverlay }, compassCard(0.06, 0.735, 0.044), compassCard(0.262, 0.968, 0.03));
 for (const [x, y] of [[0.111, 1.006], [0.189, 0.989]]) {
   const g: Gauge = { x, y, radius: 0.032, title: "P.S.I.", max: 120, step: 20, minorPerStep: 4, from: 25, to: 335, label: v => String(v), value: s => 20 + 70 * s.engineSpool };
   DIALS.push({ x, y, radius: g.radius, face: gaugeFace(g), hands: [hand(WHITE, 0.88, 12, 0.18, ratio(g))] });
 }
+
+// Standing on the top of the coaming, right of the pressure gauges: the timer and the radar altimeter.
+DIALS.push(
+  { x: 0.332, y: 0.955, radius: 0.03, face: g => { base(g); ticks(g, 60, 5, 0, 360, n => String(n === 0 ? 60 : n)); g.strokeStyle = "#f2f2ee"; g.lineWidth = 5; g.beginPath(); g.moveTo(206, 256); g.lineTo(306, 256); g.moveTo(256, 206); g.lineTo(256, 306); g.stroke(); },
+    hands: [hand(WHITE, 0.85, 10, 0.15, s => (s.simulationTime % 60) * 6), hand(ORANGE, 0.45, 14, 0, s => (s.simulationTime / 60 % 30) * 12)] },
+  { x: -0.3, y: 0.992, radius: 0.032, face: g => { base(g); ticks(g, 50, 10, 20, 320, n => String(n / 10)); g.fillStyle = "#f2f2ee"; g.textAlign = "center"; g.font = "bold 26px Arial"; g.fillText("RADAR", 256, 330); g.fillText("ALTITUDE", 256, 362); },
+    hands: [hand(WHITE, 0.88, 12, 0.15, s => 20 + 320 * Math.min(1, Math.max(0, s.heightAboveGroundMeters * 3.28084 / 5000)))] },
+);
 
 /** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */
 export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[]; update: (s: FlightState) => void } {

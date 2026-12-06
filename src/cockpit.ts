@@ -271,23 +271,31 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   pane.material = tint; pane.parent = parent; out.push(pane);
   // The shroud: the nose of the body pushing into the cockpit. Its outline is the panel's top edge (as measured
   // from the model), swept towards the pilot into an overhang; the main instruments sit recessed beneath it.
-  const outlinePoints = [[-0.4, 0.86], [-0.35, 0.915], [-0.3, 0.935], [-0.25, 0.95], [-0.15, 0.982], [-0.05, 0.995], [0.05, 1.0], [0.09, 1.0]];
-  const edge = Curve3.CreateCatmullRomSpline(outlinePoints.map(([x, y]) => new Vector3(x, y, 0)), 6, false).getPoints();
-  // Closed solid: cross-section (z, height offset) from the panel face, out along the lip towards the pilot,
-  // over the rounded top and forward along the top surface into the bow; closed underneath and at both ends.
+  // Closed solid, built in two runs either side of the HUD housing: cross-section (z, height offset) from the panel
+  // face, out along the lip towards the pilot, over the rounded top and forward into the bow; closed underneath and
+  // at both ends. The pressure gauges and the timer stand on top of its right-hand run.
   const section: Array<[number, number]> = [[-5.812, -0.012], [-5.775, -0.006], [-5.766, 0.004], [-5.77, 0.014], [-5.79, 0.02], [-5.93, 0.018], [-5.93, -0.012]];
-  const solid = (offset: number): Vector3[][] => section.map(([z, dy]) => edge.map(p => new Vector3(p.x, p.y + dy + offset + 0.008, z)));
-  const profile = [...solid(0), solid(0)[0]];
-  const shroud = MeshBuilder.CreateRibbon("panel-shroud", { pathArray: profile, sideOrientation: Mesh.DOUBLESIDE }, scene);
-  const caps = [0, edge.length - 1].map(k => {
-    const ring = [...section.map(([z, dy]) => new Vector3(edge[k].x, edge[k].y + dy + 0.008, z))];
-    const mid = ring.reduce((a, v) => a.add(v), Vector3.Zero()).scale(1 / ring.length);
-    return MeshBuilder.CreateRibbon(`panel-shroud-cap-${k}`, { pathArray: [ring, ring.map(() => mid.clone())], sideOrientation: Mesh.DOUBLESIDE }, scene);
-  });
-  const solidMesh = Mesh.MergeMeshes([shroud, ...caps], true, true) as Mesh;
+  const run = (points: number[][], tag: string): Mesh => {
+    const edge = Curve3.CreateCatmullRomSpline(points.map(([x, y]) => new Vector3(x, y, 0)), 6, false).getPoints();
+    const pieces = [MeshBuilder.CreateRibbon(`panel-shroud-${tag}`, { pathArray: [...section.map(([z, dy]) => edge.map(p => new Vector3(p.x, p.y + dy + 0.008, z))), edge.map(p => new Vector3(p.x, p.y + section[0][1] + 0.008, section[0][0]))], sideOrientation: Mesh.DOUBLESIDE }, scene)];
+    for (const k of [0, edge.length - 1]) {
+      const ring = section.map(([z, dy]) => new Vector3(edge[k].x, edge[k].y + dy + 0.008, z));
+      const mid = ring.reduce((acc, v) => acc.add(v), Vector3.Zero()).scale(1 / ring.length);
+      pieces.push(MeshBuilder.CreateRibbon(`panel-shroud-cap-${tag}-${k}`, { pathArray: [ring, ring.map(() => mid.clone())], sideOrientation: Mesh.DOUBLESIDE }, scene));
+    }
+    return Mesh.MergeMeshes(pieces, true, true) as Mesh;
+  };
+  const leftRun = run([[-0.4, 0.86], [-0.35, 0.915], [-0.3, 0.935], [-0.25, 0.95], [-0.15, 0.982], [-0.09, 0.99]], "left");
+  const rightRun = run([[0.035, 0.99], [0.1, 0.94], [0.19, 0.915], [0.25, 0.895]], "right");
+  const solidMesh = Mesh.MergeMeshes([leftRun, rightRun], true, true) as Mesh;
   solidMesh.name = "panel-shroud";
   solidMesh.material = shade; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
+  // The timer and radar altimeter stand on top of the right-hand run, in square cases.
+  for (const [bx, by] of [[0.262, 0.968], [0.332, 0.955], [-0.3, 0.992]]) {
+    const body = MeshBuilder.CreateBox("top-case", { width: 0.07, height: 0.07, depth: 0.045 }, scene);
+    keep(body, satin, bx, by, -5.8325);
+  }
   // A soft shadow under the overhang across the upper instruments.
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
   const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
