@@ -288,6 +288,18 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   // that the glass rises out of, and a thin dark frame round the glass. Everything is one solid assembly on the shroud.
   const gl = SIGHT_GLASS, gx = EYE.x;
   const steel = pbr("hud-steel", 0.9, 0.9, 0.92, 0.6, 0.6); steel.albedoTexture = wear; steel.albedoColor = new Color3(0.7, 0.72, 0.76);
+  // The big black padded block in front of the glass base, as in the museum photographs: matt black, soft rounded edges.
+  const rubber = pbr("hud-pad", 0.03, 0.031, 0.036, 0.88, 0);
+  const rr = (hw: number, hh: number, rad: number): Vector3[] => {
+    const pts: Vector3[] = [];
+    for (const [ox, oy, a0] of [[hw - rad, hh - rad, 0], [-hw + rad, hh - rad, 90], [-hw + rad, -hh + rad, 180], [hw - rad, -hh + rad, 270]] as const) {
+      for (let k = 0; k <= 6; k += 1) { const a = (a0 + 90 * k / 6) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
+    }
+    pts.push(pts[0].clone()); return pts;
+  };
+  const padTop = gl.bottom + 0.012, padBottom = 0.96;
+  const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.082, (padTop - padBottom) / 2, 0.026), path: [new Vector3(0, 0, -0.05), new Vector3(0, 0, 0.05)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  keep(pad, rubber, gx, (padTop + padBottom) / 2, gl.bottomZ + 0.045);
   // Two slim posts carry the glass; nothing surrounds it. Each stands on a small base plate on the shroud.
   const slope = Math.atan2(gl.topZ - gl.bottomZ, gl.top - gl.bottom);
   const bowlY = gl.bottom - 0.012;
