@@ -256,6 +256,30 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   g.strokeStyle = "rgba(0,0,0,0.75)"; g.lineWidth = 3;
   const seam = (x0: number, y0: number, x1: number, y1: number): void => { g.beginPath(); g.moveTo(px(x0), py(y0)); g.lineTo(px(x1), py(y1)); g.stroke(); g.strokeStyle = "rgba(120,130,145,0.22)"; g.beginPath(); g.moveTo(px(x0) + 2, py(y0) + 2); g.lineTo(px(x1) + 2, py(y1) + 2); g.stroke(); g.strokeStyle = "rgba(0,0,0,0.75)"; };
   seam(-0.46, 0.6, 0.4, 0.6); seam(-0.25, 0.5, -0.25, 1.03); seam(0.12, 0.5, 0.12, 1.03); seam(-0.46, 0.8, -0.25, 0.8); seam(0.25, 0.6, 0.25, 1.03);
+  // More panelling, as in the museum photographs: the panel is a patchwork of plates, each with its own edge and fasteners.
+  const rivets = (x0: number, y0: number, x1: number, y1: number, n: number): void => {
+    for (let k = 0; k <= n; k += 1) {
+      const cx = px(x0 + (x1 - x0) * k / n), cy = py(y0 + (y1 - y0) * k / n);
+      g.fillStyle = "rgba(150,156,166,0.55)"; g.beginPath(); g.arc(cx, cy, 3.2, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(10,12,16,0.7)"; g.beginPath(); g.arc(cx + 1.2, cy + 1.2, 2.2, 0, Math.PI * 2); g.fill();
+    }
+  };
+  const box = (x0: number, y0: number, x1: number, y1: number, n: number): void => {
+    seam(x0, y0, x1, y0); seam(x1, y0, x1, y1); seam(x1, y1, x0, y1); seam(x0, y1, x0, y0);
+    rivets(x0 + 0.008, y0 - 0.008, x1 - 0.008, y0 - 0.008, n); rivets(x0 + 0.008, y1 + 0.008, x1 - 0.008, y1 + 0.008, n);
+  };
+  box(-0.29, 0.86, -0.02, 0.985, 11);        // the plate under the clock and the airspeed strip
+  box(0.14, 0.62, 0.28, 0.9, 6);             // the engine-gauge cluster's own panel
+  box(0.07, 0.8, 0.14, 0.92, 4);             // turn indicator plate
+  box(-0.46, 0.67, -0.3, 0.78, 5);           // left console upper plate
+  box(-0.46, 0.84, -0.3, 0.97, 5);           // left console lower plate
+  box(0.3, 0.62, 0.45, 0.8, 5);              // right-hand switch panel
+  seam(-0.3, 0.55, -0.3, 0.97); seam(0.28, 0.55, 0.28, 0.97); seam(-0.02, 0.62, -0.02, 0.97); seam(-0.46, 0.55, 0.45, 0.55);
+  rivets(-0.46, 0.57, 0.45, 0.57, 28);
+  for (const [fx, fy] of [[-0.31, 0.9], [-0.02, 0.9], [0.14, 0.64], [0.27, 0.64], [0.07, 0.82], [0.31, 0.64], [-0.45, 0.69], [-0.31, 0.7]]) { // quarter-turn fasteners
+    const cxp = px(fx), cyp = py(fy); g.fillStyle = "rgba(120,126,136,0.75)"; g.beginPath(); g.arc(cxp, cyp, 7, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "rgba(10,12,16,0.9)"; g.lineWidth = 2; g.beginPath(); g.moveTo(cxp - 5, cyp - 1); g.lineTo(cxp + 5, cyp + 1); g.stroke(); g.lineWidth = 3;
+  }
   for (const [sx, sy] of [[-0.44, 0.55], [-0.2, 0.55], [0.07, 0.55], [0.18, 0.55], [0.38, 0.55], [-0.44, 0.65], [0.38, 0.7], [-0.3, 0.9], [0.0, 0.97], [0.22, 0.96], [-0.2, 0.62], [0.14, 0.62]]) {
     const cxp = px(sx), cyp = py(sy), screw = g.createRadialGradient(cxp - 2, cyp - 2, 1, cxp, cyp, 8);
     screw.addColorStop(0, "#b8bcc2"); screw.addColorStop(1, "#40444a"); g.fillStyle = screw; g.beginPath(); g.arc(cxp, cyp, 8, 0, Math.PI * 2); g.fill();
@@ -474,13 +498,13 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
   const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
   const fade = gc.createLinearGradient(0, 0, 0, 128);
-  fade.addColorStop(0, "rgba(0,0,0,0.7)"); fade.addColorStop(1, "rgba(0,0,0,0)");
+  fade.addColorStop(0, "rgba(0,0,0,0.88)"); fade.addColorStop(0.35, "rgba(0,0,0,0.55)"); fade.addColorStop(1, "rgba(0,0,0,0)");
   gc.fillStyle = fade; gc.fillRect(0, 0, 8, 128); gradient.hasAlpha = true; gradient.update();
   const shadow = new Mesh("panel-shadow", scene);
   const sv = new VertexData(), sp: number[] = [], suv: number[] = [], si: number[] = [], sn: number[] = [];
   for (let i = 0; i <= 24; i += 1) {
     const x = SHROUD.ends.left + (SHROUD.ends.right - SHROUD.ends.left) * i / 24, top = innerY(x);
-    sp.push(x, top, -5.8104, x, top - 0.075, -5.8104); suv.push(i / 24, 0, i / 24, 1); sn.push(0, 0, 1, 0, 0, 1);
+    sp.push(x, top, -5.8104, x, top - 0.17, -5.8104); suv.push(i / 24, 0, i / 24, 1); sn.push(0, 0, 1, 0, 0, 1);
     if (i > 0) { const a = (i - 1) * 2; si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   sv.positions = sp; sv.uvs = suv; sv.indices = si; sv.normals = sn; sv.applyToMesh(shadow);
