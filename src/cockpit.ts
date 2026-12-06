@@ -407,7 +407,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     }
     pts.push(pts[0].clone());
     const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    const ci = casingCount++, mat = pbr(`${name}-paint`, 1, 1, 1, POWDER_COAT.roughness + (ci % 3) * 0.06, POWDER_COAT.metallic);
+    const ci = casingCount++, mat = pbr(`${name}-paint`, 1, 1, 1, 0.5 + (ci % 3) * 0.12, POWDER_COAT.metallic);
     mat.albedoTexture = makeWear(31 + ci * 17, ["#6f7b94", "#566379", "#7d8798", "#4d596c", "#75808f"][ci % 5], 1.4 + (ci % 4) * 0.7);
     keep(body, mat, cx, cy, -5.8085); body.rotation.set(pitch, yaw, tilt);
     // Hardware and fittings that make each casing its own: bolts, lugs, a connector with its lead, a stepped lip.
@@ -590,8 +590,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
     const done = new Map<unknown, Texture>();
     for (const mat of new Set(result.meshes.map(m => m.material))) {
       if (!(mat instanceof PBRMaterial) || mat.alpha < 1) continue;
-      mat.roughness = Math.max(mat.roughness ?? 0.6, 0.7); // dull, no clean shine
-      mat.metallic = Math.min(mat.metallic ?? 0, 0.25);
+      if ((mat.metallic ?? 0) < 0.4) { mat.roughness = Math.max(mat.roughness ?? 0.6, 0.7); mat.metallic = Math.min(mat.metallic ?? 0, 0.25); } // painted metal stays dull; chrome keeps its shine
       const src = mat.albedoTexture as Texture | null;
       if (!src) continue;
       mat.albedoColor = new Color3(NAVY_GREY.r, NAVY_GREY.g, NAVY_GREY.b);
