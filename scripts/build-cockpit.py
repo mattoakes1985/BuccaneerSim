@@ -306,6 +306,20 @@ for name, source, groups, above in nodes:
             del groups[key]
         elif len(keep) * 3 != len(pos):
             groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
+# The autopilot panel sits on the arc in the model; in the aircraft it is part of the dashboard face, under the coaming.
+PANEL_C, PANEL_S, PANEL_SHIFT = (0.33, 0.875, -5.78), 0.75, (0.035, -0.13, 0.0)
+def move_panel(p):
+    return tuple(c + (v - c) * PANEL_S + d for v, c, d in zip(p, PANEL_C, PANEL_SHIFT))
+def in_panel_box(p):
+    return 0.19 <= p[0] <= 0.42 and 0.80 <= p[1] <= 0.97 and -5.82 <= p[2] <= -5.74
+for name, source, groups, above in nodes:
+    for key, (pos, nor, uv) in list(groups.items()):
+        if name.startswith("stbd_coaming_panel") or (pos and all(in_panel_box(pos[i]) for i in range(len(pos)))):
+            groups[key] = ([move_panel(p) for p in pos], nor, uv)
+for a in animations:
+    if any(part.startswith("stbd_coaming_panel/") for part in a["parts"]):
+        a["centre"] = list(move_panel(a["centre"]))
+        if a["kind"] == "translate": a["scale"] = round(a["scale"] * PANEL_S, 4)
 nodes[:] = [n for n in nodes if n[2]]  # meshes emptied by the filters above
 # An animated name may be a group in the AC file: resolve it to the meshes beneath it.
 for a in animations:
