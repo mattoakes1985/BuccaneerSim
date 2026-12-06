@@ -188,6 +188,42 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
   return out;
 }
 
+/** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
+function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
+  const X0 = -0.46, X1 = 0.4, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
+  const top = [[-0.46, 0.62], [-0.45, 0.66], [-0.4, 0.85], [-0.35, 0.9], [-0.25, 0.95], [-0.15, 0.98], [-0.05, 0.995], [0.1, 1.0], [0.2, 1.02], [0.25, 0.997], [0.3, 0.926], [0.35, 0.846], [0.4, 0.665]];
+  const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
+  const g = texture.getContext() as unknown as CanvasRenderingContext2D;
+  const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
+  g.fillStyle = "#171a1f"; g.fillRect(0, 0, W, H);
+  let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 60000; n += 1) { const v = 20 + rnd() * 26; g.fillStyle = `rgba(${v},${v + 2},${v + 6},0.5)`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1); }
+  g.strokeStyle = "rgba(0,0,0,0.75)"; g.lineWidth = 3;
+  const seam = (x0: number, y0: number, x1: number, y1: number): void => { g.beginPath(); g.moveTo(px(x0), py(y0)); g.lineTo(px(x1), py(y1)); g.stroke(); g.strokeStyle = "rgba(120,130,145,0.22)"; g.beginPath(); g.moveTo(px(x0) + 2, py(y0) + 2); g.lineTo(px(x1) + 2, py(y1) + 2); g.stroke(); g.strokeStyle = "rgba(0,0,0,0.75)"; };
+  seam(-0.46, 0.6, 0.4, 0.6); seam(-0.25, 0.5, -0.25, 1.03); seam(0.12, 0.5, 0.12, 1.03); seam(-0.46, 0.8, -0.25, 0.8); seam(0.25, 0.6, 0.25, 1.03);
+  for (const [sx, sy] of [[-0.44, 0.55], [-0.2, 0.55], [0.07, 0.55], [0.18, 0.55], [0.38, 0.55], [-0.44, 0.65], [0.38, 0.7], [-0.3, 0.9], [0.0, 0.97], [0.22, 0.96], [-0.2, 0.62], [0.14, 0.62]]) {
+    const cxp = px(sx), cyp = py(sy), screw = g.createRadialGradient(cxp - 2, cyp - 2, 1, cxp, cyp, 8);
+    screw.addColorStop(0, "#b8bcc2"); screw.addColorStop(1, "#40444a"); g.fillStyle = screw; g.beginPath(); g.arc(cxp, cyp, 8, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#15171a"; g.lineWidth = 2; g.beginPath(); g.moveTo(cxp - 5, cyp - 2); g.lineTo(cxp + 5, cyp + 2); g.stroke(); g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.75)";
+  }
+  texture.update();
+  const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, -5.8115)), 8, false).getPoints();
+  const plate = new Mesh("panel-plate", scene);
+  const vd = new VertexData(), positions: number[] = [], uv: number[] = [], indices: number[] = [], normals: number[] = [];
+  edge.forEach((p, i) => {
+    positions.push(p.x, Y0, p.z, p.x, p.y, p.z);
+    uv.push((p.x - X0) / (X1 - X0), 0, (p.x - X0) / (X1 - X0), (p.y - Y0) / (Y1 - Y0));
+    normals.push(0, 0, 1, 0, 0, 1);
+    if (i > 0) { const a = (i - 1) * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  });
+  vd.positions = positions; vd.uvs = uv; vd.indices = indices; vd.normals = normals;
+  vd.applyToMesh(plate);
+  const mat = new PBRMaterial("panel-plate-mat", scene);
+  mat.albedoTexture = texture; mat.roughness = 0.62; mat.metallic = 0.08; mat.backFaceCulling = false;
+  plate.material = mat; plate.parent = parent;
+  return [plate];
+}
+
 /** The sight's black tube housing and its combining glass, and the shade over the instrument panel. */
 function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const pbr = (name: string, r: number, g: number, b: number, rough: number, metallic: number): PBRMaterial => {
@@ -368,7 +404,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       mesh.alwaysSelectAsActiveMesh = true;
       mesh.isPickable = false;
     }
-    const frames = buildFrames(scene, model);
+    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
     const dials = buildDials(scene, model);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
