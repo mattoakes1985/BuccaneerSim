@@ -308,8 +308,8 @@ for name, source, groups, above in nodes:
             groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
 # The autopilot panel sits on the arc in the model; in the aircraft it is part of the dashboard face, under the coaming.
 # Barrel the panel hangs under (same numbers as src/shroud.ts). The panel lies along the inside of the arch.
-BARREL_C, BARREL_R = (-0.03, 0.45), 0.55
-PANEL_AT, PANEL_TURN, PANEL_RADIUS = (0.33, 0.875), math.radians(-40), 0.52
+BARREL_C, BARREL_R = (-0.03, 0.35), 0.65
+PANEL_AT, PANEL_TURN, PANEL_RADIUS = (0.33, 0.875), 0.0, math.hypot(0.33 + 0.03, 0.875 - 0.35)
 _o = (PANEL_AT[0] - BARREL_C[0], PANEL_AT[1] - BARREL_C[1])
 _len = math.hypot(*_o)
 _target = (BARREL_C[0] + _o[0] / _len * PANEL_RADIUS, BARREL_C[1] + _o[1] / _len * PANEL_RADIUS)
