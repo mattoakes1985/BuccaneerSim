@@ -190,45 +190,6 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
 }
 
 /** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
-/** Toggle switches, lamps and placards that fill out the dashboard, after the museum cockpit. */
-function buildSwitchgear(scene: Scene, parent: TransformNode): Mesh[] {
-  const out: Mesh[] = [];
-  const Z = -5.806;
-  const chrome = new PBRMaterial("toggle-chrome", scene); chrome.albedoColor = new Color3(0.85, 0.86, 0.88); chrome.metallic = 0.9; chrome.roughness = 0.35;
-  const bezel = new PBRMaterial("toggle-bezel", scene); bezel.albedoColor = new Color3(0.03, 0.03, 0.035); bezel.metallic = 0.5; bezel.roughness = 0.5;
-  const add = (m: Mesh, mat: PBRMaterial | StandardMaterial, x: number, y: number, z: number): Mesh => { m.material = mat; m.position.set(x, y, z); m.parent = parent; out.push(m); return m; };
-  const toggle = (x: number, y: number, up: boolean): void => {
-    add(MeshBuilder.CreateCylinder("toggle-base", { diameter: 0.022, height: 0.006, tessellation: 12 }, scene), bezel, x, y, Z + 0.003).rotation.x = Math.PI / 2;
-    const lever = add(MeshBuilder.CreateCylinder("toggle-lever", { diameterTop: 0.004, diameterBottom: 0.007, height: 0.028, tessellation: 8 }, scene), chrome, x, y + (up ? 0.004 : -0.004), Z + 0.012);
-    lever.rotation.x = Math.PI / 2 + (up ? -0.55 : 0.55);
-  };
-  const lamp = (x: number, y: number, r: number, g: number, b: number): void => {
-    add(MeshBuilder.CreateCylinder("lamp-bezel", { diameter: 0.021, height: 0.005, tessellation: 16 }, scene), bezel, x, y, Z + 0.0025).rotation.x = Math.PI / 2;
-    const m = new StandardMaterial("lamp-lens", scene); m.diffuseColor = new Color3(r * 0.3, g * 0.3, b * 0.3); m.emissiveColor = new Color3(r * 0.55, g * 0.55, b * 0.55); m.specularColor = new Color3(0.4, 0.4, 0.4);
-    add(MeshBuilder.CreateSphere("lamp-lens", { diameter: 0.015, segments: 8 }, scene), m, x, y, Z + 0.004).scaling.z = 0.4;
-  };
-  const placard = (x: number, y: number, w: number, labels: string[]): void => {
-    const tex = new DynamicTexture("placard", { width: 512, height: 64 }, scene, true);
-    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
-    c.fillStyle = "#14161a"; c.fillRect(0, 0, 512, 64); c.strokeStyle = "#8a8d8f"; c.lineWidth = 3; c.strokeRect(2, 2, 508, 60);
-    c.fillStyle = "#d9d6c8"; c.font = "bold 24px Arial"; c.textAlign = "center"; c.textBaseline = "middle";
-    labels.forEach((label, i) => c.fillText(label, 512 * (i + 0.5) / labels.length, 34));
-    for (let i = 0; i < 200; i += 1) { c.fillStyle = `rgba(${90 + (i * 37) % 120},${90 + (i * 53) % 110},${80 + (i * 29) % 100},0.12)`; c.fillRect((i * 97) % 512, (i * 41) % 64, 2, 1); }
-    tex.update();
-    const m = new StandardMaterial("placard-mat", scene); m.diffuseTexture = tex; m.emissiveColor = new Color3(0.2, 0.2, 0.2); m.specularColor = Color3.Black();
-    add(MeshBuilder.CreatePlane("placard", { width: w, height: 0.016 }, scene), m, x, y, Z + 0.0004);
-  };
-  const bank = (x0: number, step: number, y: number, ups: boolean[], labels: string[]): void => {
-    ups.forEach((up, i) => toggle(x0 + step * i, y, up));
-    placard(x0 + step * (ups.length - 1) / 2, y - 0.022, step * ups.length, labels);
-  };
-  bank(0.13, 0.037, 0.598, [true, true, false, true, true, true, false], ["FUEL", "PUMP", "INV", "GEN", "LTS", "PITOT", "HEAT"]);
-  bank(-0.35, 0.04, 0.598, [true, false, true, true, false], ["BATT", "RADIO", "IFF", "NAV", "TEST"]);
-  [[0.13, 1, 0.3, 0.1], [0.17, 1, 0.12, 0.1], [0.21, 0.2, 1, 0.3], [0.25, 1, 0.75, 0.2], [-0.3, 1, 0.75, 0.2], [-0.26, 1, 0.12, 0.1], [-0.22, 0.9, 0.9, 0.8]]
-    .forEach(([x, r, g, b]) => lamp(x, 0.632, r, g, b));
-  return out;
-}
-
 function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const X0 = -0.7, X1 = 0.66, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
   const arc: number[][] = [];
@@ -236,7 +197,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const top = [[-0.66, 0.5], ...arc, [0.62, 0.5]];
   // The panel's lower edge is raised across the middle, leaving the footwell open beneath it, as in the photographs.
   const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const bottomY = (x: number): number => 0.5 + 0.06 * smooth(-0.42, -0.38, x) * (1 - smooth(0.4, 0.44, x));
+  const bottomY = (x: number): number => 0.5 + 0.145 * smooth(-0.42, -0.38, x) * (1 - smooth(0.4, 0.44, x));
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
   const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
@@ -533,7 +494,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
     for (const mat of new Set(result.meshes.map(m => m.material))) {
       if (mat instanceof PBRMaterial && mat.albedoTexture && mat.alpha >= 1) mat.albedoColor = new Color3(0.6, 0.62, 0.64);
     }
-    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model), ...buildSwitchgear(scene, model)];
+    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
     const dials = buildDials(scene, model);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));

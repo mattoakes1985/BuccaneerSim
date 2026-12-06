@@ -116,16 +116,6 @@ const GAUGES: Gauge[] = [
   { x: 0.238, y: 0.86, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: () => 35 },
 ];
 
-/** Static gauges that fill out the panel: each shows a fixed, plausible reading. */
-const still = (x: number, y: number, radius: number, title: string, max: number, reading: number, step = max / 5): Gauge =>
-  ({ x, y, radius, title, max, step, minorPerStep: 2, from: 20, to: 340, label: v => String(Math.round(v)), value: () => reading * max });
-GAUGES.push(
-  still(-0.075, 0.835, 0.019, "OIL", 100, 0.55), still(-0.03, 0.835, 0.019, "FUEL", 100, 0.7), still(0.015, 0.835, 0.019, "HYD", 100, 0.62),
-  still(-0.385, 0.625, 0.021, "LOX", 10, 0.6, 2), still(-0.385, 0.565, 0.021, "CABIN", 100, 0.4),
-  still(0.355, 0.66, 0.019, "BRAKE", 100, 0.5), still(0.355, 0.615, 0.019, "VOLTS", 40, 0.7, 10), still(0.3, 0.64, 0.019, "AMPS", 100, 0.35),
-  still(-0.34, 0.74, 0.017, "FLAP", 100, 0.2),
-);
-
 const DIALS: Dial[] = GAUGES.map(gauge => {
   const angle = ratio(gauge);
   const hands: Hand[] = [];
