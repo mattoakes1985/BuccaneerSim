@@ -12,7 +12,7 @@ export const SHROUD = {
   notch: { left: -0.092, right: 0.032 },
   /** The runs carry on round the barrel into the body at each side (degrees from +x, anticlockwise). */
   ends: { left: -0.34, right: 0.22 },
-  endAngle: { left: 156 * Math.PI / 180, right: 24 * Math.PI / 180 },
+  endAngle: { left: 166 * Math.PI / 180, right: 16 * Math.PI / 180 },
 };
 
 /** Angle (radians, anticlockwise from +x) of the point on the barrel at model x. */

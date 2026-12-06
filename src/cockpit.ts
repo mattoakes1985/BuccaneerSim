@@ -289,8 +289,11 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const section: Array<[number, number]> = [[0, zFront], [0, zRear - t / 2]];
   for (let k = 1; k <= 10; k += 1) { const phi = Math.PI * (1 - k / 10); section.push([t / 2 + (t / 2) * Math.cos(phi), zRear - t / 2 + (t / 2) * Math.sin(phi)]); }
   section.push([t, zFront], [0, zFront]);
-  const run = (from: number, to: number, tag: string): Mesh => {
-    const steps = 18, around = (u: number, z: number, i: number): Vector3 => { const a = from + (to - from) * i / steps; return new Vector3(bx + (R + u) * Math.cos(a), by + (R + u) * Math.sin(a), z); };
+  const run = (from: number, to: number, tag: string, freeEnd: "from" | "to"): Mesh => {
+    const steps = 24, zr = zRear - t / 2;
+    // The free end fades away: the wall thins and slides back to its rear edge, so it dissolves into the body.
+    const fade = (i: number): number => { const d = freeEnd === "from" ? i / steps : 1 - i / steps, k = Math.min(1, d / 0.4); return k * k * (3 - 2 * k); };
+    const around = (u: number, z: number, i: number): Vector3 => { const a = from + (to - from) * i / steps, f = fade(i); return new Vector3(bx + (R + u * f) * Math.cos(a), by + (R + u * f) * Math.sin(a), zr + (z - zr) * f); };
     const rings = section.map(([u, z]) => Array.from({ length: steps + 1 }, (_, i) => around(u, z, i)));
     const pieces = [MeshBuilder.CreateRibbon(`panel-shroud-${tag}`, { pathArray: rings }, scene)];
     for (const i of [0, steps]) {
@@ -300,8 +303,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     }
     return Mesh.MergeMeshes(pieces, true, true) as Mesh;
   };
-  const leftRun = run(SHROUD.endAngle.left, angleAt(SHROUD.notch.left), "left");
-  const rightRun = run(angleAt(SHROUD.notch.right), SHROUD.endAngle.right, "right");
+  const leftRun = run(SHROUD.endAngle.left, angleAt(SHROUD.notch.left), "left", "from");
+  const rightRun = run(angleAt(SHROUD.notch.right), SHROUD.endAngle.right, "right", "to");
   const solidMesh = Mesh.MergeMeshes([leftRun, rightRun], true, true) as Mesh;
   solidMesh.name = "panel-shroud";
   const wall = new StandardMaterial("shroud-wall", scene);
@@ -317,6 +320,17 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     pts.push(pts[0].clone());
     const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
     keep(body, satin, cx, cy, -5.8085); body.rotation.z = tilt;
+    // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
+    const loop = (hw: number, hh: number, z: number): Vector3[] => {
+      const rr = Math.min(hw, hh) * 0.45, out2: Vector3[] = [];
+      for (const [ox, oy, a0] of [[hw - rr, hh - rr, 0], [-hw + rr, hh - rr, 90], [-hw + rr, -hh + rr, 180], [hw - rr, -hh + rr, 270]] as const) {
+        for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; out2.push(new Vector3(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr, z)); }
+      }
+      out2.push(out2[0].clone()); return out2;
+    };
+    const wall = 0.005, z0 = -5.79, z1 = -5.758;
+    const hood = MeshBuilder.CreateRibbon(`${name}-hood`, { pathArray: [loop(halfW, halfH, z0), loop(halfW, halfH, z1), loop(halfW - wall, halfH - wall, z1), loop(halfW - wall, halfH - wall, z0)], sideOrientation: Mesh.DOUBLESIDE }, scene);
+    hood.material = satin; hood.position.set(cx, cy, 0); hood.rotation.z = tilt; hood.parent = parent; out.push(hood);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
     if (key === "psiRight") continue;
