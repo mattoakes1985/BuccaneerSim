@@ -1,0 +1,33 @@
+/**
+ * The nose of the Buccaneer cuts into the cockpit as a hollow barrel; its top arc is the shroud. The
+ * instrument panel is set a few inches into the mouth of the barrel, and some instruments stand on its top.
+ * Coordinates are glTF model metres (x right, y up, z aft); the barrel axis runs along z.
+ */
+export const SHROUD = {
+  cx: -0.03, cy: 0.58, R: 0.42, t: 0.035,
+  zFront: -5.93, zRear: -5.73,
+  /** The plane the panel plate and its flush dials sit on, a hand's breadth inside the mouth. */
+  panelZ: -5.81,
+  /** Where the arc is cut away for the HUD housing, and where its two runs end against the side panels. */
+  notch: { left: -0.092, right: 0.032 },
+  ends: { left: -0.34, right: 0.22 },
+};
+
+/** Angle (radians, anticlockwise from +x) of the point on the barrel at model x. */
+export const angleAt = (x: number): number => Math.acos(Math.max(-1, Math.min(1, (x - SHROUD.cx) / SHROUD.R)));
+/** Height of the inner surface (the "ceiling" over the panel) at model x. */
+export const innerY = (x: number): number => SHROUD.cy + Math.sqrt(Math.max(0, SHROUD.R ** 2 - (x - SHROUD.cx) ** 2));
+/** Height of the outer, top surface at model x. */
+export const outerY = (x: number): number => SHROUD.cy + Math.sqrt(Math.max(0, (SHROUD.R + SHROUD.t) ** 2 - (x - SHROUD.cx) ** 2));
+
+/** Instruments that stand on the top of the shroud: x and radius; their height follows the surface. */
+export const TOP_Z = -5.78;
+export const TOP_MOUNTS = {
+  asi: { x: -0.215, r: 0.04 },
+  radar: { x: -0.315, r: 0.032 },
+  timer: { x: 0.062, r: 0.03 },
+  psiLeft: { x: 0.132, r: 0.032 },
+  psiRight: { x: 0.204, r: 0.032 },
+  standby: { x: 0.275, r: 0.03 },
+} as const;
+export const mountY = (m: { x: number; r: number }): number => outerY(m.x) + m.r + 0.004;

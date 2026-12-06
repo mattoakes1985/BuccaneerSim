@@ -296,6 +296,17 @@ for name, source, groups, above in nodes:
             del groups[key]
         else:
             groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
+# The airspeed indicator and the standby heading indicator now stand on top of the shroud, rebuilt in the game.
+def in_old_dials(p):
+    return -5.9 <= p[2] <= -5.75 and (-0.27 <= p[0] <= -0.168 and 0.84 <= p[1] <= 0.95 or 0.175 <= p[0] <= 0.245 and 0.885 <= p[1] <= 0.955)
+for name, source, groups, above in nodes:
+    for key, (pos, nor, uv) in list(groups.items()):
+        keep = [i for i in range(0, len(pos), 3) if not all(in_old_dials(p) for p in pos[i:i + 3])]
+        if not keep:
+            del groups[key]
+        elif len(keep) * 3 != len(pos):
+            groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
+nodes[:] = [n for n in nodes if n[2]]  # meshes emptied by the filters above
 # An animated name may be a group in the AC file: resolve it to the meshes beneath it.
 for a in animations:
     found = []

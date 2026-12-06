@@ -3,6 +3,7 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
+import { SHROUD, TOP_MOUNTS, angleAt, innerY, mountY } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -191,7 +192,9 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
 /** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
 function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const X0 = -0.46, X1 = 0.4, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
-  const top = [[-0.46, 0.62], [-0.45, 0.66], [-0.4, 0.85], [-0.35, 0.9], [-0.25, 0.95], [-0.15, 0.98], [-0.05, 0.995], [0.1, 1.0], [0.2, 1.02], [0.25, 0.997], [0.3, 0.926], [0.35, 0.846], [0.4, 0.665]];
+  const arc: number[][] = [];
+  for (let x = SHROUD.ends.left; x <= SHROUD.ends.right + 1e-9; x += 0.04) arc.push([x, innerY(x)]);
+  const top = [[-0.46, 0.62], [-0.45, 0.66], [-0.4, 0.8], ...arc, [0.25, 0.9], [0.3, 0.84], [0.35, 0.77], [0.4, 0.665]];
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
   const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
@@ -244,10 +247,10 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   for (const [ox, oy, from] of [[w - r, h - r, 0], [-(w - r), h - r, 90], [-(w - r), -(h - r), 180], [w - r, -(h - r), 270]]) {
     for (let k = 0; k <= 6; k += 1) { const a = (from + 90 * k / 6) * Math.PI / 180; rounded.push(new Vector3(ox + r * Math.cos(a), oy + r * Math.sin(a), 0)); }
   }
-  const box = MeshBuilder.ExtrudeShape("hud-housing", { shape: rounded, path: [new Vector3(0, 0, -0.065), new Vector3(0, 0, 0.065)], cap: Mesh.CAP_ALL, closeShape: true }, scene);
-  keep(box, satin, cx, 0.99, -5.82);
+  const box = MeshBuilder.ExtrudeShape("hud-housing", { shape: rounded, path: [new Vector3(0, 0, -0.07), new Vector3(0, 0, 0.07)], cap: Mesh.CAP_ALL, closeShape: true }, scene);
+  keep(box, satin, cx, 0.99, -5.79);
   const lens = MeshBuilder.CreateDisc("hud-lens", { radius: 0.024, tessellation: 24 }, scene);
-  lens.rotation.y = Math.PI; keep(lens, pbr("hud-lens-glass", 0.02, 0.05, 0.06, 0.05, 0.6), cx, 0.99, -5.754);
+  lens.rotation.y = Math.PI; keep(lens, pbr("hud-lens-glass", 0.02, 0.05, 0.06, 0.05, 0.6), cx, 0.99, -5.7195);
   // The combining glass: a flip-up pane with cut top corners, leaning towards the pilot, with no frame.
   const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth, cut = 0.022;
   const at = (x: number, t: number): number[] => [x, g.bottom + (g.top - g.bottom) * t, g.bottomZ + (g.topZ - g.bottomZ) * t];
@@ -266,46 +269,67 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   VertexData.ComputeNormals(vd.positions, idx, outNormals);
   vd.normals = outNormals;
   vd.applyToMesh(pane);
+  const crt = MeshBuilder.CreatePlane("hud-crt", { width: 0.075, height: 0.05 }, scene);
+  const crtMat = new StandardMaterial("hud-crt-mat", scene);
+  crtMat.diffuseColor = Color3.Black(); crtMat.specularColor = Color3.Black(); crtMat.emissiveColor = new Color3(0.03, 0.2, 0.12);
+  crt.material = crtMat; crt.rotation.x = Math.PI / 2; crt.position.set(cx, 1.0275, -5.805); crt.parent = parent; out.push(crt);
+  const edgeVd = new VertexData();
+  edgeVd.positions = [front[4], front[3], back[3], back[4]].flat();
+  edgeVd.indices = [0, 1, 2, 0, 2, 3]; edgeVd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+  const edgeMesh = new Mesh("hud-pane-edge", scene); edgeVd.applyToMesh(edgeMesh);
+  const edgeMat = new StandardMaterial("hud-pane-edge-mat", scene);
+  edgeMat.diffuseColor = Color3.Black(); edgeMat.specularColor = Color3.Black(); edgeMat.emissiveColor = new Color3(0.5, 0.95, 0.8); edgeMat.backFaceCulling = false;
+  edgeMesh.material = edgeMat; edgeMesh.parent = parent; out.push(edgeMesh);
   const tint = new PBRMaterial("hud-pane-tint", scene);
   tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = 0.22; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
   pane.material = tint; pane.parent = parent; out.push(pane);
-  // The shroud: the nose of the body pushing into the cockpit. Its outline is the panel's top edge (as measured
-  // from the model), swept towards the pilot into an overhang; the main instruments sit recessed beneath it.
-  // Closed solid, built in two runs either side of the HUD housing: cross-section (z, height offset) from the panel
-  // face, out along the lip towards the pilot, over the rounded top and forward into the bow; closed underneath and
-  // at both ends. The pressure gauges and the timer stand on top of its right-hand run.
-  const section: Array<[number, number]> = [[-5.812, -0.012], [-5.775, -0.006], [-5.766, 0.004], [-5.77, 0.014], [-5.79, 0.02], [-5.93, 0.018], [-5.93, -0.012]];
-  const run = (points: number[][], tag: string): Mesh => {
-    const edge = Curve3.CreateCatmullRomSpline(points.map(([x, y]) => new Vector3(x, y, 0)), 6, false).getPoints();
-    const pieces = [MeshBuilder.CreateRibbon(`panel-shroud-${tag}`, { pathArray: [...section.map(([z, dy]) => edge.map(p => new Vector3(p.x, p.y + dy + 0.008, z))), edge.map(p => new Vector3(p.x, p.y + section[0][1] + 0.008, section[0][0]))], sideOrientation: Mesh.DOUBLESIDE }, scene)];
-    for (const k of [0, edge.length - 1]) {
-      const ring = section.map(([z, dy]) => new Vector3(edge[k].x, edge[k].y + dy + 0.008, z));
+  // The shroud: the top arc of the barrel the nose cuts into the cockpit. A thick wall with a rounded rear edge,
+  // swept round the barrel axis in two runs either side of the HUD housing; the panel sits inside its mouth.
+  const { cx: bx, cy: by, R, t, zFront, zRear } = SHROUD;
+  const section: Array<[number, number]> = [[0, zFront], [0, zRear - t / 2]];
+  for (let k = 1; k <= 10; k += 1) { const phi = Math.PI * (1 - k / 10); section.push([t / 2 + (t / 2) * Math.cos(phi), zRear - t / 2 + (t / 2) * Math.sin(phi)]); }
+  section.push([t, zFront], [0, zFront]);
+  const run = (from: number, to: number, tag: string): Mesh => {
+    const steps = 18, around = (u: number, z: number, i: number): Vector3 => { const a = from + (to - from) * i / steps; return new Vector3(bx + (R + u) * Math.cos(a), by + (R + u) * Math.sin(a), z); };
+    const rings = section.map(([u, z]) => Array.from({ length: steps + 1 }, (_, i) => around(u, z, i)));
+    const pieces = [MeshBuilder.CreateRibbon(`panel-shroud-${tag}`, { pathArray: rings }, scene)];
+    for (const i of [0, steps]) {
+      const ring = section.map(([u, z]) => around(u, z, i));
       const mid = ring.reduce((acc, v) => acc.add(v), Vector3.Zero()).scale(1 / ring.length);
-      pieces.push(MeshBuilder.CreateRibbon(`panel-shroud-cap-${tag}-${k}`, { pathArray: [ring, ring.map(() => mid.clone())], sideOrientation: Mesh.DOUBLESIDE }, scene));
+      pieces.push(MeshBuilder.CreateRibbon(`panel-shroud-cap-${tag}-${i}`, { pathArray: [ring, ring.map(() => mid.clone())] }, scene));
     }
     return Mesh.MergeMeshes(pieces, true, true) as Mesh;
   };
-  const leftRun = run([[-0.4, 0.86], [-0.35, 0.915], [-0.3, 0.935], [-0.25, 0.95], [-0.15, 0.982], [-0.09, 0.99]], "left");
-  const rightRun = run([[0.035, 0.99], [0.1, 0.94], [0.19, 0.915], [0.25, 0.895]], "right");
+  const leftRun = run(angleAt(SHROUD.ends.left), angleAt(SHROUD.notch.left), "left");
+  const rightRun = run(angleAt(SHROUD.notch.right), angleAt(SHROUD.ends.right), "right");
   const solidMesh = Mesh.MergeMeshes([leftRun, rightRun], true, true) as Mesh;
   solidMesh.name = "panel-shroud";
-  solidMesh.material = shade; solidMesh.receiveShadows = false; solidMesh.parent = parent;
+  const wall = new StandardMaterial("shroud-wall", scene);
+  wall.diffuseColor = new Color3(0.07, 0.075, 0.082); wall.specularColor = new Color3(0.18, 0.18, 0.2); wall.specularPower = 24; wall.backFaceCulling = false; wall.twoSidedLighting = true;
+  solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
-  // The timer and radar altimeter stand on top of the right-hand run, in square cases.
-  for (const [bx, by] of [[0.262, 0.968], [0.332, 0.955], [-0.3, 0.992]]) {
-    const body = MeshBuilder.CreateBox("top-case", { width: 0.07, height: 0.07, depth: 0.045 }, scene);
-    keep(body, satin, bx, by, -5.8325);
+  // Cases the top-mounted instruments stand in, resting on the outer surface.
+  for (const m of Object.values(TOP_MOUNTS)) {
+    const body = MeshBuilder.CreateBox("top-case", { width: m.r * 2 + 0.016, height: m.r * 2 + 0.016, depth: 0.05 }, scene);
+    keep(body, satin, m.x, mountY(m), -5.8085);
   }
-  // A soft shadow under the overhang across the upper instruments.
+  // A soft shadow under the arc, across the upper instruments: follows the ceiling's curve.
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
   const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
   const fade = gc.createLinearGradient(0, 0, 0, 128);
-  fade.addColorStop(0, "rgba(0,0,0,0.65)"); fade.addColorStop(1, "rgba(0,0,0,0)");
+  fade.addColorStop(0, "rgba(0,0,0,0.7)"); fade.addColorStop(1, "rgba(0,0,0,0)");
   gc.fillStyle = fade; gc.fillRect(0, 0, 8, 128); gradient.hasAlpha = true; gradient.update();
-  const shadow = MeshBuilder.CreatePlane("panel-shadow", { width: 0.5, height: 0.05 }, scene);
+  const shadow = new Mesh("panel-shadow", scene);
+  const sv = new VertexData(), sp: number[] = [], suv: number[] = [], si: number[] = [], sn: number[] = [];
+  for (let i = 0; i <= 24; i += 1) {
+    const x = SHROUD.ends.left + (SHROUD.ends.right - SHROUD.ends.left) * i / 24, top = innerY(x);
+    sp.push(x, top, -5.8104, x, top - 0.075, -5.8104); suv.push(i / 24, 0, i / 24, 1); sn.push(0, 0, 1, 0, 0, 1);
+    if (i > 0) { const a = (i - 1) * 2; si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  sv.positions = sp; sv.uvs = suv; sv.indices = si; sv.normals = sn; sv.applyToMesh(shadow);
   const sm = new StandardMaterial("panel-shadow-mat", scene);
   sm.diffuseTexture = gradient; sm.useAlphaFromDiffuseTexture = true; sm.emissiveColor = Color3.Black(); sm.specularColor = Color3.Black(); sm.backFaceCulling = false; sm.disableLighting = true;
-  shadow.material = sm; shadow.rotation.y = Math.PI; shadow.position.set(-0.08, 0.912, -5.7985); shadow.parent = parent; out.push(shadow);
+  shadow.material = sm; shadow.parent = parent; out.push(shadow);
   // The striped handle at the front of the shroud, left side.
   const yellow = pbr("handle-yellow", 0.8, 0.62, 0.05, 0.5, 0), black = pbr("handle-black", 0.03, 0.03, 0.03, 0.6, 0);
   const from = new Vector3(-0.415, 0.86, -5.795), to = new Vector3(-0.34, 0.925, -5.77);
@@ -478,6 +502,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       if (entry.kind !== "rotate" || entry.parts[0].startsWith("stick/")) continue;
       for (const part of entry.parts) {
         for (const node of named(part)) {
+          if (part.startsWith("asi/Needle") || part.startsWith("standby_heading_indicator/")) { node.setEnabled(false); continue; } // rebuilt on the shroud
           const turn = turner(node, Vector3.FromArray(entry.centre), Vector3.FromArray(entry.axis));
           const read = READINGS[entry.property];
           if (read) updaters.push(s => turn(read(s, part)));

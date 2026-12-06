@@ -1,3 +1,4 @@
+import { TOP_MOUNTS, TOP_Z, mountY } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -15,6 +16,8 @@ const DEG = Math.PI / 180;
 interface Hand { length: number; width: number; colour: Color3; tail?: number; angle: (s: FlightState) => number }
 interface Dial {
   x: number; y: number; radius: number;
+  /** Mounting plane, when not the panel (instruments standing on the shroud). */
+  z?: number;
   /** Draws the face on a 512 px canvas whose centre is (256, 256). */
   face: (g: CanvasRenderingContext2D) => void;
   hands: Hand[];
@@ -80,7 +83,7 @@ const jpt = (x: number, y: number): Gauge =>
   ({ x, y, radius: 0.021, title: "JPT", max: 800, step: 100, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 100), value: s => 300 + 450 * s.engineSpool });
 
 const GAUGES: Gauge[] = [
-  { x: -0.212, y: 0.89, radius: 0.04, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots },
+  { x: TOP_MOUNTS.asi.x, y: mountY(TOP_MOUNTS.asi), radius: TOP_MOUNTS.asi.r, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots },
   { x: -0.21, y: 0.764, radius: 0.027, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true },
   { x: -0.21, y: 0.713, radius: 0.025, title: "VSI", max: 60, step: 10, minorPerStep: 2, from: -150, to: 150, label: v => String(v / 10 - 3 < 0 ? 3 - v / 10 : v / 10 - 3), value: s => 30 + s.verticalSpeedMps * 196.85 / 100 },
   jpt(0.177, 0.745), jpt(0.238, 0.745),
@@ -169,19 +172,22 @@ const compassCard = (x: number, y: number, radius: number): Dial => ({
   },
 });
 DIALS.splice(DIALS.findIndex(d => d.card), 1);
-DIALS.push(horizon(-0.093, 0.735, 0.036), { ...horizon(0.105, 0.85, 0.028), overlay: adiOverlay }, compassCard(0.06, 0.735, 0.044), compassCard(0.262, 0.968, 0.03));
-for (const [x, y] of [[0.111, 1.006], [0.189, 0.989]]) {
-  const g: Gauge = { x, y, radius: 0.032, title: "P.S.I.", max: 120, step: 20, minorPerStep: 4, from: 25, to: 335, label: v => String(v), value: s => 20 + 70 * s.engineSpool };
-  DIALS.push({ x, y, radius: g.radius, face: gaugeFace(g), hands: [hand(WHITE, 0.88, 12, 0.18, ratio(g))] });
+DIALS.push(horizon(-0.093, 0.735, 0.036), { ...horizon(0.105, 0.85, 0.028), overlay: adiOverlay }, compassCard(0.06, 0.735, 0.044), { ...compassCard(TOP_MOUNTS.standby.x, mountY(TOP_MOUNTS.standby), TOP_MOUNTS.standby.r), z: TOP_Z });
+for (const m of [TOP_MOUNTS.psiLeft, TOP_MOUNTS.psiRight]) {
+  const x = m.x, y = mountY(m);
+  const g: Gauge = { x, y, radius: m.r, title: "P.S.I.", max: 120, step: 20, minorPerStep: 4, from: 25, to: 335, label: v => String(v), value: s => 20 + 70 * s.engineSpool };
+  DIALS.push({ x, y, z: TOP_Z, radius: g.radius, face: gaugeFace(g), hands: [hand(WHITE, 0.88, 12, 0.18, ratio(g))] });
 }
 
 // Standing on the top of the coaming, right of the pressure gauges: the timer and the radar altimeter.
 DIALS.push(
-  { x: 0.332, y: 0.955, radius: 0.03, face: g => { base(g); ticks(g, 60, 5, 0, 360, n => String(n === 0 ? 60 : n)); g.strokeStyle = "#f2f2ee"; g.lineWidth = 5; g.beginPath(); g.moveTo(206, 256); g.lineTo(306, 256); g.moveTo(256, 206); g.lineTo(256, 306); g.stroke(); },
+  { z: TOP_Z, x: TOP_MOUNTS.timer.x, y: mountY(TOP_MOUNTS.timer), radius: TOP_MOUNTS.timer.r, face: g => { base(g); ticks(g, 60, 5, 0, 360, n => String(n === 0 ? 60 : n)); g.strokeStyle = "#f2f2ee"; g.lineWidth = 5; g.beginPath(); g.moveTo(206, 256); g.lineTo(306, 256); g.moveTo(256, 206); g.lineTo(256, 306); g.stroke(); },
     hands: [hand(WHITE, 0.85, 10, 0.15, s => (s.simulationTime % 60) * 6), hand(ORANGE, 0.45, 14, 0, s => (s.simulationTime / 60 % 30) * 12)] },
-  { x: -0.3, y: 0.992, radius: 0.032, face: g => { base(g); ticks(g, 50, 10, 20, 320, n => String(n / 10)); g.fillStyle = "#f2f2ee"; g.textAlign = "center"; g.font = "bold 26px Arial"; g.fillText("RADAR", 256, 330); g.fillText("ALTITUDE", 256, 362); },
+  { z: TOP_Z, x: TOP_MOUNTS.radar.x, y: mountY(TOP_MOUNTS.radar), radius: TOP_MOUNTS.radar.r, face: g => { base(g); ticks(g, 50, 10, 20, 320, n => String(n / 10)); g.fillStyle = "#f2f2ee"; g.textAlign = "center"; g.font = "bold 26px Arial"; g.fillText("RADAR", 256, 330); g.fillText("ALTITUDE", 256, 362); },
     hands: [hand(WHITE, 0.88, 12, 0.15, s => 20 + 320 * Math.min(1, Math.max(0, s.heightAboveGroundMeters * 3.28084 / 5000)))] },
 );
+
+DIALS.find(d => d.x === TOP_MOUNTS.asi.x)!.z = TOP_Z;
 
 /** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */
 export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[]; update: (s: FlightState) => void } {
@@ -192,7 +198,7 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   const glassMat = new PBRMaterial("dial-glass-3d", scene);
   glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
   for (const [index, dial] of DIALS.entries()) {
-    const at = (m: Mesh, z: number): Mesh => { m.parent = parent; m.position.set(dial.x, dial.y, PANEL_Z + z); meshes.push(m); return m; };
+    const at = (m: Mesh, z: number): Mesh => { m.parent = parent; m.position.set(dial.x, dial.y, (dial.z ?? PANEL_Z) + z); meshes.push(m); return m; };
     // A short can behind the glass, so the face is recessed rather than printed flat.
     const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
     can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
@@ -200,6 +206,7 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
     dial.face(texture.getContext() as unknown as CanvasRenderingContext2D);
     texture.update();
     texture.uScale = -1; texture.uOffset = 1;
+    if (!dial.window) { texture.vScale = -1; texture.vOffset = 1; } // the face was upside down: 0 at the bottom, text reversed
     if (dial.window) texture.vScale = dial.window;
     if (dial.drive) texture.hasAlpha = false;
     const faceMat = new StandardMaterial(`dial-face-mat-${index}`, scene);
@@ -220,7 +227,7 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
     if (dial.card) updaters.push(s => { face.rotation.z = (dial.card as (s: FlightState) => number)(s) * DEG; });
     dial.hands.forEach((hand, n) => {
       const pivot = new Mesh(`dial-hand-pivot-${index}-${n}`, scene);
-      pivot.parent = parent; pivot.position.set(dial.x, dial.y, PANEL_Z + 0.0045 + n * 0.0004); meshes.push(pivot);
+      pivot.parent = parent; pivot.position.set(dial.x, dial.y, (dial.z ?? PANEL_Z) + 0.0045 + n * 0.0004); meshes.push(pivot);
       const length = dial.radius * hand.length, tail = dial.radius * (hand.tail ?? 0);
       const bar = MeshBuilder.CreateBox(`dial-hand-${index}-${n}`, { width: hand.width / 512 * dial.radius * 2, height: length + tail, depth: 0.0008 }, scene);
       bar.parent = pivot; bar.position.y = (length - tail) / 2; meshes.push(bar);
