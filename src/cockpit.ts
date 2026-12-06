@@ -194,7 +194,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
   const satin = pbr("hud-satin", 0.035, 0.036, 0.04, 0.45, 0.2);
-  const shade = pbr("panel-shade", 0.05, 0.055, 0.06, 0.6, 0.2);
+  const shade = pbr("panel-shade", 0.075, 0.082, 0.09, 0.6, 0.2);
+  shade.unlit = true;
   shade.backFaceCulling = false;
   const out: Mesh[] = [];
   const keep = <T extends Mesh>(mesh: T, material: PBRMaterial, x: number, y: number, z: number): T => {
@@ -216,25 +217,29 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const at = (x: number, t: number): number[] => [x, g.bottom + (g.top - g.bottom) * t, g.bottomZ + (g.topZ - g.bottomZ) * t];
   const outline = [at(left, 0), at(right, 0), at(right, 0.8), at(right - cut, 1), at(left + cut, 1), at(left, 0.8)];
   const pane = new Mesh("hud-pane", scene);
+  const nrm = new Vector3(0, g.bottomZ - g.topZ, g.top - g.bottom).normalize().scale(0.007);
+  const front = outline.map(p => [p[0] + nrm.x, p[1] + nrm.y, p[2] + nrm.z]), back = outline.map(p => [p[0] - nrm.x, p[1] - nrm.y, p[2] - nrm.z]);
   const vd = new VertexData();
-  vd.positions = outline.flat();
-  vd.indices = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5];
-  vd.normals = outline.flatMap(() => [0, 0.4, 0.92]);
+  const verts = [...front, ...back];
+  vd.positions = verts.flat();
+  const idx: number[] = [];
+  for (const [i, j, k] of [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]) { idx.push(i, j, k); idx.push(6 + i, 6 + k, 6 + j); }
+  for (let i = 0; i < 6; i += 1) { const j = (i + 1) % 6; idx.push(i, 6 + i, 6 + j, i, 6 + j, j); }
+  vd.indices = idx;
+  const outNormals: number[] = [];
+  VertexData.ComputeNormals(vd.positions, idx, outNormals);
+  vd.normals = outNormals;
   vd.applyToMesh(pane);
   const tint = new PBRMaterial("hud-pane-tint", scene);
-  tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = 0.16; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
+  tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = 0.22; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
   pane.material = tint; pane.parent = parent; out.push(pane);
-  // The shroud: the body's hump that follows the nose into the cockpit. The upper instruments sit on it,
-  // the main ones sit under its overhang.
-  const across = (z: number, y: number, ends: number): Vector3[] => {
-    const path: Vector3[] = [];
-    for (let n = 0; n <= 16; n += 1) {
-      const t = n / 16, edge = Math.min(t, 1 - t), taper = Math.max(0, 1 - edge / 0.12);
-      path.push(new Vector3(-0.41 + 0.75 * t, y - ends * taper * taper, z + 0.03 * taper * taper));
-    }
-    return path;
-  };
-  const profile = [across(-5.97, 1.012, 0.06), across(-5.86, 1.016, 0.05), across(-5.79, 1.008, 0.04), across(-5.775, 0.975, 0.03), across(-5.8, 0.96, 0.03)];
+  // The shroud: the nose of the body pushing into the cockpit. Its outline is the panel's top edge (as measured
+  // from the model), swept towards the pilot into an overhang; the main instruments sit recessed beneath it.
+  const outlinePoints = [[-0.46, 0.62], [-0.43, 0.76], [-0.4, 0.85], [-0.35, 0.905], [-0.3, 0.935], [-0.25, 0.95], [-0.15, 0.982], [-0.05, 0.995], [0.05, 1.0],
+    [0.12, 1.0], [0.16, 0.99], [0.19, 0.97]];
+  const edge = Curve3.CreateCatmullRomSpline(outlinePoints.map(([x, y]) => new Vector3(x, y, 0)), 6, false).getPoints();
+  const sweep = (z: number, drop: number): Vector3[] => edge.map(p => new Vector3(p.x, p.y + (0.03 - 0.06 * Math.min(1, Math.max(0, p.x / 0.15))) - drop, z));
+  const profile = [sweep(-5.815, -0.004), sweep(-5.775, 0.006), sweep(-5.77, 0.026), sweep(-5.805, 0.03)];
   const shroud = MeshBuilder.CreateRibbon("panel-shroud", { pathArray: profile, sideOrientation: Mesh.DOUBLESIDE }, scene);
   shroud.material = shade; shroud.receiveShadows = false; shroud.parent = parent; out.push(shroud);
   // A soft shadow under the overhang across the upper instruments.
@@ -243,13 +248,13 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const fade = gc.createLinearGradient(0, 0, 0, 128);
   fade.addColorStop(0, "rgba(0,0,0,0.65)"); fade.addColorStop(1, "rgba(0,0,0,0)");
   gc.fillStyle = fade; gc.fillRect(0, 0, 8, 128); gradient.hasAlpha = true; gradient.update();
-  const shadow = MeshBuilder.CreatePlane("panel-shadow", { width: 0.66, height: 0.08 }, scene);
+  const shadow = MeshBuilder.CreatePlane("panel-shadow", { width: 0.5, height: 0.05 }, scene);
   const sm = new StandardMaterial("panel-shadow-mat", scene);
   sm.diffuseTexture = gradient; sm.useAlphaFromDiffuseTexture = true; sm.emissiveColor = Color3.Black(); sm.specularColor = Color3.Black(); sm.backFaceCulling = false; sm.disableLighting = true;
-  shadow.material = sm; shadow.rotation.y = Math.PI; shadow.position.set(-0.03, 0.935, -5.7985); shadow.parent = parent; out.push(shadow);
+  shadow.material = sm; shadow.rotation.y = Math.PI; shadow.position.set(-0.08, 0.912, -5.7985); shadow.parent = parent; out.push(shadow);
   // The striped handle at the front of the shroud, left side.
   const yellow = pbr("handle-yellow", 0.8, 0.62, 0.05, 0.5, 0), black = pbr("handle-black", 0.03, 0.03, 0.03, 0.6, 0);
-  const from = new Vector3(-0.4, 1.0, -5.92), to = new Vector3(-0.3, 1.03, -5.86);
+  const from = new Vector3(-0.415, 0.86, -5.795), to = new Vector3(-0.34, 0.925, -5.77);
   for (let n = 0; n < 8; n += 1) {
     const a = Vector3.Lerp(from, to, n / 8), b = Vector3.Lerp(from, to, (n + 1) / 8 + 0.003);
     const seg = MeshBuilder.CreateTube(`handle-${n}`, { path: [a, b], radius: 0.009, tessellation: 12, cap: Mesh.CAP_ALL }, scene);
