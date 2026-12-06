@@ -94,11 +94,11 @@ function buildBow(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh
     return new Vector3(p.x - inward.x * outward, p.y - inward.y * outward, p.z + depth);
   });
   // From the glass edge back along the inner face, out across the rear face, and round the outer edge.
-  const rows = [section(0, 0), section(0.045, 0), section(0.1, 0.004), section(0.118, 0.03), section(0.118, 0.085), section(0.05, 0.1), section(0, 0.095)];
+  const rows = [section(0, 0), section(0.012, 0), section(0.028, 0.002), section(0.034, 0.012), section(0.034, 0.04), section(0.012, 0.045), section(0, 0.042)];
   const frame = MeshBuilder.CreateRibbon("bow-frame", { pathArray: rows, sideOrientation: Mesh.DOUBLESIDE }, scene);
   frame.material = paint;
   frame.parent = parent;
-  const seal = MeshBuilder.CreateTube("bow-seal", { path: section(0.112, 0.006), radius: 0.011, tessellation: 10, cap: Mesh.CAP_ALL }, scene);
+  const seal = MeshBuilder.CreateTube("bow-seal", { path: section(0.03, 0.004), radius: 0.006, tessellation: 10, cap: Mesh.CAP_ALL }, scene);
   const rubber = new PBRMaterial("bow-seal", scene);
   rubber.albedoColor = new Color3(0.02, 0.02, 0.022);
   rubber.metallic = 0;
