@@ -285,6 +285,17 @@ for name, source, groups, above in nodes:
             del groups[key]
         elif len(keep) * 3 != len(pos):
             groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
+# The flat photographic panel plate (bucpanel.jpg): the game builds the panel as real geometry instead.
+import os
+for name, source, groups, above in nodes:
+    for key, (pos, nor, uv) in list(groups.items()):
+        if not key[0] or os.path.basename(str(key[0])) != "bucpanel.jpg":
+            continue
+        keep = [i for i in range(0, len(pos), 3) if not all(-5.86 <= p[2] <= -5.78 and -0.5 <= p[0] <= 0.42 and 0.45 <= p[1] <= 1.06 for p in pos[i:i + 3])]
+        if not keep:
+            del groups[key]
+        else:
+            groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
 # An animated name may be a group in the AC file: resolve it to the meshes beneath it.
 for a in animations:
     found = []
