@@ -13,7 +13,6 @@ import {
   Quaternion,
   Scene,
   StandardMaterial,
-  Texture,
   TransformNode,
   Vector3,
 } from "@babylonjs/core";
@@ -38,6 +37,7 @@ import { STRIKE_TARGET, createStrikeMission, predictedBombImpact, releaseBomb, s
 import { createWorld, loadTerrain } from "./worldView";
 import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
+import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit } from "./cockpit";
 import "./style.css";
 
@@ -187,19 +187,6 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
   return { engine: new Engine(target, true, { preserveDrawingBuffer: true, stencil: true }), backend: "WEBGL2" };
 }
 
-function createSkyDome(scene: Scene): Mesh {
-  const sky = MeshBuilder.CreateSphere("sky-dome", { diameter: 190_000, segments: 64, sideOrientation: Mesh.BACKSIDE }, scene);
-  sky.infiniteDistance = true;
-  const material = new StandardMaterial("sky-dome-material", scene);
-  material.disableLighting = true;
-  material.fogEnabled = false;
-  material.backFaceCulling = false;
-  material.specularColor = Color3.Black();
-  material.emissiveTexture = new Texture("/assets/sky-atmosphere-v2.png", scene, false, false);
-  sky.material = material;
-  return sky;
-}
-
 function standardMaterial(scene: Scene, name: string, color: Color3, emissive?: Color3): StandardMaterial {
   const material = new StandardMaterial(name, scene);
   material.diffuseColor = color;
@@ -241,23 +228,23 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.000032;
-  scene.fogColor = new Color3(0.55, 0.64, 0.71);
+  scene.fogColor = new Color3(...HORIZON_COLOUR);
   const camera = new FreeCamera("chase-camera", new Vector3(0, 152, -562), scene);
   camera.fov = 0.88;
   camera.minZ = 0.5;
   camera.maxZ = 100_000;
 
-  const sun = new DirectionalLight("dusk-sun", new Vector3(-0.45, -0.75, 0.42), scene);
+  const sun = new DirectionalLight("sun", new Vector3(-0.45, -0.75, 0.42), scene);
   sun.position = new Vector3(70, 85, -60);
-  sun.intensity = 2.25;
-  sun.diffuse = new Color3(1, 0.7, 0.46);
+  sun.intensity = 2.3;
+  sun.diffuse = new Color3(1, 0.93, 0.82);
 
   const skyFill = new HemisphericLight("sky-fill", new Vector3(0, 1, 0), scene);
   skyFill.diffuse = new Color3(0.5, 0.63, 0.72);
-  skyFill.groundColor = new Color3(0.05, 0.09, 0.07);
-  skyFill.intensity = 0.95;
+  skyFill.groundColor = new Color3(0.24, 0.26, 0.22);
+  skyFill.intensity = 1.15;
 
-  createSkyDome(scene);
+  createSky(scene);
   const world = createWorld(scene, terrain);
   const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);

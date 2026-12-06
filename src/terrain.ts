@@ -9,6 +9,7 @@ export interface TerrainManifest {
   runway: { lengthMetres: number; headingRadians: number; elevationMetres: number };
   chunks: number[];
   buildingChunks: number[];
+  mapChunks?: number[];
 }
 
 export const OVERVIEW_STRIDE = 4;

@@ -44,3 +44,6 @@ The current build uses a provisional six-degree-of-freedom flight model and a ba
 
 `python3 -I scripts/build-terrain.py <terrain50 zip> <openmap zip>` rebuilds `public/terrain` (needs numpy, scipy, pillow, pyshp).
 Contains OS data © Crown copyright and database right 2026, used under the Open Government Licence.
+
+Ground features (roads, rivers, railway, woodland outlines) come from OS OpenMap Local and are built after the terrain:
+`python3 -I scripts/build-map.py <openmap shp zip> [more zips]`. Field parcels and ground colours are invented.

@@ -9,9 +9,9 @@
 
 * **Task ID:** FR3 (see `plans/foundation-reset.md`), merged to `main` (4e39dda)
 * **Outcome:** Real Moray coast, terrain, sea, buildings and woodland.
-* **Status:** Merged and deployed on 2026-12-06 (Render dep-dcaaead9el5s738o0h10, live). Not yet judged by the user.
-* **Evidence:** `evidence/FR3-moray.png` (software WebGL2); 23 tests, typecheck, build.
-* **Open:** frame rate and WebGPU rendering unchecked on real hardware; step visible in the sea horizon from some views; no crash detection (flying into hills only bounces); trees and buildings appear only near the aircraft.
+* **Status:** First pass merged. User (2026-12-06): "OK LOOKING BETTER!" but town has no roads, sky has a break, ground is low res. Second pass on `claude/fr3-roads`: roads, rivers, railway, painted ground, new sky, sea reflection face order fixed. Not merged, not judged.
+* **Evidence:** `evidence/FR3-roads-sky.png` (software WebGL2).
+* **Open:** frame rate and WebGPU unchecked on real hardware; painting a near ground chunk took 47-102 ms in headless Chromium, so a stutter is likely when crossing chunks; field pattern is invented; no crash detection; 3D trees and buildings appear only near the aircraft.
 * **Earlier:** FR2 flight merged; user: "handling is alright for now. it can get better".
 
 ## Quality bar status

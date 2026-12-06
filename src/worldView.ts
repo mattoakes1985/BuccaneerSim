@@ -6,6 +6,8 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import "@babylonjs/core/Engines/Extensions/engine.dynamicTexture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -56,7 +58,16 @@ export async function loadTerrain(points: ReadonlyArray<{ x: number; z: number }
   const store = createTerrainStore(manifest, await fetchSamples("/terrain/overview.bin"));
   const wanted = manifest.chunks.filter(key => points.some(point =>
     chunkDistance(key % manifest.chunksPerSide, Math.floor(key / manifest.chunksPerSide), point.x, point.z) < 3_000));
-  await Promise.all(wanted.map(key => loadDetail(store, key)));
+  const side = manifest.chunksPerSide;
+  await Promise.all(wanted.map(async key => {
+    await loadDetail(store, key);
+    if (manifest.buildingChunks.includes(key)) {
+      const response = await fetch(`/terrain/b_${key % side}_${Math.floor(key / side)}.bin`);
+      buildingCache.set(key, new Float32Array(await response.arrayBuffer()));
+    }
+    if (!manifest.mapChunks?.includes(key)) return;
+    mapCache.set(key, await fetchSamples(`/terrain/v_${key % side}_${Math.floor(key / side)}.bin`));
+  }));
   return store;
 }
 
@@ -82,7 +93,7 @@ const fields: Rgb[] = [[0.23, 0.30, 0.12], [0.30, 0.34, 0.15], [0.42, 0.36, 0.19
 /** Ground colour from height, slope and position. Woodland is mapped; fields and moor are illustrative. */
 function groundColour(x: number, z: number, height: number, slope: number, water: boolean, wood: boolean): Rgb {
   if (water) return height > 0 ? [0.05, 0.10, 0.13] : [0.10, 0.13, 0.12];
-  if (height < 1.2) return [0.72, 0.72, 0.68]; // surf and wet sand
+  if (height < 1.2) return mix([0.36, 0.33, 0.24], [0.62, 0.57, 0.42], noise(x / 240, z / 240) * 1.6 - 0.3); // sand and mud
   if (height < 5 && noise(x / 700, z / 700) > 0.35) return [0.55, 0.48, 0.32];
   // Rotate the field pattern so it does not line up with the data grid.
   const fx = Math.floor((x * 0.92 + z * 0.39) / 260);
@@ -95,6 +106,171 @@ function groundColour(x: number, z: number, height: number, slope: number, water
   colour = mix(colour, [0.86, 0.88, 0.92], (height - 760 + 200 * (noise(x / 500, z / 500) - 0.5)) / 160); // December snow
   const shade = 0.88 + 0.24 * noise(x / 130, z / 130);
   return [colour[0] * shade, colour[1] * shade, colour[2] * shade];
+}
+
+const WOOD = 0, WATER = 1, STREAM = 2, MINOR = 3, MAIN = 4, PRIMARY = 5, RAIL = 6;
+/** Texture pixels across one chunk at each detail level; the far level uses vertex colours only. */
+const TEXTURE_PIXELS = [2048, 512] as const;
+
+const mapCache = new Map<number, Int16Array | null>();
+function loadMap(key: number): void {
+  if (mapCache.has(key)) return;
+  if (!manifest.mapChunks?.includes(key)) { mapCache.set(key, new Int16Array(0)); return; }
+  mapCache.set(key, null);
+  const side = manifest.chunksPerSide;
+  void fetchSamples(`/terrain/v_${key % side}_${Math.floor(key / side)}.bin`)
+    .then(data => { mapCache.set(key, data); })
+    .catch(error => { console.warn(error); mapCache.set(key, new Int16Array(0)); });
+}
+
+const buildingCache = new Map<number, Float32Array | null>();
+function loadBuildings(key: number): void {
+  if (buildingCache.has(key)) return;
+  if (!manifest.buildingChunks.includes(key)) { buildingCache.set(key, new Float32Array(0)); return; }
+  buildingCache.set(key, null);
+  const side = manifest.chunksPerSide;
+  void fetch(`/terrain/b_${key % side}_${Math.floor(key / side)}.bin`)
+    .then(async response => {
+      if (!response.ok) throw new Error(`Building request failed: ${response.status}`);
+      buildingCache.set(key, new Float32Array(await response.arrayBuffer()));
+    })
+    .catch(error => { console.warn(error); buildingCache.set(key, new Float32Array(0)); });
+}
+
+const css = (c: Rgb): string => `rgb(${c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255)).join(",")})`;
+
+/**
+ * Paints one chunk's ground: base colour from the height data, illustrative field parcels on low
+ * gentle land, then mapped woodland, water, railway and roads.
+ */
+function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array): HTMLCanvasElement {
+  const originX = manifest.westMetres + cx * chunkMetres;
+  const originZ = manifest.southMetres + cz * chunkMetres;
+  const scale = pixels / chunkMetres;
+
+  const baseSize = pixels > 1024 ? 256 : 128;
+  const base = document.createElement("canvas");
+  base.width = base.height = baseSize;
+  const baseContext = base.getContext("2d")!;
+  const image = baseContext.createImageData(baseSize, baseSize);
+  const step = chunkMetres / baseSize;
+  for (let j = 0; j < baseSize; j += 1) for (let i = 0; i < baseSize; i += 1) {
+    const x = originX + (i + 0.5) * step;
+    const z = originZ + (j + 0.5) * step;
+    const height = store.terrainHeight(x, z);
+    const slope = Math.hypot(store.terrainHeight(x + 40, z) - height, store.terrainHeight(x, z + 40) - height) / 40;
+    const colour = groundColour(x, z, height, slope, false, false);
+    image.data.set([colour[0] * 255, colour[1] * 255, colour[2] * 255, 255], (j * baseSize + i) * 4);
+  }
+  baseContext.putImageData(image, 0, 0);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = pixels;
+  const context = canvas.getContext("2d")!;
+  // Canvas row 0 is the southern edge, matching the mesh's v = 0.
+  context.drawImage(base, 0, 0, pixels, pixels);
+
+  // Field parcels, aligned to the world so they continue across chunk edges.
+  if (pixels > 1024) {
+    const cos = 0.92, sin = 0.39, width = 260, depth = 190;
+    const corners = [[originX, originZ], [originX + chunkMetres, originZ], [originX, originZ + chunkMetres], [originX + chunkMetres, originZ + chunkMetres]];
+    const us = corners.map(([x, z]) => (x * cos + z * sin) / width);
+    const vs = corners.map(([x, z]) => (z * cos - x * sin) / depth);
+    // Corners are shared between neighbours and jittered, so parcels are irregular without gaps.
+    const toPixel = (u: number, v: number): [number, number] => {
+      const a = (u + (hash(u * 3 + 1, v) - 0.5) * 0.7) * width;
+      const b = (v + (hash(u, v * 3 + 2) - 0.5) * 0.7) * depth;
+      return [(a * cos - b * sin - originX) * scale, (a * sin + b * cos - originZ) * scale];
+    };
+    context.lineWidth = Math.max(1, 3 * scale);
+    context.strokeStyle = "rgba(25,34,18,0.45)";
+    for (let u = Math.floor(Math.min(...us)); u < Math.max(...us); u += 1) {
+      for (let v = Math.floor(Math.min(...vs)); v < Math.max(...vs); v += 1) {
+        const x = (u + 0.5) * width * cos - (v + 0.5) * depth * sin;
+        const z = (u + 0.5) * width * sin + (v + 0.5) * depth * cos;
+        const height = store.terrainHeight(x, z);
+        if (height < 5 || height > 150 + 100 * noise(x / 1_100, z / 1_100)) continue;
+        context.beginPath();
+        [[u, v], [u + 1, v], [u + 1, v + 1], [u, v + 1]].forEach(([a, b], n) => {
+          const [px, py] = toPixel(a, b);
+          if (n) context.lineTo(px, py); else context.moveTo(px, py);
+        });
+        context.closePath();
+        // Neighbouring parcels often share a crop, which merges them into larger, uneven fields.
+        const crop = hash(u, v) < 0.4 ? hash(Math.floor(u / 2), Math.floor(v / 2)) : hash(u + 91, v - 17);
+        const tint = 0.9 + 0.2 * noise(x / 420, z / 420);
+        context.fillStyle = css(fields[Math.floor(crop * fields.length)].map(c => c * tint) as Rgb);
+        context.fill();
+        context.stroke();
+      }
+    }
+  }
+
+  const paths = Array.from({ length: 7 }, () => new Path2D());
+  for (let n = 0; n < features.length;) {
+    const kind = features[n];
+    const rings = features[n + 1];
+    n += 2;
+    for (let r = 0; r < rings; r += 1) {
+      const count = features[n];
+      n += 1;
+      for (let p = 0; p < count; p += 1) {
+        const px = features[n + p * 2] * scale;
+        const py = features[n + p * 2 + 1] * scale;
+        if (p) paths[kind].lineTo(px, py); else paths[kind].moveTo(px, py);
+      }
+      if (kind === WOOD || kind === WATER) paths[kind].closePath();
+      n += count * 2;
+    }
+  }
+  context.lineJoin = context.lineCap = "round";
+  context.fillStyle = "rgb(24,42,27)";
+  context.fill(paths[WOOD], "evenodd");
+  context.fillStyle = "rgb(28,52,66)";
+  context.fill(paths[WATER], "evenodd");
+  const line = (kind: number, metres: number, minimum: number, style: string): void => {
+    context.lineWidth = Math.max(minimum, metres * scale);
+    context.strokeStyle = style;
+    context.stroke(paths[kind]);
+  };
+  // Built-up ground around each mapped building, so towns do not sit on farmland.
+  const near: Array<[number, number, number, number, number]> = [];
+  for (let n = 0; n < buildings.length; n += 5) {
+    const [x, z, length, width, heading] = buildings.subarray(n, n + 5);
+    near.push([(x - originX) * scale, (z - originZ) * scale, length * scale, width * scale, heading]);
+  }
+  const yards = new Path2D();
+  for (const [x, y, length] of near) {
+    const radius = Math.max(1.5, 22 * scale + length / 2);
+    yards.moveTo(x + radius, y);
+    yards.arc(x, y, radius, 0, Math.PI * 2);
+  }
+  context.fillStyle = "rgb(104,104,88)";
+  context.fill(yards);
+  line(STREAM, 4, 0.5, "rgb(40,66,74)");
+  line(RAIL, 7, 0.7, "rgb(82,74,68)");
+  line(MINOR, 7, 0.8, "rgb(150,146,136)");
+  line(MAIN, 10, 1.1, "rgb(172,166,150)");
+  line(PRIMARY, 15, 1.5, "rgb(188,178,156)");
+  // Roofs, so towns still read beyond the range of the 3D buildings.
+  context.fillStyle = "rgb(74,72,74)";
+  for (const [x, y, length, width, heading] of near) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(-heading);
+    context.fillRect(-Math.max(1, width) / 2, -Math.max(1, length) / 2, Math.max(1, width), Math.max(1, length));
+    context.restore();
+  }
+  return canvas;
+}
+
+function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, level: 0 | 1, features: Int16Array, buildings: Float32Array): void {
+  const canvas = paintGround(store, cx, cz, TEXTURE_PIXELS[level], features, buildings);
+  const texture = new DynamicTexture(`ground-${cx}-${cz}`, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
+  texture.update(false);
+  texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+  texture.anisotropicFilteringLevel = 16;
+  (mesh.material as StandardMaterial).diffuseTexture = texture;
 }
 
 /** One chunk at a given sample step, with skirts to hide cracks between detail levels. */
@@ -125,6 +301,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   const positions: number[] = [];
   const colours: number[] = [];
   const uvs: number[] = [];
+  const grain: number[] = [];
   const indices: number[] = [];
   const normals: number[] = [];
   for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
@@ -136,8 +313,11 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     const length = Math.hypot(dx, 1, dz);
     positions.push(i * spacing, height, j * spacing);
     normals.push(-dx / length, 1 / length, -dz / length);
-    colours.push(...groundColour(x, z, height, Math.hypot(dx, dz), sampleIsWater(valueAt(i, j)), sampleIsWood(valueAt(i, j))), 1);
-    uvs.push(x / 96, z / 96);
+    // Textured levels carry their colour in the texture; the far level carries it per vertex.
+    if (level === 2) colours.push(...groundColour(x, z, height, Math.hypot(dx, dz), sampleIsWater(valueAt(i, j)), sampleIsWood(valueAt(i, j))), 1);
+    else colours.push(1, 1, 1, 1);
+    uvs.push(i / cells, j / cells);
+    grain.push(x / 96, z / 96);
   }
   for (let j = 0; j < cells; j += 1) for (let i = 0; i < cells; i += 1) {
     const a = j * side + i;
@@ -159,6 +339,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
       normals.push(normals[index * 3], normals[index * 3 + 1], normals[index * 3 + 2]);
       colours.push(...colours.slice(index * 4, index * 4 + 4));
       uvs.push(uvs[index * 2], uvs[index * 2 + 1]);
+      grain.push(grain[index * 2], grain[index * 2 + 1]);
     }
     for (let n = 0; n < edge.length - 1; n += 1) if (positions[edge[n] * 3 + 1] !== SEABED_METRES || positions[edge[n + 1] * 3 + 1] !== SEABED_METRES) indices.push(edge[n], edge[n + 1], base + n, edge[n + 1], base + n + 1, base + n);
   }
@@ -167,6 +348,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   data.normals = normals;
   data.colors = colours;
   data.uvs = uvs;
+  data.uvs2 = grain;
   data.indices = indices;
   mesh.setEnabled(indices.length > 0);
   data.applyToMesh(mesh);
@@ -210,14 +392,14 @@ function skyReflection(scene: Scene): RawCubeTexture {
   const horizon = [168, 188, 204];
   const zenith = [62, 108, 168];
   const below = [30, 48, 62];
-  // Face order +X, +Y, +Z, -X, -Y, -Z.
+  // Upload order +X, -X, +Y, -Y, +Z, -Z.
   const faces = Array.from({ length: 6 }, (_, face) => {
     const data = new Uint8Array(size * size * 4);
     for (let j = 0; j < size; j += 1) for (let i = 0; i < size; i += 1) {
       const a = (i + 0.5) / size * 2 - 1;
       const b = (j + 0.5) / size * 2 - 1;
       const length = Math.hypot(a, b, 1);
-      const up = face === 1 ? 1 / length : face === 4 ? -1 / length : -b / length;
+      const up = face === 2 ? 1 / length : face === 3 ? -1 / length : -b / length;
       const from = up >= 0 ? horizon : below;
       const to = up >= 0 ? zenith : below;
       const t = up >= 0 ? Math.sqrt(up) : Math.min(1, -up * 6);
@@ -327,29 +509,22 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
   prism.bakeCurrentTransformIntoVertices();
   const roofs = unit("building-roofs", new Color3(0.2, 0.2, 0.23), prism);
 
-  const cache = new Map<number, Float32Array>();
-  const requested = new Set<number>();
   const radius = 4_500;
   let lastX = Number.NaN;
   let lastZ = Number.NaN;
-  let dirty = false;
+  let loaded = 0;
   return (x, z) => {
     const near = manifest.buildingChunks.filter(key => chunkDistance(key % manifest.chunksPerSide, Math.floor(key / manifest.chunksPerSide), x, z) < radius);
-    for (const key of near) {
-      if (requested.has(key)) continue;
-      requested.add(key);
-      void fetch(`/terrain/b_${key % manifest.chunksPerSide}_${Math.floor(key / manifest.chunksPerSide)}.bin`)
-        .then(async response => { if (response.ok) { cache.set(key, new Float32Array(await response.arrayBuffer())); dirty = true; } })
-        .catch(error => { console.warn(error); requested.delete(key); });
-    }
-    if (!dirty && Math.hypot(x - lastX, z - lastZ) < 600) return;
-    dirty = false;
+    near.forEach(loadBuildings);
+    const ready = near.filter(key => buildingCache.get(key)).length;
+    if (ready === loaded && Math.hypot(x - lastX, z - lastZ) < 600) return;
+    loaded = ready;
     lastX = x;
     lastZ = z;
     const wallMatrices: number[] = [];
     const roofMatrices: number[] = [];
     for (const key of near) {
-      const data = cache.get(key);
+      const data = buildingCache.get(key);
       if (!data) continue;
       for (let n = 0; n < data.length; n += 5) {
         const [px, pz, length, width, heading] = data.subarray(n, n + 5);
@@ -421,20 +596,26 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
 }
 
 export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh } {
-  const ground = new StandardMaterial("terrain-material", scene);
-  ground.diffuseColor = new Color3(1.15, 1.15, 1.15);
-  ground.specularColor = Color3.Black();
-  ground.ambientColor = new Color3(0.35, 0.38, 0.4);
-  ground.backFaceCulling = false;
-  ground.diffuseTexture = rawTexture(scene, 256, (u, v) => {
-    const grain = 200 + 55 * (noiseTile(u, v, 16) * 0.6 + noiseTile(u, v, 64) * 0.4);
-    return [grain, grain, grain, 255];
+  const grainTexture = rawTexture(scene, 256, (u, v) => {
+    const value = Math.round(128 + 70 * (noiseTile(u, v, 16) * 0.6 + noiseTile(u, v, 64) * 0.4 - 0.5));
+    // Detail map layout: R albedo; the other channels are neutral.
+    return [value, 128, 128, 128];
   });
+  grainTexture.coordinatesIndex = 1;
+  const groundMaterial = (name: string): StandardMaterial => {
+    const material = new StandardMaterial(name, scene);
+    material.specularColor = Color3.Black();
+    material.ambientColor = new Color3(0.35, 0.38, 0.4);
+    material.backFaceCulling = false;
+    return material;
+  };
+  const farGround = groundMaterial("terrain-far");
+  const nearGround = new Map<number, StandardMaterial>();
 
   const side = manifest.chunksPerSide;
   const chunks = manifest.chunks.map(key => {
     const mesh = new Mesh(`terrain-${key}`, scene);
-    mesh.material = ground;
+    mesh.material = farGround;
     mesh.isPickable = false;
     return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1 };
   });
@@ -456,13 +637,33 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
         const distance = chunkDistance(chunk.cx, chunk.cz, x, z);
         if (distance < DETAIL_RADIUS) void loadDetail(store, chunk.key);
         else if (distance > DETAIL_RADIUS * 1.8) store.detail.delete(chunk.key);
-        const level = distance < DETAIL_RADIUS && store.detail.has(chunk.key) ? 0 : distance < MIDDLE_RADIUS ? 1 : 2;
+        if (distance < MIDDLE_RADIUS) { loadMap(chunk.key); loadBuildings(chunk.key); }
+        const mapped = Boolean(mapCache.get(chunk.key) && buildingCache.get(chunk.key));
+        const level = distance < DETAIL_RADIUS && store.detail.has(chunk.key) && mapped ? 0
+          : distance < MIDDLE_RADIUS && mapped ? 1 : 2;
         if (level !== chunk.level) stale.push({ chunk, level, distance });
       }
       stale.sort((a, b) => a.distance - b.distance);
       for (const { chunk, level } of first ? stale : stale.slice(0, 1)) {
         buildChunk(store, chunk.mesh, chunk.cx, chunk.cz, level);
         chunk.level = level;
+        nearGround.get(chunk.key)?.diffuseTexture?.dispose();
+        if (level === 2) {
+          nearGround.get(chunk.key)?.dispose();
+          nearGround.delete(chunk.key);
+          chunk.mesh.material = farGround;
+          continue;
+        }
+        let material = nearGround.get(chunk.key);
+        if (!material) {
+          material = groundMaterial(`terrain-near-${chunk.key}`);
+          material.detailMap.texture = grainTexture;
+          material.detailMap.isEnabled = true;
+          material.detailMap.diffuseBlendLevel = 0.45;
+          nearGround.set(chunk.key, material);
+        }
+        chunk.mesh.material = material;
+        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, level, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!);
       }
       first = false;
       updateSea(x, z, seconds);
