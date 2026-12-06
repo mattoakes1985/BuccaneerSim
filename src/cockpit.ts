@@ -8,6 +8,7 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { buildDials } from "./dials";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Curve3 } from "@babylonjs/core/Maths/math.path";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
@@ -120,7 +121,7 @@ function buildBezels(scene: Scene, parent: TransformNode): Mesh[] {
   glass.metallic = 0;
   glass.roughness = 0.04;
   glass.alpha = 0.07;
-  const dials: number[][] = [[-0.212, 0.89, 0.04], [-0.14, 0.925, 0.032], [0.208, 0.918, 0.03]];
+  const dials: number[][] = [[-0.14, 0.925, 0.032]];
   const out: Mesh[] = [];
   for (const [x, y, r] of dials) {
     const ring = MeshBuilder.CreateTorus("bezel", { diameter: r * 2 + 0.006, thickness: 0.007, tessellation: 40 }, scene);
@@ -279,6 +280,9 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       mesh.isPickable = false;
     }
     const frames = buildFrames(scene, model);
+    const dials = buildDials(scene, model);
+    updaters.push(dials.update);
+    frames.push(...dials.meshes.filter(m => m.material));
     for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }
     lightCockpit(scene, [...frames, ...result.meshes.filter((m): m is Mesh => m instanceof Mesh && !m.isDisposed() && m.getTotalVertices() > 0)]);
     const nodes = [...result.meshes, ...result.transformNodes].filter(n => !n.isDisposed());
