@@ -194,7 +194,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const X0 = -0.46, X1 = 0.4, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
   const arc: number[][] = [];
   for (let x = SHROUD.ends.left; x <= SHROUD.ends.right + 1e-9; x += 0.04) arc.push([x, innerY(x)]);
-  const top = [[-0.46, 0.62], [-0.45, 0.66], [-0.4, 0.8], ...arc, [0.25, 0.9], [0.3, 0.84], [0.35, 0.77], [0.4, 0.665]];
+  const top = [[-0.46, 0.62], [-0.45, 0.66], [-0.4, 0.8], ...arc, [0.25, 0.9], [0.27, 0.96], [0.36, 0.95], [0.42, 0.9], [0.43, 0.78], [0.4, 0.665]];
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
   const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
