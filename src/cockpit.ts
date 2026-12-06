@@ -109,6 +109,33 @@ function buildBow(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh
 }
 
 /** The windscreen's two front pillars and the sight frame, which the model does not have. */
+/** Raised chrome bezels and a faint glass dome over the round dials, so they read as instruments set into the panel. */
+function buildBezels(scene: Scene, parent: TransformNode): Mesh[] {
+  const chrome = new PBRMaterial("cockpit-bezel", scene);
+  chrome.albedoColor = new Color3(0.32, 0.33, 0.34);
+  chrome.metallic = 0.9;
+  chrome.roughness = 0.28;
+  const glass = new PBRMaterial("cockpit-dial-glass", scene);
+  glass.albedoColor = new Color3(0.8, 0.9, 1);
+  glass.metallic = 0;
+  glass.roughness = 0.04;
+  glass.alpha = 0.07;
+  const dials: number[][] = [[-0.212, 0.89, 0.04], [-0.14, 0.925, 0.032], [0.208, 0.918, 0.03]];
+  const out: Mesh[] = [];
+  for (const [x, y, r] of dials) {
+    const ring = MeshBuilder.CreateTorus("bezel", { diameter: r * 2 + 0.006, thickness: 0.007, tessellation: 40 }, scene);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(x, y, -5.81 + 0.004);
+    ring.material = chrome;
+    const dome = MeshBuilder.CreateDisc("dial-glass", { radius: r, tessellation: 40 }, scene);
+    dome.position.set(x, y, -5.81 + 0.0035);
+    dome.rotation.y = Math.PI;
+    dome.material = glass;
+    for (const m of [ring, dome]) { m.parent = parent; out.push(m); }
+  }
+  return out;
+}
+
 function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(0.055, 0.06, 0.06);
@@ -125,6 +152,7 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const g = SIGHT_GLASS, left = EYE.x - g.halfWidth - 0.006, right = EYE.x + g.halfWidth + 0.006;
   return [
     ...bow,
+    ...buildBezels(scene, parent),
     // The wiper's spindle and housing, so its arm starts on the scuttle instead of in mid air.
     tube("wiper-spindle", [[0.099, 0.7, -6.7], [0.099, 0.77, -6.616]], 0.0085),
     tube("wiper-housing", [[0.099, 0.688, -6.71], [0.099, 0.74, -6.652]], 0.0185),
