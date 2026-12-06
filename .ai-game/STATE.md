@@ -66,3 +66,10 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 * Verified (software Chromium, fake camera): enable path, permission/camera start, WASM loads from our origin, error state, disable stops camera. Extreme synthetic pose renders without near-plane clipping (HT1-extreme-pose-synthetic.png).
 * NOT verified: face model load (blocked in sandbox), real axis signs (derived on paper; fix in SIGNS in headTracking.ts), feel/gains, frame cost, Safari. Detection runs on the main thread, throttled and self-backing-off (plan wanted a worker; deferred until model loads on real hardware).
 * Needs Matt's Mac + camera: see the list in the branch report.
+
+## Cockpit grime/colour/top-row pass (2026-12-06, branch `claude/cockpit-grime2`, unmerged)
+* K1 outcome: user said "implement the cockpit grime", taken as approval of the 'replace' direction. Reference photos are used for measurement and shape only: no pixels from them are shipped (the clearest one is a watermarked, copyrighted JetPhotos image; the museum panorama is too low-res). New `src/weather.ts` (5 tests): every light painted texture and the plate are normalised to one body colour (PAINT_BODY), dirt gathers in creases/screws/print, plus mottling and drip streaks.
+* Colour: plate and most surrounds now render within one navy-grey family (sampled 42-72 plate, 64-71 normalised surrounds). Still lighter: the nav/compass surround (~87-102) and a warm-grey left stack (~105); not yet found why (animated/see-through materials get a tint, not a re-bake).
+* Top row rebuilt after the museum photo: ASI (+ terrain-warning placard), sight, radar-altimeter block with green LOS dial under one heavy hooded housing with rivets, square crosshair box, PSI pair. Standby compass removed from the top row (no room, not in the photo).
+* Dial glass glint is now a sun reflection computed from heading/pitch/roll and each dial's position, capped faint; it is no longer static.
+* Unverified: all visuals are software-render only; user verdict pending. Plate is baked 1.75x brighter to offset barrel shadow (empirical).

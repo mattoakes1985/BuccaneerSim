@@ -3,7 +3,8 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
-import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
+import { addCreviceDirt, addMottle, bodyLuma, normaliseToPaint } from "./weather";
+import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, outerY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -191,6 +192,8 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
 
 /** Navy-grey painted panel metal (the reference photos' colour once the flash is taken out). */
 const NAVY_GREY = { r: 0.42, g: 0.47, b: 0.56 };
+/** The one painted-body colour (0..255, as baked into textures) that every panel, surround and the plate are brought to. */
+const PAINT_BODY = { r: 72, g: 79, b: 95 };
 
 /** Paints years of use over a canvas: drips, smudges, grease halos, dust, scuffs and chipped edges. Strength 0..1. */
 function paintGrime(g: CanvasRenderingContext2D, w: number, h: number, seed0: number, strength: number, neutral = false): void {
@@ -259,6 +262,12 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
     g.strokeStyle = "#15171a"; g.lineWidth = 2; g.beginPath(); g.moveTo(cxp - 5, cyp - 2); g.lineTo(cxp + 5, cyp + 2); g.stroke(); g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.75)";
   }
   paintGrime(g, W, H, 91, 3.2);
+  { // Same finish as the panel surrounds: one shared body colour, dirt in the seams and round the screws, then mottling and streaks.
+    const image = g.getImageData(0, 0, W, H);
+    // The plate sits deep in the barrel's shadow, so it is baked brighter to read the same as the surrounds in front of it.
+    normaliseToPaint(image.data, { r: PAINT_BODY.r * 1.75, g: PAINT_BODY.g * 1.75, b: PAINT_BODY.b * 1.75 }); addCreviceDirt(image.data, W, H, 0.9); addMottle(image.data, W, H, 17, 0.55);
+    g.putImageData(image, 0, 0);
+  }
   texture.update();
   const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, -5.8115)), 8, false).getPoints();
   const plate = new Mesh("panel-plate", scene);
@@ -266,13 +275,13 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   edge.forEach((p, i) => {
     positions.push(p.x, bottomY(p.x), p.z, p.x, p.y, p.z);
     uv.push((p.x - X0) / (X1 - X0), (bottomY(p.x) - Y0) / (Y1 - Y0), (p.x - X0) / (X1 - X0), (p.y - Y0) / (Y1 - Y0));
-    normals.push(0, 0, 1, 0, 0, 1);
+    normals.push(0, 0, -1, 0, 0, -1);
     if (i > 0) { const a = (i - 1) * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   });
   vd.positions = positions; vd.uvs = uv; vd.indices = indices; vd.normals = normals;
   vd.applyToMesh(plate);
   const mat = new PBRMaterial("panel-plate-mat", scene);
-  mat.albedoTexture = texture; mat.roughness = 0.78; mat.metallic = 0.05; mat.backFaceCulling = false;
+  mat.albedoTexture = texture; mat.albedoColor = new Color3(1, 1, 1); mat.roughness = 0.78; mat.metallic = 0.05; mat.backFaceCulling = false;
   plate.material = mat; plate.parent = parent;
   return [plate];
 }
@@ -426,7 +435,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
       lead.material = plug.material; lead.parent = body; out.push(lead);
     }
     if (name.includes("psi")) for (const sx of [-0.6, 0.15]) fit(MeshBuilder.CreateCylinder(`${name}-lug`, { diameter: 0.009, height: 0.012, tessellation: 8 }, scene), boltMat, sx * halfW, halfH + 0.004, 0.005);
-    if (name.includes("standby")) for (let n = 0; n < 3; n += 1) { const an = 0.7 + n * 2.1; bolt(Math.cos(an) * (halfW - 0.006), Math.sin(an) * (halfH - 0.006)); }
+    if (name.includes("radar-block")) for (let n = 0; n < 7; n += 1) bolt(-halfW + 0.012 + n * (2 * halfW - 0.024) / 6, halfH - 0.004);
     // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
     const loop = (hw: number, hh: number, z: number): Vector3[] => {
       const rr = Math.min(hw, hh) * (0.15 + 0.3 * round), out2: Vector3[] = [];
@@ -440,15 +449,27 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     hood.material = mat; hood.position.set(cx, cy, -5.78); hood.rotation.set(pitch, yaw, tilt); hood.parent = parent; out.push(hood);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
-    if (key === "psiRight") continue;
+    if (key === "psiRight" || key === "los") continue;
+    if (key === "radar") {
+      // One wide housing carries the small LOS dial and the radar altimeter, with a heavy overhanging hood and a row of rivets.
+      const st = MOUNT_STYLE.radar, l = TOP_MOUNTS.los, left = l.x - l.r, right = m.x + m.r, mx = (left + right) / 2;
+      housing("radar-block", mx, (mountY(l) + mountY(m)) / 2 + st.lift, (right - left) / 2 + st.padX, m.r + st.padY, tiltAt(mx) + st.tilt, st.round, st.hood, st.yaw, st.pitch);
+      continue;
+    }
     if (key === "psiLeft") {
       const st = MOUNT_STYLE.psi, r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
       housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + st.padX, m.r + st.padY, PSI_TILT, st.round, st.hood, st.yaw, st.pitch);
     } else {
-      const st = MOUNT_STYLE[key as "asi" | "radar" | "timer" | "standby"];
+      const st = MOUNT_STYLE[key as "asi" | "timer"];
       housing(`top-case-${key}`, m.x, mountY(m) + st.lift, m.r + st.padX, m.r + st.padY, tiltAt(m.x) + st.tilt, st.round, st.hood, st.yaw, st.pitch);
     }
   }
+  // The terrain-warning placard that stands beside the airspeed indicator in the photographs: a small dark box with a round lens.
+  { const a = TOP_MOUNTS.asi, px = a.x + a.r + 0.034, py = outerY(px) + 0.026;
+    const box = MeshBuilder.CreateBox("terrain-placard", { width: 0.03, height: 0.05, depth: 0.026 }, scene);
+    keep(box, pbr("terrain-placard-mat", 0.025, 0.027, 0.032, 0.7, 0.2), px, py, -5.79); box.rotation.z = tiltAt(px);
+    const lens = MeshBuilder.CreateCylinder("terrain-lens", { diameter: 0.014, height: 0.01, tessellation: 14 }, scene);
+    keep(lens, pbr("terrain-lens-mat", 0.5, 0.5, 0.52, 0.35, 0.8), px, py - 0.012, -5.777); lens.rotation.x = Math.PI / 2; lens.rotation.z = tiltAt(px); }
   // A soft shadow under the arc, across the upper instruments: follows the ceiling's curve.
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
   const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
@@ -579,7 +600,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       if (!mat || seen.has(mat) || !(mat instanceof PBRMaterial) || mat.albedoTexture || mat.alpha < 1) continue;
       seen.add(mat);
       const c = mat.albedoColor;
-      if (Math.abs(c.r - c.g) < 0.05 && Math.abs(c.g - c.b) < 0.06 && c.r > 0.15 && c.r < 0.75) {
+      if (Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) < 0.1 && c.r > 0.15 && c.r < 0.75 && (mat.metallic ?? 0) < 0.5) {
         mat.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); mat.metallic = POWDER_COAT.metallic; mat.roughness = POWDER_COAT.roughness;
       }
     }
@@ -588,33 +609,57 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
     const animated = new Set(result.meshes.filter(m => m.name.startsWith("speed_display/") || m.name.startsWith("attitude_rb/")).map(m => m.material));
     let grimeSeed = 23;
     const done = new Map<unknown, Texture>();
+    const bytesOf = new Map<unknown, { bytes: Uint8ClampedArray; width: number; height: number } | null>();
+    const read = async (src: Texture): Promise<{ bytes: Uint8ClampedArray; width: number; height: number } | null> => {
+      if (bytesOf.has(src)) return bytesOf.get(src) ?? null;
+      let found: { bytes: Uint8ClampedArray; width: number; height: number } | null = null;
+      try {
+        const size = src.getSize();
+        const pixels = await Promise.race([src.readPixels(), new Promise<null>(resolve => setTimeout(() => resolve(null), 4000))]);
+        if (pixels && size.width * size.height * 4 <= pixels.byteLength) {
+          const bytes = new Uint8ClampedArray(size.width * size.height * 4); bytes.set(new Uint8Array(pixels.buffer as ArrayBuffer, pixels.byteOffset, bytes.length));
+          found = { bytes, width: size.width, height: size.height };
+        }
+      } catch { /* leave it unreadable */ }
+      bytesOf.set(src, found);
+      return found;
+    };
+    // Light painted surrounds and panels are brought to the one body colour; black dial faces stay black.
+    const isPaint = (body: number): boolean => body >= 70;
     for (const mat of new Set(result.meshes.map(m => m.material))) {
       if (!(mat instanceof PBRMaterial) || mat.alpha < 1) continue;
       if ((mat.metallic ?? 0) < 0.4) { mat.roughness = Math.max(mat.roughness ?? 0.6, 0.7); mat.metallic = Math.min(mat.metallic ?? 0, 0.25); } // painted metal stays dull; chrome keeps its shine
       const src = mat.albedoTexture as Texture | null;
       if (!src) continue;
       mat.albedoColor = new Color3(NAVY_GREY.r, NAVY_GREY.g, NAVY_GREY.b);
-      if (animated.has(mat) || src.hasAlpha) continue;
+      const raw = await read(src);
+      if (!raw) continue;
+      const body = bodyLuma(raw.bytes);
+      if (animated.has(mat) || src.hasAlpha) {
+        // These textures move or are see-through, so they cannot be re-baked: tint them to the same body colour instead.
+        // (These catch more light than the baked ones, hence the 0.72.)
+        if (isPaint(body)) mat.albedoColor = new Color3(Math.min(1, 0.72 * PAINT_BODY.r / body), Math.min(1, 0.72 * PAINT_BODY.g / body), Math.min(1, 0.72 * PAINT_BODY.b / body));
+        continue;
+      }
       let dirty = done.get(src);
       if (!dirty) {
-        try {
-          const size = src.getSize();
-          const pixels = await Promise.race([src.readPixels(), new Promise<null>(resolve => setTimeout(() => resolve(null), 4000))]);
-          if (!pixels || size.width * size.height * 4 > pixels.byteLength) continue;
-          const cv = document.createElement("canvas"); cv.width = size.width; cv.height = size.height;
-          const cg = cv.getContext("2d")!;
-          const bytes = new Uint8ClampedArray(size.width * size.height * 4); bytes.set(new Uint8Array(pixels.buffer as ArrayBuffer, pixels.byteOffset, bytes.length));
-          cg.putImageData(new ImageData(bytes, size.width, size.height), 0, 0);
-          const grime = document.createElement("canvas"); grime.width = grime.height = 512; grimeSeed += 37; // every panel gets its own dirt
-          paintGrime(grime.getContext("2d")!, 512, 512, grimeSeed, 2.5 + (grimeSeed % 5) * 0.7, true);
-          cg.globalCompositeOperation = "overlay"; cg.globalAlpha = 1;
-          for (let ty = 0; ty < 2; ty += 1) for (let tx = 0; tx < 2; tx += 1) cg.drawImage(grime, tx * cv.width / 2, ty * cv.height / 2, cv.width / 2, cv.height / 2);
-          dirty = new Texture(cv.toDataURL("image/png"), scene, false, false, src.samplingMode);
-          dirty.wrapU = src.wrapU; dirty.wrapV = src.wrapV; dirty.uScale = src.uScale; dirty.vScale = src.vScale; dirty.uOffset = src.uOffset; dirty.vOffset = src.vOffset;
-          done.set(src, dirty);
-        } catch { continue; }
+        const { width, height } = raw, bytes = new Uint8ClampedArray(raw.bytes);
+        grimeSeed += 37; // every panel gets its own dirt
+        if (isPaint(body)) normaliseToPaint(bytes, PAINT_BODY);
+        addCreviceDirt(bytes, width, height, isPaint(body) ? 0.85 : 0.5); addMottle(bytes, width, height, grimeSeed + 3, isPaint(body) ? 0.5 : 0.3);
+        const cv = document.createElement("canvas"); cv.width = width; cv.height = height;
+        const cg = cv.getContext("2d")!;
+        cg.putImageData(new ImageData(bytes, width, height), 0, 0);
+        const grime = document.createElement("canvas"); grime.width = grime.height = 512;
+        paintGrime(grime.getContext("2d")!, 512, 512, grimeSeed, 2.5 + (grimeSeed % 5) * 0.7, true);
+        cg.globalCompositeOperation = "overlay"; cg.globalAlpha = 1;
+        for (let ty = 0; ty < 2; ty += 1) for (let tx = 0; tx < 2; tx += 1) cg.drawImage(grime, tx * cv.width / 2, ty * cv.height / 2, cv.width / 2, cv.height / 2);
+        dirty = new Texture(cv.toDataURL("image/png"), scene, false, false, src.samplingMode);
+        dirty.wrapU = src.wrapU; dirty.wrapV = src.wrapV; dirty.uScale = src.uScale; dirty.vScale = src.vScale; dirty.uOffset = src.uOffset; dirty.vOffset = src.vOffset;
+        done.set(src, dirty);
       }
       mat.albedoTexture = dirty;
+      if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
     const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model), ...buildGaugeEars(scene, model)];
     const dials = buildDials(scene, model);
