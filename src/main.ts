@@ -391,7 +391,7 @@ function updateFlightPresentation(
     cockpit.position.copyFrom(camera.position);
     cockpit.rotationQuaternion = aircraft.rotationQuaternion.clone();
     // Rest the eye a little below the horizon so the panel is in view.
-    aim(camera, forward, up, look.yaw, look.pitch - 0.14);
+    aim(camera, forward, up, look.yaw, look.pitch - 0.27);
     return;
   }
   if (cameraMode === CHASE) {

@@ -47,3 +47,9 @@ Contains OS data © Crown copyright and database right 2026, used under the Open
 
 Ground features (roads, rivers, railway, woodland outlines) come from OS OpenMap Local and are built after the terrain:
 `python3 -I scripts/build-map.py <openmap shp zip> [more zips]`. Field parcels and ground colours are invented.
+
+## Cockpit model
+
+The pilot's cockpit in `public/cockpit` is converted from the FlightGear Buccaneer S.2B and is
+GPL-2.0; see `public/cockpit/README.md`. Rebuild it with
+`python3 -I scripts/build-cockpit.py <checkout> public/cockpit/buccaneer-cockpit.glb`.

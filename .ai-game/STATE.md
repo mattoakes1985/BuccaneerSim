@@ -9,12 +9,12 @@
 
 * **Task ID:** FR4 cockpit and follow camera (requested 2026-12-06), merged to `main`.
 * **Status:** Merged (5361eb3) and deployed 2026-12-06 (dep-dcaarvdg1s2s73e0a23g, live). Not yet judged.
-* **Cockpit:** code-built from user photographs and the AP 4744B forward-view instrument list; positions and sizes by eye. Sight symbology is an approximation. Engine temperature, oil, hydraulic and most switches are absent; switches shown do nothing. Zero-fuel mass for the gauge is an estimate.
+* **Cockpit (branch `claude/fg-cockpit`, not merged):** FlightGear S.2B model, GPL-2.0, in `public/cockpit` (see its README), replacing the code-built one. Static: starboard console absent from the source, stick, throttle levers, many small gauges and all switches. Engine needles show spool, not real engine values. User verdict pending.
 * **Camera:** `src/chaseCamera.ts` lags rotation and roll; drag to look, double click to centre.
 * **Open:** frame rate and WebGPU unchecked on real hardware; no pilot-view check on a narrow window.
 * **Earlier:** FR3 merged; user: "much better now". Stutter, frame rate and sea height cue not yet reported.
 
-* **User 2026-12-06:** distant terrain "flickers intensely"; cockpit "needs proper work", too many squares. Flicker fix on `claude/flicker` (near plane 6 m, sea depth offset, 4x multisampling): not reproducible in software rendering, so unverified until the user flies it. Cockpit not passed.
+* **User 2026-12-06:** distant terrain "flickers intensely"; cockpit "needs proper work", too many squares. Flicker fix on `claude/flicker` (near plane 6 m, sea depth offset, 4x multisampling): not reproducible in software rendering, so unverified until the user flies it. Cockpit not passed. Flicker fix since merged and deployed (dep-dcab2sjrjlhs739ci1i0); user result pending. User chose the FlightGear cockpit.
 
 ## Quality bar status
 
