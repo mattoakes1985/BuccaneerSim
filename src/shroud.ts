@@ -27,10 +27,10 @@ export const TOP_Z = -5.78;
 export const TOP_MOUNTS = {
   asi: { x: -0.215, r: 0.04 },
   radar: { x: -0.315, r: 0.032 },
-  timer: { x: 0.062, r: 0.03 },
-  psiLeft: { x: 0.132, r: 0.032 },
-  psiRight: { x: 0.204, r: 0.032 },
-  standby: { x: 0.275, r: 0.03 },
+  timer: { x: 0.092, r: 0.03 },
+  psiLeft: { x: 0.178, r: 0.032 },
+  psiRight: { x: 0.248, r: 0.032 },
+  standby: { x: 0.322, r: 0.03 },
 } as const;
 export const mountY = (m: { x: number; r: number }): number => outerY(m.x) + m.r + 0.004;
 
@@ -44,9 +44,9 @@ export const POWDER_COAT = { r: 0.07, g: 0.075, b: 0.085, metallic: 0.3, roughne
 
 /** Each top-mounted instrument has its own casing: real ones differ in squareness, depth, hood length and how they sit. */
 export const MOUNT_STYLE = {
-  asi: { tilt: 0.05, lift: 0.004, padX: 0.018, padY: 0.016, round: 0.3, hood: 0.05 },
-  radar: { tilt: -0.04, lift: 0, padX: 0.022, padY: 0.01, round: 0.2, hood: 0.03 },
-  timer: { tilt: 0.09, lift: 0.006, padX: 0.012, padY: 0.012, round: 0.1, hood: 0.06 },
-  psi: { tilt: 0, lift: 0, padX: 0.01, padY: 0.01, round: 0.6, hood: 0.04 },
-  standby: { tilt: -0.03, lift: -0.002, padX: 0.008, padY: 0.008, round: 1, hood: 0.02 },
+  asi: { tilt: 0.05, lift: 0.004, padX: 0.018, padY: 0.016, round: 0.3, hood: 0.05, yaw: 0.2, pitch: -0.28 },
+  radar: { tilt: -0.07, lift: -0.002, padX: 0.022, padY: 0.01, round: 0.2, hood: 0.03, yaw: 0.34, pitch: -0.08 },
+  timer: { tilt: 0.1, lift: 0.006, padX: 0.012, padY: 0.012, round: 0.1, hood: 0.06, yaw: -0.04, pitch: -0.34 },
+  psi: { tilt: 0, lift: 0, padX: 0.01, padY: 0.01, round: 0.6, hood: 0.04, yaw: 0, pitch: -0.2 },
+  standby: { tilt: -0.05, lift: -0.002, padX: 0.008, padY: 0.008, round: 1, hood: 0.02, yaw: -0.36, pitch: -0.04 },
 } as const;

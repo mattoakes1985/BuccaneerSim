@@ -20,6 +20,8 @@ interface Dial {
   z?: number;
   /** Turn about the aircraft axis (radians, anticlockwise to the pilot), so a top-mounted dial follows the curve. */
   tilt?: number;
+  /** Turn the face toward the pilot (radians about the model's vertical and lateral axes). */
+  yaw?: number; pitch?: number;
   /** Draws the face on a 512 px canvas whose centre is (256, 256). */
   face: (g: CanvasRenderingContext2D) => void;
   hands: Hand[];
@@ -45,6 +47,26 @@ const ticks = (g: CanvasRenderingContext2D, count: number, majorEvery: number, f
       g.font = "bold 44px Arial";
       g.fillText(label(n), 256 + Math.sin(a) * 158, 256 - Math.cos(a) * 158);
     }
+  }
+};
+
+/** Years of use: yellowed lacquer, grime at the rim, fine scratches, specks and the odd smear over the printed face. */
+const age = (g: CanvasRenderingContext2D, seed: number, height = 512): void => {
+  let n = seed * 9301 + 49297; const rnd = (): number => (n = (n * 16807) % 2147483647) / 2147483647;
+  const tone = g.createRadialGradient(256, height / 2, 80, 256, height / 2, 300);
+  tone.addColorStop(0, "rgba(120,95,40,0.10)"); tone.addColorStop(1, "rgba(30,20,8,0.45)");
+  g.fillStyle = tone; g.fillRect(0, 0, 512, height);
+  for (let i = 0; i < 700; i += 1) { g.fillStyle = `rgba(${150 + rnd() * 80},${140 + rnd() * 70},${110 + rnd() * 60},${0.05 + rnd() * 0.18})`; g.fillRect(rnd() * 512, rnd() * height, 1 + rnd() * 2, 1 + rnd() * 2); }
+  g.lineCap = "round";
+  for (let i = 0; i < 14; i += 1) {
+    g.strokeStyle = `rgba(210,205,190,${0.06 + rnd() * 0.14})`; g.lineWidth = 1 + rnd() * 1.5;
+    const x = rnd() * 512, y = rnd() * height, a = rnd() * Math.PI, l = 20 + rnd() * 90;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const x = rnd() * 512, y = rnd() * height, r = 25 + rnd() * 60, blot = g.createRadialGradient(x, y, 0, x, y, r);
+    blot.addColorStop(0, "rgba(20,14,8,0.22)"); blot.addColorStop(1, "rgba(20,14,8,0)");
+    g.fillStyle = blot; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
 };
 
@@ -93,6 +115,16 @@ const GAUGES: Gauge[] = [
   rpm(0.177, 0.69, "engineSpool", "RPM"), rpm(0.238, 0.69, "engineSpool", "RPM"),
   { x: 0.238, y: 0.86, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: () => 35 },
 ];
+
+/** Static gauges that fill out the panel: each shows a fixed, plausible reading. */
+const still = (x: number, y: number, radius: number, title: string, max: number, reading: number, step = max / 5): Gauge =>
+  ({ x, y, radius, title, max, step, minorPerStep: 2, from: 20, to: 340, label: v => String(Math.round(v)), value: () => reading * max });
+GAUGES.push(
+  still(-0.075, 0.835, 0.019, "OIL", 100, 0.55), still(-0.03, 0.835, 0.019, "FUEL", 100, 0.7), still(0.015, 0.835, 0.019, "HYD", 100, 0.62),
+  still(-0.385, 0.625, 0.021, "LOX", 10, 0.6, 2), still(-0.385, 0.565, 0.021, "CABIN", 100, 0.4),
+  still(0.355, 0.66, 0.019, "BRAKE", 100, 0.5), still(0.355, 0.615, 0.019, "VOLTS", 40, 0.7, 10), still(0.3, 0.64, 0.019, "AMPS", 100, 0.35),
+  still(-0.34, 0.74, 0.017, "FLAP", 100, 0.2),
+);
 
 const DIALS: Dial[] = GAUGES.map(gauge => {
   const angle = ratio(gauge);
@@ -198,7 +230,7 @@ for (const d of DIALS) {
   const key = (Object.keys(TOP_MOUNTS) as Array<keyof typeof TOP_MOUNTS>).find(k => TOP_MOUNTS[k].x === d.x)!;
   const style = key === "psiLeft" || key === "psiRight" ? MOUNT_STYLE.psi : MOUNT_STYLE[key];
   d.tilt = (style === MOUNT_STYLE.psi ? PSI_TILT : tiltAt(d.x)) + style.tilt;
-  d.y += style.lift;
+  d.y += style.lift; d.yaw = style.yaw; d.pitch = style.pitch;
 }
 
 /** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */
@@ -211,13 +243,14 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
   for (const [index, dial] of DIALS.entries()) {
     const root = new Mesh(`dial-root-${index}`, scene);
-    root.parent = parent; root.position.set(dial.x, dial.y, dial.z ?? PANEL_Z); root.rotation.z = dial.tilt ?? 0; meshes.push(root);
+    root.parent = parent; root.position.set(dial.x, dial.y, dial.z ?? PANEL_Z); root.rotation.set(dial.pitch ?? 0, dial.yaw ?? 0, dial.tilt ?? 0); meshes.push(root);
     const at = (m: Mesh, z: number): Mesh => { m.parent = root; m.position.set(0, 0, z); meshes.push(m); return m; };
     // A short can behind the glass, so the face is recessed rather than printed flat.
     const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
     can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
     const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: dial.window ? 1024 : 512 }, scene, true);
     dial.face(texture.getContext() as unknown as CanvasRenderingContext2D);
+    age(texture.getContext() as unknown as CanvasRenderingContext2D, index + 3, dial.window ? 1024 : 512);
     texture.update();
     texture.uScale = -1; texture.uOffset = 1;
     if (!dial.window) { texture.vScale = -1; texture.vOffset = 1; } // the face was upside down: 0 at the bottom, text reversed

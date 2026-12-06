@@ -190,11 +190,53 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
 }
 
 /** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
+/** Toggle switches, lamps and placards that fill out the dashboard, after the museum cockpit. */
+function buildSwitchgear(scene: Scene, parent: TransformNode): Mesh[] {
+  const out: Mesh[] = [];
+  const Z = -5.806;
+  const chrome = new PBRMaterial("toggle-chrome", scene); chrome.albedoColor = new Color3(0.85, 0.86, 0.88); chrome.metallic = 0.9; chrome.roughness = 0.35;
+  const bezel = new PBRMaterial("toggle-bezel", scene); bezel.albedoColor = new Color3(0.03, 0.03, 0.035); bezel.metallic = 0.5; bezel.roughness = 0.5;
+  const add = (m: Mesh, mat: PBRMaterial | StandardMaterial, x: number, y: number, z: number): Mesh => { m.material = mat; m.position.set(x, y, z); m.parent = parent; out.push(m); return m; };
+  const toggle = (x: number, y: number, up: boolean): void => {
+    add(MeshBuilder.CreateCylinder("toggle-base", { diameter: 0.022, height: 0.006, tessellation: 12 }, scene), bezel, x, y, Z + 0.003).rotation.x = Math.PI / 2;
+    const lever = add(MeshBuilder.CreateCylinder("toggle-lever", { diameterTop: 0.004, diameterBottom: 0.007, height: 0.028, tessellation: 8 }, scene), chrome, x, y + (up ? 0.004 : -0.004), Z + 0.012);
+    lever.rotation.x = Math.PI / 2 + (up ? -0.55 : 0.55);
+  };
+  const lamp = (x: number, y: number, r: number, g: number, b: number): void => {
+    add(MeshBuilder.CreateCylinder("lamp-bezel", { diameter: 0.021, height: 0.005, tessellation: 16 }, scene), bezel, x, y, Z + 0.0025).rotation.x = Math.PI / 2;
+    const m = new StandardMaterial("lamp-lens", scene); m.diffuseColor = new Color3(r * 0.3, g * 0.3, b * 0.3); m.emissiveColor = new Color3(r * 0.55, g * 0.55, b * 0.55); m.specularColor = new Color3(0.4, 0.4, 0.4);
+    add(MeshBuilder.CreateSphere("lamp-lens", { diameter: 0.015, segments: 8 }, scene), m, x, y, Z + 0.004).scaling.z = 0.4;
+  };
+  const placard = (x: number, y: number, w: number, labels: string[]): void => {
+    const tex = new DynamicTexture("placard", { width: 512, height: 64 }, scene, true);
+    const c = tex.getContext() as unknown as CanvasRenderingContext2D;
+    c.fillStyle = "#14161a"; c.fillRect(0, 0, 512, 64); c.strokeStyle = "#8a8d8f"; c.lineWidth = 3; c.strokeRect(2, 2, 508, 60);
+    c.fillStyle = "#d9d6c8"; c.font = "bold 24px Arial"; c.textAlign = "center"; c.textBaseline = "middle";
+    labels.forEach((label, i) => c.fillText(label, 512 * (i + 0.5) / labels.length, 34));
+    for (let i = 0; i < 200; i += 1) { c.fillStyle = `rgba(${90 + (i * 37) % 120},${90 + (i * 53) % 110},${80 + (i * 29) % 100},0.12)`; c.fillRect((i * 97) % 512, (i * 41) % 64, 2, 1); }
+    tex.update();
+    const m = new StandardMaterial("placard-mat", scene); m.diffuseTexture = tex; m.emissiveColor = new Color3(0.2, 0.2, 0.2); m.specularColor = Color3.Black();
+    add(MeshBuilder.CreatePlane("placard", { width: w, height: 0.016 }, scene), m, x, y, Z + 0.0004);
+  };
+  const bank = (x0: number, step: number, y: number, ups: boolean[], labels: string[]): void => {
+    ups.forEach((up, i) => toggle(x0 + step * i, y, up));
+    placard(x0 + step * (ups.length - 1) / 2, y - 0.022, step * ups.length, labels);
+  };
+  bank(0.13, 0.037, 0.598, [true, true, false, true, true, true, false], ["FUEL", "PUMP", "INV", "GEN", "LTS", "PITOT", "HEAT"]);
+  bank(-0.35, 0.04, 0.598, [true, false, true, true, false], ["BATT", "RADIO", "IFF", "NAV", "TEST"]);
+  [[0.13, 1, 0.3, 0.1], [0.17, 1, 0.12, 0.1], [0.21, 0.2, 1, 0.3], [0.25, 1, 0.75, 0.2], [-0.3, 1, 0.75, 0.2], [-0.26, 1, 0.12, 0.1], [-0.22, 0.9, 0.9, 0.8]]
+    .forEach(([x, r, g, b]) => lamp(x, 0.632, r, g, b));
+  return out;
+}
+
 function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const X0 = -0.7, X1 = 0.66, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
   const arc: number[][] = [];
   for (let x = SHROUD.ends.left; x <= SHROUD.ends.right + 1e-9; x += 0.04) arc.push([x, innerY(x)]);
   const top = [[-0.66, 0.5], ...arc, [0.62, 0.5]];
+  // The panel's lower edge is raised across the middle, leaving the footwell open beneath it, as in the photographs.
+  const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const bottomY = (x: number): number => 0.5 + 0.06 * smooth(-0.42, -0.38, x) * (1 - smooth(0.4, 0.44, x));
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
   const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
@@ -214,8 +256,8 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const plate = new Mesh("panel-plate", scene);
   const vd = new VertexData(), positions: number[] = [], uv: number[] = [], indices: number[] = [], normals: number[] = [];
   edge.forEach((p, i) => {
-    positions.push(p.x, Y0, p.z, p.x, p.y, p.z);
-    uv.push((p.x - X0) / (X1 - X0), 0, (p.x - X0) / (X1 - X0), (p.y - Y0) / (Y1 - Y0));
+    positions.push(p.x, bottomY(p.x), p.z, p.x, p.y, p.z);
+    uv.push((p.x - X0) / (X1 - X0), (bottomY(p.x) - Y0) / (Y1 - Y0), (p.x - X0) / (X1 - X0), (p.y - Y0) / (Y1 - Y0));
     normals.push(0, 0, 1, 0, 0, 1);
     if (i > 0) { const a = (i - 1) * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   });
@@ -233,6 +275,17 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
   const satin = pbr("hud-satin", POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b, POWDER_COAT.roughness, POWDER_COAT.metallic);
+  // Used paint: grain, scuffs, worn edges and grime, shared by every casing.
+  const wear = new DynamicTexture("casing-wear", { width: 256, height: 256 }, scene, true);
+  const wg = wear.getContext() as unknown as CanvasRenderingContext2D;
+  wg.fillStyle = "#17181c"; wg.fillRect(0, 0, 256, 256);
+  let wseed = 11; const wr = (): number => (wseed = (wseed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 5000; i += 1) { const v = 14 + wr() * 44; wg.fillStyle = `rgba(${v},${v},${v + 4},0.35)`; wg.fillRect(wr() * 256, wr() * 256, 1 + wr() * 2, 1); }
+  wg.lineCap = "round";
+  for (let i = 0; i < 70; i += 1) { wg.strokeStyle = `rgba(150,150,148,${0.1 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 1.2; const x = wr() * 256, y = wr() * 256, a = wr() * Math.PI, l = 6 + wr() * 30; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); wg.stroke(); }
+  for (let i = 0; i < 12; i += 1) { const x = wr() * 256, y = wr() * 256, r = 14 + wr() * 40, b = wg.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, "rgba(40,34,26,0.45)"); b.addColorStop(1, "rgba(40,34,26,0)"); wg.fillStyle = b; wg.fillRect(x - r, y - r, r * 2, r * 2); }
+  wear.update(); wear.uScale = 3; wear.vScale = 3;
+  satin.albedoTexture = wear; satin.albedoColor = new Color3(1, 1, 1);
   const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
   shade.unlit = true;
   shade.backFaceCulling = false;
@@ -312,14 +365,14 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
-  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number, round = 0.6, hoodLen = 0.032): void => {
+  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number, round = 0.6, hoodLen = 0.032, yaw = 0, pitch = 0): void => {
     const rad = Math.min(halfW, halfH) * (0.15 + 0.3 * round), pts: Vector3[] = [];
     for (const [ox, oy, a0] of [[halfW - rad, halfH - rad, 0], [-halfW + rad, halfH - rad, 90], [-halfW + rad, -halfH + rad, 180], [halfW - rad, -halfH + rad, 270]] as const) {
       for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
     }
     pts.push(pts[0].clone());
     const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    keep(body, satin, cx, cy, -5.8085); body.rotation.z = tilt;
+    keep(body, satin, cx, cy, -5.8085); body.rotation.set(pitch, yaw, tilt);
     // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
     const loop = (hw: number, hh: number, z: number): Vector3[] => {
       const rr = Math.min(hw, hh) * (0.15 + 0.3 * round), out2: Vector3[] = [];
@@ -328,18 +381,18 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
       }
       out2.push(out2[0].clone()); return out2;
     };
-    const wall = 0.005, z0 = -5.79, z1 = z0 + hoodLen;
+    const wall = 0.005, z0 = -0.012, z1 = z0 + hoodLen;
     const hood = MeshBuilder.CreateRibbon(`${name}-hood`, { pathArray: [loop(halfW, halfH, z0), loop(halfW, halfH, z1), loop(halfW - wall, halfH - wall, z1), loop(halfW - wall, halfH - wall, z0)], sideOrientation: Mesh.DOUBLESIDE }, scene);
-    hood.material = satin; hood.position.set(cx, cy, 0); hood.rotation.z = tilt; hood.parent = parent; out.push(hood);
+    hood.material = satin; hood.position.set(cx, cy, -5.78); hood.rotation.set(pitch, yaw, tilt); hood.parent = parent; out.push(hood);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
     if (key === "psiRight") continue;
     if (key === "psiLeft") {
       const st = MOUNT_STYLE.psi, r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
-      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + st.padX, m.r + st.padY, PSI_TILT, st.round, st.hood);
+      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + st.padX, m.r + st.padY, PSI_TILT, st.round, st.hood, st.yaw, st.pitch);
     } else {
       const st = MOUNT_STYLE[key as "asi" | "radar" | "timer" | "standby"];
-      housing(`top-case-${key}`, m.x, mountY(m) + st.lift, m.r + st.padX, m.r + st.padY, tiltAt(m.x) + st.tilt, st.round, st.hood);
+      housing(`top-case-${key}`, m.x, mountY(m) + st.lift, m.r + st.padX, m.r + st.padY, tiltAt(m.x) + st.tilt, st.round, st.hood, st.yaw, st.pitch);
     }
   }
   // A soft shadow under the arc, across the upper instruments: follows the ceiling's curve.
@@ -480,7 +533,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
     for (const mat of new Set(result.meshes.map(m => m.material))) {
       if (mat instanceof PBRMaterial && mat.albedoTexture && mat.alpha >= 1) mat.albedoColor = new Color3(0.6, 0.62, 0.64);
     }
-    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
+    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model), ...buildSwitchgear(scene, model)];
     const dials = buildDials(scene, model);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
