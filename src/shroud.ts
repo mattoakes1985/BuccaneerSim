@@ -4,7 +4,7 @@
  * Coordinates are glTF model metres (x right, y up, z aft); the barrel axis runs along z.
  */
 export const SHROUD = {
-  cx: -0.03, cy: 0.58, R: 0.42, t: 0.022,
+  cx: -0.03, cy: 0.45, R: 0.55, t: 0.022,
   zFront: -5.93, zRear: -5.73,
   /** The plane the panel plate and its flush dials sit on, a hand's breadth inside the mouth. */
   panelZ: -5.81,
@@ -12,7 +12,7 @@ export const SHROUD = {
   notch: { left: -0.092, right: 0.032 },
   /** The runs carry on round the barrel into the body at each side (degrees from +x, anticlockwise). */
   ends: { left: -0.34, right: 0.22 },
-  endAngle: { left: 166 * Math.PI / 180, right: 52 * Math.PI / 180 },
+  endAngle: { left: 152 * Math.PI / 180, right: 32 * Math.PI / 180 },
 };
 
 /** Angle (radians, anticlockwise from +x) of the point on the barrel at model x. */
