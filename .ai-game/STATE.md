@@ -7,6 +7,8 @@
 
 ## Active task
 
+* **Branch `claude/ground-and-airfield` (2026-12-06, not merged, not live):** ground handling (roll keys steer on the ground, brakes and friction limit), airfield dressing and VASI, pilot head movement, cockpit's own lighting and shadows, moving control column, windscreen pillars, framed sight on the cockpit centreline. User verdict pending. User also reported the cockpit looks 2D in places and blocky; the low-polygon, photo-textured source model limits what can be fixed.
+
 * **Task ID:** FR4 cockpit and follow camera (requested 2026-12-06), merged to `main`.
 * **Status:** Merged (5361eb3) and deployed 2026-12-06 (dep-dcaarvdg1s2s73e0a23g, live). Not yet judged.
 * **Cockpit (merged to `main` and live 2026-12-06, 40b6387, dep-dcabba6k1f9s739dftdg):** FlightGear S.2B model, GPL-2.0, in `public/cockpit` (see its README), replacing the code-built one. Static: starboard console absent from the source, stick, throttle levers, many small gauges and all switches. Engine needles show spool, not real engine values. User verdict pending.

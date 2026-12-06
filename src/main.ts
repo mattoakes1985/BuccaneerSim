@@ -38,8 +38,9 @@ import { createWorld, loadTerrain } from "./worldView";
 import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
 import { createSky, HORIZON_COLOUR } from "./sky";
-import { createPilotCockpit } from "./cockpit";
+import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
+import { createHead, stepHead, type HeadState } from "./headMotion";
 import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import "./style.css";
 
@@ -365,7 +366,7 @@ function aim(camera: FreeCamera, forward: Vector3, above: Vector3, yaw: number, 
 
 function updateFlightPresentation(
   aircraft: TransformNode, camera: FreeCamera, cockpit: TransformNode, state: FlightState, cameraMode: number,
-  look: { yaw: number; pitch: number }, chase: { state?: ChaseState }, seconds: number, ground: number,
+  look: { yaw: number; pitch: number }, chase: { state?: ChaseState }, head: { state: HeadState }, seconds: number, ground: number,
 ): void {
   const presentation = flightPresentation(state);
   aircraft.position.copyFromFloats(presentation.position.x, presentation.position.y, presentation.position.z);
@@ -387,12 +388,23 @@ function updateFlightPresentation(
   chase.state = stepped.state;
   camera.fov = cameraMode === PILOT ? 1.12 : cameraMode === CHASE ? 0.88 : 0.7;
 
+  // The head is stepped in every mode so that changing view is not a jump.
+  head.state = stepHead(head.state, {
+    rollRate: state.angularVelocityBody.x, pitchRate: state.angularVelocityBody.y, yawRate: state.angularVelocityBody.z,
+    loadFactor: state.loadFactor, speedMps: target.speedMps, angleOfAttackRadians: state.angleOfAttackRadians,
+    rollRadians: state.rollRadians, onGround: state.onGround,
+  }, seconds);
+
   if (cameraMode === PILOT) {
-    camera.position.copyFrom(aircraft.position.add(forward.scale(5.1)).add(up.scale(1.68)));
-    cockpit.position.copyFrom(camera.position);
+    const eye = aircraft.position.add(forward.scale(5.1)).add(up.scale(1.68));
+    // The cockpit stays with the airframe and the eye moves within it, in the cockpit's enlarged units.
+    const h = head.state;
+    camera.position.copyFrom(eye.add(right.scale(h.right.value * COCKPIT_SCALE)).add(up.scale(h.up.value * COCKPIT_SCALE)).add(forward.scale(h.forward.value * COCKPIT_SCALE)));
+    cockpit.position.copyFrom(eye);
     cockpit.rotationQuaternion = aircraft.rotationQuaternion.clone();
     // Rest the eye a little below the horizon so the panel is in view.
-    aim(camera, forward, up, look.yaw, look.pitch - 0.27);
+    const tilted = up.scale(Math.cos(h.roll.value)).add(right.scale(Math.sin(h.roll.value)));
+    aim(camera, forward, tilted, look.yaw + h.yaw.value, look.pitch - 0.27 + h.pitch.value);
     return;
   }
   if (cameraMode === CHASE) {
@@ -429,6 +441,7 @@ async function start(): Promise<void> {
   const sight = createSight();
   const look = createLook(renderCanvas);
   const chase: { state?: ChaseState } = {};
+  const head: { state: HeadState } = { state: createHead() };
   const input = createInputCapture();
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
   const startFlight = (start: FlightStart): FlightState => start === "runway"
@@ -468,7 +481,7 @@ async function start(): Promise<void> {
     if (mission.phase === "hit") target.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, (performance.now() - startedAt) / 1000);
     const frameSeconds = engine.getDeltaTime() / 1000;
-    updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, frameSeconds,
+    updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
     updateFlightReadout(flightState);

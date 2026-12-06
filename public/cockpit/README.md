@@ -9,4 +9,5 @@ The conversion is `scripts/build-cockpit.py` in this repository, run against tha
 
 Changes made on 6 December 2026: converted AC3D and SGI textures to glTF/PNG; kept the cockpit
 and canopy parts only; made the glass nearly clear; left out the FlightGear HUD canvas and the E2B
-standby compass.
+standby compass and the HUD glass. The game adds the windscreen pillars, sight frame and lighting, and loads
+the control column that the original leaves commented out.

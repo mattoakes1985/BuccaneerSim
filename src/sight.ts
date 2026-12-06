@@ -54,7 +54,7 @@ export function createSight(): { draw: (camera: Camera, glass: Mesh, state: Flig
 
       ctx.strokeStyle = ctx.fillStyle = GREEN;
       ctx.lineWidth = Math.max(1.5, unit * 0.7);
-      ctx.font = `bold ${Math.max(13, Math.round(unit * 6.5))}px monospace`;
+      ctx.font = `bold ${Math.max(11, Math.round(unit * 7))}px monospace`;
       ctx.textBaseline = "middle";
       const heading = state.headingRadians;
       const line = (a: Vector3 | null, b: Vector3 | null): void => {
@@ -67,10 +67,10 @@ export function createSight(): { draw: (camera: Camera, glass: Mesh, state: Flig
           Math.sin(heading + offset) * Math.cos(elevation), Math.sin(elevation), Math.cos(heading + offset) * Math.cos(elevation));
         if (pitch === 0) { line(at(-0.11), at(-0.025)); line(at(0.025), at(0.11)); continue; }
         ctx.setLineDash(pitch < 0 ? [unit * 3, unit * 2] : []);
-        line(at(-0.055), at(-0.02));
-        line(at(0.02), at(0.055));
+        line(at(-0.042), at(-0.018));
+        line(at(0.018), at(0.042));
         ctx.setLineDash([]);
-        const label = at(0.07);
+        const label = at(0.052);
         if (label) { ctx.textAlign = "center"; ctx.fillText(String(pitch), label.x, label.y); }
       }
       // Velocity vector: where the aircraft is actually going.
@@ -91,9 +91,9 @@ export function createSight(): { draw: (camera: Camera, glass: Mesh, state: Flig
         if (vector) line(vector, impact);
       }
       ctx.textAlign = "left";
-      ctx.fillText(String(Math.round(state.indicatedAirspeedKnots)), left + unit * 14, (top + bottom) / 2);
+      ctx.fillText(String(Math.round(state.indicatedAirspeedKnots)), left + unit * 7, (top + bottom) / 2);
       ctx.textAlign = "right";
-      ctx.fillText(String(Math.round(state.heightAboveGroundMeters * 3.28084 / 10) * 10), right - unit * 14, (top + bottom) / 2);
+      ctx.fillText(String(Math.round(state.heightAboveGroundMeters * 3.28084 / 10) * 10), right - unit * 7, (top + bottom) / 2);
       ctx.textAlign = "center";
       ctx.fillText(String(Math.round(state.headingRadians * 180 / Math.PI + 360) % 360).padStart(3, "0"), (left + right) / 2, top + unit * 6);
       ctx.fillText(data.cue, (left + right) / 2, bottom - unit * 6);

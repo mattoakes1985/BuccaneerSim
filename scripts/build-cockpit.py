@@ -103,13 +103,13 @@ def emit(path, matrix, hidden, only=None):
             around = {}
             for f, m, refs, n in faces:
                 for r in refs: around.setdefault(r[0], []).append(n)
-            limit = math.cos(math.radians(o["crease"]))
+            limit = math.cos(math.radians(60.0 if o["name"] in SMOOTH else o["crease"]))
             for f, m, refs, n in faces:
                 rgb, alpha = mats[m] if m < len(mats) else ((0.6,0.6,0.6), 0)
                 g = groups.setdefault((tex, rgb, alpha), ([], [], []))
                 def corner(r):
                     nn = n
-                    if f & 0x10:
+                    if f & 0x10 or o["name"] in SMOOTH:
                         near = [q for q in around[r[0]] if sum(x*y for x,y in zip(q,n)) >= limit]
                         s = [sum(c) for c in zip(*near)] or list(n)
                         l = math.sqrt(sum(c*c for c in s)) or 1
@@ -124,7 +124,9 @@ def emit(path, matrix, hidden, only=None):
     for r in roots: walk(r, IDENT)
 
 # The HUD canvas is a FlightGear-drawn surface and would show as a white slab.
-HIDDEN = {"HUD-canvas"}
+HIDDEN = {"HUD-canvas", "hud-glass"}  # the game draws its own sight glass
+# Curved parts the original shades flat, which shows every facet.
+SMOOTH = {"canopy-frame", "cylinder", "disk"}
 # The E2B standby compass assembly sits across the forward view; left out.
 SKIP_FILES = {"e2b.xml"}
 GLASS_ALPHA = 0.07
@@ -254,6 +256,8 @@ def write(out):
 
 # Buccaneer-S2B.xml places interior.xml here.
 load(ROOT/"Models/interior.xml", trans(-9.16, 0.0, 0.02))
+# The original has the control column commented out of interior.xml; it is placed as written there.
+load(ROOT/"Instruments/stick.xml", mul(trans(-9.16, 0.0, 0.02), trans(-0.05, 0.0, -0.05)))
 # Canopy bow, canopy glass and windscreen come from the exterior model.
 emit(ROOT/"Models/buccaneers2.ac", IDENT, set(),
      {"canopy-frame", "canopy-glass", "front-glass", "wires", "AG_LOD_100_mat06", "CG_LOD_100_mat00", "BD_LOD_100_mat29"})

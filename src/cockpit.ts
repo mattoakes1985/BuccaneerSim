@@ -3,6 +3,11 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -15,12 +20,12 @@ import "@babylonjs/loaders/glTF";
 import { FLAP_SETTINGS, type FlightState } from "./simulation";
 
 /** Everything is enlarged about the eye so it stays beyond the near clip plane; the view is unchanged. */
-const SCALE = 20;
+export const SCALE = 20;
 /** Pilot's eye in the model's own frame (x right, y up, z aft), metres. */
-const EYE = { x: 0, y: 1.19, z: -5.3 };
-/** Area the sight symbology may occupy (metres): the model's "hud-glass", enlarged so it can be read. */
-const SIGHT_GLASS = { left: -0.11, right: 0.04, bottom: 0.99, top: 1.14, bottomZ: -5.83, topZ: -5.68 };
-
+// The model's cockpit centreline is a little to the left of its origin.
+const EYE = { x: -0.033, y: 1.19, z: -5.3 };
+/** The strike sight's combining glass, centred on the pilot's eye line (metres, model frame). */
+const SIGHT_GLASS = { halfWidth: 0.062, bottom: 1.065, top: 1.195, bottomZ: -5.79, topZ: -5.75 };
 const DEG = 180 / Math.PI;
 const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
@@ -70,6 +75,64 @@ export interface PilotCockpit {
   update: (state: FlightState, seconds: number) => void;
 }
 
+/** The windscreen's two front pillars and the sight frame, which the model does not have. */
+function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
+  const paint = new PBRMaterial("cockpit-frame", scene);
+  paint.albedoColor = new Color3(0.055, 0.06, 0.06);
+  paint.metallic = 0.1;
+  paint.roughness = 0.55;
+  const tube = (name: string, points: number[][], radius: number): Mesh => {
+    const mesh = MeshBuilder.CreateTube(name, { path: points.map(p => Vector3.FromArray(p)), radius, tessellation: 12, cap: Mesh.CAP_ALL }, scene);
+    mesh.material = paint;
+    mesh.parent = parent;
+    return mesh;
+  };
+  // Pillar paths follow the creases of the model's windscreen glass.
+  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth - 0.006, right = EYE.x + g.halfWidth + 0.006;
+  return [
+    tube("pillar-left", [[-0.248, 0.687, -6.699], [-0.187, 0.8, -6.565], [-0.147, 1.052, -6.189], [-0.107, 1.289, -5.812]], 0.011),
+    tube("pillar-right", [[0.188, 0.687, -6.698], [0.126, 0.8, -6.565], [0.084, 1.052, -6.188], [0.042, 1.289, -5.812]], 0.011),
+    tube("sight-left", [[left, 1.0, g.bottomZ], [left, g.bottom, g.bottomZ], [left, g.top, g.topZ]], 0.0028),
+    tube("sight-right", [[right, 1.0, g.bottomZ], [right, g.bottom, g.bottomZ], [right, g.top, g.topZ]], 0.0028),
+    tube("sight-top", [[left, g.top, g.topZ], [right, g.top, g.topZ]], 0.0036),
+    tube("sight-foot", [[left, g.bottom, g.bottomZ], [right, g.bottom, g.bottomZ]], 0.0032),
+  ];
+}
+
+/**
+ * The cockpit has its own sun and sky fill, matching the world's directions, so that the canopy
+ * frame and coaming cast shadows that move across the panel as the aircraft turns.
+ */
+function lightCockpit(scene: Scene, meshes: Mesh[]): void {
+  const worldSun = scene.getLightByName("sun") as DirectionalLight | null;
+  const worldSky = scene.getLightByName("sky-fill");
+  worldSun?.excludedMeshes.push(...meshes);
+  worldSky?.excludedMeshes.push(...meshes);
+
+  const sun = new DirectionalLight("cockpit-sun", worldSun?.direction.clone() ?? new Vector3(-0.45, -0.75, 0.42), scene);
+  sun.intensity = 4.2;
+  sun.diffuse = new Color3(1, 0.93, 0.82);
+  sun.autoCalcShadowZBounds = true;
+  const sky = new HemisphericLight("cockpit-sky", new Vector3(0, 1, 0), scene);
+  sky.intensity = 0.75;
+  sky.diffuse = new Color3(0.75, 0.84, 1);
+  sky.groundColor = new Color3(0.22, 0.2, 0.17);
+  sun.includedOnlyMeshes = meshes;
+  sky.includedOnlyMeshes = meshes;
+
+  const shadows = new ShadowGenerator(2048, sun);
+  shadows.usePercentageCloserFiltering = true;
+  shadows.bias = 0.002;
+  shadows.normalBias = 0.02;
+  for (const mesh of meshes) {
+    const material = mesh.material as PBRMaterial;
+    if (material.alpha < 1 || material.needAlphaBlending()) continue; // glass casts nothing
+    material.environmentIntensity = 0.5;
+    shadows.addShadowCaster(mesh, false);
+    mesh.receiveShadows = true;
+  }
+}
+
 export function createPilotCockpit(scene: Scene): PilotCockpit {
   const root = new TransformNode("pilot-cockpit", scene);
   // Model frame to cockpit frame: z forward, enlarged about the eye.
@@ -78,9 +141,9 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
   model.scaling.set(SCALE, SCALE, -SCALE);
   model.position.set(-EYE.x * SCALE, -EYE.y * SCALE, EYE.z * SCALE);
 
-  const g = SIGHT_GLASS;
+  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth;
   const quad = MeshBuilder.CreatePlane("sight-glass-shape", { size: 1, updatable: true }, scene);
-  quad.updateVerticesData("position", [g.left, g.bottom, g.bottomZ, g.right, g.bottom, g.bottomZ, g.right, g.top, g.topZ, g.left, g.top, g.topZ]);
+  quad.updateVerticesData("position", [left, g.bottom, g.bottomZ, right, g.bottom, g.bottomZ, right, g.top, g.topZ, left, g.top, g.topZ]);
   quad.isVisible = false;
   quad.parent = model;
 
@@ -100,6 +163,9 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       mesh.alwaysSelectAsActiveMesh = true;
       mesh.isPickable = false;
     }
+    const frames = buildFrames(scene, model);
+    for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }
+    lightCockpit(scene, [...frames, ...result.meshes.filter((m): m is Mesh => m instanceof Mesh && !m.isDisposed() && m.getTotalVertices() > 0)]);
     const nodes = [...result.meshes, ...result.transformNodes].filter(n => !n.isDisposed());
     for (const node of nodes.filter(n => n.name.startsWith("speed_display/scale_background"))) {
       const meshes = node instanceof Mesh ? [node] : node.getChildMeshes();
@@ -142,8 +208,22 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       node.position.copyFrom(centre.subtract(Vector3.TransformCoordinates(centre, matrix)));
     };
 
+    // Control column: roll turns it and pitch slides it, as the original's animation has it.
+    const column = moving.filter(entry => entry.property.startsWith("controls/flight/") && entry.parts[0].startsWith("stick/"));
+    const roll = column.find(entry => entry.kind === "rotate");
+    const slide = column.find(entry => entry.kind === "translate");
+    if (roll && slide) {
+      const centre = Vector3.FromArray(roll.centre), spin = Vector3.FromArray(roll.axis), along = Vector3.FromArray(slide.axis);
+      for (const node of roll.parts.flatMap(named)) {
+        const turn = turner(node, centre, spin);
+        updaters.push(s => {
+          turn(35 * s.aileron);
+          node.position.addInPlace(along.scale(0.05 * s.elevator));
+        });
+      }
+    }
     for (const entry of moving) {
-      if (entry.kind !== "rotate") continue;
+      if (entry.kind !== "rotate" || entry.parts[0].startsWith("stick/")) continue;
       for (const part of entry.parts) {
         for (const node of named(part)) {
           const turn = turner(node, Vector3.FromArray(entry.centre), Vector3.FromArray(entry.axis));
@@ -161,7 +241,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
     glass: quad,
     update: (state, seconds) => {
       sinceUpdate += seconds;
-      if (sinceUpdate < 1 / 30) return;
+      if (sinceUpdate < 1 / 60) return;
       sinceUpdate = 0;
       for (const apply of updaters) apply(state);
     },
