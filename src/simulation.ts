@@ -159,6 +159,14 @@ const bellyContacts = gearContacts.map(contact => ({ ...contact, z: 1.4 }));
 const gearStiffness = TAKEOFF_MASS_KG * gravity / gearStaticDeflection;
 const gearDamping = 2 * 0.7 * Math.sqrt(gearStiffness * TAKEOFF_MASS_KG);
 const maximumGearTravel = 0.35;
+// Estimated tyre behaviour. The side limit is kept below the ratio at which the
+// narrow-track, high-centre-of-gravity airframe would tip (about 0.6).
+const rollingResistance = 0.03;
+const brakingGrip = 0.45;
+const tyreSideGrip = 0.4;
+/** Keyboard concession: nosewheel angle at taxi speed, washing out as speed builds. */
+const maximumSteeringRadians = 35 * Math.PI / 180;
+const steeringWashoutMps = 15;
 
 const liftCurve: ReadonlyArray<readonly [degrees: number, coefficient: number]> = [
   [-24, -1.02], [-16, -0.68], [-10, -0.28], [-5, 0.04], [0, 0.31], [5, 0.61],
@@ -381,8 +389,6 @@ function groundReaction(
   let momentBody = zero();
   let onGround = false;
   const heading = attitude(state.orientation).headingRadians;
-  const along = { x: Math.cos(heading), y: Math.sin(heading), z: 0 };
-  const across = { x: -along.y, y: along.x, z: 0 };
 
   for (const contact of state.gearPosition > 0.95 ? gearContacts : bellyContacts) {
     const contactNed = add(state.positionNed, rotate(state.orientation, contact));
@@ -397,13 +403,30 @@ function groundReaction(
       0,
       state.massKg * gravity * 5,
     );
-    const rollingSpeed = velocity.x * along.x + velocity.y * along.y;
-    const sideSpeed = velocity.x * across.x + velocity.y * across.y;
-    const braking = state.gearPosition > 0.95 ? controls.brakes : 1;
-    const rollingLimit = normalNewtons * (0.02 + 0.38 * braking);
-    const rollingForce = -clamp(rollingSpeed * 40_000, -rollingLimit, rollingLimit);
-    const sideForce = -clamp(sideSpeed * 40_000, -normalNewtons * 0.5, normalNewtons * 0.5);
-    const contactForceNed = add(add(scale(along, rollingForce), scale(across, sideForce)), { x: 0, y: 0, z: -normalNewtons });
+    const isNose = contact.x > 0;
+    const wheels = state.gearPosition > 0.95;
+    // The nose wheel is steered, by rudder or by the left and right keys.
+    const steer = isNose && wheels
+      ? clamp(controls.yaw + controls.roll, -1, 1) * maximumSteeringRadians
+        / (1 + (Math.hypot(velocity.x, velocity.y) / steeringWashoutMps) ** 2)
+      : 0;
+    const wheelAlong = { x: Math.cos(heading + steer), y: Math.sin(heading + steer), z: 0 };
+    const wheelAcross = { x: -wheelAlong.y, y: wheelAlong.x, z: 0 };
+    const rollingSpeed = velocity.x * wheelAlong.x + velocity.y * wheelAlong.y;
+    const sideSpeed = velocity.x * wheelAcross.x + velocity.y * wheelAcross.y;
+    // Only the main wheels are braked. Gear up, the belly just scrapes.
+    const grip = !wheels ? 0.4 : rollingResistance + (isNose ? 0 : brakingGrip * controls.brakes);
+    const rollingLimit = normalNewtons * grip;
+    let rollingForce = -clamp(rollingSpeed * 40_000, -rollingLimit, rollingLimit);
+    let sideForce = -clamp(sideSpeed * 40_000, -normalNewtons * tyreSideGrip, normalNewtons * tyreSideGrip);
+    // One tyre cannot give full braking and full cornering at once.
+    const total = Math.hypot(rollingForce, sideForce);
+    const available = normalNewtons * Math.max(tyreSideGrip, grip);
+    if (total > available) {
+      rollingForce *= available / total;
+      sideForce *= available / total;
+    }
+    const contactForceNed = add(add(scale(wheelAlong, rollingForce), scale(wheelAcross, sideForce)), { x: 0, y: 0, z: -normalNewtons });
     const contactForceBody = rotateInverse(state.orientation, contactForceNed);
     forceBody = add(forceBody, contactForceBody);
     momentBody = add(momentBody, cross(contact, contactForceBody));
@@ -529,7 +552,8 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const configuration = aeroConfiguration({ flapPosition, blow: previous.blow, gearPosition, airbrakePosition });
   const inertiaScale = previous.massKg / TAKEOFF_MASS_KG;
   const inertiaKgM2 = { x: inertiaAtTakeoffKgM2.x * inertiaScale, y: inertiaAtTakeoffKgM2.y * inertiaScale, z: inertiaAtTakeoffKgM2.z * inertiaScale };
-  const aileron = approach(previous.aileron, input.roll, 9.0, step);
+  // With weight on the wheels the left and right keys steer instead of banking.
+  const aileron = approach(previous.aileron, previous.onGround ? 0 : input.roll, 9.0, step);
   const rudder = approach(previous.rudder, input.yaw, 6.4, step);
   const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration);
   const ground = groundReaction(previous, input, environment);

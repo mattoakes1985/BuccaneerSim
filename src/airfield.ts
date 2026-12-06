@@ -1,0 +1,147 @@
+/**
+ * Lossiemouth runway 05/23 dressed so it can be found and landed on: markings, lights, a two-bar
+ * VASI at each end and a landmark tower. The runway position and length are mapped; the markings
+ * follow general practice and the taxiway, apron, tower and light layout are invented.
+ */
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import type { Scene } from "@babylonjs/core/scene";
+import { VASI_BARS, vasiIsWhite } from "./vasi";
+import manifest from "./terrainManifest.json" with { type: "json" };
+
+const { lengthMetres: LENGTH, headingRadians: HEADING, elevationMetres } = manifest.runway;
+const HALF = LENGTH / 2;
+const TOP = elevationMetres + 0.25;
+/** Runway frame (along towards the 23 end, across to the right of that) to world x, z. */
+export function runwayPoint(along: number, across: number): { x: number; z: number } {
+  return { x: Math.sin(HEADING) * along + Math.cos(HEADING) * across, z: Math.cos(HEADING) * along - Math.sin(HEADING) * across };
+}
+
+/** Mown grass, taxiway and apron, painted into a ground chunk whose south-west corner is given. */
+export function paintAirfield(context: CanvasRenderingContext2D, originX: number, originZ: number, scale: number, layer: "grass" | "concrete"): void {
+  const area = (along0: number, along1: number, across0: number, across1: number): void => {
+    context.beginPath();
+    [[along0, across0], [along1, across0], [along1, across1], [along0, across1]].forEach(([a, b], n) => {
+      const p = runwayPoint(a, b);
+      if (n) context.lineTo((p.x - originX) * scale, (p.z - originZ) * scale);
+      else context.moveTo((p.x - originX) * scale, (p.z - originZ) * scale);
+    });
+    context.closePath();
+    context.fill();
+  };
+  if (layer === "grass") {
+    context.fillStyle = "rgb(112,132,70)";
+    area(-HALF - 320, HALF + 320, -170, 330);
+    return;
+  }
+  context.fillStyle = "rgb(168,166,156)";
+  area(-HALF - 60, -HALF, -23, 23); // overruns
+  area(HALF, HALF + 60, -23, 23);
+  area(-HALF + 20, HALF - 20, 150, 173); // parallel taxiway
+  for (const along of [-HALF + 20, 0, HALF - 43]) area(along, along + 23, 20, 173);
+  area(-260, 260, 173, 290); // apron
+}
+
+const SEGMENTS: Record<string, string> = { "0": "abcdef", "2": "abged", "3": "abgcd", "5": "afgcd" };
+
+export function createAirfield(scene: Scene): { update: (eye: Vector3) => void } {
+  const material = (name: string, colour: Color3, glow = false): StandardMaterial => {
+    const m = new StandardMaterial(name, scene);
+    m.specularColor = Color3.Black();
+    if (glow) { m.disableLighting = true; m.emissiveColor = colour; }
+    else m.diffuseColor = colour;
+    return m;
+  };
+  const asphalt = material("runway-material", new Color3(0.1, 0.105, 0.11));
+  const paint = material("runway-paint", new Color3(0.95, 0.95, 0.9));
+  paint.emissiveColor = new Color3(0.25, 0.25, 0.24);
+  paint.zOffset = -2;
+
+  /** A flat slab in the runway frame. */
+  const slab = (along: number, across: number, width: number, depth: number, y: number, m: StandardMaterial, height = 0.04): Mesh => {
+    const mesh = MeshBuilder.CreateBox("airfield", { width, height, depth }, scene);
+    const p = runwayPoint(along, across);
+    mesh.position.copyFromFloats(p.x, y, p.z);
+    mesh.rotation.y = HEADING;
+    mesh.material = m;
+    return mesh;
+  };
+  slab(0, 0, 46, LENGTH, TOP - 0.25, asphalt, 0.5);
+
+  const marks: Mesh[] = [];
+  const mark = (along: number, across: number, width: number, depth: number): void => { marks.push(slab(along, across, width, depth, TOP + 0.04, paint)); };
+  for (const side of [-1, 1]) mark(0, side * 21.5, 1.2, LENGTH - 10);
+  for (let along = -HALF + 130; along < HALF - 130; along += 50) mark(along, 0, 0.9, 28);
+  for (const end of [-1, 1]) {
+    // "inward" runs from this threshold along the runway; "right" is the arriving pilot's right.
+    const at = (fromThreshold: number, right: number, width: number, depth: number): void => mark(end * (HALF - fromThreshold), -end * right, width, depth);
+    for (let n = 0; n < 6; n += 1) for (const side of [-1, 1]) at(22, side * (3.5 + n * 3), 1.8, 30);
+    for (const side of [-1, 1]) {
+      at(300, side * 10, 7, 45);
+      for (const from of [150, 450]) at(from, side * 10, 3, 22);
+    }
+    [...(end < 0 ? "05" : "23")].forEach((digit, index) => {
+      const centre = index ? 5 : -5;
+      for (const segment of SEGMENTS[digit]) {
+        const [x, y, w, d] = ({
+          a: [0, 8, 6, 1.6], b: [2.6, 4, 1.6, 8], c: [2.6, -4, 1.6, 8], d: [0, -8, 6, 1.6],
+          e: [-2.6, -4, 1.6, 8], f: [-2.6, 4, 1.6, 8], g: [0, 0, 6, 1.6],
+        } as Record<string, number[]>)[segment];
+        at(62 + y, centre + x, w, d);
+      }
+    });
+  }
+  Mesh.MergeMeshes(marks, true, true);
+
+  // Lights are grown with distance so that they stay visible, as bright point sources do.
+  const lamps: Array<{ mesh: Mesh; size: number }> = [];
+  const lamp = (along: number, across: number, m: StandardMaterial, size: number): Mesh => {
+    const mesh = MeshBuilder.CreateSphere("airfield-light", { diameter: 1, segments: 4 }, scene);
+    const p = runwayPoint(along, across);
+    mesh.position.copyFromFloats(p.x, TOP + 0.8, p.z);
+    mesh.material = m;
+    lamps.push({ mesh, size });
+    return mesh;
+  };
+  const white = material("light-white", new Color3(1, 0.96, 0.8), true);
+  const green = material("light-green", new Color3(0.2, 1, 0.35), true);
+  const red = material("light-red", new Color3(1, 0.08, 0.05), true);
+  for (let along = -HALF; along <= HALF + 1; along += LENGTH / 22) for (const side of [-1, 1]) lamp(along, side * 25, white, 0.7);
+  const vasi: Array<{ mesh: Mesh; end: number; degrees: number }> = [];
+  for (const end of [-1, 1]) {
+    for (let across = -22; across <= 22; across += 5.5) lamp(end * (HALF + 2), across, green, 0.7);
+    for (let out = 90; out <= 390; out += 60) lamp(end * (HALF + out), 0, white, 0.8);
+    for (const across of [-12, -6, 6, 12]) lamp(end * (HALF + 270), across, white, 0.8);
+    for (const bar of VASI_BARS) for (const side of [-1, 1]) for (let n = 0; n < 3; n += 1) {
+      const mesh = lamp(end * (HALF - bar.fromThreshold), side * (30 + n * 3.5), red, 1.6);
+      vasi.push({ mesh, end, degrees: bar.degrees });
+    }
+  }
+
+  // A tall chequered tower as a landmark (invented position).
+  const towerWhite = material("tower-white", new Color3(0.9, 0.9, 0.86));
+  const towerRed = material("tower-red", new Color3(0.75, 0.1, 0.07));
+  for (let n = 0; n < 6; n += 1) slab(0, 310, 9, 9, TOP + 2.5 + n * 5, n % 2 ? towerWhite : towerRed, 5);
+  slab(0, 310, 15, 15, TOP + 33, material("tower-glass", new Color3(0.12, 0.2, 0.24)), 6);
+  slab(0, 310, 17, 17, TOP + 36.5, towerWhite, 1);
+
+  return {
+    update: (eye) => {
+      for (const { mesh, size } of lamps) {
+        const distance = Math.hypot(mesh.position.x - eye.x, mesh.position.y - eye.y, mesh.position.z - eye.z);
+        mesh.scaling.setAll(Math.max(size, distance * size * 0.0017));
+      }
+      for (const { mesh, end, degrees } of vasi) {
+        // Visible only from the approach side of this end.
+        const along = eye.x * Math.sin(HEADING) + eye.z * Math.cos(HEADING);
+        const arriving = (along - mesh.position.x * Math.sin(HEADING) - mesh.position.z * Math.cos(HEADING)) * end > 0;
+        mesh.setEnabled(arriving);
+        const distance = Math.hypot(eye.x - mesh.position.x, eye.z - mesh.position.z);
+        mesh.material = vasiIsWhite(eye.y - mesh.position.y, distance, degrees) ? white : red;
+      }
+    },
+  };
+}

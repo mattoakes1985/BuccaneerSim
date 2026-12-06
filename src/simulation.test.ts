@@ -153,6 +153,19 @@ test("brakes stop a rolling aircraft", () => {
   assert.ok(state.airspeedKnots < 2);
 });
 
+test("roll keys steer on the ground without tipping the aircraft over, even while braking", () => {
+  for (const speed of [8, 30, 68]) {
+    let state = createFlightState("runway");
+    state = { ...state, velocityNed: { x: Math.cos(state.headingRadians) * speed, y: Math.sin(state.headingRadians) * speed, z: 0 } };
+    const start = state.headingRadians;
+    for (let index = 0; index < 600; index += 1) {
+      state = stepFlight(state, { ...neutral, roll: 1, yaw: 1, brakes: index > 300 ? 1 : 0 });
+      assert.ok(Math.abs(state.rollRadians) < 0.15, `rolled ${state.rollRadians} at ${speed} m/s`);
+    }
+    assert.ok(Math.sin(state.headingRadians - start) > 0.05, "should turn right");
+  }
+});
+
 test("the four manual take-off and approach cases are within 8 knots", () => {
   // SOURCED speeds (AP.4744B-AN, S.2); the 8 kt tolerance is this project's choice.
   for (const reference of REFERENCE_CASES) {

@@ -14,9 +14,10 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import {
-  OVERVIEW_STRIDE, RUNWAY_HALF_WIDTH_METRES, SEABED_METRES,
+  OVERVIEW_STRIDE, SEABED_METRES,
   createTerrainStore, sampleHeightMetres, sampleIsWater, sampleIsWood, type TerrainManifest, type TerrainStore,
 } from "./terrain";
+import { createAirfield, paintAirfield } from "./airfield";
 import manifestJson from "./terrainManifest.json";
 import { STRIKE_TARGET } from "./strikeMission";
 
@@ -239,6 +240,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
     const [x, z, length, width, heading] = buildings.subarray(n, n + 5);
     near.push([(x - originX) * scale, (z - originZ) * scale, length * scale, width * scale, heading]);
   }
+  paintAirfield(context, originX, originZ, scale, "grass");
   const yards = new Path2D();
   for (const [x, y, length] of near) {
     const radius = Math.max(1.5, 22 * scale + length / 2);
@@ -252,6 +254,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   line(MINOR, 7, 0.8, "rgb(150,146,136)");
   line(MAIN, 10, 1.1, "rgb(172,166,150)");
   line(PRIMARY, 15, 1.5, "rgb(188,178,156)");
+  paintAirfield(context, originX, originZ, scale, "concrete");
   // Roofs, so towns still read beyond the range of the 3D buildings.
   context.fillStyle = "rgb(74,72,74)";
   for (const [x, y, length, width, heading] of near) {
@@ -466,26 +469,6 @@ function flatMaterial(scene: Scene, name: string, colour: Color3): StandardMater
   return material;
 }
 
-function createRunway(scene: Scene): void {
-  const { lengthMetres, headingRadians, elevationMetres } = manifest.runway;
-  const top = elevationMetres + 0.25;
-  const place = (mesh: Mesh, along: number, across: number, y: number, material: StandardMaterial): void => {
-    mesh.position.copyFromFloats(
-      Math.sin(headingRadians) * along + Math.cos(headingRadians) * across, y,
-      Math.cos(headingRadians) * along - Math.sin(headingRadians) * across,
-    );
-    mesh.rotation.y = headingRadians;
-    mesh.material = material;
-  };
-  const asphalt = flatMaterial(scene, "runway-material", new Color3(0.12, 0.125, 0.125));
-  const paint = flatMaterial(scene, "runway-paint", new Color3(0.85, 0.85, 0.8));
-  place(MeshBuilder.CreateBox("runway", { width: RUNWAY_HALF_WIDTH_METRES * 2, height: 0.5, depth: lengthMetres }, scene), 0, 0, top - 0.25, asphalt);
-  for (let along = -lengthMetres / 2 + 60; along < lengthMetres / 2 - 60; along += 50) {
-    place(MeshBuilder.CreateBox("runway-centre", { width: 0.9, height: 0.04, depth: 24 }, scene), along, 0, top + 0.03, paint);
-    for (const side of [-1, 1]) place(MeshBuilder.CreateBox("runway-edge", { width: 0.9, height: 0.04, depth: 38 }, scene), along, side * 21, top + 0.03, paint);
-  }
-}
-
 /** Mapped building footprints near the aircraft. Heights and colours are estimated from footprint size. */
 function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: number) => void {
   const unit = (name: string, colour: Color3, shape: Mesh): Mesh => {
@@ -622,7 +605,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1 };
   });
   const updateSea = createSea(scene);
-  createRunway(scene);
+  const airfield = createAirfield(scene);
   const target = createShip(scene, "target-vessel", STRIKE_TARGET.eastMetres, STRIKE_TARGET.northMetres, 0.5);
   createShip(scene, "coaster-east", 9_500, 6_200, -1.7);
   createShip(scene, "coaster-west", -8_000, 7_000, 1.4);
@@ -671,6 +654,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
       updateSea(x, z, seconds);
       updateWoodland(x, z);
       updateBuildings(x, z);
+      if (scene.activeCamera) airfield.update(scene.activeCamera.globalPosition);
     },
   };
 }

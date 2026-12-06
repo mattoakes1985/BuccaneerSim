@@ -304,6 +304,7 @@ function updateFlightReadout(state: FlightState): void {
   const bearing = (radians: number): string => String(Math.round((radians * 180 / Math.PI + 360) % 360)).padStart(3, "0");
   headingElement.textContent = `${bearing(state.headingRadians)}°`;
   const { x: north, y: east } = state.positionNed;
+  if (state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
   baseElement.textContent = `${bearing(Math.atan2(-east, -north))}° ${(Math.hypot(north, east) / 1852).toFixed(1)} NM`;
 }
 
