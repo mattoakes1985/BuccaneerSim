@@ -218,6 +218,24 @@ function paintGrime(g: CanvasRenderingContext2D, w: number, h: number, seed0: nu
 }
 
 /** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
+/** Set-knobs and caps beside the engine gauges, as photographed: each bezel has a pair of small grey knobs at its corners. */
+function buildGaugeEars(scene: Scene, parent: TransformNode): Mesh[] {
+  const out: Mesh[] = [];
+  const steel = new PBRMaterial("ear-steel", scene); steel.albedoColor = new Color3(0.32, 0.34, 0.37); steel.metallic = 0.7; steel.roughness = 0.5;
+  const cap = new PBRMaterial("ear-cap", scene); cap.albedoColor = new Color3(0.15, 0.16, 0.18); cap.metallic = 0.3; cap.roughness = 0.6;
+  const engine = [[0.177, 0.745], [0.238, 0.745], [0.181, 0.793], [0.238, 0.793], [0.177, 0.69], [0.238, 0.69]];
+  engine.forEach(([cx, cy], i) => {
+    const flip = i % 2 === 0 ? 1 : -1;
+    for (const [dx, dy, d] of [[-0.027 * flip, 0.021, 0.011], [0.026 * flip, -0.021, 0.009]]) {
+      const base = MeshBuilder.CreateCylinder("ear-base", { diameter: d, height: 0.007, tessellation: 10 }, scene);
+      base.material = steel; base.position.set(cx + dx, cy + dy, -5.8045); base.rotation.x = Math.PI / 2; base.parent = parent; out.push(base);
+      const top = MeshBuilder.CreateCylinder("ear-top", { diameter: d * 0.6, height: 0.004, tessellation: 8 }, scene);
+      top.material = cap; top.position.set(cx + dx, cy + dy, -5.8015); top.rotation.x = Math.PI / 2; top.parent = parent; out.push(top);
+    }
+  });
+  return out;
+}
+
 function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const X0 = -0.7, X1 = 0.66, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
   const arc: number[][] = [];
@@ -266,16 +284,21 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   };
   const satin = pbr("hud-satin", POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b, POWDER_COAT.roughness, POWDER_COAT.metallic);
   // Used paint: grain, scuffs, worn edges and grime, shared by every casing.
-  const wear = new DynamicTexture("casing-wear", { width: 256, height: 256 }, scene, true);
-  const wg = wear.getContext() as unknown as CanvasRenderingContext2D;
-  wg.fillStyle = "#6f7b94"; wg.fillRect(0, 0, 256, 256);
-  let wseed = 11; const wr = (): number => (wseed = (wseed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 5000; i += 1) { const v = 40 + wr() * 60; wg.fillStyle = `rgba(${v},${v + 4},${v + 12},0.3)`; wg.fillRect(wr() * 256, wr() * 256, 1 + wr() * 2, 1); }
-  wg.lineCap = "round";
-  for (let i = 0; i < 70; i += 1) { wg.strokeStyle = `rgba(150,150,148,${0.1 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 1.2; const x = wr() * 256, y = wr() * 256, a = wr() * Math.PI, l = 6 + wr() * 30; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); wg.stroke(); }
-  for (let i = 0; i < 12; i += 1) { const x = wr() * 256, y = wr() * 256, r = 14 + wr() * 40, b = wg.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, "rgba(40,34,26,0.45)"); b.addColorStop(1, "rgba(40,34,26,0)"); wg.fillStyle = b; wg.fillRect(x - r, y - r, r * 2, r * 2); }
-  paintGrime(wg, 256, 256, 5, 1.8);
-  wear.update(); wear.uScale = 3; wear.vScale = 3;
+  // Each casing gets its own worn paint (own colour, dirt and chips), so no two look alike.
+  const makeWear = (seed: number, base: string, strength: number): DynamicTexture => {
+    const tex = new DynamicTexture(`casing-wear-${seed}`, { width: 256, height: 256 }, scene, true);
+    const wg = tex.getContext() as unknown as CanvasRenderingContext2D;
+    wg.fillStyle = base; wg.fillRect(0, 0, 256, 256);
+    let wseed = seed; const wr = (): number => (wseed = (wseed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 5000; i += 1) { const v = 40 + wr() * 60; wg.fillStyle = `rgba(${v},${v + 4},${v + 12},0.3)`; wg.fillRect(wr() * 256, wr() * 256, 1 + wr() * 2, 1); }
+    wg.lineCap = "round";
+    for (let i = 0; i < 40 + wr() * 80; i += 1) { wg.strokeStyle = `rgba(190,190,186,${0.1 + wr() * 0.4})`; wg.lineWidth = 0.6 + wr() * 1.4; const x = wr() * 256, y = wr() * 256, an = wr() * Math.PI, l = 6 + wr() * 30; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); wg.stroke(); }
+    for (let i = 0; i < 6 + wr() * 8; i += 1) { const x = wr() * 256, y = wr() * 256, r = 4 + wr() * 14; wg.fillStyle = "rgba(150,152,150,0.8)"; wg.beginPath(); wg.arc(x, y, r, 0, 7); wg.fill(); wg.fillStyle = "rgba(60,40,26,0.55)"; wg.beginPath(); wg.arc(x + 1, y + 1, r * 0.6, 0, 7); wg.fill(); } // chips down to primer and rust
+    paintGrime(wg, 256, 256, seed, strength);
+    tex.update(); tex.uScale = 3; tex.vScale = 3;
+    return tex;
+  };
+  const wear = makeWear(11, "#6f7b94", 1.8);
   satin.albedoTexture = wear; satin.albedoColor = new Color3(1, 1, 1);
   const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
   shade.unlit = true;
@@ -288,6 +311,23 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   // that the glass rises out of, and a thin dark frame round the glass. Everything is one solid assembly on the shroud.
   const gl = SIGHT_GLASS, gx = EYE.x;
   const steel = pbr("hud-steel", 0.9, 0.9, 0.92, 0.6, 0.6); steel.albedoTexture = wear; steel.albedoColor = new Color3(0.7, 0.72, 0.76);
+  // The big black padded block in front of the glass base, as in the museum photographs: matt black, soft rounded edges.
+  const rubber = pbr("hud-pad", 0.03, 0.031, 0.036, 0.88, 0);
+  // Tapered: wide where it meets the shroud, narrower at the top, with soft corners.
+  const rr = (hwBot: number, hwTop: number, hh: number, rad: number): Vector3[] => {
+    const pts: Vector3[] = [];
+    for (const [ox, oy, a0] of [[hwTop - rad, hh - rad, 0], [-hwTop + rad, hh - rad, 90], [-hwBot + rad, -hh + rad, 180], [hwBot - rad, -hh + rad, 270]] as const) {
+      for (let k = 0; k <= 6; k += 1) { const a = (a0 + 90 * k / 6) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
+    }
+    pts.push(pts[0].clone()); return pts;
+  };
+  const padTop = gl.bottom - 0.006, padBottom = 0.985;
+  const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.092, 0.07, (padTop - padBottom) / 2, 0.022), path: [new Vector3(0, 0, -0.04), new Vector3(0, 0, 0.03)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  keep(pad, rubber, gx, (padTop + padBottom) / 2, gl.bottomZ + 0.012);
+  // Steel bowl on top of the pad that the glass rises from, with a dark lens inside.
+  const bowl = MeshBuilder.CreateCylinder("hud-bowl", { diameter: 0.115, height: 0.024, tessellation: 28 }, scene);
+  keep(bowl, steel, gx, padTop + 0.004, gl.bottomZ + 0.006);
+  keep(MeshBuilder.CreateCylinder("hud-bowl-lens", { diameter: 0.092, height: 0.004, tessellation: 28 }, scene), pbr("hud-bowl-glass", 0.01, 0.03, 0.035, 0.1, 0.5), gx, padTop + 0.017, gl.bottomZ + 0.006);
   // Two slim posts carry the glass; nothing surrounds it. Each stands on a small base plate on the shroud.
   const slope = Math.atan2(gl.topZ - gl.bottomZ, gl.top - gl.bottom);
   const bowlY = gl.bottom - 0.012;
@@ -367,8 +407,26 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     }
     pts.push(pts[0].clone());
     const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    const k = [1, 0.86, 1.1, 0.94, 1.05][casingCount++ % 5], mat = pbr(`${name}-paint`, k, k, k * 1.02, POWDER_COAT.roughness, POWDER_COAT.metallic); mat.albedoTexture = wear;
+    const ci = casingCount++, mat = pbr(`${name}-paint`, 1, 1, 1, POWDER_COAT.roughness + (ci % 3) * 0.06, POWDER_COAT.metallic);
+    mat.albedoTexture = makeWear(31 + ci * 17, ["#6f7b94", "#566379", "#7d8798", "#4d596c", "#75808f"][ci % 5], 1.4 + (ci % 4) * 0.7);
     keep(body, mat, cx, cy, -5.8085); body.rotation.set(pitch, yaw, tilt);
+    // Hardware and fittings that make each casing its own: bolts, lugs, a connector with its lead, a stepped lip.
+    const fit = <T extends Mesh>(m: T, material: PBRMaterial, x: number, y: number, z: number): T => { m.material = material; m.position.set(x, y, z); m.parent = body; out.push(m); return m; };
+    const boltMat = pbr(`${name}-bolt`, 0.55, 0.56, 0.58, 0.45, 0.8);
+    const bolt = (x: number, y: number): void => { fit(MeshBuilder.CreateCylinder(`${name}-bolt`, { diameter: 0.0075, height: 0.005, tessellation: 6 }, scene), boltMat, x, y, 0.0275).rotation.x = Math.PI / 2; };
+    if (name.includes("timer")) for (const sx of [-1, 1]) for (const sy of [-1, 1]) bolt(sx * (halfW - 0.007), sy * (halfH - 0.007));
+    if (name.includes("radar")) {
+      fit(MeshBuilder.CreateBox(`${name}-lip`, { width: halfW * 2 + 0.014, height: halfH * 2 + 0.014, depth: 0.008 }, scene), mat, 0, 0, -0.026);
+      bolt(-halfW + 0.006, halfH - 0.007); bolt(halfW - 0.006, halfH - 0.007);
+    }
+    if (name.includes("asi")) {
+      const plug = fit(MeshBuilder.CreateBox(`${name}-plug`, { width: 0.014, height: 0.022, depth: 0.026 }, scene), pbr(`${name}-plug-mat`, 0.02, 0.02, 0.024, 0.7, 0.2), -halfW - 0.006, -halfH * 0.25, 0);
+      plug.rotation.z = 0.1;
+      const lead = MeshBuilder.CreateTube(`${name}-lead`, { path: [new Vector3(-halfW - 0.01, -halfH * 0.25 - 0.01, 0), new Vector3(-halfW - 0.03, -halfH * 0.25 - 0.035, 0.004), new Vector3(-halfW - 0.034, -halfH * 0.25 - 0.08, -0.004)], radius: 0.0028, tessellation: 6 }, scene);
+      lead.material = plug.material; lead.parent = body; out.push(lead);
+    }
+    if (name.includes("psi")) for (const sx of [-0.6, 0.15]) fit(MeshBuilder.CreateCylinder(`${name}-lug`, { diameter: 0.009, height: 0.012, tessellation: 8 }, scene), boltMat, sx * halfW, halfH + 0.004, 0.005);
+    if (name.includes("standby")) for (let n = 0; n < 3; n += 1) { const an = 0.7 + n * 2.1; bolt(Math.cos(an) * (halfW - 0.006), Math.sin(an) * (halfH - 0.006)); }
     // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
     const loop = (hw: number, hh: number, z: number): Vector3[] => {
       const rr = Math.min(hw, hh) * (0.15 + 0.3 * round), out2: Vector3[] = [];
@@ -528,8 +586,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
     // The reference photos were taken with flash: real panels are a muted, darker grey under the shroud.
     // Panel paint: navy grey, dull and dusty, with years of grime worked into the printed textures themselves.
     const animated = new Set(result.meshes.filter(m => m.name.startsWith("speed_display/") || m.name.startsWith("attitude_rb/")).map(m => m.material));
-    const grime = document.createElement("canvas"); grime.width = grime.height = 512;
-    paintGrime(grime.getContext("2d")!, 512, 512, 23, 4, true);
+    let grimeSeed = 23;
     const done = new Map<unknown, Texture>();
     for (const mat of new Set(result.meshes.map(m => m.material))) {
       if (!(mat instanceof PBRMaterial) || mat.alpha < 1) continue;
@@ -549,6 +606,8 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
           const cg = cv.getContext("2d")!;
           const bytes = new Uint8ClampedArray(size.width * size.height * 4); bytes.set(new Uint8Array(pixels.buffer as ArrayBuffer, pixels.byteOffset, bytes.length));
           cg.putImageData(new ImageData(bytes, size.width, size.height), 0, 0);
+          const grime = document.createElement("canvas"); grime.width = grime.height = 512; grimeSeed += 37; // every panel gets its own dirt
+          paintGrime(grime.getContext("2d")!, 512, 512, grimeSeed, 2.5 + (grimeSeed % 5) * 0.7, true);
           cg.globalCompositeOperation = "overlay"; cg.globalAlpha = 1;
           for (let ty = 0; ty < 2; ty += 1) for (let tx = 0; tx < 2; tx += 1) cg.drawImage(grime, tx * cv.width / 2, ty * cv.height / 2, cv.width / 2, cv.height / 2);
           dirty = new Texture(cv.toDataURL("image/png"), scene, false, false, src.samplingMode);
@@ -558,7 +617,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       }
       mat.albedoTexture = dirty;
     }
-    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
+    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model), ...buildGaugeEars(scene, model)];
     const dials = buildDials(scene, model);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
