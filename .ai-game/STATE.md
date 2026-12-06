@@ -49,3 +49,7 @@ Aircraft passed by the user. Flight, world and cockpit are unmet. Repeated passe
 ## Next candidate tasks
 
 Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are superseded.
+
+## Roadmap additions (2026-12-06)
+* Airbrake animation: the Buccaneer's split tail-cone airbrake; reference in `.ai-game/references/airbrake-reference.png`.
+* Cockpit is the default view and the foreground of every mission: keep raising detail. Reference photos in `.ai-game/references/`. Instruments are being rebuilt as 3D dials (`src/dials.ts`); only the altimeter is done.

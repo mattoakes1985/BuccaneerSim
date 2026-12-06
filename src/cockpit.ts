@@ -8,6 +8,10 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { buildDials } from "./dials";
+import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Curve3 } from "@babylonjs/core/Maths/math.path";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
@@ -24,9 +28,9 @@ import { FLAP_SETTINGS, type FlightState } from "./simulation";
 export const SCALE = 20;
 /** Pilot's eye in the model's own frame (x right, y up, z aft), metres. */
 // The model's cockpit centreline is a little to the left of its origin.
-const EYE = { x: -0.033, y: 1.19, z: -5.3 };
+const EYE = { x: -0.033, y: 1.16, z: -5.3 };
 /** The strike sight's combining glass, centred on the pilot's eye line (metres, model frame). */
-const SIGHT_GLASS = { halfWidth: 0.062, bottom: 1.065, top: 1.195, bottomZ: -5.79, topZ: -5.75 };
+const SIGHT_GLASS = { halfWidth: 0.062, bottom: 1.03, top: 1.195, bottomZ: -5.8, topZ: -5.73 };
 const DEG = 180 / Math.PI;
 const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
@@ -120,7 +124,7 @@ function buildBezels(scene: Scene, parent: TransformNode): Mesh[] {
   glass.metallic = 0;
   glass.roughness = 0.04;
   glass.alpha = 0.07;
-  const dials: number[][] = [[-0.212, 0.89, 0.04], [-0.14, 0.925, 0.032], [0.208, 0.918, 0.03]];
+  const dials: number[][] = [];
   const out: Mesh[] = [];
   for (const [x, y, r] of dials) {
     const ring = MeshBuilder.CreateTorus("bezel", { diameter: r * 2 + 0.006, thickness: 0.007, tessellation: 40 }, scene);
@@ -132,6 +136,139 @@ function buildBezels(scene: Scene, parent: TransformNode): Mesh[] {
     dome.rotation.y = Math.PI;
     dome.material = glass;
     for (const m of [ring, dome]) { m.parent = parent; out.push(m); }
+  }
+  return out;
+}
+
+/** The starboard console: a sloped panel of switches, lights and a keypad, plus a hose. */
+function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
+  const metal = (name: string, r: number, g: number, b: number, rough = 0.6, metallic = 0.3): PBRMaterial => {
+    const m = new PBRMaterial(name, scene);
+    m.albedoColor = new Color3(r, g, b); m.metallic = metallic; m.roughness = rough;
+    return m;
+  };
+  const body = metal("console-body", 0.1, 0.11, 0.115), plate = metal("console-plate", 0.17, 0.18, 0.18);
+  const chrome = metal("console-chrome", 0.5, 0.5, 0.5, 0.25, 0.9), hose = metal("console-hose", 0.35, 0.16, 0.09, 0.7, 0);
+  const out: Mesh[] = [];
+  const add = (mesh: Mesh, material: PBRMaterial, tilt = 0): Mesh => {
+    mesh.material = material; mesh.parent = parent; mesh.rotation.z = tilt; out.push(mesh); return mesh;
+  };
+  const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, material: PBRMaterial, tilt = 0): Mesh => {
+    const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+    m.position.set(x, y, z);
+    return add(m, material, tilt);
+  };
+  // Sloped console body and the plate that carries the switches.
+  box("console-body", 0.3, 0.1, 1.5, 0.34, 0.6, -4.9, body);
+  box("console-plate", 0.26, 0.012, 1.45, 0.34, 0.655, -4.9, plate);
+  box("console-lip", 0.012, 0.05, 1.5, 0.215, 0.675, -4.9, chrome);
+  // Rows of toggle switches along the plate.
+  const toggle = MeshBuilder.CreateCylinder("toggle", { diameter: 0.012, height: 0.018, tessellation: 8 }, scene);
+  const light = MeshBuilder.CreateSphere("lamp", { diameter: 0.014, segments: 6 }, scene);
+  toggle.material = chrome; light.material = metal("console-lamp", 0.9, 0.55, 0.1, 0.3, 0);
+  (light.material as PBRMaterial).emissiveColor = new Color3(0.9, 0.35, 0.05);
+  const place = (mesh: Mesh, list: Matrix[]): void => {
+    for (const m of list) mesh.thinInstanceAdd(m);
+    mesh.parent = parent; out.push(mesh);
+  };
+  const toggles: Matrix[] = [], lamps: Matrix[] = [];
+  for (let row = 0; row < 3; row += 1) {
+    for (let n = 0; n < 12; n += 1) {
+      const at = new Vector3(0.27 + row * 0.07, 0.671, -5.5 + n * 0.115);
+      (n % 3 === 2 ? lamps : toggles).push(Matrix.Translation(at.x, at.y, at.z));
+    }
+  }
+  place(toggle, toggles); place(light, lamps);
+  // A coiled hose on the console side, and a flying-control pressure gauge box near the sill like the real one.
+  const tube = MeshBuilder.CreateTube("console-hose", {
+    path: [[0.25, 0.5, -5.2], [0.3, 0.45, -5.0], [0.22, 0.42, -4.7], [0.28, 0.4, -4.4], [0.2, 0.43, -4.2]].map(p => Vector3.FromArray(p)),
+    radius: 0.018, tessellation: 10,
+  }, scene);
+  add(tube, hose);
+  return out;
+}
+
+/** The sight's black tube housing and its combining glass, and the shade over the instrument panel. */
+function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
+  const pbr = (name: string, r: number, g: number, b: number, rough: number, metallic: number): PBRMaterial => {
+    const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
+  };
+  const satin = pbr("hud-satin", 0.035, 0.036, 0.04, 0.45, 0.2);
+  const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
+  shade.unlit = true;
+  shade.backFaceCulling = false;
+  const out: Mesh[] = [];
+  const keep = <T extends Mesh>(mesh: T, material: PBRMaterial, x: number, y: number, z: number): T => {
+    mesh.material = material; mesh.position.set(x, y, z); mesh.parent = parent; out.push(mesh); return mesh;
+  };
+  const cx = -0.03;
+  // Housing: a smooth black box with softly rounded edges, sitting on the shroud, lens towards the pilot.
+  const rounded: Vector3[] = [];
+  const w = 0.052, h = 0.036, r = 0.016;
+  for (const [ox, oy, from] of [[w - r, h - r, 0], [-(w - r), h - r, 90], [-(w - r), -(h - r), 180], [w - r, -(h - r), 270]]) {
+    for (let k = 0; k <= 6; k += 1) { const a = (from + 90 * k / 6) * Math.PI / 180; rounded.push(new Vector3(ox + r * Math.cos(a), oy + r * Math.sin(a), 0)); }
+  }
+  const box = MeshBuilder.ExtrudeShape("hud-housing", { shape: rounded, path: [new Vector3(0, 0, -0.065), new Vector3(0, 0, 0.065)], cap: Mesh.CAP_ALL, closeShape: true }, scene);
+  keep(box, satin, cx, 0.99, -5.82);
+  const lens = MeshBuilder.CreateDisc("hud-lens", { radius: 0.024, tessellation: 24 }, scene);
+  lens.rotation.y = Math.PI; keep(lens, pbr("hud-lens-glass", 0.02, 0.05, 0.06, 0.05, 0.6), cx, 0.99, -5.754);
+  // The combining glass: a flip-up pane with cut top corners, leaning towards the pilot, with no frame.
+  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth, cut = 0.022;
+  const at = (x: number, t: number): number[] => [x, g.bottom + (g.top - g.bottom) * t, g.bottomZ + (g.topZ - g.bottomZ) * t];
+  const outline = [at(left, 0), at(right, 0), at(right, 0.8), at(right - cut, 1), at(left + cut, 1), at(left, 0.8)];
+  const pane = new Mesh("hud-pane", scene);
+  const nrm = new Vector3(0, g.bottomZ - g.topZ, g.top - g.bottom).normalize().scale(0.007);
+  const front = outline.map(p => [p[0] + nrm.x, p[1] + nrm.y, p[2] + nrm.z]), back = outline.map(p => [p[0] - nrm.x, p[1] - nrm.y, p[2] - nrm.z]);
+  const vd = new VertexData();
+  const verts = [...front, ...back];
+  vd.positions = verts.flat();
+  const idx: number[] = [];
+  for (const [i, j, k] of [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5]]) { idx.push(i, j, k); idx.push(6 + i, 6 + k, 6 + j); }
+  for (let i = 0; i < 6; i += 1) { const j = (i + 1) % 6; idx.push(i, 6 + i, 6 + j, i, 6 + j, j); }
+  vd.indices = idx;
+  const outNormals: number[] = [];
+  VertexData.ComputeNormals(vd.positions, idx, outNormals);
+  vd.normals = outNormals;
+  vd.applyToMesh(pane);
+  const tint = new PBRMaterial("hud-pane-tint", scene);
+  tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = 0.22; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
+  pane.material = tint; pane.parent = parent; out.push(pane);
+  // The shroud: the nose of the body pushing into the cockpit. Its outline is the panel's top edge (as measured
+  // from the model), swept towards the pilot into an overhang; the main instruments sit recessed beneath it.
+  const outlinePoints = [[-0.4, 0.86], [-0.35, 0.915], [-0.3, 0.935], [-0.25, 0.95], [-0.15, 0.982], [-0.05, 0.995], [0.05, 1.0], [0.09, 1.0]];
+  const edge = Curve3.CreateCatmullRomSpline(outlinePoints.map(([x, y]) => new Vector3(x, y, 0)), 6, false).getPoints();
+  // Closed solid: cross-section (z, height offset) from the panel face, out along the lip towards the pilot,
+  // over the rounded top and forward along the top surface into the bow; closed underneath and at both ends.
+  const section: Array<[number, number]> = [[-5.812, -0.012], [-5.775, -0.006], [-5.766, 0.004], [-5.77, 0.014], [-5.79, 0.02], [-5.93, 0.018], [-5.93, -0.012]];
+  const solid = (offset: number): Vector3[][] => section.map(([z, dy]) => edge.map(p => new Vector3(p.x, p.y + dy + offset + 0.008, z)));
+  const profile = [...solid(0), solid(0)[0]];
+  const shroud = MeshBuilder.CreateRibbon("panel-shroud", { pathArray: profile, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  const caps = [0, edge.length - 1].map(k => {
+    const ring = [...section.map(([z, dy]) => new Vector3(edge[k].x, edge[k].y + dy + 0.008, z))];
+    const mid = ring.reduce((a, v) => a.add(v), Vector3.Zero()).scale(1 / ring.length);
+    return MeshBuilder.CreateRibbon(`panel-shroud-cap-${k}`, { pathArray: [ring, ring.map(() => mid.clone())], sideOrientation: Mesh.DOUBLESIDE }, scene);
+  });
+  const solidMesh = Mesh.MergeMeshes([shroud, ...caps], true, true) as Mesh;
+  solidMesh.name = "panel-shroud";
+  solidMesh.material = shade; solidMesh.receiveShadows = false; solidMesh.parent = parent;
+  if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
+  // A soft shadow under the overhang across the upper instruments.
+  const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
+  const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
+  const fade = gc.createLinearGradient(0, 0, 0, 128);
+  fade.addColorStop(0, "rgba(0,0,0,0.65)"); fade.addColorStop(1, "rgba(0,0,0,0)");
+  gc.fillStyle = fade; gc.fillRect(0, 0, 8, 128); gradient.hasAlpha = true; gradient.update();
+  const shadow = MeshBuilder.CreatePlane("panel-shadow", { width: 0.5, height: 0.05 }, scene);
+  const sm = new StandardMaterial("panel-shadow-mat", scene);
+  sm.diffuseTexture = gradient; sm.useAlphaFromDiffuseTexture = true; sm.emissiveColor = Color3.Black(); sm.specularColor = Color3.Black(); sm.backFaceCulling = false; sm.disableLighting = true;
+  shadow.material = sm; shadow.rotation.y = Math.PI; shadow.position.set(-0.08, 0.912, -5.7985); shadow.parent = parent; out.push(shadow);
+  // The striped handle at the front of the shroud, left side.
+  const yellow = pbr("handle-yellow", 0.8, 0.62, 0.05, 0.5, 0), black = pbr("handle-black", 0.03, 0.03, 0.03, 0.6, 0);
+  const from = new Vector3(-0.415, 0.86, -5.795), to = new Vector3(-0.34, 0.925, -5.77);
+  for (let n = 0; n < 8; n += 1) {
+    const a = Vector3.Lerp(from, to, n / 8), b = Vector3.Lerp(from, to, (n + 1) / 8 + 0.003);
+    const seg = MeshBuilder.CreateTube(`handle-${n}`, { path: [a, b], radius: 0.009, tessellation: 12, cap: Mesh.CAP_ALL }, scene);
+    seg.material = n % 2 ? black : yellow; seg.parent = parent; out.push(seg);
   }
   return out;
 }
@@ -149,19 +286,21 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   };
   // Pillar paths follow the creases of the model's windscreen glass.
   const bow = buildBow(scene, parent, paint);
-  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth - 0.006, right = EYE.x + g.halfWidth + 0.006;
   return [
     ...bow,
     ...buildBezels(scene, parent),
+    ...buildConsole(scene, parent),
+    ...buildHudAndHood(scene, parent),
+    // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
+    ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
+      const foot = MeshBuilder.CreateBox(`bow-foot-${n}`, { width: 0.05, height: 0.07, depth: 0.05 }, scene);
+      foot.position.set(x, y, z); foot.material = paint; foot.parent = parent; return foot;
+    }),
     // The wiper's spindle and housing, so its arm starts on the scuttle instead of in mid air.
     tube("wiper-spindle", [[0.099, 0.7, -6.7], [0.099, 0.77, -6.616]], 0.0085),
     tube("wiper-housing", [[0.099, 0.688, -6.71], [0.099, 0.74, -6.652]], 0.0185),
     tube("pillar-left", [[-0.248, 0.687, -6.699], [-0.187, 0.8, -6.565], [-0.147, 1.052, -6.189], [-0.107, 1.289, -5.812], [-0.103, 1.326, -5.806]], 0.011),
     tube("pillar-right", [[0.188, 0.687, -6.698], [0.126, 0.8, -6.565], [0.084, 1.052, -6.188], [0.042, 1.289, -5.812], [0.039, 1.326, -5.806]], 0.011),
-    tube("sight-left", [[left, 1.0, g.bottomZ], [left, g.bottom, g.bottomZ], [left, g.top, g.topZ]], 0.0028),
-    tube("sight-right", [[right, 1.0, g.bottomZ], [right, g.bottom, g.bottomZ], [right, g.top, g.topZ]], 0.0028),
-    tube("sight-top", [[left, g.top, g.topZ], [right, g.top, g.topZ]], 0.0036),
-    tube("sight-foot", [[left, g.bottom, g.bottomZ], [right, g.bottom, g.bottomZ]], 0.0032),
   ];
 }
 
@@ -230,6 +369,9 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       mesh.isPickable = false;
     }
     const frames = buildFrames(scene, model);
+    const dials = buildDials(scene, model);
+    updaters.push(dials.update);
+    frames.push(...dials.meshes.filter(m => m.material));
     for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }
     lightCockpit(scene, [...frames, ...result.meshes.filter((m): m is Mesh => m instanceof Mesh && !m.isDisposed() && m.getTotalVertices() > 0)]);
     const nodes = [...result.meshes, ...result.transformNodes].filter(n => !n.isDisposed());

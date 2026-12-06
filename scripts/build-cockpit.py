@@ -275,6 +275,16 @@ for name, source, groups, above in nodes:
         for key, (pos, nor, uv) in list(groups.items()):
             keep = [i for i in range(0, len(pos), 3) if max(p[2] for p in pos[i:i + 3]) < -6.2]
             groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
+# The sight's black housing is rebuilt in the game as a better-shaped box, so drop the model's octagonal one.
+def in_housing(p):
+    return -0.1 <= p[0] <= 0.04 and 0.915 <= p[1] <= 1.01 and -5.89 <= p[2] <= -5.74
+for name, source, groups, above in nodes:
+    for key, (pos, nor, uv) in list(groups.items()):
+        keep = [i for i in range(0, len(pos), 3) if not all(in_housing(p) for p in pos[i:i + 3])]
+        if not keep:
+            del groups[key]
+        elif len(keep) * 3 != len(pos):
+            groups[key] = ([v for i in keep for v in pos[i:i + 3]], [v for i in keep for v in nor[i:i + 3]], [v for i in keep for v in uv[i:i + 3]])
 # An animated name may be a group in the AC file: resolve it to the meshes beneath it.
 for a in animations:
     found = []
