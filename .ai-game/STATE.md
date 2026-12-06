@@ -9,7 +9,7 @@
 
 * **Task ID:** FR4 cockpit and follow camera (requested 2026-12-06), merged to `main`.
 * **Status:** Merged (5361eb3) and deployed 2026-12-06 (dep-dcaarvdg1s2s73e0a23g, live). Not yet judged.
-* **Cockpit (branch `claude/fg-cockpit`, not merged):** FlightGear S.2B model, GPL-2.0, in `public/cockpit` (see its README), replacing the code-built one. Static: starboard console absent from the source, stick, throttle levers, many small gauges and all switches. Engine needles show spool, not real engine values. User verdict pending.
+* **Cockpit (merged to `main` and live 2026-12-06, 40b6387, dep-dcabba6k1f9s739dftdg):** FlightGear S.2B model, GPL-2.0, in `public/cockpit` (see its README), replacing the code-built one. Static: starboard console absent from the source, stick, throttle levers, many small gauges and all switches. Engine needles show spool, not real engine values. User verdict pending.
 * **Camera:** `src/chaseCamera.ts` lags rotation and roll; drag to look, double click to centre.
 * **Open:** frame rate and WebGPU unchecked on real hardware; no pilot-view check on a narrow window.
 * **Earlier:** FR3 merged; user: "much better now". Stutter, frame rate and sea height cue not yet reported.
