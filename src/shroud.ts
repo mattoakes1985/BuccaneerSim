@@ -9,7 +9,7 @@ export const SHROUD = {
   /** The plane the panel plate and its flush dials sit on, a hand's breadth inside the mouth. */
   panelZ: -5.81,
   /** Where the arc is cut away for the HUD housing, and where its two runs end against the side panels. */
-  notch: { left: -0.092, right: 0.032 },
+  notch: { left: -0.03, right: -0.03 },
   /** The runs carry on round the barrel into the body at each side (degrees from +x, anticlockwise). */
   ends: { left: -0.64, right: 0.6 },
   endAngle: { left: 168 * Math.PI / 180, right: 12 * Math.PI / 180 },
@@ -40,13 +40,13 @@ export const tiltAt = (x: number): number => angleAt(x) - Math.PI / 2;
 export const PSI_TILT = Math.atan2(mountY(TOP_MOUNTS.psiRight) - mountY(TOP_MOUNTS.psiLeft), TOP_MOUNTS.psiRight.x - TOP_MOUNTS.psiLeft.x);
 
 /** One powder-coat finish for every authored casing, housing and wall in the cockpit: dark, slightly blue, matt metal. */
-export const POWDER_COAT = { r: 0.07, g: 0.075, b: 0.085, metallic: 0.3, roughness: 0.55 } as const;
+export const POWDER_COAT = { r: 0.1, g: 0.115, b: 0.15, metallic: 0.1, roughness: 0.75 } as const;
 
 /** Each top-mounted instrument has its own casing: real ones differ in squareness, depth, hood length and how they sit. */
 export const MOUNT_STYLE = {
-  asi: { tilt: 0.05, lift: 0.004, padX: 0.018, padY: 0.016, round: 0.3, hood: 0.05, yaw: 0.2, pitch: -0.28 },
-  radar: { tilt: -0.07, lift: -0.002, padX: 0.022, padY: 0.01, round: 0.2, hood: 0.03, yaw: 0.34, pitch: -0.08 },
-  timer: { tilt: 0.1, lift: 0.006, padX: 0.012, padY: 0.012, round: 0.1, hood: 0.06, yaw: -0.04, pitch: -0.34 },
-  psi: { tilt: 0, lift: 0, padX: 0.01, padY: 0.01, round: 0.6, hood: 0.04, yaw: 0, pitch: -0.2 },
-  standby: { tilt: -0.05, lift: -0.002, padX: 0.008, padY: 0.008, round: 1, hood: 0.02, yaw: -0.36, pitch: -0.04 },
+  asi: { tilt: 0.06, lift: 0.004, padX: 0.016, padY: 0.016, round: 0.35, hood: 0.028, yaw: 0.18, pitch: -0.3 },
+  radar: { tilt: -0.14, lift: -0.004, padX: 0.006, padY: 0.026, round: 0.1, hood: 0.014, yaw: 0.38, pitch: -0.05 },
+  timer: { tilt: 0.14, lift: 0.008, padX: 0.012, padY: 0.02, round: 0, hood: 0.03, yaw: -0.1, pitch: -0.36 },
+  psi: { tilt: 0, lift: 0, padX: 0.004, padY: 0.018, round: 0.8, hood: 0.022, yaw: 0, pitch: -0.2 },
+  standby: { tilt: -0.12, lift: 0.004, padX: 0.016, padY: 0.016, round: 1, hood: 0.01, yaw: -0.4, pitch: 0.02 },
 } as const;

@@ -17,7 +17,7 @@ import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Curve3 } from "@babylonjs/core/Maths/math.path";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import type { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -189,6 +189,34 @@ function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
   return out;
 }
 
+/** Navy-grey painted panel metal (the reference photos' colour once the flash is taken out). */
+const NAVY_GREY = { r: 0.42, g: 0.47, b: 0.56 };
+
+/** Paints years of use over a canvas: drips, smudges, grease halos, dust, scuffs and chipped edges. Strength 0..1. */
+function paintGrime(g: CanvasRenderingContext2D, w: number, h: number, seed0: number, strength: number, neutral = false): void {
+  let sd = seed0; const rnd = (): number => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  if (neutral) { g.fillStyle = "rgb(128,128,128)"; g.fillRect(0, 0, w, h); }
+  const smudge = (x: number, y: number, r: number, rgb: string, a: number): void => {
+    const b = g.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, `rgba(${rgb},${a})`); b.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = b; g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  const dark = neutral ? "20,18,14" : "46,42,36", light = neutral ? "190,186,176" : "170,172,176", stain = neutral ? "64,56,40" : "70,64,52"; // grease and nicotine staining
+  for (let i = 0; i < 40 * strength; i += 1) smudge(rnd() * w, rnd() * h, w * (0.04 + rnd() * 0.14), rnd() < 0.3 ? stain : dark, 0.3 + rnd() * 0.4);
+  for (let i = 0; i < 18 * strength; i += 1) smudge(rnd() * w, rnd() * h, w * (0.02 + rnd() * 0.05), light, 0.08 + rnd() * 0.12);
+  g.lineCap = "round";
+  for (let i = 0; i < 26 * strength; i += 1) { // drip and wipe streaks, mostly vertical
+    const x = rnd() * w, y = rnd() * h, l = h * (0.05 + rnd() * 0.2);
+    const grad = g.createLinearGradient(x, y, x, y + l); grad.addColorStop(0, `rgba(${dark},${0.4 + rnd() * 0.3})`); grad.addColorStop(1, `rgba(${dark},0)`);
+    g.strokeStyle = grad; g.lineWidth = 2 + rnd() * 6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 6, y + l); g.stroke();
+  }
+  for (let i = 0; i < 160 * strength; i += 1) { // scuffs and chips showing bare metal
+    g.strokeStyle = `rgba(${light},${0.15 + rnd() * 0.4})`; g.lineWidth = 0.5 + rnd(); const x = rnd() * w, y = rnd() * h, a = rnd() * Math.PI, l = 3 + rnd() * 22;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  for (let i = 0; i < 9000 * strength; i += 1) { g.fillStyle = `rgba(${rnd() < 0.5 ? dark : light},${0.08 + rnd() * 0.2})`; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 1.5, 1 + rnd() * 1.5); }
+  const vig = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75); // dirt gathers toward the edges
+  vig.addColorStop(0, `rgba(${dark},0)`); vig.addColorStop(1, `rgba(${dark},${Math.min(0.6, 0.2 * strength)})`); g.fillStyle = vig; g.fillRect(0, 0, w, h);
+}
+
 /** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
 function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const X0 = -0.7, X1 = 0.66, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
@@ -201,9 +229,9 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
   const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
-  g.fillStyle = "#171a1f"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#a3aec4"; g.fillRect(0, 0, W, H);
   let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let n = 0; n < 60000; n += 1) { const v = 20 + rnd() * 26; g.fillStyle = `rgba(${v},${v + 2},${v + 6},0.5)`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1); }
+  for (let n = 0; n < 60000; n += 1) { const v = 70 + rnd() * 60; g.fillStyle = `rgba(${v},${v + 4},${v + 14},0.4)`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1); }
   g.strokeStyle = "rgba(0,0,0,0.75)"; g.lineWidth = 3;
   const seam = (x0: number, y0: number, x1: number, y1: number): void => { g.beginPath(); g.moveTo(px(x0), py(y0)); g.lineTo(px(x1), py(y1)); g.stroke(); g.strokeStyle = "rgba(120,130,145,0.22)"; g.beginPath(); g.moveTo(px(x0) + 2, py(y0) + 2); g.lineTo(px(x1) + 2, py(y1) + 2); g.stroke(); g.strokeStyle = "rgba(0,0,0,0.75)"; };
   seam(-0.46, 0.6, 0.4, 0.6); seam(-0.25, 0.5, -0.25, 1.03); seam(0.12, 0.5, 0.12, 1.03); seam(-0.46, 0.8, -0.25, 0.8); seam(0.25, 0.6, 0.25, 1.03);
@@ -212,6 +240,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
     screw.addColorStop(0, "#b8bcc2"); screw.addColorStop(1, "#40444a"); g.fillStyle = screw; g.beginPath(); g.arc(cxp, cyp, 8, 0, Math.PI * 2); g.fill();
     g.strokeStyle = "#15171a"; g.lineWidth = 2; g.beginPath(); g.moveTo(cxp - 5, cyp - 2); g.lineTo(cxp + 5, cyp + 2); g.stroke(); g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.75)";
   }
+  paintGrime(g, W, H, 91, 3.2);
   texture.update();
   const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, -5.8115)), 8, false).getPoints();
   const plate = new Mesh("panel-plate", scene);
@@ -225,7 +254,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   vd.positions = positions; vd.uvs = uv; vd.indices = indices; vd.normals = normals;
   vd.applyToMesh(plate);
   const mat = new PBRMaterial("panel-plate-mat", scene);
-  mat.albedoTexture = texture; mat.roughness = 0.62; mat.metallic = 0.08; mat.backFaceCulling = false;
+  mat.albedoTexture = texture; mat.roughness = 0.78; mat.metallic = 0.05; mat.backFaceCulling = false;
   plate.material = mat; plate.parent = parent;
   return [plate];
 }
@@ -239,12 +268,13 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   // Used paint: grain, scuffs, worn edges and grime, shared by every casing.
   const wear = new DynamicTexture("casing-wear", { width: 256, height: 256 }, scene, true);
   const wg = wear.getContext() as unknown as CanvasRenderingContext2D;
-  wg.fillStyle = "#17181c"; wg.fillRect(0, 0, 256, 256);
+  wg.fillStyle = "#6f7b94"; wg.fillRect(0, 0, 256, 256);
   let wseed = 11; const wr = (): number => (wseed = (wseed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 5000; i += 1) { const v = 14 + wr() * 44; wg.fillStyle = `rgba(${v},${v},${v + 4},0.35)`; wg.fillRect(wr() * 256, wr() * 256, 1 + wr() * 2, 1); }
+  for (let i = 0; i < 5000; i += 1) { const v = 40 + wr() * 60; wg.fillStyle = `rgba(${v},${v + 4},${v + 12},0.3)`; wg.fillRect(wr() * 256, wr() * 256, 1 + wr() * 2, 1); }
   wg.lineCap = "round";
   for (let i = 0; i < 70; i += 1) { wg.strokeStyle = `rgba(150,150,148,${0.1 + wr() * 0.35})`; wg.lineWidth = 0.6 + wr() * 1.2; const x = wr() * 256, y = wr() * 256, a = wr() * Math.PI, l = 6 + wr() * 30; wg.beginPath(); wg.moveTo(x, y); wg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); wg.stroke(); }
   for (let i = 0; i < 12; i += 1) { const x = wr() * 256, y = wr() * 256, r = 14 + wr() * 40, b = wg.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, "rgba(40,34,26,0.45)"); b.addColorStop(1, "rgba(40,34,26,0)"); wg.fillStyle = b; wg.fillRect(x - r, y - r, r * 2, r * 2); }
+  paintGrime(wg, 256, 256, 5, 1.8);
   wear.update(); wear.uScale = 3; wear.vScale = 3;
   satin.albedoTexture = wear; satin.albedoColor = new Color3(1, 1, 1);
   const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
@@ -254,17 +284,20 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const keep = <T extends Mesh>(mesh: T, material: PBRMaterial, x: number, y: number, z: number): T => {
     mesh.material = material; mesh.position.set(x, y, z); mesh.parent = parent; out.push(mesh); return mesh;
   };
-  const cx = -0.03;
-  // Housing: a smooth black box with softly rounded edges, sitting on the shroud, lens towards the pilot.
-  const rounded: Vector3[] = [];
-  const w = 0.052, h = 0.036, r = 0.016;
-  for (const [ox, oy, from] of [[w - r, h - r, 0], [-(w - r), h - r, 90], [-(w - r), -(h - r), 180], [w - r, -(h - r), 270]]) {
-    for (let k = 0; k <= 6; k += 1) { const a = (from + 90 * k / 6) * Math.PI / 180; rounded.push(new Vector3(ox + r * Math.cos(a), oy + r * Math.sin(a), 0)); }
+  // The sight head, after the museum photographs: a fat black padded block facing the pilot, a steel bowl behind it
+  // that the glass rises out of, and a thin dark frame round the glass. Everything is one solid assembly on the shroud.
+  const gl = SIGHT_GLASS, gx = EYE.x;
+  const steel = pbr("hud-steel", 0.9, 0.9, 0.92, 0.6, 0.6); steel.albedoTexture = wear; steel.albedoColor = new Color3(0.7, 0.72, 0.76);
+  // Two slim posts carry the glass; nothing surrounds it. Each stands on a small base plate on the shroud.
+  const slope = Math.atan2(gl.topZ - gl.bottomZ, gl.top - gl.bottom);
+  const bowlY = gl.bottom - 0.012;
+  for (const side of [-1, 1]) {
+    const x = gx + side * (gl.halfWidth - 0.006);
+    keep(MeshBuilder.CreateCylinder("hud-post-base", { diameter: 0.026, height: 0.008, tessellation: 14 }, scene), steel, x, gl.bottom - 0.034, gl.bottomZ + 0.004);
+    const post = keep(MeshBuilder.CreateBox("hud-post", { width: 0.008, height: 0.06, depth: 0.008 }, scene), steel, x, gl.bottom - 0.004, gl.bottomZ + 0.002);
+    post.rotation.x = -slope;
+    keep(MeshBuilder.CreateBox("hud-clamp", { width: 0.016, height: 0.022, depth: 0.014 }, scene), steel, x, gl.bottom + 0.012, gl.bottomZ + 0.004).rotation.x = -slope;
   }
-  const box = MeshBuilder.ExtrudeShape("hud-housing", { shape: rounded, path: [new Vector3(0, 0, -0.07), new Vector3(0, 0, 0.07)], cap: Mesh.CAP_ALL, closeShape: true }, scene);
-  keep(box, satin, cx, 0.99, -5.79);
-  const lens = MeshBuilder.CreateDisc("hud-lens", { radius: 0.024, tessellation: 24 }, scene);
-  lens.rotation.y = Math.PI; keep(lens, pbr("hud-lens-glass", 0.02, 0.05, 0.06, 0.05, 0.6), cx, 0.99, -5.7195);
   // The combining glass: a flip-up pane with cut top corners, leaning towards the pilot, with no frame.
   const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth, cut = 0.022;
   const at = (x: number, t: number): number[] => [x, g.bottom + (g.top - g.bottom) * t, g.bottomZ + (g.topZ - g.bottomZ) * t];
@@ -286,7 +319,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const crt = MeshBuilder.CreatePlane("hud-crt", { width: 0.075, height: 0.05 }, scene);
   const crtMat = new StandardMaterial("hud-crt-mat", scene);
   crtMat.diffuseColor = Color3.Black(); crtMat.specularColor = Color3.Black(); crtMat.emissiveColor = new Color3(0.03, 0.2, 0.12);
-  crt.material = crtMat; crt.rotation.x = Math.PI / 2; crt.position.set(cx, 1.0275, -5.805); crt.parent = parent; out.push(crt);
+  crt.material = crtMat; crt.rotation.x = Math.PI / 2; crt.position.set(gx, bowlY - 0.008, gl.bottomZ); crt.parent = parent; out.push(crt);
   const edgeVd = new VertexData();
   edgeVd.positions = [front[4], front[3], back[3], back[4]].flat();
   edgeVd.indices = [0, 1, 2, 0, 2, 3]; edgeVd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
@@ -322,10 +355,11 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   const solidMesh = Mesh.MergeMeshes([leftRun, rightRun], true, true) as Mesh;
   solidMesh.name = "panel-shroud";
   const wall = new StandardMaterial("shroud-wall", scene);
-  wall.diffuseColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); wall.specularColor = new Color3(0.12, 0.12, 0.14); wall.specularPower = 16; wall.backFaceCulling = false; wall.twoSidedLighting = true;
+  wall.diffuseColor = new Color3(0.55, 0.55, 0.57); wall.diffuseTexture = wear; wall.specularColor = new Color3(0.12, 0.12, 0.14); wall.specularPower = 16; wall.backFaceCulling = false; wall.twoSidedLighting = true;
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
+  let casingCount = 0;
   const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number, round = 0.6, hoodLen = 0.032, yaw = 0, pitch = 0): void => {
     const rad = Math.min(halfW, halfH) * (0.15 + 0.3 * round), pts: Vector3[] = [];
     for (const [ox, oy, a0] of [[halfW - rad, halfH - rad, 0], [-halfW + rad, halfH - rad, 90], [-halfW + rad, -halfH + rad, 180], [halfW - rad, -halfH + rad, 270]] as const) {
@@ -333,7 +367,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     }
     pts.push(pts[0].clone());
     const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    keep(body, satin, cx, cy, -5.8085); body.rotation.set(pitch, yaw, tilt);
+    const k = [1, 0.86, 1.1, 0.94, 1.05][casingCount++ % 5], mat = pbr(`${name}-paint`, k, k, k * 1.02, POWDER_COAT.roughness, POWDER_COAT.metallic); mat.albedoTexture = wear;
+    keep(body, mat, cx, cy, -5.8085); body.rotation.set(pitch, yaw, tilt);
     // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
     const loop = (hw: number, hh: number, z: number): Vector3[] => {
       const rr = Math.min(hw, hh) * (0.15 + 0.3 * round), out2: Vector3[] = [];
@@ -344,7 +379,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     };
     const wall = 0.005, z0 = -0.012, z1 = z0 + hoodLen;
     const hood = MeshBuilder.CreateRibbon(`${name}-hood`, { pathArray: [loop(halfW, halfH, z0), loop(halfW, halfH, z1), loop(halfW - wall, halfH - wall, z1), loop(halfW - wall, halfH - wall, z0)], sideOrientation: Mesh.DOUBLESIDE }, scene);
-    hood.material = satin; hood.position.set(cx, cy, -5.78); hood.rotation.set(pitch, yaw, tilt); hood.parent = parent; out.push(hood);
+    hood.material = mat; hood.position.set(cx, cy, -5.78); hood.rotation.set(pitch, yaw, tilt); hood.parent = parent; out.push(hood);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
     if (key === "psiRight") continue;
@@ -491,8 +526,37 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
       }
     }
     // The reference photos were taken with flash: real panels are a muted, darker grey under the shroud.
+    // Panel paint: navy grey, dull and dusty, with years of grime worked into the printed textures themselves.
+    const animated = new Set(result.meshes.filter(m => m.name.startsWith("speed_display/") || m.name.startsWith("attitude_rb/")).map(m => m.material));
+    const grime = document.createElement("canvas"); grime.width = grime.height = 512;
+    paintGrime(grime.getContext("2d")!, 512, 512, 23, 4, true);
+    const done = new Map<unknown, Texture>();
     for (const mat of new Set(result.meshes.map(m => m.material))) {
-      if (mat instanceof PBRMaterial && mat.albedoTexture && mat.alpha >= 1) mat.albedoColor = new Color3(0.6, 0.62, 0.64);
+      if (!(mat instanceof PBRMaterial) || mat.alpha < 1) continue;
+      mat.roughness = Math.max(mat.roughness ?? 0.6, 0.7); // dull, no clean shine
+      mat.metallic = Math.min(mat.metallic ?? 0, 0.25);
+      const src = mat.albedoTexture as Texture | null;
+      if (!src) continue;
+      mat.albedoColor = new Color3(NAVY_GREY.r, NAVY_GREY.g, NAVY_GREY.b);
+      if (animated.has(mat) || src.hasAlpha) continue;
+      let dirty = done.get(src);
+      if (!dirty) {
+        try {
+          const size = src.getSize();
+          const pixels = await Promise.race([src.readPixels(), new Promise<null>(resolve => setTimeout(() => resolve(null), 4000))]);
+          if (!pixels || size.width * size.height * 4 > pixels.byteLength) continue;
+          const cv = document.createElement("canvas"); cv.width = size.width; cv.height = size.height;
+          const cg = cv.getContext("2d")!;
+          const bytes = new Uint8ClampedArray(size.width * size.height * 4); bytes.set(new Uint8Array(pixels.buffer as ArrayBuffer, pixels.byteOffset, bytes.length));
+          cg.putImageData(new ImageData(bytes, size.width, size.height), 0, 0);
+          cg.globalCompositeOperation = "overlay"; cg.globalAlpha = 1;
+          for (let ty = 0; ty < 2; ty += 1) for (let tx = 0; tx < 2; tx += 1) cg.drawImage(grime, tx * cv.width / 2, ty * cv.height / 2, cv.width / 2, cv.height / 2);
+          dirty = new Texture(cv.toDataURL("image/png"), scene, false, false, src.samplingMode);
+          dirty.wrapU = src.wrapU; dirty.wrapV = src.wrapV; dirty.uScale = src.uScale; dirty.vScale = src.vScale; dirty.uOffset = src.uOffset; dirty.vOffset = src.vOffset;
+          done.set(src, dirty);
+        } catch { continue; }
+      }
+      mat.albedoTexture = dirty;
     }
     const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model)];
     const dials = buildDials(scene, model);
