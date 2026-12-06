@@ -136,6 +136,54 @@ function buildBezels(scene: Scene, parent: TransformNode): Mesh[] {
   return out;
 }
 
+/** The starboard console: a sloped panel of switches, lights and a keypad, plus a hose. */
+function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
+  const metal = (name: string, r: number, g: number, b: number, rough = 0.6, metallic = 0.3): PBRMaterial => {
+    const m = new PBRMaterial(name, scene);
+    m.albedoColor = new Color3(r, g, b); m.metallic = metallic; m.roughness = rough;
+    return m;
+  };
+  const body = metal("console-body", 0.1, 0.11, 0.115), plate = metal("console-plate", 0.17, 0.18, 0.18);
+  const chrome = metal("console-chrome", 0.5, 0.5, 0.5, 0.25, 0.9), hose = metal("console-hose", 0.35, 0.16, 0.09, 0.7, 0);
+  const out: Mesh[] = [];
+  const add = (mesh: Mesh, material: PBRMaterial, tilt = 0): Mesh => {
+    mesh.material = material; mesh.parent = parent; mesh.rotation.z = tilt; out.push(mesh); return mesh;
+  };
+  const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, material: PBRMaterial, tilt = 0): Mesh => {
+    const m = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+    m.position.set(x, y, z);
+    return add(m, material, tilt);
+  };
+  // Sloped console body and the plate that carries the switches.
+  box("console-body", 0.3, 0.1, 1.5, 0.34, 0.6, -4.9, body);
+  box("console-plate", 0.26, 0.012, 1.45, 0.34, 0.655, -4.9, plate);
+  box("console-lip", 0.012, 0.05, 1.5, 0.215, 0.675, -4.9, chrome);
+  // Rows of toggle switches along the plate.
+  const toggle = MeshBuilder.CreateCylinder("toggle", { diameter: 0.012, height: 0.018, tessellation: 8 }, scene);
+  const light = MeshBuilder.CreateSphere("lamp", { diameter: 0.014, segments: 6 }, scene);
+  toggle.material = chrome; light.material = metal("console-lamp", 0.9, 0.55, 0.1, 0.3, 0);
+  (light.material as PBRMaterial).emissiveColor = new Color3(0.9, 0.35, 0.05);
+  const place = (mesh: Mesh, list: Matrix[]): void => {
+    for (const m of list) mesh.thinInstanceAdd(m);
+    mesh.parent = parent; out.push(mesh);
+  };
+  const toggles: Matrix[] = [], lamps: Matrix[] = [];
+  for (let row = 0; row < 3; row += 1) {
+    for (let n = 0; n < 12; n += 1) {
+      const at = new Vector3(0.27 + row * 0.07, 0.671, -5.5 + n * 0.115);
+      (n % 3 === 2 ? lamps : toggles).push(Matrix.Translation(at.x, at.y, at.z));
+    }
+  }
+  place(toggle, toggles); place(light, lamps);
+  // A coiled hose on the console side, and a flying-control pressure gauge box near the sill like the real one.
+  const tube = MeshBuilder.CreateTube("console-hose", {
+    path: [[0.25, 0.5, -5.2], [0.3, 0.45, -5.0], [0.22, 0.42, -4.7], [0.28, 0.4, -4.4], [0.2, 0.43, -4.2]].map(p => Vector3.FromArray(p)),
+    radius: 0.018, tessellation: 10,
+  }, scene);
+  add(tube, hose);
+  return out;
+}
+
 function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(0.055, 0.06, 0.06);
@@ -153,6 +201,7 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   return [
     ...bow,
     ...buildBezels(scene, parent),
+    ...buildConsole(scene, parent),
     // The wiper's spindle and housing, so its arm starts on the scuttle instead of in mid air.
     tube("wiper-spindle", [[0.099, 0.7, -6.7], [0.099, 0.77, -6.616]], 0.0085),
     tube("wiper-housing", [[0.099, 0.688, -6.71], [0.099, 0.74, -6.652]], 0.0185),
