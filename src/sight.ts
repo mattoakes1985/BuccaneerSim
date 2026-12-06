@@ -1,0 +1,103 @@
+/**
+ * Strike sight symbology. Marks are placed by projecting world directions through the camera, so
+ * they overlie what they describe, and are clipped to the sight glass. An approximation, not the
+ * real sight's format.
+ */
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
+import type { Camera } from "@babylonjs/core/Cameras/camera";
+import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { FlightState } from "./simulation";
+
+const GREEN = "#7dffa0";
+
+export interface SightData {
+  /** Predicted impact point in render coordinates, if any. */
+  impact: { x: number; y: number; z: number } | null;
+  cue: string;
+}
+
+export function createSight(): { draw: (camera: Camera, glass: Mesh, state: FlightState, data: SightData) => void; hide: () => void } {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none";
+  document.body.append(canvas);
+  const ctx = canvas.getContext("2d")!;
+
+  return {
+    hide: () => { canvas.style.display = "none"; },
+    draw: (camera, glass, state, data) => {
+      canvas.style.display = "block";
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+      ctx.clearRect(0, 0, width, height);
+      const viewport = camera.viewport.toGlobal(width, height);
+      const transform = camera.getViewMatrix().multiply(camera.getProjectionMatrix());
+      const screen = (point: Vector3): Vector3 | null => {
+        const projected = Vector3.Project(point, Matrix.IdentityReadOnly, transform, viewport);
+        return projected.z > 0 && projected.z < 1 ? projected : null;
+      };
+      // Directions are taken from the eye out to a distant point.
+      const ahead = (x: number, y: number, z: number): Vector3 | null => screen(camera.globalPosition.add(new Vector3(x, y, z).normalize().scale(5_000)));
+
+      glass.computeWorldMatrix(true);
+      const positions = glass.getVerticesData(VertexBuffer.PositionKind)!;
+      const corners = [0, 1, 2, 3].map(n => screen(Vector3.TransformCoordinates(Vector3.FromArray(positions, n * 3), glass.getWorldMatrix())));
+      if (corners.some(c => !c)) return;
+      ctx.save();
+      ctx.beginPath();
+      corners.forEach((c, i) => { if (i) ctx.lineTo(c!.x, c!.y); else ctx.moveTo(c!.x, c!.y); });
+      ctx.closePath();
+      ctx.clip();
+      const xs = corners.map(c => c!.x), ys = corners.map(c => c!.y);
+      const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+      const unit = (right - left) / 100;
+
+      ctx.strokeStyle = ctx.fillStyle = GREEN;
+      ctx.lineWidth = Math.max(1.5, unit * 0.7);
+      ctx.font = `bold ${Math.round(unit * 6.5)}px monospace`;
+      ctx.textBaseline = "middle";
+      const heading = state.headingRadians;
+      const line = (a: Vector3 | null, b: Vector3 | null): void => {
+        if (!a || !b) return;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      };
+      for (let pitch = -30; pitch <= 30; pitch += 5) {
+        const elevation = pitch * Math.PI / 180;
+        const at = (offset: number): Vector3 | null => ahead(
+          Math.sin(heading + offset) * Math.cos(elevation), Math.sin(elevation), Math.cos(heading + offset) * Math.cos(elevation));
+        if (pitch === 0) { line(at(-0.11), at(-0.025)); line(at(0.025), at(0.11)); continue; }
+        ctx.setLineDash(pitch < 0 ? [unit * 3, unit * 2] : []);
+        line(at(-0.055), at(-0.02));
+        line(at(0.02), at(0.055));
+        ctx.setLineDash([]);
+        const label = at(0.07);
+        if (label) { ctx.textAlign = "center"; ctx.fillText(String(pitch), label.x, label.y); }
+      }
+      // Velocity vector: where the aircraft is actually going.
+      const v = state.velocityNed;
+      const speed = Math.hypot(v.x, v.y, v.z);
+      const vector = speed > 20 ? ahead(v.y, -v.z, v.x) : null;
+      if (vector) {
+        const r = unit * 3.5;
+        ctx.beginPath(); ctx.arc(vector.x, vector.y, r, 0, 7); ctx.stroke();
+        line(new Vector3(vector.x - r * 2.4, vector.y, 0), new Vector3(vector.x - r, vector.y, 0));
+        line(new Vector3(vector.x + r, vector.y, 0), new Vector3(vector.x + r * 2.4, vector.y, 0));
+        line(new Vector3(vector.x, vector.y - r * 1.9, 0), new Vector3(vector.x, vector.y - r, 0));
+      }
+      const impact = data.impact ? screen(new Vector3(data.impact.x, data.impact.y, data.impact.z)) : null;
+      if (impact) {
+        ctx.beginPath(); ctx.arc(impact.x, impact.y, unit * 5, 0, 7); ctx.stroke();
+        ctx.fillRect(impact.x - unit, impact.y - unit, unit * 2, unit * 2);
+        if (vector) line(vector, impact);
+      }
+      ctx.textAlign = "left";
+      ctx.fillText(String(Math.round(state.indicatedAirspeedKnots)), left + unit * 4, (top + bottom) / 2);
+      ctx.textAlign = "right";
+      ctx.fillText(String(Math.round(state.heightAboveGroundMeters * 3.28084 / 10) * 10), right - unit * 4, (top + bottom) / 2);
+      ctx.textAlign = "center";
+      ctx.fillText(String(Math.round(state.headingRadians * 180 / Math.PI + 360) % 360).padStart(3, "0"), (left + right) / 2, top + unit * 6);
+      ctx.fillText(data.cue, (left + right) / 2, bottom - unit * 6);
+      ctx.restore();
+    },
+  };
+}

@@ -39,6 +39,8 @@ import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
 import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit } from "./cockpit";
+import { createSight } from "./sight";
+import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
@@ -326,7 +328,40 @@ function updateMissionReadout(state: FlightState, mission: StrikeMissionState, g
   }
 }
 
-function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, state: FlightState, cameraMode: number): void {
+const CHASE = 0, PILOT = 1;
+
+/** Mouse or trackpad drag to look around; double click to look ahead again. */
+function createLook(target: HTMLElement): { yaw: number; pitch: number; reset: () => void } {
+  const look = { yaw: 0, pitch: 0, reset: () => { look.yaw = 0; look.pitch = 0; } };
+  let held = false;
+  target.addEventListener("pointerdown", (event) => { held = true; target.setPointerCapture(event.pointerId); });
+  target.addEventListener("pointerup", () => { held = false; });
+  target.addEventListener("pointercancel", () => { held = false; });
+  target.addEventListener("dblclick", look.reset);
+  target.addEventListener("pointermove", (event) => {
+    if (!held) return;
+    look.yaw = Math.max(-2.7, Math.min(2.7, look.yaw + event.movementX * 0.005));
+    look.pitch = Math.max(-1.1, Math.min(1.1, look.pitch - event.movementY * 0.005));
+  });
+  return look;
+}
+
+/** Points the camera along `forward`, turned by the look angles within the frame given by `up`. */
+function aim(camera: FreeCamera, forward: Vector3, above: Vector3, yaw: number, pitch: number): void {
+  // The rotation helper needs the two directions at right angles, or the horizon tilts.
+  const up = above.subtract(forward.scale(Vector3.Dot(above, forward))).normalize();
+  const right = Vector3.Cross(up, forward).normalize();
+  const turned = forward.scale(Math.cos(yaw)).add(right.scale(Math.sin(yaw)));
+  const direction = turned.scale(Math.cos(pitch)).add(up.scale(Math.sin(pitch))).normalize();
+  const top = up.scale(Math.cos(pitch)).subtract(turned.scale(Math.sin(pitch))).normalize();
+  // The helper maps local +Z away from its argument.
+  camera.rotationQuaternion = Quaternion.FromLookDirectionLH(direction.scale(-1), top);
+}
+
+function updateFlightPresentation(
+  aircraft: TransformNode, camera: FreeCamera, cockpit: TransformNode, state: FlightState, cameraMode: number,
+  look: { yaw: number; pitch: number }, chase: { state?: ChaseState }, seconds: number, ground: number,
+): void {
   const presentation = flightPresentation(state);
   aircraft.position.copyFromFloats(presentation.position.x, presentation.position.y, presentation.position.z);
   const forward = new Vector3(presentation.forward.x, presentation.forward.y, presentation.forward.z).normalize();
@@ -335,41 +370,46 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
   // The airframe's radome is local +Z; Babylon's helper faces local -Z at its argument.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
   for (const mesh of (aircraft.metadata?.gearMeshes ?? []) as AbstractMesh[]) mesh.setEnabled(state.gearPosition > 0.5);
-  aircraft.setEnabled(cameraMode !== 1);
-  // This camera is tied to the actual body axes, so a manoeuvre cannot render differently from the FDM.
-  camera.upVector.copyFrom(cameraMode >= 2 ? Vector3.Up() : up);
-  camera.fov = cameraMode >= 2 ? 0.7 : 0.88;
-  if (cameraMode === 1) {
+  aircraft.setEnabled(cameraMode !== PILOT);
+  cockpit.setEnabled(cameraMode === PILOT);
+
+  const target: ChaseTarget = {
+    position: presentation.position, forward: presentation.forward, up: presentation.up,
+    speedMps: Math.hypot(state.velocityNed.x, state.velocityNed.y, state.velocityNed.z), loadFactor: state.loadFactor,
+  };
+  // The chase camera is stepped in every mode so that returning to it is not a jump.
+  const stepped = stepChaseCamera(chase.state ?? createChaseState(target), target, seconds, ground);
+  chase.state = stepped.state;
+  camera.fov = cameraMode === PILOT ? 1.12 : cameraMode === CHASE ? 0.88 : 0.7;
+
+  if (cameraMode === PILOT) {
     camera.position.copyFrom(aircraft.position.add(forward.scale(5.1)).add(up.scale(1.68)));
-    camera.setTarget(camera.position.add(forward.scale(1000)));
+    cockpit.position.copyFrom(camera.position);
+    cockpit.rotationQuaternion = aircraft.rotationQuaternion.clone();
+    // Rest the eye a little below the horizon so the panel is in view.
+    aim(camera, forward, up, look.yaw, look.pitch - 0.14);
     return;
   }
-  if (cameraMode === 2) {
-    camera.position.copyFrom(aircraft.position.add(right.scale(25)).add(up.scale(1)).subtract(forward.scale(2)));
-    camera.setTarget(aircraft.position.add(up.scale(0.4)));
+  if (cameraMode === CHASE) {
+    const view = stepped.view;
+    const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
+    // Looking around orbits the aircraft.
+    const spin = Quaternion.RotationAxis(v(view.up), look.yaw);
+    const offset = v(view.position).subtract(aircraft.position);
+    offset.applyRotationQuaternionInPlace(spin);
+    camera.position.copyFrom(aircraft.position.add(offset).add(v(view.up).scale(-look.pitch * 14)));
+    camera.position.y = Math.max(camera.position.y, ground + 1.5);
+    const focus = look.yaw || look.pitch ? aircraft.position : v(view.target);
+    aim(camera, focus.subtract(camera.position).normalize(), v(view.up), 0, 0);
     return;
   }
-  if (cameraMode === 3) {
-    camera.position.copyFrom(aircraft.position.add(Vector3.Up().scale(40)).subtract(forward.scale(12)));
-    camera.setTarget(aircraft.position);
-    return;
-  }
-  if (cameraMode === 4) {
-    camera.position.copyFrom(aircraft.position.add(forward.scale(34)).add(up.scale(4)));
-    camera.setTarget(aircraft.position.add(up.scale(0.6)));
-    return;
-  }
-  // A raised ground camera shows the real apron and runway dimensions rather
-  // than filling the frame with an exaggerated foreground trapezoid.
-  const groundCamera = state.onGround;
-  const cameraPosition = aircraft.position
-    .subtract(forward.scale(groundCamera ? 26 : 25))
-    .add(up.scale(groundCamera ? 8 : 5))
-    .add(right.scale(-5));
-  camera.position.copyFrom(cameraPosition);
-  camera.setTarget(aircraft.position
-    .add(forward.scale(groundCamera ? 46 : 22))
-    .add(up.scale(groundCamera ? 2 : 1)));
+  const from = cameraMode === 2 ? aircraft.position.add(right.scale(25)).add(up.scale(1)).subtract(forward.scale(2))
+    : cameraMode === 3 ? aircraft.position.add(Vector3.Up().scale(40)).subtract(forward.scale(12))
+      : aircraft.position.add(forward.scale(34)).add(up.scale(4));
+  camera.position.copyFrom(from);
+  const direction = aircraft.position.subtract(from).normalize();
+  const level = cameraMode === 3 ? forward : Vector3.Up();
+  aim(camera, direction, level.subtract(direction.scale(Vector3.Dot(level, direction))).normalize(), 0, 0);
 }
 
 async function start(): Promise<void> {
@@ -380,7 +420,10 @@ async function start(): Promise<void> {
     { x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres },
   ]);
   const { scene, camera, aircraft, target, bomb, updateWorld } = await buildScene(engine, terrain);
-  const pilotCockpit = createPilotCockpit(scene, camera);
+  const pilotCockpit = createPilotCockpit(scene);
+  const sight = createSight();
+  const look = createLook(renderCanvas);
+  const chase: { state?: ChaseState } = {};
   const input = createInputCapture();
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
   const startFlight = (start: FlightStart): FlightState => start === "runway"
@@ -401,10 +444,14 @@ async function start(): Promise<void> {
       flightState = startFlight(requestedStart);
       mission = createStrikeMission();
       target.setEnabled(true);
+      chase.state = undefined;
+      look.reset();
     }
-    if (input.consumeViewToggle()) cameraMode = (cameraMode + 1) % 5;
+    if (input.consumeViewToggle()) {
+      cameraMode = (cameraMode + 1) % 5;
+      look.reset();
+    }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
-    pilotCockpit.root.setEnabled(cameraMode === 1);
     for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
     const advanced = advanceFixedStep(flightState, input.controls(), remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
@@ -415,11 +462,22 @@ async function start(): Promise<void> {
     if (mission.bomb) bomb.position.copyFromFloats(mission.bomb.positionNed.y, -mission.bomb.positionNed.z, mission.bomb.positionNed.x);
     if (mission.phase === "hit") target.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, (performance.now() - startedAt) / 1000);
-    updateFlightPresentation(aircraft, camera, flightState, cameraMode);
-    pilotCockpit.update(flightState);
+    const frameSeconds = engine.getDeltaTime() / 1000;
+    updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, frameSeconds,
+      terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
+    if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
     updateFlightReadout(flightState);
     updateMissionReadout(flightState, mission, groundHeight);
     scene.render();
+    if (cameraMode === PILOT) {
+      const impact = mission.phase === "ready" ? predictedBombImpact(flightState, groundHeight) : null;
+      const onTarget = impact && Math.hypot(impact.x - STRIKE_TARGET.northMetres, impact.y - STRIKE_TARGET.eastMetres) <= STRIKE_TARGET.radiusMetres;
+      const range = Math.hypot(flightState.positionNed.x - STRIKE_TARGET.northMetres, flightState.positionNed.y - STRIKE_TARGET.eastMetres);
+      sight.draw(camera, pilotCockpit.glass, flightState, {
+        impact: impact ? { x: impact.y, y: groundHeight(impact.x, impact.y), z: impact.x } : null,
+        cue: onTarget ? "RELEASE" : mission.phase === "hit" ? "HIT" : mission.phase === "miss" ? "MISS" : `TGT ${(range / 1852).toFixed(1)}`,
+      });
+    } else sight.hide();
     updateFrameReadout(engine, performance.now() - startedAt);
   });
 

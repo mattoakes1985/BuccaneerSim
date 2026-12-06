@@ -7,12 +7,12 @@
 
 ## Active task
 
-* **Task ID:** FR3 (see `plans/foundation-reset.md`), merged to `main` (4e39dda)
-* **Outcome:** Real Moray coast, terrain, sea, buildings and woodland.
-* **Status:** First pass merged. User (2026-12-06): "OK LOOKING BETTER!" but town has no roads, sky has a break, ground is low res. Second pass (1363163): roads, rivers, railway, painted ground, new sky, sea reflection face order fixed. Merged and deployed 2026-12-06 (dep-dcaaljjrjlhs739bb8t0, live). Not yet judged.
-* **Evidence:** `evidence/FR3-roads-sky.png` (software WebGL2).
-* **Open:** frame rate and WebGPU unchecked on real hardware; painting a near ground chunk took 47-102 ms in headless Chromium, so a stutter is likely when crossing chunks; field pattern is invented; no crash detection; 3D trees and buildings appear only near the aircraft.
-* **Earlier:** FR2 flight merged; user: "handling is alright for now. it can get better".
+* **Task ID:** FR4 cockpit and follow camera (requested 2026-12-06), branch `claude/fr4-cockpit`.
+* **Status:** Built, not merged, not judged.
+* **Cockpit:** code-built from user photographs and the AP 4744B forward-view instrument list; positions and sizes by eye. Sight symbology is an approximation. Engine temperature, oil, hydraulic and most switches are absent; switches shown do nothing. Zero-fuel mass for the gauge is an estimate.
+* **Camera:** `src/chaseCamera.ts` lags rotation and roll; drag to look, double click to centre.
+* **Open:** frame rate and WebGPU unchecked on real hardware; no pilot-view check on a narrow window.
+* **Earlier:** FR3 merged; user: "much better now". Stutter, frame rate and sea height cue not yet reported.
 
 ## Quality bar status
 

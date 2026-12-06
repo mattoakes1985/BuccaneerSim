@@ -37,6 +37,7 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 .hud__hint { position: absolute; right: clamp(1rem, 2.2vw, 2.5rem); left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
 
 .is-pilot-view .readout, .is-pilot-view .hud__brand, .is-pilot-view .hud__hint { display: none; }
+#renderCanvas { cursor: grab; touch-action: none; }
 
 .startup { position: fixed; inset: 0; display: grid; place-items: center; background: #08131b; color: #e39c43; font-size: .75rem; font-weight: 700; letter-spacing: .2em; transition: opacity .55s ease, visibility .55s ease; }
 .startup.is-hidden { opacity: 0; visibility: hidden; }
