@@ -54,3 +54,9 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 * Airbrake animation: the Buccaneer's split tail-cone airbrake; reference in `.ai-game/references/airbrake-reference.png`.
 * Ship damage when bombed (user, 2026-12-06): a hit ship currently just disappears; needs visible damage states (fire/smoke, list, sinking) before removal.
 * Cockpit is the default view and the foreground of every mission: keep raising detail. Reference photos in `.ai-game/references/`. Instruments are being rebuilt as 3D dials (`src/dials.ts`); only the altimeter is done.
+
+## Cockpit status (2026-12-06, paused by user)
+* On main: shroud/panel arch, navy-grey grimy panels, posts-only HUD glass, varied casings. Branch `claude/cockpit-compare` (unmerged): tapered HUD pad + bowl, per-casing wear and fittings, gauge ears, per-panel grime.
+* Quality bar (match museum photo density and wear) is UNMET after three same-method passes. AGENTS.md stalled-bar rule: next cockpit turn is K1 (keep / replace / descope). Recommended: replace with photo-derived textures/decals + hand-placed clutter, plus contact shadows/AO and a specular light rig.
+* Measured (crude, different framing/lighting): edge density 0.13 vs 0.25-0.27 and luma contrast std 36 vs 68 against the photos.
+* Next feature: head tracking (Codex is writing the plan). Cockpit assumes one fixed eye point (EYE in cockpit.ts); HUD glass is a fixed quad (SIGHT_GLASS).
