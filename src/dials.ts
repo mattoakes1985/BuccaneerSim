@@ -136,6 +136,22 @@ const aircraftSymbol = (g: CanvasRenderingContext2D): void => {
   g.strokeStyle = "#ff9a1e"; g.lineWidth = 12; g.lineCap = "round";
   g.beginPath(); g.moveTo(110, 256); g.lineTo(215, 256); g.moveTo(297, 256); g.lineTo(402, 256); g.moveTo(215, 256); g.lineTo(256, 290); g.lineTo(297, 256); g.stroke();
 };
+/** Standby attitude indicator: ball-style, with a bank scale and a sky pointer fixed to the case. */
+const adiOverlay = (g: CanvasRenderingContext2D): void => {
+  const shade = g.createRadialGradient(256, 230, 40, 256, 256, 256);
+  shade.addColorStop(0, "rgba(255,255,255,0.10)"); shade.addColorStop(0.7, "rgba(0,0,0,0.15)"); shade.addColorStop(1, "rgba(0,0,0,0.6)");
+  g.fillStyle = shade; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = "#f2f2ee"; g.fillStyle = "#f2f2ee"; g.lineCap = "round";
+  for (const bank of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) {
+    const a = bank * DEG, long = bank === 0 || Math.abs(bank) === 30 || Math.abs(bank) === 60;
+    g.lineWidth = long ? 9 : 5;
+    g.beginPath(); g.moveTo(256 + Math.sin(a) * 236, 256 - Math.cos(a) * 236); g.lineTo(256 + Math.sin(a) * (long ? 198 : 212), 256 - Math.cos(a) * (long ? 198 : 212)); g.stroke();
+  }
+  g.fillStyle = "#ff9a1e"; g.beginPath(); g.moveTo(256, 196); g.lineTo(236, 228); g.lineTo(276, 228); g.fill();
+  g.strokeStyle = "#ff9a1e"; g.lineWidth = 14;
+  g.beginPath(); g.moveTo(120, 262); g.lineTo(206, 262); g.moveTo(306, 262); g.lineTo(392, 262); g.stroke();
+  g.fillStyle = "#ff9a1e"; g.beginPath(); g.arc(256, 262, 11, 0, Math.PI * 2); g.fill();
+};
 const horizon = (x: number, y: number, radius: number): Dial => ({
   x, y, radius, hands: [], window: 0.4, face: horizonFace, overlay: aircraftSymbol,
   drive: (face, texture, s) => {
@@ -153,7 +169,7 @@ const compassCard = (x: number, y: number, radius: number): Dial => ({
   },
 });
 DIALS.splice(DIALS.findIndex(d => d.card), 1);
-DIALS.push(horizon(-0.093, 0.735, 0.036), horizon(0.105, 0.85, 0.026), compassCard(0.06, 0.735, 0.044), compassCard(0.208, 0.918, 0.03));
+DIALS.push(horizon(-0.093, 0.735, 0.036), { ...horizon(0.105, 0.85, 0.028), overlay: adiOverlay }, compassCard(0.06, 0.735, 0.044), compassCard(0.208, 0.918, 0.03));
 for (const [x, y] of [[0.111, 1.006], [0.189, 0.989]]) {
   const g: Gauge = { x, y, radius: 0.032, title: "P.S.I.", max: 120, step: 20, minorPerStep: 4, from: 25, to: 335, label: v => String(v), value: s => 20 + 70 * s.engineSpool };
   DIALS.push({ x, y, radius: g.radius, face: gaugeFace(g), hands: [hand(WHITE, 0.88, 12, 0.18, ratio(g))] });

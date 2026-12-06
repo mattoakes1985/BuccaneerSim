@@ -28,7 +28,7 @@ import { FLAP_SETTINGS, type FlightState } from "./simulation";
 export const SCALE = 20;
 /** Pilot's eye in the model's own frame (x right, y up, z aft), metres. */
 // The model's cockpit centreline is a little to the left of its origin.
-const EYE = { x: -0.033, y: 1.19, z: -5.3 };
+const EYE = { x: -0.033, y: 1.16, z: -5.3 };
 /** The strike sight's combining glass, centred on the pilot's eye line (metres, model frame). */
 const SIGHT_GLASS = { halfWidth: 0.062, bottom: 1.03, top: 1.195, bottomZ: -5.8, topZ: -5.73 };
 const DEG = 180 / Math.PI;
@@ -194,7 +194,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
   const satin = pbr("hud-satin", 0.035, 0.036, 0.04, 0.45, 0.2);
-  const shade = pbr("panel-shade", 0.075, 0.082, 0.09, 0.6, 0.2);
+  const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
   shade.unlit = true;
   shade.backFaceCulling = false;
   const out: Mesh[] = [];
@@ -235,13 +235,23 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   pane.material = tint; pane.parent = parent; out.push(pane);
   // The shroud: the nose of the body pushing into the cockpit. Its outline is the panel's top edge (as measured
   // from the model), swept towards the pilot into an overhang; the main instruments sit recessed beneath it.
-  const outlinePoints = [[-0.46, 0.62], [-0.43, 0.76], [-0.4, 0.85], [-0.35, 0.905], [-0.3, 0.935], [-0.25, 0.95], [-0.15, 0.982], [-0.05, 0.995], [0.05, 1.0],
-    [0.12, 1.0], [0.16, 0.99], [0.19, 0.97]];
+  const outlinePoints = [[-0.4, 0.86], [-0.35, 0.915], [-0.3, 0.935], [-0.25, 0.95], [-0.15, 0.982], [-0.05, 0.995], [0.05, 1.0], [0.09, 1.0]];
   const edge = Curve3.CreateCatmullRomSpline(outlinePoints.map(([x, y]) => new Vector3(x, y, 0)), 6, false).getPoints();
-  const sweep = (z: number, drop: number): Vector3[] => edge.map(p => new Vector3(p.x, p.y + (0.03 - 0.06 * Math.min(1, Math.max(0, p.x / 0.15))) - drop, z));
-  const profile = [sweep(-5.815, -0.004), sweep(-5.775, 0.006), sweep(-5.77, 0.026), sweep(-5.805, 0.03)];
+  // Closed solid: cross-section (z, height offset) from the panel face, out along the lip towards the pilot,
+  // over the rounded top and forward along the top surface into the bow; closed underneath and at both ends.
+  const section: Array<[number, number]> = [[-5.812, -0.012], [-5.775, -0.006], [-5.766, 0.004], [-5.77, 0.014], [-5.79, 0.02], [-5.93, 0.018], [-5.93, -0.012]];
+  const solid = (offset: number): Vector3[][] => section.map(([z, dy]) => edge.map(p => new Vector3(p.x, p.y + dy + offset + 0.008, z)));
+  const profile = [...solid(0), solid(0)[0]];
   const shroud = MeshBuilder.CreateRibbon("panel-shroud", { pathArray: profile, sideOrientation: Mesh.DOUBLESIDE }, scene);
-  shroud.material = shade; shroud.receiveShadows = false; shroud.parent = parent; out.push(shroud);
+  const caps = [0, edge.length - 1].map(k => {
+    const ring = [...section.map(([z, dy]) => new Vector3(edge[k].x, edge[k].y + dy + 0.008, z))];
+    const mid = ring.reduce((a, v) => a.add(v), Vector3.Zero()).scale(1 / ring.length);
+    return MeshBuilder.CreateRibbon(`panel-shroud-cap-${k}`, { pathArray: [ring, ring.map(() => mid.clone())], sideOrientation: Mesh.DOUBLESIDE }, scene);
+  });
+  const solidMesh = Mesh.MergeMeshes([shroud, ...caps], true, true) as Mesh;
+  solidMesh.name = "panel-shroud";
+  solidMesh.material = shade; solidMesh.receiveShadows = false; solidMesh.parent = parent;
+  if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // A soft shadow under the overhang across the upper instruments.
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
   const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
