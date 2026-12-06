@@ -9,10 +9,8 @@ import {
   GlowLayer,
   HemisphericLight,
   Mesh,
-  MeshBuilder,
   Quaternion,
   Scene,
-  StandardMaterial,
   TransformNode,
   Vector3,
 } from "@babylonjs/core";
@@ -39,6 +37,7 @@ import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
 import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
+import { createBomb } from "./vessels";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
 import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
@@ -191,20 +190,6 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
   return { engine: new Engine(target, true, { preserveDrawingBuffer: true, stencil: true }), backend: "WEBGL2" };
 }
 
-function standardMaterial(scene: Scene, name: string, color: Color3, emissive?: Color3): StandardMaterial {
-  const material = new StandardMaterial(name, scene);
-  material.diffuseColor = color;
-  material.specularColor = Color3.Black();
-  material.emissiveColor = emissive ?? Color3.Black();
-  return material;
-}
-
-function createBomb(scene: Scene): Mesh {
-  const bomb = MeshBuilder.CreateSphere("released-store", { diameter: 1.5, segments: 8 }, scene);
-  bomb.material = standardMaterial(scene, "store-material", new Color3(0.07, 0.08, 0.08), new Color3(0.01, 0.01, 0.01));
-  bomb.setEnabled(false);
-  return bomb;
-}
 
 // Licensed model: "Buccaneer" by manilov.ap, CC BY 4.0. See public/models/CREDITS.md.
 const AIRFRAME_URL = "/models/buccaneer-manilov.glb";
@@ -489,7 +474,12 @@ async function start(): Promise<void> {
     if (input.consumeRelease()) mission = releaseBomb(mission, flightState, groundHeight);
     for (let step = 0; step < advanced.steps; step += 1) mission = stepStrikeMission(mission, groundHeight, SIMULATION_STEP_SECONDS);
     bomb.setEnabled(mission.phase === "falling" && mission.bomb !== null);
-    if (mission.bomb) bomb.position.copyFromFloats(mission.bomb.positionNed.y, -mission.bomb.positionNed.z, mission.bomb.positionNed.x);
+    if (mission.bomb) {
+      const at = mission.bomb.positionNed, v = mission.bomb.velocityNed;
+      bomb.position.copyFromFloats(at.y, -at.z, at.x);
+      // The store flies nose along its path, so it noses over as it falls.
+      bomb.lookAt(new Vector3(at.y + v.y, -(at.z + v.z), at.x + v.x));
+    }
     if (mission.phase === "hit") target.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, (performance.now() - startedAt) / 1000);
     const frameSeconds = engine.getDeltaTime() / 1000;
@@ -512,7 +502,12 @@ async function start(): Promise<void> {
     updateFrameReadout(engine, performance.now() - startedAt);
   });
 
-  window.addEventListener("resize", () => engine.resize());
+  // iOS reports the rotated window size late, so resize on every signal and again shortly after rotation.
+  const refit = (): void => engine.resize();
+  window.addEventListener("resize", refit);
+  window.visualViewport?.addEventListener("resize", refit);
+  window.addEventListener("orientationchange", () => { for (const wait of [0, 150, 400, 900]) setTimeout(refit, wait); });
+  new ResizeObserver(refit).observe(renderCanvas);
   startupElement.classList.add("is-hidden");
 }
 

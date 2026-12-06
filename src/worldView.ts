@@ -20,6 +20,7 @@ import {
 import { createAirfield, paintAirfield } from "./airfield";
 import manifestJson from "./terrainManifest.json";
 import { STRIKE_TARGET } from "./strikeMission";
+import { createShip } from "./vessels";
 
 const manifest = manifestJson as TerrainManifest;
 const chunkMetres = manifest.chunkCells * manifest.cellMetres;
@@ -534,23 +535,6 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
 }
 
 /** A generic coaster: hull, deck house and funnel. */
-function createShip(scene: Scene, name: string, x: number, z: number, headingRadians: number): Mesh {
-  const hull = MeshBuilder.CreateBox(name, { width: 16, height: 7, depth: 88 }, scene);
-  hull.position.copyFromFloats(x, 2.5, z);
-  hull.rotation.y = headingRadians;
-  hull.material = flatMaterial(scene, `${name}-hull`, new Color3(0.2, 0.08, 0.07));
-  const add = (part: Mesh, px: number, py: number, pz: number, colour: Color3): void => {
-    part.parent = hull;
-    part.position.copyFromFloats(px, py, pz);
-    part.material = flatMaterial(scene, `${part.name}-material`, colour);
-  };
-  add(MeshBuilder.CreateCylinder(`${name}-bow`, { height: 7, diameter: 16, tessellation: 3 }, scene), 0, 0, 48, new Color3(0.2, 0.08, 0.07));
-  add(MeshBuilder.CreateBox(`${name}-house`, { width: 13, height: 10, depth: 17 }, scene), 0, 8, -30, new Color3(0.8, 0.8, 0.76));
-  add(MeshBuilder.CreateCylinder(`${name}-funnel`, { height: 7, diameter: 5 }, scene), 0, 16, -33, new Color3(0.08, 0.08, 0.09));
-  add(MeshBuilder.CreateBox(`${name}-wake`, { width: 22, height: 0.2, depth: 230 }, scene), 0, -2.3, -158, new Color3(0.55, 0.62, 0.65));
-  return hull;
-}
-
 function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: number) => void {
   const tree = MeshBuilder.CreateCylinder("conifer", { height: 14, diameterTop: 0, diameterBottom: 7, tessellation: 5 }, scene);
   tree.material = flatMaterial(scene, "conifer-material", new Color3(0.06, 0.12, 0.075));
