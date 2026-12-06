@@ -40,6 +40,9 @@ import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createBomb } from "./vessels";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
+import { ZERO_POSE, type TrackedPose } from "./headTracking";
+import { createHeadTrackingService } from "./headTrackingService";
+import { createHeadTrackingUi } from "./headTrackingUi";
 import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { FLEET, shipMotion } from "./fleet";
 import "./style.css";
@@ -362,7 +365,7 @@ function aim(camera: FreeCamera, forward: Vector3, above: Vector3, yaw: number, 
 
 function updateFlightPresentation(
   aircraft: TransformNode, camera: FreeCamera, cockpit: TransformNode, state: FlightState, cameraMode: number,
-  look: { yaw: number; pitch: number }, chase: { state?: ChaseState }, head: { state: HeadState }, seconds: number, ground: number,
+  look: { yaw: number; pitch: number }, chase: { state?: ChaseState }, head: { state: HeadState }, tracked: TrackedPose, seconds: number, ground: number,
 ): void {
   const presentation = flightPresentation(state);
   aircraft.position.copyFromFloats(presentation.position.x, presentation.position.y, presentation.position.z);
@@ -395,12 +398,20 @@ function updateFlightPresentation(
     const eye = aircraft.position.add(forward.scale(5.1)).add(up.scale(1.68));
     // The cockpit stays with the airframe and the eye moves within it, in the cockpit's enlarged units.
     const h = head.state;
-    camera.position.copyFrom(eye.add(right.scale(h.right.value * COCKPIT_SCALE)).add(up.scale(h.up.value * COCKPIT_SCALE)).add(forward.scale(h.forward.value * COCKPIT_SCALE)));
+    // Eye = seat + head springs + tracked head offsets, scaled once into cockpit units. The tracked offsets are already bounded.
+    camera.position.copyFrom(eye
+      .add(right.scale((h.right.value + tracked.right) * COCKPIT_SCALE))
+      .add(up.scale((h.up.value + tracked.up) * COCKPIT_SCALE))
+      .add(forward.scale((h.forward.value + tracked.forward) * COCKPIT_SCALE)));
     cockpit.position.copyFrom(eye);
     cockpit.rotationQuaternion = aircraft.rotationQuaternion.clone();
     // Rest the eye a little below the horizon so the panel is in view.
-    const tilted = up.scale(Math.cos(h.roll.value)).add(right.scale(Math.sin(h.roll.value)));
-    aim(camera, forward, tilted, look.yaw + h.yaw.value, look.pitch - 0.27 + h.pitch.value);
+    const roll = h.roll.value + tracked.roll;
+    const tilted = up.scale(Math.cos(roll)).add(right.scale(Math.sin(roll)));
+    // Mouse look, head springs and tracked head turn add up; the total is held inside the cockpit's view limits.
+    const yaw = Math.max(-2.7, Math.min(2.7, look.yaw + h.yaw.value + tracked.yaw));
+    const pitch = Math.max(-1.1, Math.min(1.1, look.pitch + h.pitch.value + tracked.pitch)) - 0.27;
+    aim(camera, forward, tilted, yaw, pitch);
     return;
   }
   if (cameraMode === CHASE) {
@@ -438,8 +449,11 @@ async function start(): Promise<void> {
   const look = createLook(renderCanvas);
   const chase: { state?: ChaseState } = {};
   const head: { state: HeadState } = { state: createHead() };
+  const headTracking = createHeadTrackingService();
   const input = createInputCapture();
   const touch = isTouchDevice() ? createTouchControls() : undefined;
+  // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
+  const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
   // A phone's full pixel density costs far more than it shows.
   if (touch) engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
@@ -488,9 +502,10 @@ async function start(): Promise<void> {
     if (mission.phase === "hit") target.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, (performance.now() - startedAt) / 1000);
     const frameSeconds = engine.getDeltaTime() / 1000;
-    updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, frameSeconds,
+    updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
+    headTrackingUi?.update();
     updateFlightReadout(flightState);
     touch?.update(flightState);
     updateMissionReadout(flightState, mission, groundHeight);
