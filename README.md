@@ -39,3 +39,8 @@ calibrated to those speeds, so this checks calibration rather than proving the m
 * `R` / `T` — reset to airborne / runway start
 
 The current build uses a provisional six-degree-of-freedom flight model and a basic pilot-view instrument frame. It is not yet a validated Buccaneer model or a complete cockpit.
+
+## World data
+
+`python3 -I scripts/build-terrain.py <terrain50 zip> <openmap zip>` rebuilds `public/terrain` (needs numpy, scipy, pillow, pyshp).
+Contains OS data © Crown copyright and database right 2026, used under the Open Government Licence.

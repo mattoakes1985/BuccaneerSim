@@ -1,0 +1,80 @@
+/**
+ * OS Terrain 50 heightfield around Moray. x is east and z north, in metres from the
+ * midpoint of Lossiemouth runway 05/23. Sea level is y = 0.
+ * Contains OS data (c) Crown copyright and database right 2026 (Open Government Licence).
+ */
+export interface TerrainManifest {
+  cellMetres: number; chunkCells: number; chunksPerSide: number;
+  westMetres: number; southMetres: number;
+  runway: { lengthMetres: number; headingRadians: number; elevationMetres: number };
+  chunks: number[];
+  buildingChunks: number[];
+}
+
+export const OVERVIEW_STRIDE = 4;
+export const RUNWAY_HALF_WIDTH_METRES = 23;
+export const SEABED_METRES = -4;
+
+export const sampleHeightMetres = (value: number): number => (value >> 2) / 5;
+export const sampleIsWood = (value: number): boolean => (value & 2) === 2;
+export const sampleIsWater = (value: number): boolean => (value & 1) === 1;
+/** Surface the aircraft or a weapon meets: the sea is solid at y = 0. */
+const surface = (value: number): number => Math.max(0, sampleHeightMetres(value));
+
+export function createTerrainStore(manifest: TerrainManifest, overview: Int16Array) {
+  const { cellMetres, chunkCells, chunksPerSide, westMetres, southMetres, runway } = manifest;
+  const land = new Set(manifest.chunks);
+  const detail = new Map<number, Int16Array>();
+  const overviewSide = chunksPerSide * chunkCells / OVERVIEW_STRIDE + 1;
+  const along = { x: Math.sin(runway.headingRadians), z: Math.cos(runway.headingRadians) };
+
+  const interpolate = (data: Int16Array, side: number, u: number, v: number): number => {
+    const i = Math.min(Math.floor(u), side - 2);
+    const j = Math.min(Math.floor(v), side - 2);
+    const fu = u - i;
+    const fv = v - j;
+    const at = (di: number, dj: number): number => surface(data[(j + dj) * side + i + di]);
+    // Same diagonal as the rendered triangles.
+    return fu + fv <= 1
+      ? at(0, 0) + fu * (at(1, 0) - at(0, 0)) + fv * (at(0, 1) - at(0, 0))
+      : at(1, 1) + (1 - fu) * (at(0, 1) - at(1, 1)) + (1 - fv) * (at(1, 0) - at(1, 1));
+  };
+
+  const terrainHeight = (x: number, z: number): number => {
+    const u = (x - westMetres) / cellMetres;
+    const v = (z - southMetres) / cellMetres;
+    const extent = chunksPerSide * chunkCells;
+    if (u < 0 || v < 0 || u >= extent || v >= extent) return 0;
+    const cx = Math.floor(u / chunkCells);
+    const cz = Math.floor(v / chunkCells);
+    const key = cz * chunksPerSide + cx;
+    if (!land.has(key)) return 0;
+    const chunk = detail.get(key);
+    return chunk
+      ? interpolate(chunk, chunkCells + 1, u - cx * chunkCells, v - cz * chunkCells)
+      : interpolate(overview, overviewSide, u / OVERVIEW_STRIDE, v / OVERVIEW_STRIDE);
+  };
+
+  /** Whether the nearest sample is mapped woodland (OS OpenMap Local, NH and NJ squares only). */
+  const isWood = (x: number, z: number): boolean => {
+    const i = Math.round((x - westMetres) / cellMetres);
+    const j = Math.round((z - southMetres) / cellMetres);
+    const cx = Math.floor(i / chunkCells);
+    const cz = Math.floor(j / chunkCells);
+    const chunk = detail.get(cz * chunksPerSide + cx);
+    return chunk ? sampleIsWood(chunk[(j - cz * chunkCells) * (chunkCells + 1) + i - cx * chunkCells]) : false;
+  };
+
+  const onRunway = (x: number, z: number): boolean =>
+    Math.abs(x * along.x + z * along.z) <= runway.lengthMetres / 2 && Math.abs(x * along.z - z * along.x) <= RUNWAY_HALF_WIDTH_METRES;
+
+  return {
+    manifest, overview, overviewSide, detail, land, terrainHeight, isWood,
+    runwaySurfaceMetres: runway.elevationMetres + 0.25,
+    groundHeight: (x: number, z: number): number => onRunway(x, z)
+      ? Math.max(terrainHeight(x, z), runway.elevationMetres + 0.25)
+      : terrainHeight(x, z),
+  };
+}
+
+export type TerrainStore = ReturnType<typeof createTerrainStore>;

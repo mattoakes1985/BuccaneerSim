@@ -10,14 +10,12 @@ import {
   HemisphericLight,
   Mesh,
   MeshBuilder,
-  PBRMaterial,
   Quaternion,
   Scene,
   StandardMaterial,
   Texture,
   TransformNode,
   Vector3,
-  VertexData,
 } from "@babylonjs/core";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import "@babylonjs/loaders/glTF/2.0";
@@ -37,7 +35,9 @@ import {
 } from "./simulation";
 import { keyboardAxisTargets } from "./controlMap";
 import { STRIKE_TARGET, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
-import { RUNWAY_END_NORTH, RUNWAY_HALF_WIDTH_METRES, RUNWAY_START_NORTH, RUNWAY_SURFACE_HEIGHT_METRES, TERRAIN_TILE_METRES, terrainHeight, worldGroundHeight } from "./coastalWorld";
+import { createWorld, loadTerrain } from "./worldView";
+import type { TerrainStore } from "./terrain";
+import { AIR_START, RUNWAY_START } from "./scenario";
 import { createPilotCockpit } from "./cockpit";
 import "./style.css";
 
@@ -57,8 +57,10 @@ const missionReadout = document.querySelector<HTMLElement>("#mission");
 const startup = document.querySelector<HTMLElement>("#startup");
 const configurationReadout = document.querySelector<HTMLElement>("#configuration");
 const massReadout = document.querySelector<HTMLElement>("#mass");
+const headingReadout = document.querySelector<HTMLElement>("#heading");
+const baseReadout = document.querySelector<HTMLElement>("#base");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup || !configurationReadout || !massReadout) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup || !configurationReadout || !massReadout || !headingReadout || !baseReadout) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -78,6 +80,8 @@ const missionElement = missionReadout;
 const startupElement = startup;
 const configurationElement = configurationReadout;
 const massElement = massReadout;
+const headingElement = headingReadout;
+const baseElement = baseReadout;
 
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
@@ -183,74 +187,8 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
   return { engine: new Engine(target, true, { preserveDrawingBuffer: true, stencil: true }), backend: "WEBGL2" };
 }
 
-function createTerrain(scene: Scene): (x: number, z: number) => void {
-
-  const material = new StandardMaterial("terrain-material", scene);
-  material.diffuseColor = Color3.White();
-  const terrainAlbedo = new Texture("/assets/coastal-moorland-albedo-v1.png", scene, false, false);
-  terrainAlbedo.uScale = 4;
-  terrainAlbedo.vScale = 4;
-  material.diffuseTexture = terrainAlbedo;
-  material.emissiveTexture = terrainAlbedo;
-  // Keep distant collision terrain legible in the haze even when a face turns
-  // away from the low sun; this is deliberately a subtle fill, not a painted backdrop.
-  material.emissiveColor = new Color3(0.12, 0.15, 0.072);
-  material.ambientColor = new Color3(0.42, 0.46, 0.27);
-  material.specularColor = Color3.Black();
-  // The terrain is viewed from above throughout normal flight. Do not let a
-  // winding/culling disagreement turn the authoritative land mesh invisible.
-  material.backFaceCulling = false;
-  const tiles: Array<{ mesh: Mesh; dx: number; dz: number; divisions: number }> = [];
-  for (let dz = -3; dz <= 3; dz += 1) for (let dx = -3; dx <= 3; dx += 1) {
-    const mesh = new Mesh(`terrain-tile-${dx}-${dz}`, scene);
-    mesh.material = material;
-    tiles.push({ mesh, dx, dz, divisions: dx === 0 && dz === 0 ? 160 : 40 });
-  }
-  let previousX = Number.NaN;
-  let previousZ = Number.NaN;
-  return (x, z) => {
-    const centreX = Math.floor(x / TERRAIN_TILE_METRES);
-    const centreZ = Math.floor(z / TERRAIN_TILE_METRES);
-    if (centreX === previousX && centreZ === previousZ) return;
-    previousX = centreX;
-    previousZ = centreZ;
-    for (const tile of tiles) {
-      const tileX = centreX + tile.dx;
-      const tileZ = centreZ + tile.dz;
-      const originX = tileX * TERRAIN_TILE_METRES;
-      const originZ = tileZ * TERRAIN_TILE_METRES;
-      const step = TERRAIN_TILE_METRES / tile.divisions;
-      const positions: number[] = [];
-      const indices: number[] = [];
-      const uvs: number[] = [];
-      for (let row = 0; row <= tile.divisions; row += 1) for (let col = 0; col <= tile.divisions; col += 1) {
-        const localX = col * step;
-        const localZ = row * step;
-        positions.push(localX, terrainHeight(originX + localX, originZ + localZ), localZ);
-        uvs.push(col / tile.divisions, row / tile.divisions);
-      }
-      for (let row = 0; row < tile.divisions; row += 1) for (let col = 0; col < tile.divisions; col += 1) {
-        const a = row * (tile.divisions + 1) + col;
-        const b = a + 1;
-        const c = a + tile.divisions + 1;
-        indices.push(a, c, b, b, c, c + 1);
-      }
-      const data = new VertexData();
-      data.positions = positions;
-      data.indices = indices;
-      data.uvs = uvs;
-      const normals: number[] = [];
-      VertexData.ComputeNormals(positions, indices, normals);
-      data.normals = normals;
-      data.applyToMesh(tile.mesh);
-      tile.mesh.position.copyFromFloats(originX, 0, originZ);
-      tile.mesh.refreshBoundingInfo();
-    }
-  };
-}
-
 function createSkyDome(scene: Scene): Mesh {
-  const sky = MeshBuilder.CreateSphere("sky-dome", { diameter: 80_000, segments: 64, sideOrientation: Mesh.BACKSIDE }, scene);
+  const sky = MeshBuilder.CreateSphere("sky-dome", { diameter: 190_000, segments: 64, sideOrientation: Mesh.BACKSIDE }, scene);
   sky.infiniteDistance = true;
   const material = new StandardMaterial("sky-dome-material", scene);
   material.disableLighting = true;
@@ -270,52 +208,11 @@ function standardMaterial(scene: Scene, name: string, color: Color3, emissive?: 
   return material;
 }
 
-function createRunway(scene: Scene): void {
-  const runwayLength = RUNWAY_END_NORTH - RUNWAY_START_NORTH;
-  const shoulder = MeshBuilder.CreateBox("runway-shoulder", { width: 76, height: 0.16, depth: runwayLength + 36 }, scene);
-  shoulder.position = new Vector3(0, RUNWAY_SURFACE_HEIGHT_METRES - 0.13, (RUNWAY_START_NORTH + RUNWAY_END_NORTH) / 2);
-  shoulder.material = standardMaterial(scene, "runway-shoulder-material", new Color3(0.16, 0.15, 0.12), new Color3(0.012, 0.01, 0.006));
-  const runway = MeshBuilder.CreateBox("runway", { width: RUNWAY_HALF_WIDTH_METRES * 2, height: 0.3, depth: runwayLength }, scene);
-  runway.position = new Vector3(0, RUNWAY_SURFACE_HEIGHT_METRES - 0.15, (RUNWAY_START_NORTH + RUNWAY_END_NORTH) / 2);
-  runway.material = standardMaterial(scene, "runway-material", new Color3(0.105, 0.115, 0.112), new Color3(0.006, 0.007, 0.006));
-
-  const centerLine = standardMaterial(scene, "runway-line", new Color3(0.9, 0.75, 0.46), new Color3(0.1, 0.07, 0.02));
-  for (let i = RUNWAY_START_NORTH + 30; i <= RUNWAY_END_NORTH - 30; i += 36) {
-    const mark = MeshBuilder.CreateBox(`runway-mark-${i}`, { width: 0.8, height: 0.05, depth: 12 }, scene);
-    mark.position = new Vector3(0, RUNWAY_SURFACE_HEIGHT_METRES + 0.05, i);
-    mark.material = centerLine;
-  }
-
-  const edgeLine = standardMaterial(scene, "runway-edge-line", new Color3(0.76, 0.77, 0.7), new Color3(0.045, 0.045, 0.036));
-  for (const side of [-1, 1]) {
-    for (let i = RUNWAY_START_NORTH + 22; i <= RUNWAY_END_NORTH - 22; i += 40) {
-      const mark = MeshBuilder.CreateBox(`runway-edge-${side}-${i}`, { width: 0.3, height: 0.05, depth: 21 }, scene);
-      mark.position = new Vector3(side * (RUNWAY_HALF_WIDTH_METRES - 1.1), RUNWAY_SURFACE_HEIGHT_METRES + 0.05, i);
-      mark.material = edgeLine;
-    }
-  }
-}
-
-function createStrikeTarget(scene: Scene): { radar: Mesh; bomb: Mesh } {
-  const ground = worldGroundHeight(STRIKE_TARGET.eastMetres, STRIKE_TARGET.northMetres);
-  const concrete = standardMaterial(scene, "radar-pad-material", new Color3(0.22, 0.24, 0.22), new Color3(0.015, 0.02, 0.015));
-  const targetMark = standardMaterial(scene, "target-mark-material", new Color3(0.38, 0.12, 0.06), new Color3(0.38, 0.05, 0.01));
-  const pad = MeshBuilder.CreateBox("coastal-radar-pad", { width: 42, height: 1.2, depth: 42 }, scene);
-  pad.position = new Vector3(0, ground + 0.6, STRIKE_TARGET.northMetres);
-  pad.material = concrete;
-  const radar = MeshBuilder.CreateSphere("coastal-radar-dome", { diameter: 13, segments: 16 }, scene);
-  radar.position = new Vector3(0, ground + 8, STRIKE_TARGET.northMetres);
-  radar.material = standardMaterial(scene, "radar-dome-material", new Color3(0.76, 0.74, 0.63), new Color3(0.07, 0.05, 0.03));
-  const mast = MeshBuilder.CreateCylinder("radar-mast", { height: 11, diameter: 2 }, scene);
-  mast.position = new Vector3(0, ground + 6, STRIKE_TARGET.northMetres);
-  mast.material = concrete;
-  const ring = MeshBuilder.CreateTorus("strike-target-ring", { diameter: STRIKE_TARGET.radiusMetres * 2, thickness: 1.5, tessellation: 48 }, scene);
-  ring.position = new Vector3(0, ground + 0.8, STRIKE_TARGET.northMetres);
-  ring.material = targetMark;
+function createBomb(scene: Scene): Mesh {
   const bomb = MeshBuilder.CreateSphere("released-store", { diameter: 1.5, segments: 8 }, scene);
   bomb.material = standardMaterial(scene, "store-material", new Color3(0.07, 0.08, 0.08), new Color3(0.01, 0.01, 0.01));
   bomb.setEnabled(false);
-  return { radar, bomb };
+  return bomb;
 }
 
 // Licensed model: "Buccaneer" by manilov.ap, CC BY 4.0. See public/models/CREDITS.md.
@@ -339,16 +236,16 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; radar: Mesh; bomb: Mesh; updateWorld: (x: number, z: number) => void }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.00022;
-  scene.fogColor = new Color3(0.39, 0.51, 0.58);
+  scene.fogDensity = 0.000032;
+  scene.fogColor = new Color3(0.55, 0.64, 0.71);
   const camera = new FreeCamera("chase-camera", new Vector3(0, 152, -562), scene);
   camera.fov = 0.88;
-  camera.minZ = 0.2;
-  camera.maxZ = 60_000;
+  camera.minZ = 0.5;
+  camera.maxZ = 100_000;
 
   const sun = new DirectionalLight("dusk-sun", new Vector3(-0.45, -0.75, 0.42), scene);
   sun.position = new Vector3(70, 85, -60);
@@ -361,18 +258,8 @@ async function buildScene(engine: AbstractEngine): Promise<{ scene: Scene; camer
   skyFill.intensity = 0.95;
 
   createSkyDome(scene);
-  const sea = MeshBuilder.CreateGround("sea", { width: 40_000, height: 40_000, subdivisions: 16 }, scene);
-  sea.position.y = -11.8;
-  const seaMaterial = new PBRMaterial("sea-material", scene);
-  seaMaterial.albedoColor = new Color3(0.018, 0.11, 0.15);
-  seaMaterial.emissiveColor = new Color3(0.004, 0.013, 0.019);
-  seaMaterial.metallic = 0.08;
-  seaMaterial.roughness = 0.32;
-  sea.material = seaMaterial;
-
-  const updateTerrain = createTerrain(scene);
-  createRunway(scene);
-  const { radar, bomb } = createStrikeTarget(scene);
+  const world = createWorld(scene, terrain);
+  const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
@@ -387,11 +274,7 @@ async function buildScene(engine: AbstractEngine): Promise<{ scene: Scene; camer
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, radar, bomb, updateWorld: (x, z) => {
-    updateTerrain(x, z);
-    sea.position.x = Math.round(x / 5_000) * 5_000;
-    sea.position.z = Math.round(z / 5_000) * 5_000;
-  } };
+  return { scene, camera, aircraft, target: world.target, bomb, updateWorld: world.update };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -425,11 +308,15 @@ function updateFlightReadout(state: FlightState): void {
     `BRAKE ${state.airbrake ? "OUT" : "IN"}`,
   ].join(" · ");
   massElement.textContent = `${Math.round(state.massKg * 2.20462 / 100) * 100} LB`;
+  const bearing = (radians: number): string => String(Math.round((radians * 180 / Math.PI + 360) % 360)).padStart(3, "0");
+  headingElement.textContent = `${bearing(state.headingRadians)}°`;
+  const { x: north, y: east } = state.positionNed;
+  baseElement.textContent = `${bearing(Math.atan2(-east, -north))}° ${(Math.hypot(north, east) / 1852).toFixed(1)} NM`;
 }
 
 function updateMissionReadout(state: FlightState, mission: StrikeMissionState, groundHeight: (north: number, east: number) => number): void {
   if (mission.phase === "hit") {
-    missionElement.textContent = "RADAR DISABLED · STRIKE COMPLETE · R RETRY";
+    missionElement.textContent = "TARGET VESSEL HIT · R RETRY";
   } else if (mission.phase === "miss") {
     missionElement.textContent = `STRIKE MISSED BY ${Math.round(mission.missDistanceMetres ?? 0)} M · R RETRY`;
   } else if (mission.phase === "falling") {
@@ -445,9 +332,9 @@ function updateMissionReadout(state: FlightState, mission: StrikeMissionState, g
       const guidance = lateral > STRIKE_TARGET.radiusMetres
         ? `AIM ${Math.round(lateral)} M OFF LINE`
         : impact.x < STRIKE_TARGET.northMetres ? `IMPACT ${Math.round(STRIKE_TARGET.northMetres - impact.x)} M SHORT` : `IMPACT ${Math.round(impact.x - STRIKE_TARGET.northMetres)} M LONG`;
-      missionElement.textContent = `COASTAL RADAR ${Math.round(rangeMetres)} M · ${guidance}`;
+      missionElement.textContent = `TARGET VESSEL ${Math.round(rangeMetres)} M · ${guidance}`;
     } else {
-      missionElement.textContent = `COASTAL RADAR ${Math.round(rangeMetres)} M · CLIMB FOR RELEASE`;
+      missionElement.textContent = `TARGET VESSEL ${Math.round(rangeMetres)} M · CLIMB FOR RELEASE`;
     }
   }
 }
@@ -501,14 +388,21 @@ function updateFlightPresentation(aircraft: TransformNode, camera: FreeCamera, s
 async function start(): Promise<void> {
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
-  const { scene, camera, aircraft, radar, bomb, updateWorld } = await buildScene(engine);
+  const terrain = await loadTerrain([
+    { x: AIR_START.eastMetres, z: AIR_START.northMetres },
+    { x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres },
+  ]);
+  const { scene, camera, aircraft, target, bomb, updateWorld } = await buildScene(engine, terrain);
   const pilotCockpit = createPilotCockpit(scene, camera);
   const input = createInputCapture();
-  const groundHeight = (northMetres: number, eastMetres: number) => worldGroundHeight(eastMetres, northMetres);
+  const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
+  const startFlight = (start: FlightStart): FlightState => start === "runway"
+    ? createFlightState("runway", terrain.runwaySurfaceMetres, RUNWAY_START)
+    : createFlightState("airborne", 0, AIR_START);
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
   };
-  let flightState = createFlightState();
+  let flightState = startFlight("airborne");
   let remainingSimulationSeconds = 0;
   let mission = createStrikeMission();
   let cameraMode = 0;
@@ -517,9 +411,9 @@ async function start(): Promise<void> {
   engine.runRenderLoop(() => {
     const requestedStart = input.consumeStart();
     if (requestedStart) {
-      flightState = createFlightState(requestedStart, requestedStart === "runway" ? RUNWAY_SURFACE_HEIGHT_METRES : 0);
+      flightState = startFlight(requestedStart);
       mission = createStrikeMission();
-      radar.setEnabled(true);
+      target.setEnabled(true);
     }
     if (input.consumeViewToggle()) cameraMode = (cameraMode + 1) % 5;
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
@@ -532,8 +426,8 @@ async function start(): Promise<void> {
     for (let step = 0; step < advanced.steps; step += 1) mission = stepStrikeMission(mission, groundHeight, SIMULATION_STEP_SECONDS);
     bomb.setEnabled(mission.phase === "falling" && mission.bomb !== null);
     if (mission.bomb) bomb.position.copyFromFloats(mission.bomb.positionNed.y, -mission.bomb.positionNed.z, mission.bomb.positionNed.x);
-    if (mission.phase === "hit") radar.setEnabled(false);
-    updateWorld(flightState.positionNed.y, flightState.positionNed.x);
+    if (mission.phase === "hit") target.setEnabled(false);
+    updateWorld(flightState.positionNed.y, flightState.positionNed.x, (performance.now() - startedAt) / 1000);
     updateFlightPresentation(aircraft, camera, flightState, cameraMode);
     pilotCockpit.update(flightState);
     updateFlightReadout(flightState);

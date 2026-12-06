@@ -1,7 +1,7 @@
 import type { FlightState, Vec3 } from "./simulation";
 
-/** Original short-range range target; coordinates are north/east in the FDM frame. */
-export const STRIKE_TARGET = Object.freeze({ northMetres: 450, eastMetres: 0, radiusMetres: 55 });
+/** Target vessel in the Moray Firth; coordinates are north/east in the flight-model frame. */
+export const STRIKE_TARGET = Object.freeze({ northMetres: 4_500, eastMetres: 1_000, radiusMetres: 55 });
 const gravity = 9.80665;
 const bombReleaseOffsetDownMetres = 1.2;
 

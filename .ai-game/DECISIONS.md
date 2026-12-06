@@ -142,3 +142,11 @@ Record only choices that should not be rediscovered by a future agent.
 * **Provenance:** Area, span, thrust: published S.2B summaries. Weights and four speeds: AP.4744B-AN (S.2). Lift increments: calibrated to those speeds using assumed attitudes (7.5 deg unstick pitch, 4.5 deg approach angle of attack) and an assumed 30-20-20 setting for D1. Inertia, drag, moments, gear geometry, stick gearing, aileron power: estimated.
 * **Consequences:** The four cases are a calibration regression, not validation. No fuel burn, stores, bleed-thrust loss, flap limit speeds, asymmetric engine or aeroelastic effects.
 * **Revisit when:** A source with aerodynamic data appears, or the user's flying shows the structure itself cannot produce the behaviour.
+
+## ADR-FR3 — Real Moray world from Ordnance Survey open data
+
+* **Date:** 2026-12-06
+* **Status:** Proposed until the user has flown it
+* **Decision:** 160 x 160 km around RAF Lossiemouth. Heights from OS Terrain 50; buildings and woodland from OS OpenMap Local (NH and NJ squares). Built offline by `scripts/build-terrain.py` into `public/terrain`. OGL credit on screen.
+* **Not mapped:** building heights and colours, fields, moor, snow line, hangar shapes, vessels. These are estimated or illustrative. No woodland or buildings outside NH and NJ.
+* **Rejected:** OS Open TOID (single points, no outlines).

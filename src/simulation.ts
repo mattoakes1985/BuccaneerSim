@@ -48,6 +48,9 @@ export interface FlightOptions extends Partial<Configuration> {
   massKg?: number;
   speedMps?: number;
   altitudeMetres?: number;
+  northMetres?: number;
+  eastMetres?: number;
+  headingRadians?: number;
 }
 
 export interface Vec3 { x: number; y: number; z: number; }
@@ -463,6 +466,11 @@ export function createFlightState(start: FlightStart = "airborne", runwayGroundH
   const throttle = trim?.throttle ?? 0;
   const halfPitch = (trim?.angleOfAttackRadians ?? 0) / 2;
   const restingHeight = gearHeight - gearStaticDeflection * massKg / TAKEOFF_MASS_KG;
+  const heading = options.headingRadians ?? 0;
+  const orientation = multiplyOrientation(
+    { x: 0, y: 0, z: Math.sin(heading / 2), w: Math.cos(heading / 2) },
+    { x: 0, y: Math.sin(halfPitch), z: 0, w: Math.cos(halfPitch) },
+  );
   return withTelemetry({
     simulationTime: 0,
     massKg,
@@ -473,9 +481,13 @@ export function createFlightState(start: FlightStart = "airborne", runwayGroundH
     gearPosition: gearDown ? 1 : 0,
     flapPosition: flapSetting,
     airbrakePosition: options.airbrake ? 1 : 0,
-    positionNed: runwayStart ? { x: -690, y: 0, z: -(runwayGroundHeightMetres + restingHeight) } : { x: -530, y: 0, z: -altitude },
-    velocityNed: runwayStart ? zero() : { x: speed, y: 0, z: 0 },
-    orientation: { x: 0, y: Math.sin(halfPitch), z: 0, w: Math.cos(halfPitch) },
+    positionNed: {
+      x: options.northMetres ?? (runwayStart ? -690 : -530),
+      y: options.eastMetres ?? 0,
+      z: runwayStart ? -(runwayGroundHeightMetres + restingHeight) : -altitude,
+    },
+    velocityNed: runwayStart ? zero() : { x: speed * Math.cos(heading), y: speed * Math.sin(heading), z: 0 },
+    orientation,
     angularVelocityBody: zero(),
     elevator: pitchTrim,
     aileron: 0,
