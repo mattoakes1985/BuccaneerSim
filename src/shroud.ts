@@ -4,13 +4,14 @@
  * Coordinates are glTF model metres (x right, y up, z aft); the barrel axis runs along z.
  */
 export const SHROUD = {
-  cx: -0.03, cy: 0.58, R: 0.42, t: 0.035,
+  cx: -0.03, cy: 0.58, R: 0.42, t: 0.022,
   zFront: -5.93, zRear: -5.73,
   /** The plane the panel plate and its flush dials sit on, a hand's breadth inside the mouth. */
   panelZ: -5.81,
   /** Where the arc is cut away for the HUD housing, and where its two runs end against the side panels. */
   notch: { left: -0.092, right: 0.032 },
-  ends: { left: -0.34, right: 0.22 },
+  /** The runs carry on round the barrel into the body at each side (degrees from +x, anticlockwise). */
+  ends: { left: 168 * Math.PI / 180, right: 14 * Math.PI / 180 },
 };
 
 /** Angle (radians, anticlockwise from +x) of the point on the barrel at model x. */
@@ -31,3 +32,8 @@ export const TOP_MOUNTS = {
   standby: { x: 0.275, r: 0.03 },
 } as const;
 export const mountY = (m: { x: number; r: number }): number => outerY(m.x) + m.r + 0.004;
+
+/** Tilt about the aircraft axis that makes an instrument stand square to the barrel at model x. */
+export const tiltAt = (x: number): number => angleAt(x) - Math.PI / 2;
+/** The two pressure gauges share one housing, so share one tilt: along the line joining their centres. */
+export const PSI_TILT = Math.atan2(mountY(TOP_MOUNTS.psiRight) - mountY(TOP_MOUNTS.psiLeft), TOP_MOUNTS.psiRight.x - TOP_MOUNTS.psiLeft.x);

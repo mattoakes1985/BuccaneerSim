@@ -3,7 +3,7 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
-import { SHROUD, TOP_MOUNTS, angleAt, innerY, mountY } from "./shroud";
+import { PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -309,9 +309,21 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
-  for (const m of Object.values(TOP_MOUNTS)) {
-    const body = MeshBuilder.CreateBox("top-case", { width: m.r * 2 + 0.016, height: m.r * 2 + 0.016, depth: 0.05 }, scene);
-    keep(body, satin, m.x, mountY(m), -5.8085);
+  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number): void => {
+    const rad = Math.min(halfW, halfH) * 0.45, pts: Vector3[] = [];
+    for (const [ox, oy, a0] of [[halfW - rad, halfH - rad, 0], [-halfW + rad, halfH - rad, 90], [-halfW + rad, -halfH + rad, 180], [halfW - rad, -halfH + rad, 270]] as const) {
+      for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
+    }
+    pts.push(pts[0].clone());
+    const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    keep(body, satin, cx, cy, -5.8085); body.rotation.z = tilt;
+  };
+  for (const [key, m] of Object.entries(TOP_MOUNTS)) {
+    if (key === "psiRight") continue;
+    if (key === "psiLeft") {
+      const r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
+      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + 0.01, m.r + 0.01, PSI_TILT);
+    } else housing(`top-case-${key}`, m.x, mountY(m), m.r + 0.01, m.r + 0.01, tiltAt(m.x));
   }
   // A soft shadow under the arc, across the upper instruments: follows the ceiling's curve.
   const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);

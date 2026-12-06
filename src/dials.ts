@@ -1,4 +1,4 @@
-import { TOP_MOUNTS, TOP_Z, mountY } from "./shroud";
+import { PSI_TILT, TOP_MOUNTS, TOP_Z, mountY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -18,6 +18,8 @@ interface Dial {
   x: number; y: number; radius: number;
   /** Mounting plane, when not the panel (instruments standing on the shroud). */
   z?: number;
+  /** Turn about the aircraft axis (radians, anticlockwise to the pilot), so a top-mounted dial follows the curve. */
+  tilt?: number;
   /** Draws the face on a 512 px canvas whose centre is (256, 256). */
   face: (g: CanvasRenderingContext2D) => void;
   hands: Hand[];
@@ -139,22 +141,25 @@ const aircraftSymbol = (g: CanvasRenderingContext2D): void => {
   g.strokeStyle = "#ff9a1e"; g.lineWidth = 12; g.lineCap = "round";
   g.beginPath(); g.moveTo(110, 256); g.lineTo(215, 256); g.moveTo(297, 256); g.lineTo(402, 256); g.moveTo(215, 256); g.lineTo(256, 290); g.lineTo(297, 256); g.stroke();
 };
-/** Standby attitude indicator: ball-style, with a bank scale and a sky pointer fixed to the case. */
-const adiOverlay = (g: CanvasRenderingContext2D): void => {
-  const shade = g.createRadialGradient(256, 230, 40, 256, 256, 256);
-  shade.addColorStop(0, "rgba(255,255,255,0.10)"); shade.addColorStop(0.7, "rgba(0,0,0,0.15)"); shade.addColorStop(1, "rgba(0,0,0,0.6)");
-  g.fillStyle = shade; g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = "#f2f2ee"; g.fillStyle = "#f2f2ee"; g.lineCap = "round";
-  for (const bank of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) {
-    const a = bank * DEG, long = bank === 0 || Math.abs(bank) === 30 || Math.abs(bank) === 60;
-    g.lineWidth = long ? 9 : 5;
-    g.beginPath(); g.moveTo(256 + Math.sin(a) * 236, 256 - Math.cos(a) * 236); g.lineTo(256 + Math.sin(a) * (long ? 198 : 212), 256 - Math.cos(a) * (long ? 198 : 212)); g.stroke();
-  }
-  g.fillStyle = "#ff9a1e"; g.beginPath(); g.moveTo(256, 196); g.lineTo(236, 228); g.lineTo(276, 228); g.fill();
-  g.strokeStyle = "#ff9a1e"; g.lineWidth = 14;
-  g.beginPath(); g.moveTo(120, 262); g.lineTo(206, 262); g.moveTo(306, 262); g.lineTo(392, 262); g.stroke();
-  g.fillStyle = "#ff9a1e"; g.beginPath(); g.arc(256, 262, 11, 0, Math.PI * 2); g.fill();
-};
+/** Turn and slip indicator: a miniature aeroplane that banks with the rate of turn, over an inclinometer. */
+const turnIndicator = (x: number, y: number, radius: number): Dial => ({
+  x, y, radius,
+  face: g => {
+    base(g);
+    g.strokeStyle = "#f2f2ee"; g.fillStyle = "#f2f2ee"; g.lineWidth = 8; g.lineCap = "round"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "bold 40px Arial";
+    for (const side of [-1, 1]) {
+      g.beginPath(); g.moveTo(256 + side * 150, 256 + 10); g.lineTo(256 + side * 215, 256 - 4); g.stroke();
+      g.beginPath(); g.moveTo(256 + side * 130, 256 - 70); g.lineTo(256 + side * 190, 256 - 108); g.stroke();
+      g.fillText(side < 0 ? "L" : "R", 256 + side * 175, 256 + 56);
+    }
+    g.fillStyle = "#e8e6dc"; g.font = "bold 28px Arial"; g.fillText("2 MIN TURN", 256, 150);
+    g.fillStyle = "#050607"; g.strokeStyle = "#f2f2ee"; g.lineWidth = 6;
+    g.beginPath(); g.roundRect(146, 380, 220, 52, 26); g.fill(); g.stroke();
+    g.fillStyle = "#cfcfc8"; g.beginPath(); g.arc(256, 406, 20, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = "#f2f2ee"; g.lineWidth = 5; g.beginPath(); g.moveTo(236, 380); g.lineTo(236, 432); g.moveTo(276, 380); g.lineTo(276, 432); g.stroke();
+  },
+  hands: [hand(ORANGE, 0.78, 22, 0.78, s => 90 + Math.max(-35, Math.min(35, s.angularVelocityBody.z * 57.3 / 3 * 20)))],
+});
 const horizon = (x: number, y: number, radius: number): Dial => ({
   x, y, radius, hands: [], window: 0.4, face: horizonFace, overlay: aircraftSymbol,
   drive: (face, texture, s) => {
@@ -172,7 +177,7 @@ const compassCard = (x: number, y: number, radius: number): Dial => ({
   },
 });
 DIALS.splice(DIALS.findIndex(d => d.card), 1);
-DIALS.push(horizon(-0.093, 0.735, 0.036), { ...horizon(0.105, 0.85, 0.028), overlay: adiOverlay }, compassCard(0.06, 0.735, 0.044), { ...compassCard(TOP_MOUNTS.standby.x, mountY(TOP_MOUNTS.standby), TOP_MOUNTS.standby.r), z: TOP_Z });
+DIALS.push(horizon(-0.093, 0.735, 0.036), turnIndicator(0.105, 0.85, 0.028), compassCard(0.06, 0.735, 0.044), { ...compassCard(TOP_MOUNTS.standby.x, mountY(TOP_MOUNTS.standby), TOP_MOUNTS.standby.r), z: TOP_Z });
 for (const m of [TOP_MOUNTS.psiLeft, TOP_MOUNTS.psiRight]) {
   const x = m.x, y = mountY(m);
   const g: Gauge = { x, y, radius: m.r, title: "P.S.I.", max: 120, step: 20, minorPerStep: 4, from: 25, to: 335, label: v => String(v), value: s => 20 + 70 * s.engineSpool };
@@ -188,6 +193,10 @@ DIALS.push(
 );
 
 DIALS.find(d => d.x === TOP_MOUNTS.asi.x)!.z = TOP_Z;
+for (const d of DIALS) {
+  if (d.z !== TOP_Z) continue;
+  d.tilt = d.x === TOP_MOUNTS.psiLeft.x || d.x === TOP_MOUNTS.psiRight.x ? PSI_TILT : tiltAt(d.x);
+}
 
 /** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */
 export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[]; update: (s: FlightState) => void } {
@@ -198,7 +207,9 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   const glassMat = new PBRMaterial("dial-glass-3d", scene);
   glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
   for (const [index, dial] of DIALS.entries()) {
-    const at = (m: Mesh, z: number): Mesh => { m.parent = parent; m.position.set(dial.x, dial.y, (dial.z ?? PANEL_Z) + z); meshes.push(m); return m; };
+    const root = new Mesh(`dial-root-${index}`, scene);
+    root.parent = parent; root.position.set(dial.x, dial.y, dial.z ?? PANEL_Z); root.rotation.z = dial.tilt ?? 0; meshes.push(root);
+    const at = (m: Mesh, z: number): Mesh => { m.parent = root; m.position.set(0, 0, z); meshes.push(m); return m; };
     // A short can behind the glass, so the face is recessed rather than printed flat.
     const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
     can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
@@ -227,7 +238,7 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
     if (dial.card) updaters.push(s => { face.rotation.z = (dial.card as (s: FlightState) => number)(s) * DEG; });
     dial.hands.forEach((hand, n) => {
       const pivot = new Mesh(`dial-hand-pivot-${index}-${n}`, scene);
-      pivot.parent = parent; pivot.position.set(dial.x, dial.y, (dial.z ?? PANEL_Z) + 0.0045 + n * 0.0004); meshes.push(pivot);
+      pivot.parent = root; pivot.position.set(0, 0, 0.0045 + n * 0.0004); meshes.push(pivot);
       const length = dial.radius * hand.length, tail = dial.radius * (hand.tail ?? 0);
       const bar = MeshBuilder.CreateBox(`dial-hand-${index}-${n}`, { width: hand.width / 512 * dial.radius * 2, height: length + tail, depth: 0.0008 }, scene);
       bar.parent = pivot; bar.position.y = (length - tail) / 2; meshes.push(bar);
