@@ -7,8 +7,8 @@
 
 ## Active task
 
-* **Task ID:** FR4 cockpit and follow camera (requested 2026-12-06), branch `claude/fr4-cockpit`.
-* **Status:** Built, not merged, not judged.
+* **Task ID:** FR4 cockpit and follow camera (requested 2026-12-06), merged to `main`.
+* **Status:** Merged (5361eb3) and deployed 2026-12-06 (dep-dcaarvdg1s2s73e0a23g, live). Not yet judged.
 * **Cockpit:** code-built from user photographs and the AP 4744B forward-view instrument list; positions and sizes by eye. Sight symbology is an approximation. Engine temperature, oil, hydraulic and most switches are absent; switches shown do nothing. Zero-fuel mass for the gauge is an estimate.
 * **Camera:** `src/chaseCamera.ts` lags rotation and roll; drag to look, double click to centre.
 * **Open:** frame rate and WebGPU unchecked on real hardware; no pilot-view check on a narrow window.
