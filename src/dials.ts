@@ -45,16 +45,71 @@ const base = (g: CanvasRenderingContext2D): void => {
   g.fillStyle = shade; g.fillRect(0, 0, 512, 512);
 };
 
-const DIALS: Dial[] = [
-  { // Altimeter: long hand a thousand feet a turn, short hand ten thousand.
-    x: -0.212, y: 0.89, radius: 0.04,
-    face: g => { base(g); ticks(g, 50, 5, 0, 360, n => String(n / 5 % 10)); g.fillStyle = "#f2f2ee"; g.font = "bold 28px Arial"; g.fillText("ALT", 256, 360); g.font = "22px Arial"; g.fillText("FEET", 256, 392); },
+interface Gauge {
+  x: number; y: number; radius: number;
+  title: string; max: number; step: number; minorPerStep: number;
+  /** Pointer sweep in degrees clockwise from 12 o'clock: start and end. */
+  from: number; to: number;
+  label: (v: number) => string;
+  value: (s: FlightState) => number;
+  /** Optional second, slower pointer. */
+  slow?: { max: number; value: (s: FlightState) => number };
+  /** Whole-turn gauges (altimeter, clock) read the pointer as fractions of a turn. */
+  turn?: boolean;
+}
+
+const gaugeFace = (gauge: Gauge) => (g: CanvasRenderingContext2D): void => {
+  base(g);
+  const steps = gauge.max / gauge.step, count = steps * gauge.minorPerStep;
+  ticks(g, count, gauge.minorPerStep, gauge.from, gauge.to - gauge.from, n => gauge.label(n / gauge.minorPerStep * gauge.step));
+  g.fillStyle = "#f2f2ee"; g.textAlign = "center"; g.font = "bold 30px Arial";
+  g.fillText(gauge.title, 256, 340);
+};
+
+const hand = (colour: Color3, length: number, width: number, tail: number, angle: (s: FlightState) => number): Hand => ({ length, width, colour, tail, angle });
+const WHITE = new Color3(0.95, 0.95, 0.9), ORANGE = new Color3(1, 0.55, 0.1);
+const ratio = (gauge: Gauge) => (s: FlightState): number => gauge.from + (gauge.to - gauge.from) * Math.min(1, Math.max(0, gauge.value(s) / gauge.max));
+const rpm = (x: number, y: number, key: "engineSpool", title: string): Gauge =>
+  ({ x, y, radius: 0.021, title, max: 100, step: 10, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: s => s[key] * 100 });
+const jpt = (x: number, y: number): Gauge =>
+  ({ x, y, radius: 0.021, title: "JPT", max: 800, step: 100, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 100), value: s => 300 + 450 * s.engineSpool });
+
+const GAUGES: Gauge[] = [
+  { x: -0.212, y: 0.89, radius: 0.04, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots },
+  { x: -0.21, y: 0.764, radius: 0.027, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true },
+  { x: -0.21, y: 0.713, radius: 0.025, title: "VSI", max: 60, step: 10, minorPerStep: 2, from: -150, to: 150, label: v => String(v / 10 - 3 < 0 ? 3 - v / 10 : v / 10 - 3), value: s => 30 + s.verticalSpeedMps * 196.85 / 100 },
+  jpt(0.177, 0.745), jpt(0.238, 0.745),
+  rpm(0.181, 0.793, "engineSpool", "RPM"), rpm(0.238, 0.793, "engineSpool", "RPM"),
+  rpm(0.177, 0.69, "engineSpool", "RPM"), rpm(0.238, 0.69, "engineSpool", "RPM"),
+  { x: 0.238, y: 0.86, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: () => 35 },
+];
+
+const DIALS: Dial[] = GAUGES.map(gauge => {
+  const angle = ratio(gauge);
+  const hands: Hand[] = [];
+  if (gauge.turn) {
+    hands.push(hand(WHITE, 0.9, 12, 0.2, s => gauge.value(s) * 36));
+    hands.push(hand(WHITE, 0.55, 22, 0, s => gauge.value(s) * 3.6));
+  } else hands.push(hand(WHITE, 0.88, 12, 0.18, angle));
+  return { x: gauge.x, y: gauge.y, radius: gauge.radius, face: gaugeFace(gauge), hands };
+});
+
+DIALS.push(
+  { // Clock.
+    x: -0.14, y: 0.925, radius: 0.032,
+    face: g => { base(g); ticks(g, 60, 5, 0, 360, n => String(n === 0 ? 12 : n / 5)); },
     hands: [
-      { length: 0.9, width: 12, colour: new Color3(0.95, 0.95, 0.9), tail: 0.2, angle: s => s.altitudeMeters * 3.28084 * 0.36 },
-      { length: 0.55, width: 22, colour: new Color3(0.95, 0.95, 0.9), angle: s => s.altitudeMeters * 3.28084 * 0.036 },
+      hand(WHITE, 0.5, 20, 0, () => { const d = new Date(); return ((d.getHours() % 12) + d.getMinutes() / 60) * 30; }),
+      hand(WHITE, 0.82, 12, 0, () => { const d = new Date(); return (d.getMinutes() + d.getSeconds() / 60) * 6; }),
+      hand(ORANGE, 0.9, 5, 0.15, () => new Date().getSeconds() * 6),
     ],
   },
-];
+  { // Standby compass: a card behind a fixed lubber line.
+    x: 0.208, y: 0.918, radius: 0.03,
+    face: g => { base(g); ticks(g, 72, 6, 0, 360, n => { const d = n * 5; return d % 90 === 0 ? "NESW"[d / 90 % 4] : String(d / 10); }); },
+    hands: [hand(ORANGE, 0.3, 14, 0, () => 0)], card: s => s.headingRadians / DEG,
+  },
+);
 
 /** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */
 export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[]; update: (s: FlightState) => void } {
@@ -67,8 +122,8 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   for (const [index, dial] of DIALS.entries()) {
     const at = (m: Mesh, z: number): Mesh => { m.parent = parent; m.position.set(dial.x, dial.y, PANEL_Z + z); meshes.push(m); return m; };
     // A short can behind the glass, so the face is recessed rather than printed flat.
-    const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.1, height: 0.016, tessellation: 40 }, scene);
-    can.rotation.x = Math.PI / 2; can.material = housing; at(can, 0.012);
+    const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
+    can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
     const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: 512 }, scene, true);
     dial.face(texture.getContext() as unknown as CanvasRenderingContext2D);
     texture.update();
@@ -77,11 +132,11 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
     faceMat.diffuseTexture = texture; faceMat.emissiveTexture = texture; faceMat.emissiveColor = new Color3(0.55, 0.55, 0.55);
     faceMat.specularColor = Color3.Black(); faceMat.backFaceCulling = false;
     const face = MeshBuilder.CreateDisc(`dial-face-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
-    face.rotation.y = Math.PI; face.material = faceMat; at(face, 0.0215);
+    face.rotation.y = Math.PI; face.material = faceMat; at(face, 0.003);
     if (dial.card) updaters.push(s => { face.rotation.z = (dial.card as (s: FlightState) => number)(s) * DEG; });
     dial.hands.forEach((hand, n) => {
       const pivot = new Mesh(`dial-hand-pivot-${index}-${n}`, scene);
-      pivot.parent = parent; pivot.position.set(dial.x, dial.y, PANEL_Z + 0.025 + n * 0.0012); meshes.push(pivot);
+      pivot.parent = parent; pivot.position.set(dial.x, dial.y, PANEL_Z + 0.0045 + n * 0.0004); meshes.push(pivot);
       const length = dial.radius * hand.length, tail = dial.radius * (hand.tail ?? 0);
       const bar = MeshBuilder.CreateBox(`dial-hand-${index}-${n}`, { width: hand.width / 512 * dial.radius * 2, height: length + tail, depth: 0.0008 }, scene);
       bar.parent = pivot; bar.position.y = (length - tail) / 2; meshes.push(bar);
@@ -91,9 +146,9 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
       updaters.push(s => { pivot.rotation.z = -hand.angle(s) * DEG; });
     });
     const glass = MeshBuilder.CreateDisc(`dial-glass-disc-${index}`, { radius: dial.radius, tessellation: 40 }, scene);
-    glass.rotation.y = Math.PI; glass.material = glassMat; at(glass, 0.028);
-    const ring = MeshBuilder.CreateTorus(`dial-ring-${index}`, { diameter: dial.radius * 2.05, thickness: 0.006, tessellation: 40 }, scene);
-    ring.rotation.x = Math.PI / 2; ring.material = scene.getMaterialByName("cockpit-bezel"); at(ring, 0.026);
+    glass.rotation.y = Math.PI; glass.material = glassMat; at(glass, 0.0065);
+    const ring = MeshBuilder.CreateTorus(`dial-ring-${index}`, { diameter: dial.radius * 2.05, thickness: 0.004, tessellation: 40 }, scene);
+    ring.rotation.x = Math.PI / 2; ring.material = scene.getMaterialByName("cockpit-bezel"); at(ring, 0.0045);
   }
   return { meshes, update: s => { for (const u of updaters) u(s); } };
 }

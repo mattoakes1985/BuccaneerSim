@@ -121,7 +121,7 @@ function buildBezels(scene: Scene, parent: TransformNode): Mesh[] {
   glass.metallic = 0;
   glass.roughness = 0.04;
   glass.alpha = 0.07;
-  const dials: number[][] = [[-0.14, 0.925, 0.032]];
+  const dials: number[][] = [];
   const out: Mesh[] = [];
   for (const [x, y, r] of dials) {
     const ring = MeshBuilder.CreateTorus("bezel", { diameter: r * 2 + 0.006, thickness: 0.007, tessellation: 40 }, scene);
@@ -203,6 +203,11 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
     ...bow,
     ...buildBezels(scene, parent),
     ...buildConsole(scene, parent),
+    // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
+    ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
+      const foot = MeshBuilder.CreateBox(`bow-foot-${n}`, { width: 0.05, height: 0.07, depth: 0.05 }, scene);
+      foot.position.set(x, y, z); foot.material = paint; foot.parent = parent; return foot;
+    }),
     // The wiper's spindle and housing, so its arm starts on the scuttle instead of in mid air.
     tube("wiper-spindle", [[0.099, 0.7, -6.7], [0.099, 0.77, -6.616]], 0.0085),
     tube("wiper-housing", [[0.099, 0.688, -6.71], [0.099, 0.74, -6.652]], 0.0185),
