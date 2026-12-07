@@ -15,16 +15,16 @@ import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
 import {
   OVERVIEW_STRIDE, SEABED_METRES,
-  createTerrainStore, sampleHeightMetres, sampleIsWater, sampleIsWood, type TerrainManifest, type TerrainStore,
+  createTerrainStore, sampleHeightMetres, sampleIsWater, sampleIsWood, type TerrainStore,
 } from "./terrain";
 import { createAirfield, paintAirfield } from "./airfield";
-import manifestJson from "./terrainManifest.json";
+import { region } from "./regions";
 import { createShip, type Vessel } from "./vessels";
 import { FLEET, shipMotion } from "./fleet";
 
-const manifest = manifestJson as TerrainManifest;
+const manifest = region.manifest;
 const chunkMetres = manifest.chunkCells * manifest.cellMetres;
-const DETAIL_RADIUS = 9_000;
+const DETAIL_RADIUS = region.detailRadius;
 const MIDDLE_RADIUS = 32_000;
 const SKIRT_METRES = 40;
 
@@ -46,7 +46,7 @@ function loadDetail(store: TerrainStore, key: number): Promise<void> {
   let request = pending.get(key);
   if (!request) {
     const side = manifest.chunksPerSide;
-    request = fetchSamples(`/terrain/c_${key % side}_${Math.floor(key / side)}.bin`)
+    request = fetchSamples(`${region.path}/c_${key % side}_${Math.floor(key / side)}.bin`)
       .then(data => { store.detail.set(key, data); })
       .catch(error => { console.warn(error); })
       .finally(() => { pending.delete(key); });
@@ -57,18 +57,18 @@ function loadDetail(store: TerrainStore, key: number): Promise<void> {
 
 /** Loads the overview and the full-detail ground under each given point, so collision is exact from the first tick. */
 export async function loadTerrain(points: ReadonlyArray<{ x: number; z: number }>): Promise<TerrainStore> {
-  const store = createTerrainStore(manifest, await fetchSamples("/terrain/overview.bin"));
+  const store = createTerrainStore(manifest, await fetchSamples(`${region.path}/overview.bin`));
   const wanted = manifest.chunks.filter(key => points.some(point =>
     chunkDistance(key % manifest.chunksPerSide, Math.floor(key / manifest.chunksPerSide), point.x, point.z) < 3_000));
   const side = manifest.chunksPerSide;
   await Promise.all(wanted.map(async key => {
     await loadDetail(store, key);
     if (manifest.buildingChunks.includes(key)) {
-      const response = await fetch(`/terrain/b_${key % side}_${Math.floor(key / side)}.bin`);
+      const response = await fetch(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`);
       buildingCache.set(key, new Float32Array(await response.arrayBuffer()));
     }
     if (!manifest.mapChunks?.includes(key)) return;
-    mapCache.set(key, await fetchSamples(`/terrain/v_${key % side}_${Math.floor(key / side)}.bin`));
+    mapCache.set(key, await fetchSamples(`${region.path}/v_${key % side}_${Math.floor(key / side)}.bin`));
   }));
   return store;
 }
@@ -112,7 +112,9 @@ function groundColour(x: number, z: number, height: number, slope: number, water
 
 const WOOD = 0, WATER = 1, STREAM = 2, MINOR = 3, MAIN = 4, PRIMARY = 5, RAIL = 6;
 /** Texture pixels across one chunk at each detail level; the far level uses vertex colours only. */
-const TEXTURE_PIXELS = [2048, 512] as const;
+// Pixels per chunk keep about 5 m (detail) and 20 m (middle) per pixel whatever the chunk size.
+const texturePixels = (metresPerPixel: number): number => 2 ** Math.round(Math.log2(chunkMetres / metresPerPixel));
+const TEXTURE_PIXELS = [texturePixels(4.9), texturePixels(19.5)] as const;
 
 const mapCache = new Map<number, Int16Array | null>();
 function loadMap(key: number): void {
@@ -120,7 +122,7 @@ function loadMap(key: number): void {
   if (!manifest.mapChunks?.includes(key)) { mapCache.set(key, new Int16Array(0)); return; }
   mapCache.set(key, null);
   const side = manifest.chunksPerSide;
-  void fetchSamples(`/terrain/v_${key % side}_${Math.floor(key / side)}.bin`)
+  void fetchSamples(`${region.path}/v_${key % side}_${Math.floor(key / side)}.bin`)
     .then(data => { mapCache.set(key, data); })
     .catch(error => { console.warn(error); mapCache.set(key, new Int16Array(0)); });
 }
@@ -131,7 +133,7 @@ function loadBuildings(key: number): void {
   if (!manifest.buildingChunks.includes(key)) { buildingCache.set(key, new Float32Array(0)); return; }
   buildingCache.set(key, null);
   const side = manifest.chunksPerSide;
-  void fetch(`/terrain/b_${key % side}_${Math.floor(key / side)}.bin`)
+  void fetch(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`)
     .then(async response => {
       if (!response.ok) throw new Error(`Building request failed: ${response.status}`);
       buildingCache.set(key, new Float32Array(await response.arrayBuffer()));
@@ -241,7 +243,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
     const [x, z, length, width, heading] = buildings.subarray(n, n + 5);
     near.push([(x - originX) * scale, (z - originZ) * scale, length * scale, width * scale, heading]);
   }
-  paintAirfield(context, originX, originZ, scale, "grass");
+  if (region.hasAirfield) paintAirfield(context, originX, originZ, scale, "grass");
   const yards = new Path2D();
   for (const [x, y, length] of near) {
     const radius = Math.max(1.5, 22 * scale + length / 2);
@@ -255,7 +257,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   line(MINOR, 7, 0.8, "rgb(150,146,136)");
   line(MAIN, 10, 1.1, "rgb(172,166,150)");
   line(PRIMARY, 15, 1.5, "rgb(188,178,156)");
-  paintAirfield(context, originX, originZ, scale, "concrete");
+  if (region.hasAirfield) paintAirfield(context, originX, originZ, scale, "concrete");
   // Roofs, so towns still read beyond the range of the 3D buildings.
   context.fillStyle = "rgb(74,72,74)";
   for (const [x, y, length, width, heading] of near) {
@@ -616,7 +618,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1 };
   });
   const updateSea = createSea(scene);
-  const airfield = createAirfield(scene);
+  const airfield = region.hasAirfield ? createAirfield(scene) : { update: (): void => undefined };
   const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
   const target = ships[0].vessel.root;
   const placeShips = (seconds: number): void => {
