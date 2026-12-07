@@ -10,7 +10,8 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import { VASI_BARS, vasiIsWhite } from "./vasi";
-import manifest from "./terrainManifest.json" with { type: "json" };
+import { region } from "./regions.ts";
+const manifest = region.manifest;
 
 const { lengthMetres: LENGTH, headingRadians: HEADING, elevationMetres } = manifest.runway;
 const HALF = LENGTH / 2;

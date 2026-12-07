@@ -35,6 +35,7 @@ import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predi
 import { createWorld, loadTerrain } from "./worldView";
 import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
+import { region } from "./regions";
 import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createBomb } from "./vessels";
@@ -437,6 +438,8 @@ function updateFlightPresentation(
 }
 
 async function start(): Promise<void> {
+  const sceneName = document.getElementById("scene-name");
+  if (sceneName) sceneName.textContent = region.id.toUpperCase();
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
   const terrain = await loadTerrain([
@@ -469,9 +472,13 @@ async function start(): Promise<void> {
   const benchFeet = Number(benchParams.get("bench"));
   const bench = benchFeet > 0 ? { frames: [] as number[], simSeconds: 0, loadMs: performance.now(), done: false, heapMb: [] as number[] } : undefined;
   (window as unknown as { __bench?: unknown }).__bench = bench;
-  const BENCH_START = Object.freeze({ northMetres: -1_700, eastMetres: -3_400, headingRadians: 63 * Math.PI / 180 });
+  const BENCH_START = Object.freeze({ ...region.benchStart });
+  // Glens: altitude above the highest ground along the 31 s path, so the requested height is the minimum clearance. Moray keeps the BL1 baseline (feet above sea level).
+  const benchGround = bench && region.id !== "moray" ? Math.max(...Array.from({ length: 40 }, (_, step) => terrain.groundHeight(
+    BENCH_START.eastMetres + Math.sin(BENCH_START.headingRadians) * 118 * step * 0.8,
+    BENCH_START.northMetres + Math.cos(BENCH_START.headingRadians) * 118 * step * 0.8))) : 0;
   let flightState = bench
-    ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchFeet * 0.3048, speedMps: 118 })
+    ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
     : startFlight("airborne");
   let remainingSimulationSeconds = 0;
   let mission = createStrikeMission();

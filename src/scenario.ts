@@ -1,8 +1,9 @@
 /** Start positions in flight-model coordinates (north/east metres from the runway midpoint). */
-import manifest from "./terrainManifest.json" with { type: "json" };
+import { region } from "./regions.ts";
+const manifest = region.manifest;
 
-/** Over the Moray Firth off Lossiemouth, heading west with the coast to the left. */
-export const AIR_START = Object.freeze({ northMetres: 4_500, eastMetres: 6_000, headingRadians: 3 * Math.PI / 2, altitudeMetres: 145 });
+/** Moray: over the Firth off Lossiemouth, heading west with the coast to the left. Other regions: see regions.ts. */
+export const AIR_START = Object.freeze({ ...region.airStart });
 
 const heading = manifest.runway.headingRadians;
 const fromThreshold = manifest.runway.lengthMetres / 2 - 80;

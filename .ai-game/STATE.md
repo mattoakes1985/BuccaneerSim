@@ -26,6 +26,11 @@
 ## Visual roadmap Phase 0 (2026-12-07, branch `claude/roadmap-phase0`, unmerged)
 * Plan and repo-vs-roadmap review: `.ai-game/plans/2026-12-07-visual-roadmap.md`. Benchmark flight harness `?bench=250|1000&view=pilot` added; baseline evidence `BL1-*`. Frame times are software-render only; user GPU baseline pending. Terrain ambition check: 50 m data cannot reach the 250 ft bar; awaiting user decisions on scope and LiDAR source.
 
+## Glens region (2026-12-07, branch `claude/glens-region`, unmerged)
+* `?region=glens`: 40 km block (BNG E 260-300, N 705-745) at 10 m, 2 km chunks, `public/terrain-glens/` (34 MB) built by `scripts/build-glens.py` from OS Terrain 50 (base), Scottish public-sector LiDAR Phase 1/2 DTM (11.3% of the block, replaces base; 300 m fade of the LiDAR-minus-base offset; mean abs difference 1.4 m) and OS OpenMap Local NN (lochs, woods). No buildings, roads or rail. `src/regions.ts` selects manifest, path, detail radius (3.6 km at 10 m), airfield, start and bench start. Benchmark flight: `?region=glens&bench=250`.
+* Observed (software render): flight at 250 ft AGL down a glen with 180 m walls reads as a glen. Unmet: ground colour is flat rust-brown, no detail texture; mission HUD still shows the Moray strike target; region edge is open void. Awaiting user verdict. Cairngorms is the next region the user wants, space permitting.
+* Hosting: 34 MB per 40 km block is repo-heavy; user wants to discuss object storage/compression.
+
 ## Quality bar status
 
 Aircraft passed by the user. Flight, world and cockpit are unmet. Repeated passes on the previous methods are closed.
