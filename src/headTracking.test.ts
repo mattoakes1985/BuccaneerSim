@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_TUNING, createTracker, eulerYxz, poseFromMatrix, recentre, relativePose, relativeRotation, stepOneEuro, createOneEuro,
-  updateWithPose, updateWithoutFace, type RawPose,
+  updateWithPose, updateWithoutFace, createSmoother, stepSmoother, ZERO_POSE, type RawPose,
 } from "./headTracking.ts";
 
 // These are characterisation and synthetic-input tests: they show the maths is self-consistent.
@@ -119,4 +119,27 @@ test("recentre makes the present pose the new zero", () => {
   const turned = pose(ry(-0.5), 0, 0, -50, 1);
   recentre(t, turned);
   assert.equal(updateWithPose(t, { ...turned, time: 1.05 }, DEFAULT_TUNING).yaw, 0);
+});
+
+test("sensitivity does not change how much jitter gets through, only the scale", () => {
+  const run = (sens: number): number => {
+    const t = createTracker(); updateWithPose(t, pose(I, 0, 0, -50, 0), DEFAULT_TUNING, sens);
+    let worst = 0;
+    for (let i = 1; i <= 150; i += 1) {
+      const out = updateWithPose(t, pose(ry(-0.3 + (i % 2 ? 0.02 : -0.02)), 0, 0, -50, i / 30), DEFAULT_TUNING, sens);
+      if (i > 60) worst = Math.max(worst, Math.abs(out.yaw / (DEFAULT_TUNING.yawGain * sens) - 0.3));
+    }
+    return worst;
+  };
+  assert.ok(Math.abs(run(0.5) - run(2)) < 0.004, `${run(0.5)} vs ${run(2)}`);
+});
+
+test("the frame smoother turns 30 Hz steps into movement every frame, without overshoot, and settles on the target", () => {
+  const m = createSmoother(); const target = { ...ZERO_POSE, yaw: 1 };
+  let previous = 0, peak = 0, changes = 0;
+  for (let i = 0; i < 120; i += 1) {
+    const v = stepSmoother(m, target, 1 / 120, 16).yaw;
+    if (v !== previous) changes += 1; peak = Math.max(peak, v); previous = v;
+  }
+  assert.ok(changes > 100 && peak <= 1.0001 && Math.abs(previous - 1) < 0.01);
 });

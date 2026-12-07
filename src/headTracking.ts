@@ -55,7 +55,7 @@ export const DEFAULT_TUNING: TrackingTuning = {
   pivot: 0.17,
   maxYaw: 2.4, maxPitchUp: 0.9, maxPitchDown: 0.6, maxRoll: 0.3,
   maxRight: 0.11, maxUp: 0.07, maxDown: 0.05, maxForward: 0.1, maxBack: 0.06,
-  minCutoffHz: 1.2, beta: 6,
+  minCutoffHz: 0.9, beta: 2.5,
   holdSeconds: 0.4, easeSeconds: 0.5, easeInSeconds: 0.5,
 };
 
@@ -153,10 +153,18 @@ export function updateWithPose(t: Tracker, pose: RawPose, tuning: TrackingTuning
   if (t.lost) t.returnedAt = pose.time;
   t.lastSeen = pose.time; t.lost = false;
   if (!t.neutral) recentre(t, pose);
-  const rel = relativePose(t.neutral!, pose, tuning.pivot);
+  const raw = relativePose(t.neutral!, pose, tuning.pivot);
+  // Smooth the head's own movement first, in radians and distance ratios, so the filter behaves the same at any sensitivity.
+  // (Filtering after the gain made fast moves look faster to the filter, which opened it up and let more jitter through.)
+  const f = t.filters, c = tuning.minCutoffHz, b = tuning.beta;
+  const rel: TrackedPose = {
+    yaw: stepOneEuro(f.yaw, raw.yaw, pose.time, c, b), pitch: stepOneEuro(f.pitch, raw.pitch, pose.time, c, b),
+    roll: stepOneEuro(f.roll, raw.roll, pose.time, c, b), right: stepOneEuro(f.right, raw.right, pose.time, c, b),
+    up: stepOneEuro(f.up, raw.up, pose.time, c, b), forward: stepOneEuro(f.forward, raw.forward, pose.time, c, b),
+  };
   const s = clamp(sensitivity, 0.2, 2.5);
   const rz = tuning.rotationDeadzone, tz = tuning.translationDeadzone;
-  const target: TrackedPose = {
+  const filtered: TrackedPose = {
     yaw: clamp(deadzone(rel.yaw, rz) * tuning.yawGain * s, -tuning.maxYaw, tuning.maxYaw),
     pitch: clamp(deadzone(rel.pitch, rz) * tuning.pitchGain * s, -tuning.maxPitchDown, tuning.maxPitchUp),
     roll: clamp(deadzone(rel.roll, rz) * tuning.rollGain * s, -tuning.maxRoll, tuning.maxRoll),
@@ -164,14 +172,8 @@ export function updateWithPose(t: Tracker, pose: RawPose, tuning: TrackingTuning
     up: clamp(deadzone(rel.up, tz) * tuning.verticalGain * s, -tuning.maxDown, tuning.maxUp),
     forward: clamp(deadzone(rel.forward, tz) * tuning.depthGain * s, -tuning.maxBack, tuning.maxForward),
   };
-  const f = t.filters, c = tuning.minCutoffHz, b = tuning.beta;
   const fade = Number.isNaN(t.returnedAt) ? 1 : clamp((pose.time - t.returnedAt) / tuning.easeInSeconds, 0, 1);
   const m = fade * fade * (3 - 2 * fade);
-  const filtered = {
-    yaw: stepOneEuro(f.yaw, target.yaw, pose.time, c, b), pitch: stepOneEuro(f.pitch, target.pitch, pose.time, c, b),
-    roll: stepOneEuro(f.roll, target.roll, pose.time, c, b), right: stepOneEuro(f.right, target.right, pose.time, c, b),
-    up: stepOneEuro(f.up, target.up, pose.time, c, b), forward: stepOneEuro(f.forward, target.forward, pose.time, c, b),
-  };
   t.output = { yaw: filtered.yaw * m, pitch: filtered.pitch * m, roll: filtered.roll * m, right: filtered.right * m, up: filtered.up * m, forward: filtered.forward * m };
   return t.output;
 }
@@ -186,4 +188,19 @@ export function updateWithoutFace(t: Tracker, now: number, seconds: number, tuni
   const o = t.output;
   t.output = { yaw: o.yaw * keep, pitch: o.pitch * keep, roll: o.roll * keep, right: o.right * keep, up: o.up * keep, forward: o.forward * keep };
   return t.output;
+}
+
+/** Critically damped follower, stepped every rendered frame: turns the tracker's 20-30 Hz updates into smooth motion at any frame rate. */
+export interface Smoother { value: TrackedPose; velocity: TrackedPose }
+export const createSmoother = (): Smoother => ({ value: { ...ZERO_POSE }, velocity: { ...ZERO_POSE } });
+export function stepSmoother(m: Smoother, target: TrackedPose, seconds: number, omega: number): TrackedPose {
+  const dt = clamp(seconds, 0, 0.1);
+  const x = omega * dt, decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  for (const key of Object.keys(ZERO_POSE) as Array<keyof TrackedPose>) {
+    const change = m.value[key] - target[key];
+    const temp = (m.velocity[key] + omega * change) * dt;
+    m.velocity[key] = (m.velocity[key] - omega * temp) * decay;
+    m.value[key] = target[key] + (change + temp) * decay;
+  }
+  return m.value;
 }

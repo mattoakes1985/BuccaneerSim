@@ -6,7 +6,7 @@
  */
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
 import {
-  DEFAULT_TUNING, ZERO_POSE, createTracker, eulerYxz, poseFromMatrix, recentre, relativeRotation, updateWithPose, updateWithoutFace,
+  DEFAULT_TUNING, ZERO_POSE, createSmoother, createTracker, stepSmoother, eulerYxz, poseFromMatrix, recentre, relativeRotation, updateWithPose, updateWithoutFace,
   type RawPose, type TrackedPose,
 } from "./headTracking";
 
@@ -20,6 +20,8 @@ const WASM_PATH = "/mediapipe/wasm";
 const SENSITIVITY_KEY = "buccaneer.headtracking.sensitivity";
 /** The face must be seen steadily for this long, after enabling or re-centring, before its pose becomes neutral. */
 const CALIBRATION_SECONDS = 0.8;
+/** Follow speed of the per-frame smoother, radians per second: about 0.07 s to settle, a little lag for a lot less stepping. */
+const SMOOTHING_OMEGA = 16;
 
 export interface HeadTrackingService {
   status: () => TrackingStatus;
@@ -50,6 +52,8 @@ export function createHeadTrackingService(): HeadTrackingService {
 
   let tracker = createTracker();
   let output: TrackedPose = { ...ZERO_POSE };
+  // Follows `output` every rendered frame so the camera moves smoothly between the tracker's 20-30 Hz updates.
+  let smoother = createSmoother();
   let latest: RawPose | null = null;
   let calibratingSince = Number.NaN;
   let wantRecentre = false;
@@ -77,7 +81,7 @@ export function createHeadTrackingService(): HeadTrackingService {
     landmarker = null;
   };
 
-  const reset = (): void => { tracker = createTracker(); output = { ...ZERO_POSE }; latest = null; calibratingSince = Number.NaN; lastDebug = null; };
+  const reset = (): void => { tracker = createTracker(); output = { ...ZERO_POSE }; smoother = createSmoother(); latest = null; calibratingSince = Number.NaN; lastDebug = null; };
 
   const fail = (id: number, text: string): void => {
     if (id !== session) return;
@@ -207,7 +211,7 @@ export function createHeadTrackingService(): HeadTrackingService {
       if (!Number.isNaN(seen) && clock - seen > DEFAULT_TUNING.holdSeconds && state === "tracking") set("lost", "Face lost");
       else if (state === "lost" && clock - seen <= DEFAULT_TUNING.holdSeconds) set("tracking", "Head tracking on");
       if (state === "lost") output = updateWithoutFace(tracker, clock, seconds, DEFAULT_TUNING);
-      return output;
+      return stepSmoother(smoother, output, seconds, SMOOTHING_OMEGA);
     },
   };
 }
