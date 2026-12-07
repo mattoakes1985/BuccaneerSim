@@ -23,6 +23,9 @@
 
 * **User 2026-12-06:** distant terrain "flickers intensely"; cockpit "needs proper work", too many squares. Flicker fix on `claude/flicker` (near plane 6 m, sea depth offset, 4x multisampling): not reproducible in software rendering, so unverified until the user flies it. Cockpit not passed. Flicker fix since merged and deployed (dep-dcab2sjrjlhs739ci1i0); user result pending. User chose the FlightGear cockpit.
 
+## Visual roadmap Phase 0 (2026-12-07, branch `claude/roadmap-phase0`, unmerged)
+* Plan and repo-vs-roadmap review: `.ai-game/plans/2026-12-07-visual-roadmap.md`. Benchmark flight harness `?bench=250|1000&view=pilot` added; baseline evidence `BL1-*`. Frame times are software-render only; user GPU baseline pending. Terrain ambition check: 50 m data cannot reach the 250 ft bar; awaiting user decisions on scope and LiDAR source.
+
 ## Quality bar status
 
 Aircraft passed by the user. Flight, world and cockpit are unmet. Repeated passes on the previous methods are closed.

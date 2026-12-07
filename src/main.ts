@@ -463,10 +463,19 @@ async function start(): Promise<void> {
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
   };
-  let flightState = startFlight("airborne");
+  // Repeatable benchmark flight (roadmap P0): ?bench=250 or ?bench=1000 (feet), optional &view=pilot (default chase).
+  // Hands-off level flight from a fixed start over Lossiemouth; per-frame times go to window.__bench.
+  const benchParams = new URLSearchParams(window.location.search);
+  const benchFeet = Number(benchParams.get("bench"));
+  const bench = benchFeet > 0 ? { frames: [] as number[], simSeconds: 0, loadMs: performance.now(), done: false, heapMb: [] as number[] } : undefined;
+  (window as unknown as { __bench?: unknown }).__bench = bench;
+  const BENCH_START = Object.freeze({ northMetres: -1_700, eastMetres: -3_400, headingRadians: 63 * Math.PI / 180 });
+  let flightState = bench
+    ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchFeet * 0.3048, speedMps: 118 })
+    : startFlight("airborne");
   let remainingSimulationSeconds = 0;
   let mission = createStrikeMission();
-  let cameraMode = 0;
+  let cameraMode = bench && benchParams.get("view") === "pilot" ? PILOT : 0;
   const startedAt = performance.now();
 
   engine.runRenderLoop(() => {
@@ -521,6 +530,13 @@ async function start(): Promise<void> {
       });
     } else sight.hide();
     updateFrameReadout(engine, performance.now() - startedAt);
+    if (bench && !bench.done) {
+      bench.simSeconds = flightState.simulationTime;
+      if (bench.simSeconds > 1) bench.frames.push(engine.getDeltaTime());
+      const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+      if (heap && bench.frames.length % 30 === 0) bench.heapMb.push(heap.usedJSHeapSize / 1048576);
+      if (bench.simSeconds >= 31) bench.done = true;
+    }
   });
 
   // iOS reports the rotated window size late, so resize on every signal and again shortly after rotation.
