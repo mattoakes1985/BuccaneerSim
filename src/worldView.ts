@@ -534,33 +534,60 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
   };
 }
 
-/** A generic coaster: hull, deck house and funnel. */
+/** Woodland trees on mapped wood cells: clumped, mixed conifer and broadleaf, ragged edges. Species mix is illustrative. */
 function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: number) => void {
-  const tree = MeshBuilder.CreateCylinder("conifer", { height: 14, diameterTop: 0, diameterBottom: 7, tessellation: 5 }, scene);
-  tree.material = flatMaterial(scene, "conifer-material", new Color3(0.06, 0.12, 0.075));
-  tree.alwaysSelectAsActiveMesh = true;
-  const spacing = 34;
+  // Two illustrative species (OS woodland carries no species): conifer cones and rounder broadleaf crowns.
+  const conifer = MeshBuilder.CreateCylinder("conifer", { height: 14, diameterTop: 0, diameterBottom: 7, tessellation: 6 }, scene);
+  const broadleaf = MeshBuilder.CreateSphere("broadleaf", { diameter: 9, segments: 4 }, scene);
+  for (const mesh of [conifer, broadleaf]) {
+    mesh.material = flatMaterial(scene, `${mesh.name}-material`, Color3.White());
+    mesh.alwaysSelectAsActiveMesh = true;
+  }
+  const spacing = 26;
   const radius = 2_200;
   let lastX = Number.NaN;
   let lastZ = Number.NaN;
+  const smooth = (a: number, b: number, t: number): number => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
   return (x, z) => {
     if (Math.hypot(x - lastX, z - lastZ) < 350) return;
     lastX = x;
     lastZ = z;
-    const matrices: number[] = [];
+    const kinds = [{ m: [] as number[], c: [] as number[] }, { m: [] as number[], c: [] as number[] }];
     for (let gz = Math.floor((z - radius) / spacing); gz * spacing < z + radius; gz += 1) {
       for (let gx = Math.floor((x - radius) / spacing); gx * spacing < x + radius; gx += 1) {
-        const px = (gx + hash(gx, gz) - 0.5) * spacing;
-        const pz = (gz + hash(gz, gx) - 0.5) * spacing;
+        const px = (gx + hash(gx, gz)) * spacing;
+        const pz = (gz + hash(gz + 11, gx - 5)) * spacing;
         if (Math.hypot(px - x, pz - z) > radius) continue;
-        const height = store.terrainHeight(px, pz);
         if (!store.isWood(px, pz)) continue;
-        const size = 0.6 + hash(gx + 7, gz - 3) * 0.7;
-        matrices.push(size, 0, 0, 0, 0, size, 0, 0, 0, 0, size, 0, px, height + 6.5 * size, pz, 1);
+        // Clumps and glades, so a wood is not an even lattice.
+        const clump = smooth(0.3, 0.62, noise(px / 85, pz / 85)) * 0.8 + 0.2;
+        let keep = clump;
+        let edge = 1;
+        // Wood edges are ragged and lower: thin the trees whose neighbours are not woodland.
+        const reach = 30;
+        if (!store.isWood(px + reach, pz) || !store.isWood(px - reach, pz) || !store.isWood(px, pz + reach) || !store.isWood(px, pz - reach)) { keep *= 0.45; edge = 0.8; }
+        if (hash(gx + 3, gz + 19) > keep) continue;
+        const height = store.terrainHeight(px, pz);
+        const lowland = 1 - smooth(120, 380, height);
+        const mixed = smooth(0.45, 0.7, noise(px / 400 + 31, pz / 400 - 17)) * (0.35 + 0.65 * lowland);
+        const kind = hash(gx - 9, gz + 5) < mixed ? 1 : 0;
+        const size = (0.55 + Math.pow(hash(gx + 7, gz - 3), 1.6) * 0.95) * edge;
+        const slim = 0.8 + hash(gx + 21, gz + 2) * 0.45;
+        const yaw = hash(gx - 31, gz + 13) * Math.PI * 2;
+        const sx = size * slim, sy = size * (kind === 1 ? 1.25 : 1.1 + hash(gx, gz + 41) * 0.25), c = Math.cos(yaw), sn = Math.sin(yaw);
+        const lift = (kind === 1 ? 3.4 : 6.5) * sy;
+        kinds[kind].m.push(sx * c, 0, -sx * sn, 0, 0, sy, 0, 0, sx * sn, 0, sx * c, 0, px, height + lift, pz, 1);
+        const shade = 0.7 + hash(gx + 5, gz - 29) * 0.6;
+        const base: Rgb = kind === 1 ? [0.2, 0.23, 0.1] : [0.06, 0.12, 0.075];
+        kinds[kind].c.push(base[0] * shade, base[1] * shade, base[2] * shade, 1);
       }
     }
-    tree.setEnabled(matrices.length > 0);
-    if (matrices.length) tree.thinInstanceSetBuffer("matrix", new Float32Array(matrices), 16, false);
+    [conifer, broadleaf].forEach((mesh, i) => {
+      mesh.setEnabled(kinds[i].m.length > 0);
+      if (!kinds[i].m.length) return;
+      mesh.thinInstanceSetBuffer("matrix", new Float32Array(kinds[i].m), 16, false);
+      mesh.thinInstanceSetBuffer("color", new Float32Array(kinds[i].c), 4, false);
+    });
   };
 }
 
