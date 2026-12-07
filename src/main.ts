@@ -473,8 +473,8 @@ async function start(): Promise<void> {
   const bench = benchFeet > 0 ? { frames: [] as number[], simSeconds: 0, loadMs: performance.now(), done: false, heapMb: [] as number[] } : undefined;
   (window as unknown as { __bench?: unknown }).__bench = bench;
   const BENCH_START = Object.freeze({ ...region.benchStart });
-  // Altitude above the highest ground along the 31 s path, so the requested height is the minimum clearance.
-  const benchGround = bench ? Math.max(...Array.from({ length: 40 }, (_, step) => terrain.groundHeight(
+  // Glens: altitude above the highest ground along the 31 s path, so the requested height is the minimum clearance. Moray keeps the BL1 baseline (feet above sea level).
+  const benchGround = bench && region.id !== "moray" ? Math.max(...Array.from({ length: 40 }, (_, step) => terrain.groundHeight(
     BENCH_START.eastMetres + Math.sin(BENCH_START.headingRadians) * 118 * step * 0.8,
     BENCH_START.northMetres + Math.cos(BENCH_START.headingRadians) * 118 * step * 0.8))) : 0;
   let flightState = bench
