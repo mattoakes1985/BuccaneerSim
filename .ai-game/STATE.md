@@ -88,3 +88,11 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 * Top row rebuilt after the museum photo: ASI (+ terrain-warning placard), sight, radar-altimeter block with green LOS dial under one heavy hooded housing with rivets, square crosshair box, PSI pair. Standby compass removed from the top row (no room, not in the photo).
 * Dial glass glint is now a sun reflection computed from heading/pitch/roll and each dial's position, capped faint; it is no longer static.
 * Unverified: all visuals are software-render only; user verdict pending. Plate is baked 1.75x brighter to offset barrel shadow (empirical).
+
+## GL4 Glens satellite ground colour (2026-12-08, branch claude/glens-imagery, not merged)
+- Pass condition: Glens ground shows real land cover (fields, forest blocks, moor, lochs) registered to terrain; typecheck/tests/render pass. User judges look.
+- Source: Sentinel-2A L2A scene 30VVH 2021-08-25 (B02/B03/B04, 10 m). "Contains modified Copernicus Sentinel data 2021". Free, full and open licence. Not EOX cloudless (non-commercial).
+- Built by scripts/build-glens-imagery.py: reproject to the Glens grid, tone-map, divide by synthetic hillshade (strength 0.8) to remove baked shading. Output public/terrain-glens/i_<cx>_<cz>.jpg (400 files, 200 px, south-up).
+- Engine: regions.ts `imagery` flag; worldView.ts loadImagery/imageryCache; the tile replaces the procedural base in paintGround; the chunk waits for imagery before texturing.
+- Observed: farm patchwork, forest blocks and lochs visible at 250 and 1000 ft. Unmet: residual bright sunlit slopes, 10 m/px is soft up close, far level (level 2) still procedural, no detail texture.
+- 55 tests pass, typecheck clean. Software render only; no GPU frame times.

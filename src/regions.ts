@@ -19,6 +19,8 @@ export interface Region {
   /** Radius, in metres, within which chunks load at full resolution. Scaled to the post spacing. */
   detailRadius: number;
   hasAirfield: boolean;
+  /** Ground colour comes from satellite tiles (i_<x>_<z>.jpg) instead of the procedural palette. */
+  imagery: boolean;
   /** Hands-off start in the air: north and east metres from the region origin, heading in radians. */
   airStart: { northMetres: number; eastMetres: number; headingRadians: number; altitudeMetres: number };
   /** Fixed start of the benchmark flight (`?bench=`), above ground. */
@@ -34,6 +36,7 @@ const REGIONS: Record<Region["id"], Region> = {
     path: "/terrain",
     detailRadius: 9_000,
     hasAirfield: true,
+    imagery: false,
     airStart: { northMetres: 4_500, eastMetres: 6_000, headingRadians: 3 * Math.PI / 2, altitudeMetres: 145 },
     benchStart: { northMetres: -1_700, eastMetres: -3_400, headingRadians: 63 * Math.PI / 180 },
   },
@@ -45,6 +48,7 @@ const REGIONS: Record<Region["id"], Region> = {
     path: "/terrain-glens",
     detailRadius: 3_600,
     hasAirfield: false,
+    imagery: true,
     // A glen floor about 360 m up with 180 m walls inside 900 m (found by scanning the built terrain).
     airStart: { northMetres: 4_338, eastMetres: -153, headingRadians: 2.5, altitudeMetres: 640 },
     benchStart: { northMetres: 4_338, eastMetres: -153, headingRadians: 2.5 },
