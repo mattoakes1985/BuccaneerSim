@@ -157,6 +157,21 @@ function loadMap(key: number): void {
     .catch(error => { console.warn(error); mapCache.set(key, new Int16Array(0)); });
 }
 
+/** Satellite ground tiles: undefined not asked for, null loading, false unavailable. South edge is the top row. */
+const imageryCache = new Map<number, ImageBitmap | null | false>();
+function loadImagery(key: number): void {
+  if (imageryCache.has(key)) return;
+  if (!region.imagery) { imageryCache.set(key, false); return; }
+  imageryCache.set(key, null);
+  const side = manifest.chunksPerSide;
+  void fetch(`${region.path}/i_${key % side}_${Math.floor(key / side)}.jpg`)
+    .then(async response => {
+      if (!response.ok) throw new Error(`Imagery request failed: ${response.status}`);
+      imageryCache.set(key, await createImageBitmap(await response.blob()));
+    })
+    .catch(error => { console.warn(error); imageryCache.set(key, false); });
+}
+
 const buildingCache = new Map<number, Float32Array | null>();
 function loadBuildings(key: number): void {
   if (buildingCache.has(key)) return;
@@ -177,7 +192,7 @@ const css = (c: Rgb): string => `rgb(${c.map(v => Math.round(Math.max(0, Math.mi
  * Paints one chunk's ground: base colour from the height data, illustrative field parcels on low
  * gentle land, then mapped woodland, water, railway and roads.
  */
-function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array): HTMLCanvasElement {
+function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): HTMLCanvasElement {
   const originX = manifest.westMetres + cx * chunkMetres;
   const originZ = manifest.southMetres + cz * chunkMetres;
   const scale = pixels / chunkMetres;
@@ -202,7 +217,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   canvas.width = canvas.height = pixels;
   const context = canvas.getContext("2d")!;
   // Canvas row 0 is the southern edge, matching the mesh's v = 0.
-  context.drawImage(base, 0, 0, pixels, pixels);
+  context.drawImage(imagery || base, 0, 0, pixels, pixels);
 
   // Field parcels, aligned to the world so they continue across chunk edges.
   if (pixels > 1024) {
@@ -300,8 +315,8 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   return canvas;
 }
 
-function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, level: 0 | 1, features: Int16Array, buildings: Float32Array): void {
-  const canvas = paintGround(store, cx, cz, TEXTURE_PIXELS[level], features, buildings);
+function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, level: 0 | 1, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): void {
+  const canvas = paintGround(store, cx, cz, TEXTURE_PIXELS[level], features, buildings, imagery);
   const texture = new DynamicTexture(`ground-${cx}-${cz}`, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
   texture.update(false);
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -672,8 +687,8 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
         const distance = chunkDistance(chunk.cx, chunk.cz, x, z);
         if (distance < DETAIL_RADIUS) void loadDetail(store, chunk.key);
         else if (distance > DETAIL_RADIUS * 1.8) store.detail.delete(chunk.key);
-        if (distance < MIDDLE_RADIUS) { loadMap(chunk.key); loadBuildings(chunk.key); }
-        const mapped = Boolean(mapCache.get(chunk.key) && buildingCache.get(chunk.key));
+        if (distance < MIDDLE_RADIUS) { loadMap(chunk.key); loadBuildings(chunk.key); loadImagery(chunk.key); }
+        const mapped = Boolean(mapCache.get(chunk.key) && buildingCache.get(chunk.key)) && imageryCache.get(chunk.key) !== null;
         const level = distance < DETAIL_RADIUS && store.detail.has(chunk.key) && mapped ? 0
           : distance < MIDDLE_RADIUS && mapped ? 1 : 2;
         if (level !== chunk.level) stale.push({ chunk, level, distance });
@@ -698,7 +713,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
           nearGround.set(chunk.key, material);
         }
         chunk.mesh.material = material;
-        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, level, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!);
+        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, level, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!, imageryCache.get(chunk.key) ?? false);
       }
       first = false;
       updateSea(x, z, seconds);
