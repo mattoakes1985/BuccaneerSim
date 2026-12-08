@@ -10,6 +10,9 @@ import type { TerrainManifest } from "./terrain.ts";
 
 export interface Region {
   id: "moray" | "glens";
+  /** Shown on the mission-area chooser. */
+  label: string;
+  blurb: string;
   manifest: TerrainManifest;
   /** URL directory holding overview.bin and the chunk files. */
   path: string;
@@ -25,6 +28,8 @@ export interface Region {
 const REGIONS: Record<Region["id"], Region> = {
   moray: {
     id: "moray",
+    label: "MORAY",
+    blurb: "Lossiemouth and the Moray Firth. Coast, farmland and the airfield, with ships to attack. OS Terrain 50 over 160 km.",
     manifest: morayManifest as TerrainManifest,
     path: "/terrain",
     detailRadius: 9_000,
@@ -34,6 +39,8 @@ const REGIONS: Record<Region["id"], Region> = {
   },
   glens: {
     id: "glens",
+    label: "GLENS",
+    blurb: "Southern Highland glens and lochs, Perthshire and the Trossachs. 10 m terrain, LiDAR in places. Air start, no airfield.",
     manifest: glensManifest as unknown as TerrainManifest,
     path: "/terrain-glens",
     detailRadius: 3_600,
@@ -43,6 +50,10 @@ const REGIONS: Record<Region["id"], Region> = {
     benchStart: { northMetres: 4_338, eastMetres: -153, headingRadians: 2.5 },
   },
 };
+
+/** Areas listed on the chooser but not built yet. */
+export const PLANNED_REGIONS = [{ label: "CAIRNGORMS", blurb: "Planned." }] as const;
+export const REGION_LIST: readonly Region[] = Object.values(REGIONS);
 
 const requested = typeof location === "undefined" ? "" : new URLSearchParams(location.search).get("region");
 export const region: Region = REGIONS[requested === "glens" ? "glens" : "moray"];

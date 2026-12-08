@@ -47,6 +47,7 @@ import { createHeadTrackingUi } from "./headTrackingUi";
 import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { FLEET, shipMotion } from "./fleet";
 import "./style.css";
+import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
 import { createTouchControls, isTouchDevice } from "./touch";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
@@ -555,7 +556,8 @@ async function start(): Promise<void> {
   startupElement.classList.add("is-hidden");
 }
 
-void start().catch((error: unknown) => {
+if (needsAreaChoice()) showAreaSelect();
+else void start().catch((error: unknown) => {
   console.error(error);
   startupElement.textContent = "RENDERER INITIALISATION FAILED";
 });
