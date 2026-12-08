@@ -31,6 +31,9 @@
 * Observed (software render): flight at 250 ft AGL down a glen with 180 m walls reads as a glen. Unmet: ground colour is flat rust-brown, no detail texture; mission HUD still shows the Moray strike target; region edge is open void. Awaiting user verdict. Cairngorms is the next region the user wants, space permitting.
 * Hosting: 34 MB per 40 km block is repo-heavy; user wants to discuss object storage/compression.
 
+## Mission-area chooser (2026-12-08, branch `claude/mission-area-select`, unmerged)
+* Opening the game with no `region` or `bench` in the URL shows a chooser (Moray, Glens, Cairngorms greyed as planned); choosing reloads with `?region=<id>` and remembers the last pick. Keys 1 and 2 also choose. URLs that name a region, and `?bench=` harness URLs, skip it. Region labels live in `src/regions.ts`; new regions add one entry. Checked in software Chromium at desktop and phone widths; not yet tried by the user.
+
 ## Quality bar status
 
 Aircraft passed by the user. Flight, world and cockpit are unmet. Repeated passes on the previous methods are closed.

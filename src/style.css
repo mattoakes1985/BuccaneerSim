@@ -58,3 +58,13 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 .headtrack[data-state="error"] .headtrack__status, .headtrack[data-state="lost"] .headtrack__status { color: #ff9d8a; }
 .headtrack__debug { flex-basis: 100%; text-align: right; font-family: monospace; }
 .headtrack[hidden], .headtrack [hidden] { display: none; }
+
+.area-select { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 1.5rem; background: #08131b; color: #e8eef2; }
+.area-select h2 { margin: 0; color: #e39c43; font-size: .8rem; letter-spacing: .25em; }
+.area-select__list { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; max-width: 60rem; }
+.area-select__card { position: relative; display: flex; flex-direction: column; gap: .5rem; width: 16rem; padding: 1.1rem 1.2rem; text-align: left; font: inherit; color: inherit; background: rgba(255, 255, 255, .04); border: 1px solid rgba(227, 156, 67, .45); border-radius: 4px; cursor: pointer; }
+.area-select__card:hover, .area-select__card:focus-visible, .area-select__card.is-last { border-color: #e39c43; background: rgba(227, 156, 67, .1); outline: none; }
+.area-select__card strong { color: #e39c43; letter-spacing: .15em; }
+.area-select__blurb { font-size: .78rem; line-height: 1.45; opacity: .85; }
+.area-select__key { position: absolute; top: .6rem; right: .8rem; font-size: .7rem; opacity: .6; }
+.area-select__card.is-planned { cursor: default; opacity: .4; border-style: dashed; }
