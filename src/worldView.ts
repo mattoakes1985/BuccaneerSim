@@ -92,8 +92,38 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => {
 };
 const fields: Rgb[] = [[0.23, 0.30, 0.12], [0.30, 0.34, 0.15], [0.42, 0.36, 0.19], [0.27, 0.21, 0.13], [0.36, 0.38, 0.20]];
 
+/**
+ * Highland ground (glens region): December hill grass, bracken, heather, bog and rock. Woodland and lochs are
+ * mapped; the patches are illustrative noise, not surveyed land cover. Valley floors are rough grazing, not
+ * the invented rectangular fields used for the Moray lowlands.
+ */
+function highlandColour(x: number, z: number, height: number, slope: number, water: boolean, wood: boolean): Rgb {
+  if (water) return [0.05, 0.085, 0.10];
+  if (wood) {
+    const conifer = noise(x / 260 + 5, z / 260 - 9) > 0.5;
+    return mix(conifer ? [0.05, 0.10, 0.065] : [0.14, 0.15, 0.07], [0.08, 0.12, 0.07], noise(x / 40, z / 40));
+  }
+  const broad = noise(x / 900, z / 900), patch = noise(x / 140 + 3, z / 140 + 7), fine = noise(x / 22, z / 22);
+  const pasture: Rgb = mix([0.20, 0.25, 0.11], [0.30, 0.31, 0.15], patch);
+  const bracken: Rgb = mix([0.36, 0.22, 0.10], [0.30, 0.25, 0.12], fine);
+  const heather: Rgb = mix([0.20, 0.15, 0.13], [0.26, 0.19, 0.15], patch);
+  const grass: Rgb = mix([0.34, 0.32, 0.17], [0.26, 0.28, 0.14], fine);
+  const bog: Rgb = [0.11, 0.13, 0.08];
+  // Altitude bands wander with a broad noise so the lines are not contour-straight.
+  const band = height + 140 * (broad - 0.5) + 40 * (patch - 0.5);
+  let colour = mix(pasture, bracken, (band - 220) / 120 * (patch > 0.45 ? 1 : 0.55));
+  colour = mix(colour, mix(heather, grass, patch), (band - 330) / 150);
+  colour = mix(colour, bog, slope < 0.12 && band > 250 ? (noise(x / 70 - 4, z / 70 + 2) - 0.58) * 5 : 0);
+  colour = mix(colour, [0.31, 0.30, 0.28], (slope - 0.5) / 0.3);                          // crag
+  colour = mix(colour, [0.40, 0.38, 0.35], (slope - 0.68) / 0.25 * (fine > 0.5 ? 1 : 0.6)); // pale scree and rock
+  colour = mix(colour, [0.84, 0.86, 0.9], (band - 780) / 180);                               // December snow
+  const shade = 0.82 + 0.3 * fine * 0.5 + 0.2 * patch;
+  return [colour[0] * shade, colour[1] * shade, colour[2] * shade];
+}
+
 /** Ground colour from height, slope and position. Woodland is mapped; fields and moor are illustrative. */
 function groundColour(x: number, z: number, height: number, slope: number, water: boolean, wood: boolean): Rgb {
+  if (region.id === "glens") return highlandColour(x, z, height, slope, water, wood);
   if (water) return height > 0 ? [0.05, 0.10, 0.13] : [0.10, 0.13, 0.12];
   if (height < 1.2) return mix([0.36, 0.33, 0.24], [0.62, 0.57, 0.42], noise(x / 240, z / 240) * 1.6 - 0.3); // sand and mud
   if (height < 5 && noise(x / 700, z / 700) > 0.35) return [0.55, 0.48, 0.32];

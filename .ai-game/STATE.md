@@ -34,6 +34,10 @@
 ## Mission-area chooser (2026-12-08, branch `claude/mission-area-select`, unmerged)
 * Opening the game with no `region` or `bench` in the URL shows a chooser (Moray, Glens, Cairngorms greyed as planned); choosing reloads with `?region=<id>` and remembers the last pick. Keys 1 and 2 also choose. URLs that name a region, and `?bench=` harness URLs, skip it. Region labels live in `src/regions.ts`; new regions add one entry. Checked in software Chromium at desktop and phone widths; not yet tried by the user.
 
+## Glens ground colour pass 1 (2026-12-08, branch `claude/glens-colour`, unmerged)
+* `highlandColour` in `src/worldView.ts` replaces the rust-brown moor band in the glens region: pasture, December bracken, heather, grass and bog patches by wandering altitude bands and noise; crag and scree by slope; snow above about 780 m; mapped lochs and woods. Patches are illustrative noise, not surveyed land cover. Moray colouring unchanged.
+* Unmet: no real land cover. Next step for fidelity is a Sentinel-2 summer image (Copernicus licence; not EOX cloudless, which is non-commercial); awaiting the user to fetch it (Codex prompt given). Also no fine detail texture and no streams or roads in this region.
+
 ## Quality bar status
 
 Aircraft passed by the user. Flight, world and cockpit are unmet. Repeated passes on the previous methods are closed.
