@@ -96,3 +96,10 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 - Engine: regions.ts `imagery` flag; worldView.ts loadImagery/imageryCache; the tile replaces the procedural base in paintGround; the chunk waits for imagery before texturing.
 - Observed: farm patchwork, forest blocks and lochs visible at 250 and 1000 ft. Unmet: residual bright sunlit slopes, 10 m/px is soft up close, far level (level 2) still procedural, no detail texture.
 - 55 tests pass, typecheck clean. Software render only; no GPU frame times.
+
+## GL5 Glens stability and lochs (2026-12-09, branch claude/glens-stability, not merged)
+- User report: Glens froze/stuttered then stopped on iPhone mid-flight; water unrealistic.
+- Observed (software Chromium, 200 s flight, `?bench=1000&region=glens&seconds=N`): JS heap rose from ~85 MB to ~600 MB once ground chunks built. Sampling profile: ~80 MB held via `refreshBoundingInfo`. Causes addressed: redundant refreshBoundingInfo removed, typed arrays for mesh data, textured middle ring for Glens cut from 32 km to 14 km (`middleRadius` in regions.ts). After GC heap ~244 MB (was ~334 MB before refreshBoundingInfo removal). Still well above the 85 MB start; the rest is unidentified. Crash NOT confirmed fixed: no phone test, and I cannot reproduce a phone OOM here.
+- Water: inland water (height > 0) gets flat reflective water planes (greedy rectangles, shared PBR material with sky reflection, calm waves), bed sunk 2.5 m (`LOCH_DEPTH`) under the plane. Collision still uses surface height. Applies to Moray inland water too.
+- Bench additions: `&seconds=`, `&east=&north=&heading=`, resource counters in `window.__bench`.
+- Unmet: beyond 14 km the Glens ground falls back to procedural colour (far ring has no imagery); woodland rescan every 350 m may hitch on phones; rivers/streams still painted flat, no moving water; loch waves very subtle.
