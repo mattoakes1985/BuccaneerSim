@@ -15,6 +15,6 @@ test("shadow outline triangulates to its full area", () => {
 });
 
 test("shadow fades out with height", () => {
-  assert.ok(shadowAlpha(0) > shadowAlpha(400));
-  assert.equal(shadowAlpha(2000), 0);
+  assert.ok(shadowAlpha(0) > shadowAlpha(200));
+  assert.equal(shadowAlpha(400), 0);
 });

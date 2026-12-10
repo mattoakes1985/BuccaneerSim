@@ -34,6 +34,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import { createWorld, loadTerrain } from "./worldView";
 import { createAircraftShadow } from "./shadow";
+import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
 import { region } from "./regions";
@@ -232,15 +233,16 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   camera.minZ = 6;
   camera.maxZ = 100_000;
 
-  const sun = new DirectionalLight("sun", new Vector3(-0.45, -0.75, 0.42), scene);
-  sun.position = new Vector3(70, 85, -60);
-  sun.intensity = 2.3;
-  sun.diffuse = new Color3(1, 0.93, 0.82);
+  const sun = new DirectionalLight("sun", new Vector3(-SUN_TOWARD[0], -SUN_TOWARD[1], -SUN_TOWARD[2]), scene);
+  sun.position = new Vector3(SUN_TOWARD[0] * 100, SUN_TOWARD[1] * 100, SUN_TOWARD[2] * 100);
+  // Low winter sun: warmer and a touch stronger to make up for the grazing angle; less sky fill, so lee slopes read dark.
+  sun.intensity = 2.7;
+  sun.diffuse = new Color3(1, 0.86, 0.68);
 
   const skyFill = new HemisphericLight("sky-fill", new Vector3(0, 1, 0), scene);
   skyFill.diffuse = new Color3(0.5, 0.63, 0.72);
   skyFill.groundColor = new Color3(0.24, 0.26, 0.22);
-  skyFill.intensity = 1.15;
+  skyFill.intensity = 0.8;
 
   createSky(scene);
   const world = createWorld(scene, terrain);
