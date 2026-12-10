@@ -8,6 +8,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { SUN_TOWARD } from "./sun";
 import type { FlightState } from "./simulation";
 
 /** Panel plane (model frame): dials face the pilot, towards +z. */
@@ -312,7 +313,7 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   }
   // The glint is a mirror reflection of the sun in each crystal, so it only shows when the sun, the glass and the pilot's eye line up:
   // it moves as the aircraft changes heading, pitch and roll, and is faint in the crowded cockpit.
-  const SUN_TO = new Vector3(0.45, 0.75, -0.42).normalize();
+  const SUN_TO = new Vector3(...SUN_TOWARD);
   updaters.push(s => {
     const h = s.headingRadians, p = s.pitchRadians, r = s.rollRadians;
     const f = new Vector3(Math.cos(p) * Math.sin(h), Math.sin(p), Math.cos(p) * Math.cos(h));

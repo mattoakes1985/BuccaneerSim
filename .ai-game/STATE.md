@@ -110,3 +110,12 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 - Ground grain: detail map now 512 px over 128 m with clumps from 16 m to 1 m and dark tufts (was 256 px, 96 m, two octaves); blend 0.6 (was 0.45).
 - Observed (software render): with the sun forced straight down the shadow sits under the aircraft in shape and direction (HC1-shadow-overhead-sun-check.png); real-sun plan view at 30 ft correct. With the current sun (about 50 degrees up) the shadow sits nearly under the aircraft, so the chase view rarely shows it; banking or a lower sun would show it more. Unmet: user feel, phone frame time, grain repetition from height.
 - Next (planned, second branch): water banks smoothed, flowing rivers and loch ripples, reflections.
+
+## SR1 Winter sun and relief (2026-12-10, branch claude/sun-relief, not merged)
+- User: nothing else casts a shadow and the sun is too high; wants more 3D.
+- `src/sun.ts`: one sun for world, cockpit dials and shadows: 16 degrees up, azimuth 200 (Scottish December is about 10 degrees). Sun warmer and slightly stronger, sky fill 1.15 to 0.8 so lee slopes read dark.
+- Hill shadows: `sunlight()` marches towards the sun over the height field at each chunk build (every other post on the detail level), kept in vertex colour (0.42 in full shadow). Cost is per chunk build, not per frame; phone build time unmeasured.
+- Trees and buildings: thin-instanced dark ellipses stretched away from the sun, tilted along the slope.
+- Aircraft shadow now fades by height above ground (350 m), not sun-ray distance.
+- Observed (software render): Moray tree and building shadows read; Glens north-facing slopes darker. Unmet: user look and phone hitching on chunk builds; lochs in hill shadow are not darkened.
+- Next (user asked): water.

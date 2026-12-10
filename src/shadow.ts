@@ -51,7 +51,7 @@ export function createAircraftShadow(scene: Scene, ground: (x: number, z: number
     });
     mesh.updateVerticesData("position", positions, false, false);
     mesh.refreshBoundingInfo();
-    material.alpha = shadowAlpha(total / outline.length);
+    material.alpha = shadowAlpha(total / outline.length * -sun.y);
     mesh.setEnabled(material.alpha > 0.01);
   };
 }

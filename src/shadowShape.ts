@@ -35,10 +35,10 @@ export function triangulate(points: ReadonlyArray<readonly [number, number]>): n
   if (left.length === 3) out.push(...left);
   return out;
 }
-export const SHADOW_FADE_METRES = 900;
+export const SHADOW_FADE_METRES = 350;
 
-/** Opacity of the shadow for a sun-ray distance from aircraft to ground. */
-export function shadowAlpha(distanceMetres: number): number {
-  return 0.55 * Math.max(0, Math.min(1, 1 - distanceMetres / SHADOW_FADE_METRES));
+/** Opacity of the shadow for the aircraft's height above the ground beneath its shadow. */
+export function shadowAlpha(heightMetres: number): number {
+  return 0.55 * Math.max(0, Math.min(1, 1 - heightMetres / SHADOW_FADE_METRES));
 }
 

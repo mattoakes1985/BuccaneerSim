@@ -21,6 +21,7 @@ import { createAirfield, paintAirfield } from "./airfield";
 import { region } from "./regions";
 import { createShip, type Vessel } from "./vessels";
 import { FLEET, shipMotion } from "./fleet";
+import { SHADOW_REACH, SUN_TOWARD, sunlight } from "./sun";
 
 const manifest = region.manifest;
 const chunkMetres = manifest.chunkCells * manifest.cellMetres;
@@ -365,6 +366,21 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   const grain: number[] = [];
   const indices: number[] = [];
   const normals: number[] = [];
+  // Hill shadows, marched towards the sun once per chunk build and kept in the vertex colour.
+  // Every other post on the detail level, blended between, to keep the build short on a phone.
+  const stride = level === 0 ? 2 : 1;
+  const lightSide = Math.ceil((side - 1) / stride) + 1;
+  const light = new Float32Array(lightSide * lightSide);
+  for (let lj = 0; lj < lightSide; lj += 1) for (let li = 0; li < lightSide; li += 1) {
+    const x = originX + Math.min(li * stride, side - 1) * spacing, z = originZ + Math.min(lj * stride, side - 1) * spacing;
+    light[lj * lightSide + li] = sunlight(store.terrainHeight, x, z, store.terrainHeight(x, z), level === 2 ? 12_000 : 4_000);
+  }
+  const lightAt = (i: number, j: number): number => {
+    const u = Math.min(i / stride, lightSide - 1.0001), v = Math.min(j / stride, lightSide - 1.0001);
+    const a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b;
+    const at = (di: number, dj: number): number => light[(b + dj) * lightSide + a + di];
+    return (at(0, 0) * (1 - fu) + at(1, 0) * fu) * (1 - fv) + (at(0, 1) * (1 - fu) + at(1, 1) * fu) * fv;
+  };
   for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
     const x = originX + i * spacing;
     const z = originZ + j * spacing;
@@ -375,8 +391,10 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     positions.push(i * spacing, height, j * spacing);
     normals.push(-dx / length, 1 / length, -dz / length);
     // Textured levels carry their colour in the texture; the far level carries it per vertex.
-    if (level === 2) colours.push(...groundColour(x, z, height, Math.hypot(dx, dz), sampleIsWater(valueAt(i, j)), sampleIsWood(valueAt(i, j))), 1);
-    else colours.push(1, 1, 1, 1);
+    // In a hill's shadow only the sky lights the ground.
+    const shade = 0.42 + 0.58 * lightAt(i, j);
+    if (level === 2) colours.push(...groundColour(x, z, height, Math.hypot(dx, dz), sampleIsWater(valueAt(i, j)), sampleIsWood(valueAt(i, j))).map(c => c * shade), 1);
+    else colours.push(shade, shade, shade, 1);
     uvs.push(i / cells, j / cells);
     grain.push(x / GRAIN_METRES, z / GRAIN_METRES);
   }
@@ -607,6 +625,40 @@ function flatMaterial(scene: Scene, name: string, colour: Color3): StandardMater
   return material;
 }
 
+/**
+ * Cast shadows for trees and buildings: flat dark ellipses stretched away from the low sun, one thin instance each,
+ * tilted to follow the ground along their length. Cheap stand-ins for a shadow map.
+ */
+function createCastShadows(scene: Scene, store: TerrainStore, name: string): { mesh: Mesh; add: (out: number[], x: number, z: number, base: number, width: number, height: number) => void } {
+  const mesh = MeshBuilder.CreateDisc(name, { radius: 0.5, tessellation: 12 }, scene);
+  mesh.rotation.x = Math.PI / 2;
+  mesh.bakeCurrentTransformIntoVertices();
+  const material = new StandardMaterial(`${name}-material`, scene);
+  material.disableLighting = true;
+  material.diffuseColor = Color3.Black();
+  material.emissiveColor = new Color3(0.01, 0.02, 0.02);
+  material.alpha = 0.4;
+  material.backFaceCulling = false;
+  material.zOffset = -3;
+  mesh.material = material;
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.setEnabled(false);
+  const horizontal = Math.hypot(SUN_TOWARD[0], SUN_TOWARD[2]);
+  const ax = -SUN_TOWARD[0] / horizontal, az = -SUN_TOWARD[2] / horizontal;
+  return {
+    mesh,
+    add: (out, x, z, base, width, height) => {
+      const length = width + height * SHADOW_REACH;
+      // Starts under the object and reaches away from the sun.
+      const cx = x + ax * (length - width) / 2, cz = z + az * (length - width) / 2;
+      const tail = store.terrainHeight(x + ax * (length - width), z + az * (length - width));
+      const rise = tail - base;
+      out.push(width * az, 0, -width * ax, 0, 0, 1, 0, 0, length * ax, rise, length * az, 0, cx, (base + tail) / 2 + 0.6, cz, 1);
+    },
+  };
+}
+
 /** Mapped building footprints near the aircraft. Heights and colours are estimated from footprint size. */
 function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: number) => void {
   const unit = (name: string, colour: Color3, shape: Mesh): Mesh => {
@@ -616,6 +668,7 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
     shape.setEnabled(false);
     return shape;
   };
+  const castShadows = createCastShadows(scene, store, "building-shadows");
   const walls = unit("building-walls", new Color3(0.55, 0.52, 0.47), MeshBuilder.CreateBox("walls", { size: 1 }, scene));
   // A three-sided prism laid along z makes a pitched roof of unit width, height and length.
   const prism = MeshBuilder.CreateCylinder("roof", { height: 1, diameter: 1, tessellation: 3 }, scene);
@@ -646,6 +699,7 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
     lastZ = z;
     const wallMatrices: number[] = [];
     const roofMatrices: number[] = [];
+    const shadowMatrices: number[] = [];
     for (const key of near) {
       const data = buildingCache.get(key);
       if (!data) continue;
@@ -662,9 +716,10 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
         };
         push(wallMatrices, height, ground + height / 2);
         push(roofMatrices, Math.min(3.5, width * 0.3), ground + height);
+        castShadows.add(shadowMatrices, px, pz, ground + 0.5, Math.sqrt(length * width) * 1.15, height + Math.min(3.5, width * 0.3));
       }
     }
-    for (const [mesh, matrices] of [[walls, wallMatrices], [roofs, roofMatrices]] as const) {
+    for (const [mesh, matrices] of [[walls, wallMatrices], [roofs, roofMatrices], [castShadows.mesh, shadowMatrices]] as const) {
       mesh.setEnabled(matrices.length > 0);
       if (matrices.length) mesh.thinInstanceSetBuffer("matrix", new Float32Array(matrices), 16, false);
     }
@@ -680,6 +735,7 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
     mesh.material = flatMaterial(scene, `${mesh.name}-material`, Color3.White());
     mesh.alwaysSelectAsActiveMesh = true;
   }
+  const castShadows = createCastShadows(scene, store, "tree-shadows");
   const spacing = 26;
   const radius = 2_200;
   let lastX = Number.NaN;
@@ -690,6 +746,7 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
     lastX = x;
     lastZ = z;
     const kinds = [{ m: [] as number[], c: [] as number[] }, { m: [] as number[], c: [] as number[] }];
+    const shadows: number[] = [];
     for (let gz = Math.floor((z - radius) / spacing); gz * spacing < z + radius; gz += 1) {
       for (let gx = Math.floor((x - radius) / spacing); gx * spacing < x + radius; gx += 1) {
         const px = (gx + hash(gx, gz)) * spacing;
@@ -714,11 +771,14 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
         const sx = size * slim, sy = size * (kind === 1 ? 1.25 : 1.1 + hash(gx, gz + 41) * 0.25), c = Math.cos(yaw), sn = Math.sin(yaw);
         const lift = (kind === 1 ? 3.4 : 6.5) * sy;
         kinds[kind].m.push(sx * c, 0, -sx * sn, 0, 0, sy, 0, 0, sx * sn, 0, sx * c, 0, px, height + lift, pz, 1);
+        castShadows.add(shadows, px, pz, height, (kind === 1 ? 9 : 7) * sx * 0.85, kind === 1 ? lift + 4.5 * sy : lift + 7 * sy);
         const shade = 0.7 + hash(gx + 5, gz - 29) * 0.6;
         const base: Rgb = kind === 1 ? [0.2, 0.23, 0.1] : [0.06, 0.12, 0.075];
         kinds[kind].c.push(base[0] * shade, base[1] * shade, base[2] * shade, 1);
       }
     }
+    castShadows.mesh.setEnabled(shadows.length > 0);
+    if (shadows.length) castShadows.mesh.thinInstanceSetBuffer("matrix", new Float32Array(shadows), 16, false);
     [conifer, broadleaf].forEach((mesh, i) => {
       mesh.setEnabled(kinds[i].m.length > 0);
       if (!kinds[i].m.length) return;

@@ -563,7 +563,7 @@ function lightCockpit(scene: Scene, meshes: Mesh[]): void {
   worldSun?.excludedMeshes.push(...meshes);
   worldSky?.excludedMeshes.push(...meshes);
 
-  const sun = new DirectionalLight("cockpit-sun", worldSun?.direction.clone() ?? new Vector3(-0.45, -0.75, 0.42), scene);
+  const sun = new DirectionalLight("cockpit-sun", worldSun?.direction.clone() ?? new Vector3(-0.27, -0.28, 0.92), scene);
   sun.intensity = 4.2;
   sun.diffuse = new Color3(1, 0.93, 0.82);
   sun.autoCalcShadowZBounds = true;
