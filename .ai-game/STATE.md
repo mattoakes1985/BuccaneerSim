@@ -119,3 +119,10 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 - Aircraft shadow now fades by height above ground (350 m), not sun-ray distance.
 - Observed (software render): Moray tree and building shadows read; Glens north-facing slopes darker. Unmet: user look and phone hitching on chunk builds; lochs in hill shadow are not darkened.
 - Next (user asked): water.
+
+## WT1 Water (2026-12-10, branch claude/water, not merged)
+- User: water blocky up close, no reflection or movement, hard to judge height.
+- Inland water rebuilt (`buildLoch`): one smooth surface over water posts, padded one post into the banks so the terrain cuts a smooth shoreline; river heights blended between neighbours so rivers slope instead of stepping; reads neighbouring chunk posts so seams match.
+- Two materials: lochs (wind ripples, stronger than before) and rivers (rougher, paler, running in one fixed direction for all rivers: not true to each channel). Water in hill shadow darker via vertex colour.
+- Reflection: a planar mirror (512 px, 256 on touch) of the sky and the aircraft only, plane at the surface under the aircraft. Hills not reflected (would draw the terrain twice). Verified the aircraft renders into the mirror (pixel probe); in chase view the reflection sits at the bottom edge of the screen when very low.
+- Observed (software render): rivers wind smoothly at 1,100 ft; clouds reflect in lochs. Unmet: phone cost of the mirror pass; river flow direction; sea unchanged.

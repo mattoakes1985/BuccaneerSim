@@ -10,6 +10,11 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import "@babylonjs/core/Engines/Extensions/engine.dynamicTexture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
+import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
+import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
+import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
+import { Plane } from "@babylonjs/core/Maths/math.plane";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
@@ -491,51 +496,84 @@ function skyReflection(scene: Scene): RawCubeTexture {
   return cube;
 }
 
-/** Flat water for inland lochs in one chunk: one quad per run of water posts at the same height. Returns false if none. */
+/**
+ * Inland water for one chunk as one smooth surface over the water posts, padded one post into the banks.
+ * The bed under water posts is sunk LOCH_DEPTH, so the banks rise through the padding and cut a smooth shoreline,
+ * instead of the 10 m steps of flat rectangles. River heights are blended between neighbours so the surface slopes
+ * downstream rather than stepping. Triangles go to two submeshes: still lochs first, then flowing rivers.
+ * Returns false if the chunk has no inland water.
+ */
 function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, level: 0 | 1): boolean {
   const { valueAt, cells, spacing, originX, originZ } = chunkSamples(store, cx, cz, level);
-  const surface = (i: number, j: number): number => {
+  const side = cells + 1;
+  const water = new Float32Array((side + 4) * (side + 4)).fill(Number.NaN);
+  // Water post heights with a two-post border from the neighbouring chunks, so seams match.
+  const w = (i: number, j: number): number => water[(j + 2) * (side + 4) + i + 2];
+  for (let j = -2; j < side + 2; j += 1) for (let i = -2; i < side + 2; i += 1) {
     const value = valueAt(i, j);
     const height = sampleHeightMetres(value);
-    return sampleIsWater(value) && height > 0 ? height : Number.NaN;
+    if (sampleIsWater(value) && height > 0) water[(j + 2) * (side + 4) + i + 2] = height;
+  }
+  const around = (i: number, j: number, r: number): { mean: number; count: number } => {
+    let sum = 0, count = 0;
+    for (let dj = -r; dj <= r; dj += 1) for (let di = -r; di <= r; di += 1) {
+      const h = w(i + di, j + dj);
+      if (!Number.isNaN(h)) { sum += h; count += 1; }
+    }
+    return { mean: count ? sum / count : Number.NaN, count };
   };
+  const surface = new Float32Array(side * side).fill(Number.NaN);
+  const wide = new Uint8Array(side * side);
+  let any = false;
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    const near = around(i, j, 1);
+    if (!near.count) continue;
+    // Water posts: blended with water neighbours (a no-op on a flat loch). Bank posts: the mean of the water beside them.
+    surface[j * side + i] = near.mean;
+    wide[j * side + i] = around(i, j, 2).count >= 20 ? 1 : 0;
+    if (!Number.isNaN(w(i, j))) any = true;
+  }
+  if (!any) return false;
   const positions: number[] = [];
   const uvs: number[] = [];
-  const indices: number[] = [];
-  const half = spacing / 2;
-  // Greedy rectangles of water posts at about the same height: far fewer seams than one quad per row.
-  const side = cells + 1;
-  const used = new Uint8Array(side * side);
-  const fits = (i: number, j: number, height: number): boolean => i <= cells && j <= cells && !used[j * side + i] && Math.abs(surface(i, j) - height) < 0.6;
-  // A generous overlap hides hairline cracks; the quads share one shading, so overlap is invisible.
-  const lap = Math.min(2, spacing / 4);
-  for (let j = 0; j <= cells; j += 1) for (let i = 0; i <= cells; i += 1) {
-    const height = surface(i, j);
-    if (Number.isNaN(height) || used[j * side + i]) continue;
-    let end = i;
-    while (fits(end + 1, j, height)) end += 1;
-    let top = j;
-    for (;;) {
-      let row = true;
-      for (let k = i; k <= end && row; k += 1) row = fits(k, top + 1, height);
-      if (!row) break;
-      top += 1;
-    }
-    for (let q = j; q <= top; q += 1) for (let k = i; k <= end; k += 1) used[q * side + k] = 1;
-    const x0 = i * spacing - half - lap, x1 = end * spacing + half + lap, z0 = j * spacing - half - lap, z1 = top * spacing + half + lap;
-    const base = positions.length / 3;
-    positions.push(x0, height, z0, x0, height, z1, x1, height, z0, x1, height, z1);
-    // UVs are world metres; the water material scales them by its wave tile.
-    uvs.push(originX + x0, originZ + z0, originX + x0, originZ + z1, originX + x1, originZ + z0, originX + x1, originZ + z1);
-    indices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  const colours: number[] = [];
+  const index = new Int32Array(side * side).fill(-1);
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    const height = surface[j * side + i];
+    if (Number.isNaN(height)) continue;
+    index[j * side + i] = positions.length / 3;
+    const x = i * spacing, z = j * spacing;
+    positions.push(x, height, z);
+    // UVs are world metres; the water materials scale them by their wave tiles.
+    uvs.push(originX + x, originZ + z);
+    // Water in a hill's shadow is darker, like the ground around it.
+    const shade = 0.5 + 0.5 * sunlight(store.terrainHeight, originX + x, originZ + z, height);
+    colours.push(shade, shade, shade, 1);
   }
-  if (!indices.length) return false;
+  const still: number[] = [];
+  const flowing: number[] = [];
+  for (let j = 0; j < cells; j += 1) for (let i = 0; i < cells; i += 1) {
+    const a = j * side + i;
+    for (const triangle of [[a, a + side, a + 1], [a + 1, a + side, a + side + 1]]) {
+      if (triangle.some(k => index[k] < 0)) continue;
+      // Still if it borders open water and lies flat; flowing if narrow or sloping.
+      const heights = triangle.map(k => surface[k]);
+      const flat = Math.max(...heights) - Math.min(...heights) < 0.35;
+      (flat && triangle.some(k => wide[k]) ? still : flowing).push(...triangle.map(k => index[k]));
+    }
+  }
+  if (!still.length && !flowing.length) return false;
   const data = new VertexData();
   data.positions = new Float32Array(positions);
   data.normals = Float32Array.from(positions, (_, n) => (n % 3 === 1 ? 1 : 0));
   data.uvs = new Float32Array(uvs);
-  data.indices = new Uint32Array(indices);
+  data.colors = new Float32Array(colours);
+  data.indices = new Uint32Array([...still, ...flowing]);
   data.applyToMesh(mesh);
+  mesh.subMeshes = [];
+  const vertices = positions.length / 3;
+  if (still.length) new SubMesh(0, 0, vertices, 0, still.length, mesh);
+  if (flowing.length) new SubMesh(1, 0, vertices, still.length, flowing.length, mesh);
   mesh.position.copyFromFloats(originX, 0, originZ);
   return true;
 }
@@ -588,32 +626,45 @@ function createSea(scene: Scene): { update: (x: number, z: number, seconds: numb
 }
 
 /** Inland water: the sea's look, calmer, with world-metre UVs so waves stay anchored as chunks rebuild. */
-function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { material: PBRMaterial; update: (seconds: number) => void } {
-  const material = new PBRMaterial("loch-material", scene);
-  material.albedoColor = new Color3(0.02, 0.05, 0.05);
-  material.metallic = 0;
-  material.roughness = 0.12;
-  material.environmentIntensity = 0.9;
-  material.reflectionTexture = sea.material.reflectionTexture;
-  const swell = sea.swell.clone();
-  const chop = sea.chop.clone();
-  swell.uScale = swell.vScale = 1 / SWELL_TILE;
-  chop.uScale = chop.vScale = 1 / CHOP_TILE;
-  material.bumpTexture = swell;
-  material.bumpTexture.level = 0.2;
-  material.detailMap.texture = chop;
-  material.detailMap.isEnabled = true;
-  material.detailMap.bumpLevel = 0.2;
-  material.zOffsetUnits = 4;
-  material.backFaceCulling = false;
+function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>, mirror: MirrorTexture): { material: MultiMaterial; update: (seconds: number) => void } {
+  const make = (name: string, albedo: Color3, roughness: number, waves: number, ripples: number): { material: PBRMaterial; swell: Texture; chop: Texture } => {
+    const material = new PBRMaterial(name, scene);
+    material.albedoColor = albedo;
+    material.metallic = 0;
+    material.roughness = roughness;
+    material.environmentIntensity = 0.9;
+    material.reflectionTexture = mirror;
+    const swell = sea.swell.clone();
+    const chop = sea.chop.clone();
+    swell.uScale = swell.vScale = 1 / SWELL_TILE;
+    chop.uScale = chop.vScale = 1 / CHOP_TILE;
+    material.bumpTexture = swell;
+    material.bumpTexture.level = waves;
+    material.detailMap.texture = chop;
+    material.detailMap.isEnabled = true;
+    material.detailMap.bumpLevel = ripples;
+    material.zOffsetUnits = 4;
+    material.backFaceCulling = false;
+    return { material, swell, chop };
+  };
+  // Lochs: wind ripples you can see from low level. Rivers: rougher, paler, and running.
+  const loch = make("loch-material", new Color3(0.02, 0.05, 0.05), 0.12, 0.35, 0.55);
+  const river = make("river-material", new Color3(0.05, 0.08, 0.075), 0.22, 0.5, 0.9);
+  const material = new MultiMaterial("inland-water", scene);
+  material.subMaterials.push(loch.material, river.material);
   const fraction = (value: number): number => value - Math.floor(value);
   return {
     material,
     update: seconds => {
-      swell.uOffset = fraction(-seconds * 1.5 / SWELL_TILE);
-      swell.vOffset = fraction(-seconds * 1 / SWELL_TILE);
-      chop.uOffset = fraction(-seconds * 0.6 / CHOP_TILE);
-      chop.vOffset = fraction(seconds * 0.4 / CHOP_TILE);
+      loch.swell.uOffset = fraction(-seconds * 2.5 / SWELL_TILE);
+      loch.swell.vOffset = fraction(-seconds * 1.6 / SWELL_TILE);
+      loch.chop.uOffset = fraction(-seconds * 1.4 / CHOP_TILE);
+      loch.chop.vOffset = fraction(seconds * 0.9 / CHOP_TILE);
+      // One direction for all rivers: not true to each channel, but water that visibly runs.
+      river.swell.uOffset = fraction(-seconds * 3 / SWELL_TILE);
+      river.swell.vOffset = fraction(-seconds * 5 / SWELL_TILE);
+      river.chop.uOffset = fraction(-seconds * 2.2 / CHOP_TILE);
+      river.chop.vOffset = fraction(-seconds * 3.4 / CHOP_TILE);
     },
   };
 }
@@ -788,7 +839,7 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
   };
 }
 
-export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh } {
+export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh; reflect: (meshes: AbstractMesh[]) => void } {
   // Ground grain repeating every GRAIN_METRES: clumps from 16 m down to 1 m, the scales the
   // 10 m imagery cannot show. Their rush past is what tells height and speed near the ground.
   const grainTexture = rawTexture(scene, 512, (u, v) => {
@@ -819,7 +870,15 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
   });
   const sea = createSea(scene);
   const updateSea = sea.update;
-  const lochWater = createLochWater(scene, sea);
+  // Lochs and rivers mirror the sky and the aircraft (not the hills: that would mean drawing the terrain twice).
+  // The mirror plane follows the surface under the aircraft, which is right wherever the reflection can be seen.
+  const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const mirror = new MirrorTexture("water-mirror", coarse ? 256 : 512, scene, true);
+  mirror.mirrorPlane = new Plane(0, -1, 0, 0);
+  mirror.refreshRate = 1;
+  const sky = scene.getMeshByName("sky");
+  if (sky) mirror.renderList!.push(sky);
+  const lochWater = createLochWater(scene, sea, mirror);
   const lochs = new Map<number, Mesh>();
   const airfield = region.hasAirfield ? createAirfield(scene) : { update: (): void => undefined };
   const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
@@ -837,6 +896,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
 
   return {
     target,
+    reflect: meshes => { mirror.renderList!.push(...meshes); },
     update: (x, z, seconds) => {
       placeShips(seconds);
       // One rebuild per frame after the first, nearest first, to avoid hitches.
@@ -891,6 +951,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
       first = false;
       updateSea(x, z, seconds);
       lochWater.update(seconds);
+      mirror.mirrorPlane.d = store.terrainHeight(x, z);
       updateWoodland(x, z);
       updateBuildings(x, z);
       if (scene.activeCamera) airfield.update(scene.activeCamera.globalPosition);
