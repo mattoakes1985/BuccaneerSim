@@ -496,8 +496,47 @@ async function start(): Promise<void> {
   let mission = createStrikeMission();
   let cameraMode = bench && benchParams.get("view") === "pilot" ? PILOT : 0;
   const startedAt = performance.now();
+  // Hold the aircraft still until the world has loaded and frames are coming steadily, behind a cover,
+  // so the first seconds of flight are not spent stuttering through terrain builds.
+  const cover = document.createElement("div");
+  cover.className = "sim-cover";
+  cover.textContent = "Loading the world…";
+  document.body.appendChild(cover);
+  const pauseButton = document.createElement("button");
+  pauseButton.className = "sim-pause";
+  pauseButton.type = "button";
+  pauseButton.textContent = "II";
+  pauseButton.setAttribute("aria-label", "Pause");
+  document.body.appendChild(pauseButton);
+  let warming = !bench;
+  let worldSeconds = 0;
+  let steadyFrames = 0;
+  let paused = false;
+  const setPaused = (value: boolean): void => {
+    if (warming) return;
+    paused = value;
+    pauseButton.textContent = paused ? "▶" : "II";
+    pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
+    cover.textContent = "Paused — tap ▶ or press P";
+    cover.classList.toggle("is-hidden", !paused);
+  };
+  pauseButton.addEventListener("click", () => setPaused(!paused));
+  window.addEventListener("keydown", event => {
+    if ((event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
+  if (bench) cover.classList.add("is-hidden");
 
   engine.runRenderLoop(() => {
+    if (warming) {
+      steadyFrames = engine.getDeltaTime() < 70 ? steadyFrames + 1 : 0;
+      if ((steadyFrames > 45 && performance.now() - startedAt > 1500) || performance.now() - startedAt > 20_000) {
+        warming = false;
+        cover.classList.add("is-hidden");
+      }
+    }
+    const holding = warming || paused;
+    if (!holding) worldSeconds += engine.getDeltaTime() / 1000;
     const requestedStart = input.consumeStart();
     if (requestedStart) {
       flightState = startFlight(requestedStart);
@@ -513,12 +552,12 @@ async function start(): Promise<void> {
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
-    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle) }, remainingSimulationSeconds, engine.getDeltaTime() / 1000, terrainEnvironment);
+    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle) }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
-    const steaming = shipMotion(FLEET[0], (performance.now() - startedAt) / 1000);
+    const steaming = shipMotion(FLEET[0], worldSeconds);
     setStrikeTarget(steaming.north, steaming.east, steaming.northMps, steaming.eastMps);
-    if (input.consumeRelease()) mission = releaseBomb(mission, flightState, groundHeight);
+    if (input.consumeRelease() && !holding) mission = releaseBomb(mission, flightState, groundHeight);
     for (let step = 0; step < advanced.steps; step += 1) mission = stepStrikeMission(mission, groundHeight, SIMULATION_STEP_SECONDS);
     bomb.setEnabled(mission.phase === "falling" && mission.bomb !== null);
     if (mission.bomb) {
@@ -528,7 +567,7 @@ async function start(): Promise<void> {
       bomb.lookAt(new Vector3(at.y + v.y, -(at.z + v.z), at.x + v.x));
     }
     if (mission.phase === "hit") target.setEnabled(false);
-    updateWorld(flightState.positionNed.y, flightState.positionNed.x, (performance.now() - startedAt) / 1000);
+    updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds);
     const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));

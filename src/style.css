@@ -68,3 +68,7 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 .area-select__blurb { font-size: .78rem; line-height: 1.45; opacity: .85; }
 .area-select__key { position: absolute; top: .6rem; right: .8rem; font-size: .7rem; opacity: .6; }
 .area-select__card.is-planned { cursor: default; opacity: .4; border-style: dashed; }
+
+.sim-cover { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 18, 24, 0.82); color: #e8eef2; font: 600 20px system-ui, sans-serif; z-index: 50; pointer-events: none; transition: opacity 0.4s; }
+.sim-cover.is-hidden { opacity: 0; }
+.sim-pause { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.5); background: rgba(0,0,0,0.45); color: #fff; font: 700 16px system-ui, sans-serif; }
