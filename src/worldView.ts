@@ -145,10 +145,11 @@ function groundColour(x: number, z: number, height: number, slope: number, water
 
 const WOOD = 0, WATER = 1, STREAM = 2, MINOR = 3, MAIN = 4, PRIMARY = 5, RAIL = 6;
 /** Texture pixels across one chunk at each detail level; the far level uses vertex colours only. */
-// Pixels per chunk keep about 5 m (detail) and 20 m (middle) per pixel whatever the chunk size.
+// Moray imagery is native 10 m. Keep its near canvas at 1024 to avoid a 2048 px upload.
 const texturePixels = (metresPerPixel: number): number => 2 ** Math.round(Math.log2(chunkMetres / metresPerPixel));
 const GRAIN_METRES = 128;
-const TEXTURE_PIXELS = [texturePixels(4.9), texturePixels(19.5)] as const;
+const morayImagery = region.id === "moray" && region.imagery;
+const TEXTURE_PIXELS = [texturePixels(morayImagery ? 9.8 : 4.9), texturePixels(19.5)] as const;
 
 const mapCache = new Map<number, Int16Array | null>();
 function loadMap(key: number): void {
@@ -201,30 +202,33 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   const originZ = manifest.southMetres + cz * chunkMetres;
   const scale = pixels / chunkMetres;
 
-  const baseSize = pixels > 1024 ? 256 : 128;
-  const base = document.createElement("canvas");
-  base.width = base.height = baseSize;
-  const baseContext = base.getContext("2d")!;
-  const image = baseContext.createImageData(baseSize, baseSize);
-  const step = chunkMetres / baseSize;
-  for (let j = 0; j < baseSize; j += 1) for (let i = 0; i < baseSize; i += 1) {
-    const x = originX + (i + 0.5) * step;
-    const z = originZ + (j + 0.5) * step;
-    const height = store.terrainHeight(x, z);
-    const slope = Math.hypot(store.terrainHeight(x + 40, z) - height, store.terrainHeight(x, z + 40) - height) / 40;
-    const colour = groundColour(x, z, height, slope, false, false);
-    image.data.set([colour[0] * 255, colour[1] * 255, colour[2] * 255, 255], (j * baseSize + i) * 4);
-  }
-  baseContext.putImageData(image, 0, 0);
-
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = pixels;
   const context = canvas.getContext("2d")!;
   // Canvas row 0 is the southern edge, matching the mesh's v = 0.
-  context.drawImage(imagery || base, 0, 0, pixels, pixels);
+  if (imagery) {
+    context.drawImage(imagery, 0, 0, pixels, pixels);
+  } else {
+    const baseSize = pixels > 1024 ? 256 : 128;
+    const base = document.createElement("canvas");
+    base.width = base.height = baseSize;
+    const baseContext = base.getContext("2d")!;
+    const image = baseContext.createImageData(baseSize, baseSize);
+    const step = chunkMetres / baseSize;
+    for (let j = 0; j < baseSize; j += 1) for (let i = 0; i < baseSize; i += 1) {
+      const x = originX + (i + 0.5) * step;
+      const z = originZ + (j + 0.5) * step;
+      const height = store.terrainHeight(x, z);
+      const slope = Math.hypot(store.terrainHeight(x + 40, z) - height, store.terrainHeight(x, z + 40) - height) / 40;
+      const colour = groundColour(x, z, height, slope, false, false);
+      image.data.set([colour[0] * 255, colour[1] * 255, colour[2] * 255, 255], (j * baseSize + i) * 4);
+    }
+    baseContext.putImageData(image, 0, 0);
+    context.drawImage(base, 0, 0, pixels, pixels);
+  }
 
   // Field parcels, aligned to the world so they continue across chunk edges.
-  if (pixels > 1024) {
+  if (!imagery && pixels >= 1024) {
     const cos = 0.92, sin = 0.39, width = 260, depth = 190;
     const corners = [[originX, originZ], [originX + chunkMetres, originZ], [originX, originZ + chunkMetres], [originX + chunkMetres, originZ + chunkMetres]];
     const us = corners.map(([x, z]) => (x * cos + z * sin) / width);
@@ -911,6 +915,13 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
         if (distance < DETAIL_RADIUS) void loadDetail(store, chunk.key);
         else if (distance > DETAIL_RADIUS * 1.8) store.detail.delete(chunk.key);
         if (distance < MIDDLE_RADIUS) { loadMap(chunk.key); loadBuildings(chunk.key); loadImagery(chunk.key); }
+        else if (morayImagery && distance > MIDDLE_RADIUS + chunkMetres) {
+          const bitmap = imageryCache.get(chunk.key);
+          if (bitmap) {
+            bitmap.close();
+            imageryCache.delete(chunk.key);
+          }
+        }
         const mapped = Boolean(mapCache.get(chunk.key) && buildingCache.get(chunk.key)) && imageryCache.get(chunk.key) !== null;
         const level = distance < DETAIL_RADIUS && store.detail.has(chunk.key) && mapped ? 0
           : distance < MIDDLE_RADIUS && mapped ? 1 : 2;

@@ -38,7 +38,7 @@ const REGIONS: Record<Region["id"], Region> = {
     path: "/terrain",
     detailRadius: 9_000,
     hasAirfield: true,
-    imagery: false,
+    imagery: true,
     middleRadius: 32_000,
     airStart: { northMetres: 4_500, eastMetres: 6_000, headingRadians: 3 * Math.PI / 2, altitudeMetres: 145 },
     benchStart: { northMetres: -1_700, eastMetres: -3_400, headingRadians: 63 * Math.PI / 180 },

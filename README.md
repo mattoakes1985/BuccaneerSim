@@ -45,6 +45,17 @@ The current build uses a provisional six-degree-of-freedom flight model and a ba
 `python3 -I scripts/build-terrain.py <terrain50 zip> <openmap zip>` rebuilds `public/terrain` (needs numpy, scipy, pillow, pyshp).
 Contains OS data © Crown copyright and database right 2026, used under the Open Government Licence.
 
+Contains modified Copernicus Sentinel data 2019, 2021, 2022 and 2025. The
+[Copernicus Sentinel Data legal notice](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice)
+covers the Sentinel-2 L2A imagery used in Moray and the Glens. The Moray source
+granules and acquisition metadata are listed in `scripts/moray-sentinel-scenes.json`.
+
+Run `python3 scripts/build-imagery.py --region moray --scratch /path/to/cache`
+with NumPy, Pillow, SciPy and rasterio to build Moray imagery. Use a scratch
+directory outside the repo for the 10 m warped source arrays. For Glens, pass
+`--region glens /path/to/glens_rgb_dn_10m.npy` with the existing north-first 10 m
+British National Grid RGB array.
+
 Ground features (roads, rivers, railway, woodland outlines) come from OS OpenMap Local and are built after the terrain:
 `python3 -I scripts/build-map.py <openmap shp zip> [more zips]`. Field parcels and ground colours are invented.
 

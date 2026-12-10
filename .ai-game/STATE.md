@@ -126,3 +126,16 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 - Two materials: lochs (wind ripples, stronger than before) and rivers (rougher, paler, running in one fixed direction for all rivers: not true to each channel). Water in hill shadow darker via vertex colour.
 - Reflection: a planar mirror (512 px, 256 on touch) of the sky and the aircraft only, plane at the surface under the aircraft. Hills not reflected (would draw the terrain twice). Verified the aircraft renders into the mirror (pixel probe); in chase view the reflection sits at the bottom edge of the screen when very low.
 - Observed (software render): rivers wind smoothly at 1,100 ft; clouds reflect in lochs. Unmet: phone cost of the mirror pass; river flow direction; sea unchanged.
+
+## MI1 Moray satellite imagery (2026-12-10, branch `codex/moray-satellite-imagery`)
+
+- Moray uses the Glens ground-colour pipeline and its same photo-base, mapped overlay and airfield paint order. A 10 m EPSG:27700 warp covers the 160 × 160 km terrain grid. The build removes classified clouds and shadows, matches colours in clear overlaps, feathers across scene boundaries, and removes the source sun shading using the terrain. The 10 m land grid is 99.719% clear after cloud buffering. The remaining 0.281% uses nearby clear colour.
+- Output is 215 loader-addressable JPEGs at 1024 px per 10 km chunk, quality 82. Imagery adds 29,196,257 bytes (29.20 MB), below the 60 MB target. Moray uses 1024 px near canvases and the existing 512 px middle canvases. It skips procedural fields when a photo is present and evicts decoded imagery beyond the textured ring plus one chunk.
+- Earth Search Sentinel-2 L2A granules, grouped by date:
+  - 2019-08-26 · `S2A_30VVJ_20190826_1_L2A`, `S2A_30VVK_20190826_1_L2A`, `S2A_30VWJ_20190826_1_L2A`, `S2A_30VUJ_20190826_1_L2A`, `S2A_30VUK_20190826_1_L2A`
+  - 2025-08-17 · `S2C_30VUJ_20250817_0_L2A`, `S2C_30VVJ_20250817_0_L2A`, `S2C_30VUK_20250817_0_L2A`, `S2C_30VVK_20250817_0_L2A`
+  - 2022-08-10 · `S2A_30VVJ_20220810_0_L2A`, `S2A_30VWJ_20220810_0_L2A`
+- Contains modified Copernicus Sentinel data 2019, 2021, 2022 and 2025. Source products and COG URLs are in `scripts/moray-sentinel-scenes.json`. Raw data and warp caches stay outside the repo.
+- Glens reproduction from the existing RGB array matched 393 of 400 JPEGs byte for byte. The seven decoded differences have a maximum channel difference of 4/255, and no tracked Glens tiles changed.
+- Verification: `npm run typecheck`, `npm test` (59/59), `npm run build` and `git diff --check` passed. All 215 JPEGs opened and matched the terrain manifest. An isolated Vite cache eliminated the competing dev server's stale shader imports. The 1,000 ft feature run loaded 32 imagery tiles. Software WebGL2 screenshots compare the 250 ft and 1,000 ft benchmarks and show the marked runway over satellite ground on approach. See [250 ft comparison](evidence/MI1-moray-250ft-before-after.jpg), [1,000 ft comparison](evidence/MI1-moray-1000ft-before-after.jpg) and [runway approach](evidence/MI1-moray-airfield-250ft.jpg).
+- The far ring still uses vertex colours. Real iPhone frame time and the user's visual verdict are pending.
