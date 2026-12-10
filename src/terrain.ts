@@ -1,3 +1,4 @@
+import { outerHeight, type MappedBox, type OuterTerrainStyle } from "./outerTerrain.ts";
 /**
  * OS Terrain 50 heightfield around Moray. x is east and z north, in metres from the
  * midpoint of Lossiemouth runway 05/23. Sea level is y = 0.
@@ -22,7 +23,7 @@ export const sampleIsWater = (value: number): boolean => (value & 1) === 1;
 /** Surface the aircraft or a weapon meets: the sea is solid at y = 0. */
 const surface = (value: number): number => Math.max(0, sampleHeightMetres(value));
 
-export function createTerrainStore(manifest: TerrainManifest, overview: Int16Array) {
+export function createTerrainStore(manifest: TerrainManifest, overview: Int16Array, outer?: OuterTerrainStyle) {
   const { cellMetres, chunkCells, chunksPerSide, westMetres, southMetres, runway } = manifest;
   const land = new Set(manifest.chunks);
   const detail = new Map<number, Int16Array>();
@@ -41,11 +42,20 @@ export function createTerrainStore(manifest: TerrainManifest, overview: Int16Arr
       : at(1, 1) + (1 - fu) * (at(0, 1) - at(1, 1)) + (1 - fv) * (at(1, 0) - at(1, 1));
   };
 
+  const span = chunksPerSide * chunkCells * cellMetres;
+  const box: MappedBox = { west: westMetres, south: southMetres, east: westMetres + span, north: southMetres + span };
+  /** Coarse mapped height near the edge, from the overview only, so the outer ground never depends on what has loaded. */
+  const edgeHeight = (x: number, z: number): number => {
+    const u = (x - westMetres) / cellMetres, v = (z - southMetres) / cellMetres;
+    const key = Math.floor(v / chunkCells) * chunksPerSide + Math.floor(u / chunkCells);
+    return land.has(key) ? interpolate(overview, overviewSide, u / OVERVIEW_STRIDE, v / OVERVIEW_STRIDE) : 0;
+  };
+
   const terrainHeight = (x: number, z: number): number => {
     const u = (x - westMetres) / cellMetres;
     const v = (z - southMetres) / cellMetres;
     const extent = chunksPerSide * chunkCells;
-    if (u < 0 || v < 0 || u >= extent || v >= extent) return 0;
+    if (u < 0 || v < 0 || u >= extent || v >= extent) return outer ? outerHeight(x, z, box, outer, edgeHeight) : 0;
     const cx = Math.floor(u / chunkCells);
     const cz = Math.floor(v / chunkCells);
     const key = cz * chunksPerSide + cx;
@@ -70,7 +80,7 @@ export function createTerrainStore(manifest: TerrainManifest, overview: Int16Arr
     Math.abs(x * along.x + z * along.z) <= runway.lengthMetres / 2 && Math.abs(x * along.z - z * along.x) <= RUNWAY_HALF_WIDTH_METRES;
 
   return {
-    manifest, overview, overviewSide, detail, land, terrainHeight, isWood,
+    manifest, overview, overviewSide, detail, land, terrainHeight, isWood, box,
     runwaySurfaceMetres: runway.elevationMetres + 0.25,
     groundHeight: (x: number, z: number): number => onRunway(x, z)
       ? Math.max(terrainHeight(x, z), runway.elevationMetres + 0.25)

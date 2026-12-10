@@ -139,3 +139,7 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 - Glens reproduction from the existing RGB array matched 393 of 400 JPEGs byte for byte. The seven decoded differences have a maximum channel difference of 4/255, and no tracked Glens tiles changed.
 - Verification: `npm run typecheck`, `npm test` (59/59), `npm run build` and `git diff --check` passed. All 215 JPEGs opened and matched the terrain manifest. An isolated Vite cache eliminated the competing dev server's stale shader imports. The 1,000 ft feature run loaded 32 imagery tiles. Software WebGL2 screenshots compare the 250 ft and 1,000 ft benchmarks and show the marked runway over satellite ground on approach. See [250 ft comparison](evidence/MI1-moray-250ft-before-after.jpg), [1,000 ft comparison](evidence/MI1-moray-1000ft-before-after.jpg) and [runway approach](evidence/MI1-moray-airfield-250ft.jpg).
 - The far ring still uses vertex colours. Real iPhone frame time and the user's visual verdict are pending.
+
+## WE1 world edge (2026-12-10)
+- Ground beyond the mapped data: outerTerrain.ts eases edge heights into generated ridged hills over ~5-9 km; sea stays sea. Coarse 1 km static ring mesh reaching 70 km past every edge; flight ground height uses the same function, so you can no longer fly under the map.
+- Unmet: colour seam at the join on photo regions is visible but continuous; phone cost of the ring (32k-90k vertices, built once) unmeasured.

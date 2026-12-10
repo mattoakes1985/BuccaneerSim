@@ -24,6 +24,7 @@ import { region } from "./regions";
 import { createShip, type Vessel } from "./vessels";
 import { FLEET, shipMotion } from "./fleet";
 import { SHADOW_REACH, SUN_TOWARD, sunlight } from "./sun";
+import { OUTER_REACH_METRES, OUTER_STYLES } from "./outerTerrain";
 
 const manifest = region.manifest;
 const chunkMetres = manifest.chunkCells * manifest.cellMetres;
@@ -60,7 +61,7 @@ function loadDetail(store: TerrainStore, key: number): Promise<void> {
 
 /** Loads the overview and the full-detail ground under each given point, so collision is exact from the first tick. */
 export async function loadTerrain(points: ReadonlyArray<{ x: number; z: number }>): Promise<TerrainStore> {
-  const store = createTerrainStore(manifest, await fetchSamples(`${region.path}/overview.bin`));
+  const store = createTerrainStore(manifest, await fetchSamples(`${region.path}/overview.bin`), OUTER_STYLES[region.id]);
   const wanted = manifest.chunks.filter(key => points.some(point =>
     chunkDistance(key % manifest.chunksPerSide, Math.floor(key / manifest.chunksPerSide), point.x, point.z) < 3_000));
   const side = manifest.chunksPerSide;
@@ -857,6 +858,59 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
   };
 }
 
+
+/**
+ * One static, coarse mesh of the ground beyond the mapped data, reaching OUTER_REACH_METRES past every edge.
+ * It overlaps the mapped area by one cell, a few metres low, so the mapped chunks cover the join.
+ */
+function createOuterRing(scene: Scene, store: TerrainStore, material: StandardMaterial): Mesh {
+  const { box } = store;
+  const cell = 1_000;
+  const west = box.west - OUTER_REACH_METRES, south = box.south - OUTER_REACH_METRES;
+  const side = Math.ceil((box.east - box.west + 2 * OUTER_REACH_METRES) / cell) + 1;
+  const inner = { west: box.west + cell, south: box.south + cell, east: box.east - cell, north: box.north - cell };
+  const positions: number[] = [], colours: number[] = [], indices: number[] = [];
+  const heights = new Float32Array(side * side);
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    const x = west + i * cell, z = south + j * cell;
+    const inside = x > box.west && x < box.east && z > box.south && z < box.north;
+    heights[j * side + i] = Math.max(SEABED_METRES, store.terrainHeight(x, z) - (inside ? 60 : 0));
+  }
+  const sun = SUN_TOWARD;
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    const x = west + i * cell, z = south + j * cell, h = heights[j * side + i];
+    const at = (di: number, dj: number): number => heights[Math.min(side - 1, Math.max(0, j + dj)) * side + Math.min(side - 1, Math.max(0, i + di))];
+    const dx = (at(1, 0) - at(-1, 0)) / (2 * cell), dz = (at(0, 1) - at(0, -1)) / (2 * cell);
+    const length = Math.hypot(dx, 1, dz);
+    const facing = (-dx * sun[0] + sun[1] - dz * sun[2]) / length / sun[1];
+    const shade = 0.5 + 0.5 * Math.min(1.3, Math.max(0, facing));
+    positions.push(x, h, z);
+    // Satellite regions are greener and darker than the illustrative palette; lean towards their typical colour.
+    const base = groundColour(x, z, h, Math.hypot(dx, dz), h <= 0, false);
+    const tinted = region.imagery && h > 0 ? mix(base, [0.2, 0.3, 0.14], 0.55) : base;
+    colours.push(...tinted.map(c => c * shade), 1);
+  }
+  for (let j = 0; j < side - 1; j += 1) for (let i = 0; i < side - 1; i += 1) {
+    const x0 = west + i * cell, z0 = south + j * cell;
+    if (x0 >= inner.west && x0 + cell <= inner.east && z0 >= inner.south && z0 + cell <= inner.north) continue;
+    const a = j * side + i;
+    indices.push(a, a + 1, a + side, a + 1, a + side + 1, a + side);
+  }
+  const mesh = new Mesh("terrain-outer", scene);
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.colors = colours;
+  const normals: number[] = [];
+  VertexData.ComputeNormals(positions, indices, normals);
+  data.normals = normals;
+  data.applyToMesh(mesh);
+  mesh.material = material;
+  mesh.isPickable = false;
+  mesh.freezeWorldMatrix();
+  return mesh;
+}
+
 export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh } {
   // Ground grain repeating every GRAIN_METRES: clumps from 16 m down to 1 m, the scales the
   // 10 m imagery cannot show. Their rush past is what tells height and speed near the ground.
@@ -877,6 +931,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     return material;
   };
   const farGround = groundMaterial("terrain-far");
+  createOuterRing(scene, store, farGround);
   const nearGround = new Map<number, StandardMaterial>();
 
   const side = manifest.chunksPerSide;
