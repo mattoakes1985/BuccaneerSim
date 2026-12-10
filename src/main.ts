@@ -248,6 +248,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const world = createWorld(scene, terrain);
   const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);
+  world.reflect(aircraft.getChildMeshes());
   const updateShadow = createAircraftShadow(scene, terrain.groundHeight, sun.direction);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
