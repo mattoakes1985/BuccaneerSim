@@ -7,6 +7,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import type { Scene } from "@babylonjs/core/scene";
+import { SUN_TOWARD } from "./sun";
 
 export const HORIZON_COLOUR: [number, number, number] = [0.66, 0.73, 0.8];
 const ZENITH = [0.22, 0.42, 0.68];
@@ -46,9 +47,15 @@ export function skyColour(x: number, y: number, z: number): [number, number, num
   }
   // Clouds fade into haze at the horizon.
   const cover = smooth(Math.max(0, Math.min(1, (density - 0.47) / 0.25))) * Math.min(1, up * 9);
+  // Warm haze around the low sun, strongest near the horizon; clouds near it are lit from behind.
+  const toward = Math.max(0, x * SUN_TOWARD[0] + y * SUN_TOWARD[1] + z * SUN_TOWARD[2]);
+  const glow = 0.32 * Math.pow(toward, 10) + 0.14 * Math.pow(toward, 3) * (1 - blend)
+    // The sun: a disc about 0.6 degrees across in a tight bright halo.
+    + (toward > 0.99995 ? 2 : 0) + 0.9 * Math.pow(toward, 3000) + 0.35 * Math.pow(toward, 300);
   return [0, 1, 2].map(c => {
     const clear = HORIZON_COLOUR[c] + (ZENITH[c] - HORIZON_COLOUR[c]) * blend;
-    return clear + (CLOUD[c] - clear) * cover * 0.85;
+    const sky = clear + (CLOUD[c] - clear) * cover * 0.85;
+    return Math.min(1, sky + glow * [1, 0.82, 0.58][c] * (1 - cover * 0.4));
   }) as [number, number, number];
 }
 
@@ -99,3 +106,4 @@ export function createSky(scene: Scene): Mesh {
   sky.material = material;
   return sky;
 }
+
