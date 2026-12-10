@@ -39,6 +39,6 @@ export const SHADOW_FADE_METRES = 350;
 
 /** Opacity of the shadow for the aircraft's height above the ground beneath its shadow. */
 export function shadowAlpha(heightMetres: number): number {
-  return 0.55 * Math.max(0, Math.min(1, 1 - heightMetres / SHADOW_FADE_METRES));
+  return 0.75 * Math.max(0, Math.min(1, 1 - heightMetres / SHADOW_FADE_METRES));
 }
 

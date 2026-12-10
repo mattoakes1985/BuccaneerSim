@@ -10,11 +10,8 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import "@babylonjs/core/Engines/Extensions/engine.dynamicTexture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
-import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
 import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
-import { Plane } from "@babylonjs/core/Maths/math.plane";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import type { Scene } from "@babylonjs/core/scene";
 import "@babylonjs/core/Meshes/thinInstanceMesh";
@@ -626,30 +623,40 @@ function createSea(scene: Scene): { update: (x: number, z: number, seconds: numb
 }
 
 /** Inland water: the sea's look, calmer, with world-metre UVs so waves stay anchored as chunks rebuild. */
-function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>, mirror: MirrorTexture): { material: MultiMaterial; update: (seconds: number) => void } {
-  const make = (name: string, albedo: Color3, roughness: number, waves: number, ripples: number): { material: PBRMaterial; swell: Texture; chop: Texture } => {
+function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { material: MultiMaterial; update: (seconds: number) => void } {
+  // Wavelets you can read distance from: small, high-contrast, and lighter or darker as they face the sky,
+  // so the surface has a visible grain that rushes past at low level instead of a mirror finish.
+  const waveletSlopes = waveSlopes(91, 32);
+  const wavelets = rawTexture(scene, 512, (u, v) => {
+    const [du, dv] = waveletSlopes(u, v);
+    // Detail map layout: R albedo, G normal y, B roughness, A normal x.
+    return [channel(1.8 * (0.75 * du + 0.45 * dv)), channel(dv), channel(0.3 + 2 * Math.hypot(du, dv)), channel(du)];
+  });
+  const make = (name: string, albedo: Color3, roughness: number, waves: number, ripples: number, tile: number): { material: PBRMaterial; swell: Texture; chop: Texture; tile: number } => {
     const material = new PBRMaterial(name, scene);
     material.albedoColor = albedo;
     material.metallic = 0;
     material.roughness = roughness;
-    material.environmentIntensity = 0.9;
-    material.reflectionTexture = mirror;
+    material.environmentIntensity = 0.6;
+    material.reflectionTexture = sea.material.reflectionTexture;
     const swell = sea.swell.clone();
-    const chop = sea.chop.clone();
+    const chop = wavelets.clone();
     swell.uScale = swell.vScale = 1 / SWELL_TILE;
-    chop.uScale = chop.vScale = 1 / CHOP_TILE;
+    chop.uScale = chop.vScale = 1 / tile;
     material.bumpTexture = swell;
     material.bumpTexture.level = waves;
     material.detailMap.texture = chop;
     material.detailMap.isEnabled = true;
     material.detailMap.bumpLevel = ripples;
+    material.detailMap.diffuseBlendLevel = 1;
+    material.detailMap.roughnessBlendLevel = 0.5;
     material.zOffsetUnits = 4;
     material.backFaceCulling = false;
-    return { material, swell, chop };
+    return { material, swell, chop, tile };
   };
-  // Lochs: wind ripples you can see from low level. Rivers: rougher, paler, and running.
-  const loch = make("loch-material", new Color3(0.02, 0.05, 0.05), 0.12, 0.35, 0.55);
-  const river = make("river-material", new Color3(0.05, 0.08, 0.075), 0.22, 0.5, 0.9);
+  // Lochs: wind-ruffled. Rivers: rougher, paler, smaller ripples, and running.
+  const loch = make("loch-material", new Color3(0.05, 0.085, 0.09), 0.3, 0.6, 3.6, 28);
+  const river = make("river-material", new Color3(0.08, 0.11, 0.1), 0.35, 0.7, 3.6, 14);
   const material = new MultiMaterial("inland-water", scene);
   material.subMaterials.push(loch.material, river.material);
   const fraction = (value: number): number => value - Math.floor(value);
@@ -658,13 +665,13 @@ function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>, mirror
     update: seconds => {
       loch.swell.uOffset = fraction(-seconds * 2.5 / SWELL_TILE);
       loch.swell.vOffset = fraction(-seconds * 1.6 / SWELL_TILE);
-      loch.chop.uOffset = fraction(-seconds * 1.4 / CHOP_TILE);
-      loch.chop.vOffset = fraction(seconds * 0.9 / CHOP_TILE);
+      loch.chop.uOffset = fraction(-seconds * 0.9 / loch.tile);
+      loch.chop.vOffset = fraction(seconds * 0.6 / loch.tile);
       // One direction for all rivers: not true to each channel, but water that visibly runs.
       river.swell.uOffset = fraction(-seconds * 3 / SWELL_TILE);
       river.swell.vOffset = fraction(-seconds * 5 / SWELL_TILE);
-      river.chop.uOffset = fraction(-seconds * 2.2 / CHOP_TILE);
-      river.chop.vOffset = fraction(-seconds * 3.4 / CHOP_TILE);
+      river.chop.uOffset = fraction(-seconds * 1.2 / river.tile);
+      river.chop.vOffset = fraction(-seconds * 1.9 / river.tile);
     },
   };
 }
@@ -839,7 +846,7 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
   };
 }
 
-export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh; reflect: (meshes: AbstractMesh[]) => void } {
+export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh } {
   // Ground grain repeating every GRAIN_METRES: clumps from 16 m down to 1 m, the scales the
   // 10 m imagery cannot show. Their rush past is what tells height and speed near the ground.
   const grainTexture = rawTexture(scene, 512, (u, v) => {
@@ -870,15 +877,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
   });
   const sea = createSea(scene);
   const updateSea = sea.update;
-  // Lochs and rivers mirror the sky and the aircraft (not the hills: that would mean drawing the terrain twice).
-  // The mirror plane follows the surface under the aircraft, which is right wherever the reflection can be seen.
-  const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  const mirror = new MirrorTexture("water-mirror", coarse ? 256 : 512, scene, true);
-  mirror.mirrorPlane = new Plane(0, -1, 0, 0);
-  mirror.refreshRate = 1;
-  const sky = scene.getMeshByName("sky");
-  if (sky) mirror.renderList!.push(sky);
-  const lochWater = createLochWater(scene, sea, mirror);
+  const lochWater = createLochWater(scene, sea);
   const lochs = new Map<number, Mesh>();
   const airfield = region.hasAirfield ? createAirfield(scene) : { update: (): void => undefined };
   const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
@@ -896,7 +895,6 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
 
   return {
     target,
-    reflect: meshes => { mirror.renderList!.push(...meshes); },
     update: (x, z, seconds) => {
       placeShips(seconds);
       // One rebuild per frame after the first, nearest first, to avoid hitches.
@@ -951,7 +949,6 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
       first = false;
       updateSea(x, z, seconds);
       lochWater.update(seconds);
-      mirror.mirrorPlane.d = store.terrainHeight(x, z);
       updateWoodland(x, z);
       updateBuildings(x, z);
       if (scene.activeCamera) airfield.update(scene.activeCamera.globalPosition);
