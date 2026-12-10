@@ -32,7 +32,7 @@ export function createAircraftShadow(scene: Scene, ground: (x: number, z: number
   ctx.fillStyle = "#000";
   ctx.beginPath();
   OUTLINE.forEach(([x, z], i) => {
-    const u = (x - minX) * PIXELS_PER_METRE - width * 2, v = (maxZ - z) * PIXELS_PER_METRE;
+    const u = (x - minX) * PIXELS_PER_METRE - width * 2, v = (z - minZ) * PIXELS_PER_METRE;
     if (i === 0) ctx.moveTo(u, v); else ctx.lineTo(u, v);
   });
   ctx.closePath();

@@ -627,22 +627,44 @@ function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { mat
   // Wavelets you can read distance from: small, high-contrast, and lighter or darker as they face the sky,
   // so the surface has a visible grain that rushes past at low level instead of a mirror finish.
   const waveletSlopes = waveSlopes(91, 32);
-  const wavelets = rawTexture(scene, 512, (u, v) => {
+  // Each material builds its own copies: a cloned RawTexture renders as a single texel, which is why ripples never showed.
+  const wavelets = (): Texture => rawTexture(scene, 512, (u, v) => {
     const [du, dv] = waveletSlopes(u, v);
     // Detail map layout: R albedo, G normal y, B roughness, A normal x.
     return [channel(1.8 * (0.75 * du + 0.45 * dv)), channel(dv), channel(0.3 + 2 * Math.hypot(du, dv)), channel(du)];
   });
-  const make = (name: string, albedo: Color3, roughness: number, waves: number, ripples: number, tile: number): { material: PBRMaterial; swell: Texture; chop: Texture; tile: number } => {
+  // Painted surface pattern: dark troughs and pale crests in the colour itself, so the texture shows
+  // whatever the lighting does (normal-map ripples alone vanish on dark water viewed at a low angle).
+  const paintSlopes = waveSlopes(57, 24);
+  const swellSlopesInland = waveSlopes(11, 18);
+  const paint = (): Texture => rawTexture(scene, 256, (u, v) => {
+    const [du, dv] = paintSlopes(u, v);
+    const facing = 0.62 + 2.4 * (0.6 * du + 0.8 * dv);
+    const crest = Math.hypot(du, dv) > 0.16 ? 0.35 : 0;
+    const shade = 0.72 + 0.28 * Math.min(1, Math.max(0, facing + crest));
+    const s = channel(shade * 2 - 1); return [s, s, s, 255];
+  });
+  const make = (name: string, albedo: Color3, roughness: number, waves: number, ripples: number, tile: number): { material: PBRMaterial; swell: Texture; chop: Texture; pattern: Texture; tile: number } => {
     const material = new PBRMaterial(name, scene);
     material.albedoColor = albedo;
     material.metallic = 0;
     material.roughness = roughness;
-    material.environmentIntensity = 0.6;
+    // At a low grazing angle Fresnel turns water into a uniform sky mirror that hides everything; keep it weak.
+    material.environmentIntensity = 0.3;
+    material.metallicF0Factor = 0.2;
     material.reflectionTexture = sea.material.reflectionTexture;
-    const swell = sea.swell.clone();
-    const chop = wavelets.clone();
+    const pattern = paint();
+    pattern.uScale = pattern.vScale = 1 / (tile * 4);
+    pattern.anisotropicFilteringLevel = 8;
+    material.albedoTexture = pattern;
+    const swell = rawTexture(scene, 512, (u, v) => {
+      const [du, dv] = swellSlopesInland(u, v);
+      return [channel(du), channel(dv), 255, 255];
+    });
+    const chop = wavelets();
     swell.uScale = swell.vScale = 1 / SWELL_TILE;
     chop.uScale = chop.vScale = 1 / tile;
+    chop.anisotropicFilteringLevel = 8;
     material.bumpTexture = swell;
     material.bumpTexture.level = waves;
     material.detailMap.texture = chop;
@@ -652,11 +674,11 @@ function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { mat
     material.detailMap.roughnessBlendLevel = 0.5;
     material.zOffsetUnits = 4;
     material.backFaceCulling = false;
-    return { material, swell, chop, tile };
+    return { material, swell, chop, pattern, tile };
   };
   // Lochs: wind-ruffled. Rivers: rougher, paler, smaller ripples, and running.
-  const loch = make("loch-material", new Color3(0.05, 0.085, 0.09), 0.3, 0.6, 3.6, 28);
-  const river = make("river-material", new Color3(0.08, 0.11, 0.1), 0.35, 0.7, 3.6, 14);
+  const loch = make("loch-material", new Color3(0.2, 0.3, 0.32), 0.45, 0.5, 1.4, 28);
+  const river = make("river-material", new Color3(0.26, 0.33, 0.3), 0.5, 0.6, 1.4, 14);
   const material = new MultiMaterial("inland-water", scene);
   material.subMaterials.push(loch.material, river.material);
   const fraction = (value: number): number => value - Math.floor(value);
@@ -667,11 +689,15 @@ function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { mat
       loch.swell.vOffset = fraction(-seconds * 1.6 / SWELL_TILE);
       loch.chop.uOffset = fraction(-seconds * 0.9 / loch.tile);
       loch.chop.vOffset = fraction(seconds * 0.6 / loch.tile);
+      loch.pattern.uOffset = fraction(-seconds * 0.7 / (loch.tile * 4));
+      loch.pattern.vOffset = fraction(seconds * 0.4 / (loch.tile * 4));
       // One direction for all rivers: not true to each channel, but water that visibly runs.
       river.swell.uOffset = fraction(-seconds * 3 / SWELL_TILE);
       river.swell.vOffset = fraction(-seconds * 5 / SWELL_TILE);
       river.chop.uOffset = fraction(-seconds * 1.2 / river.tile);
       river.chop.vOffset = fraction(-seconds * 1.9 / river.tile);
+      river.pattern.uOffset = fraction(-seconds * 1.2 / (river.tile * 4));
+      river.pattern.vOffset = fraction(-seconds * 1.9 / (river.tile * 4));
     },
   };
 }
