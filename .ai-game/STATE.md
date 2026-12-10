@@ -106,7 +106,7 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 
 ## HC1 Height cues: aircraft shadow and ground grain (2026-12-10, branch claude/height-cues, not merged)
 - User report: hard to judge height; no shadow or reflection; water blocky and still.
-- `src/shadow.ts`: Buccaneer planform projected along the sun onto the terrain per vertex (drapes over slopes and lies on loch surfaces), fades out by 900 m sun-ray distance. No shadow map, so cheap on phones.
+- `src/shadow.ts`: Buccaneer outline traced from the shipped model's triangles (`src/shadowShape.ts`, nose +z; first version had a guessed shape pointing backwards, caught by the user) projected along the sun onto the terrain per vertex (drapes over slopes and lies on loch surfaces), fades out by 900 m sun-ray distance. No shadow map, so cheap on phones.
 - Ground grain: detail map now 512 px over 128 m with clumps from 16 m to 1 m and dark tufts (was 256 px, 96 m, two octaves); blend 0.6 (was 0.45).
-- Observed (software render): shadow correct in plan view at 32 ft. With the current sun (about 50 degrees up) the shadow sits nearly under the aircraft, so the chase view rarely shows it; banking or a lower sun would show it more. Unmet: user feel, phone frame time, grain repetition from height.
+- Observed (software render): with the sun forced straight down the shadow sits under the aircraft in shape and direction (HC1-shadow-overhead-sun-check.png); real-sun plan view at 30 ft correct. With the current sun (about 50 degrees up) the shadow sits nearly under the aircraft, so the chase view rarely shows it; banking or a lower sun would show it more. Unmet: user feel, phone frame time, grain repetition from height.
 - Next (planned, second branch): water banks smoothed, flowing rivers and loch ripples, reflections.
