@@ -284,7 +284,10 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
 function updateFlightReadout(state: FlightState): void {
   airspeedElement.textContent = `${Math.round(state.indicatedAirspeedKnots)} KIAS`;
   altitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT`;
-  loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G`;
+  // Aircrew Manual limits, clean below 0.88M up to 44,000 lb: +6.0 / -3.1 G.
+  const overG = state.loadFactor > 6 || state.loadFactor < -3.1;
+  loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G${overG ? " OVER-G" : ""}`;
+  loadFactorElement.classList.toggle("is-warning", overG);
   throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
   pitchElement.textContent = `${Math.round(state.pitchRadians * 180 / Math.PI)}°`;
   bankElement.textContent = `${Math.round(state.rollRadians * 180 / Math.PI)}°`;

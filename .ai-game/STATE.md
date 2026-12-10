@@ -143,3 +143,11 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 ## WE1 world edge (2026-12-10)
 - Ground beyond the mapped data: outerTerrain.ts eases edge heights into generated ridged hills over ~5-9 km; sea stays sea. Coarse 1 km static ring mesh reaching 70 km past every edge; flight ground height uses the same function, so you can no longer fly under the map.
 - Unmet: colour seam at the join on photo regions is visible but continuous; phone cost of the ring (32k-90k vertices, built once) unmeasured.
+
+## FH1 handling (2026-12-10)
+- Sourced: g limits +6.0/-3.1 below 0.88M up to 44,000 lb (Aircrew Manual figures quoted on PPRuNe); pilots: best 300-550 KCAS, poor below 300, pitch authority limited.
+- Thrust ~ lever^1.8 (characterisation estimate): 400 kt now needs 61% lever (was 41%).
+- Airborne start 420 kt (was 229).
+- Power-induced climb reduced: trimmed tailplane holds ~70% of trimmed load as speed changes (unsourced, playability). Full-power step at 420 kt: 900 fpm after 15 s (was 2,980).
+- Max G full pull (model): 3.6 @300, 4.6 @420, 5.6 @520 kt — within the sourced limit. OVER-G HUD warning added.
+- Unmet/unknown: no sourced roll rate (model ~100 deg/s at 420 kt); user/son verdict pending.
