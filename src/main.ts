@@ -500,7 +500,7 @@ async function start(): Promise<void> {
   // so the first seconds of flight are not spent stuttering through terrain builds.
   const cover = document.createElement("div");
   cover.className = "sim-cover";
-  cover.textContent = "Loading the world…";
+  cover.classList.add("is-hidden");
   document.body.appendChild(cover);
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
@@ -525,14 +525,13 @@ async function start(): Promise<void> {
     if ((event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
-  if (bench) cover.classList.add("is-hidden");
 
   engine.runRenderLoop(() => {
     if (warming) {
       steadyFrames = engine.getDeltaTime() < 70 ? steadyFrames + 1 : 0;
       if ((steadyFrames > 45 && performance.now() - startedAt > 1500) || performance.now() - startedAt > 20_000) {
         warming = false;
-        cover.classList.add("is-hidden");
+        startupElement.classList.add("is-hidden");
       }
     }
     const holding = warming || paused;
@@ -606,7 +605,9 @@ async function start(): Promise<void> {
   window.visualViewport?.addEventListener("resize", refit);
   window.addEventListener("orientationchange", () => { for (const wait of [0, 150, 400, 900]) setTimeout(refit, wait); });
   new ResizeObserver(refit).observe(renderCanvas);
-  startupElement.classList.add("is-hidden");
+  // Second stage: keep the startup screen up while the terrain builds; the render loop lifts it once frames are steady.
+  if (bench) startupElement.classList.add("is-hidden");
+  else startupElement.textContent = "BUILDING TERRAIN…";
 }
 
 if (needsAreaChoice()) showAreaSelect();
