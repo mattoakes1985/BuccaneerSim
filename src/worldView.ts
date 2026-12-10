@@ -144,6 +144,7 @@ const WOOD = 0, WATER = 1, STREAM = 2, MINOR = 3, MAIN = 4, PRIMARY = 5, RAIL = 
 /** Texture pixels across one chunk at each detail level; the far level uses vertex colours only. */
 // Pixels per chunk keep about 5 m (detail) and 20 m (middle) per pixel whatever the chunk size.
 const texturePixels = (metresPerPixel: number): number => 2 ** Math.round(Math.log2(chunkMetres / metresPerPixel));
+const GRAIN_METRES = 128;
 const TEXTURE_PIXELS = [texturePixels(4.9), texturePixels(19.5)] as const;
 
 const mapCache = new Map<number, Int16Array | null>();
@@ -377,7 +378,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     if (level === 2) colours.push(...groundColour(x, z, height, Math.hypot(dx, dz), sampleIsWater(valueAt(i, j)), sampleIsWood(valueAt(i, j))), 1);
     else colours.push(1, 1, 1, 1);
     uvs.push(i / cells, j / cells);
-    grain.push(x / 96, z / 96);
+    grain.push(x / GRAIN_METRES, z / GRAIN_METRES);
   }
   for (let j = 0; j < cells; j += 1) for (let i = 0; i < cells; i += 1) {
     const a = j * side + i;
@@ -728,8 +729,13 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
 }
 
 export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh } {
-  const grainTexture = rawTexture(scene, 256, (u, v) => {
-    const value = Math.round(128 + 70 * (noiseTile(u, v, 16) * 0.6 + noiseTile(u, v, 64) * 0.4 - 0.5));
+  // Ground grain repeating every GRAIN_METRES: clumps from 16 m down to 1 m, the scales the
+  // 10 m imagery cannot show. Their rush past is what tells height and speed near the ground.
+  const grainTexture = rawTexture(scene, 512, (u, v) => {
+    const smooth = (period: number): number => { const n = noiseTile(u, v, period); return n * n * (3 - 2 * n); };
+    const clumps = smooth(8) * 0.3 + smooth(16) * 0.25 + smooth(32) * 0.2 + smooth(64) * 0.15 + smooth(128) * 0.1;
+    const tufts = Math.max(0, smooth(96) - 0.62) * 2.2;
+    const value = Math.round(Math.min(255, Math.max(0, 128 + 120 * (clumps - 0.5) - 60 * tufts)));
     // Detail map layout: R albedo; the other channels are neutral.
     return [value, 128, 128, 128];
   });
@@ -816,7 +822,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
           material = groundMaterial(`terrain-near-${chunk.key}`);
           material.detailMap.texture = grainTexture;
           material.detailMap.isEnabled = true;
-          material.detailMap.diffuseBlendLevel = 0.45;
+          material.detailMap.diffuseBlendLevel = 0.6;
           nearGround.set(chunk.key, material);
         }
         chunk.mesh.material = material;

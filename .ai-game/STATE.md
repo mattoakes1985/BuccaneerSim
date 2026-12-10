@@ -97,9 +97,16 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 - Observed: farm patchwork, forest blocks and lochs visible at 250 and 1000 ft. Unmet: residual bright sunlit slopes, 10 m/px is soft up close, far level (level 2) still procedural, no detail texture.
 - 55 tests pass, typecheck clean. Software render only; no GPU frame times.
 
-## GL5 Glens stability and lochs (2026-12-09, branch claude/glens-stability, not merged)
+## GL5 Glens stability and lochs (2026-12-09, merged and live 2026-12-10 c077f3f; user: no freeze on iPhone in one flight)
 - User report: Glens froze/stuttered then stopped on iPhone mid-flight; water unrealistic.
 - Observed (software Chromium, 200 s flight, `?bench=1000&region=glens&seconds=N`): JS heap rose from ~85 MB to ~600 MB once ground chunks built. Sampling profile: ~80 MB held via `refreshBoundingInfo`. Causes addressed: redundant refreshBoundingInfo removed, typed arrays for mesh data, textured middle ring for Glens cut from 32 km to 14 km (`middleRadius` in regions.ts). After GC heap ~244 MB (was ~334 MB before refreshBoundingInfo removal). Still well above the 85 MB start; the rest is unidentified. Crash NOT confirmed fixed: no phone test, and I cannot reproduce a phone OOM here.
 - Water: inland water (height > 0) gets flat reflective water planes (greedy rectangles, shared PBR material with sky reflection, calm waves), bed sunk 2.5 m (`LOCH_DEPTH`) under the plane. Collision still uses surface height. Applies to Moray inland water too.
 - Bench additions: `&seconds=`, `&east=&north=&heading=`, resource counters in `window.__bench`.
 - Unmet: beyond 14 km the Glens ground falls back to procedural colour (far ring has no imagery); woodland rescan every 350 m may hitch on phones; rivers/streams still painted flat, no moving water; loch waves very subtle.
+
+## HC1 Height cues: aircraft shadow and ground grain (2026-12-10, branch claude/height-cues, not merged)
+- User report: hard to judge height; no shadow or reflection; water blocky and still.
+- `src/shadow.ts`: Buccaneer outline traced from the shipped model's triangles (`src/shadowShape.ts`, nose +z; first version had a guessed shape pointing backwards, caught by the user) projected along the sun onto the terrain per vertex (drapes over slopes and lies on loch surfaces), fades out by 900 m sun-ray distance. No shadow map, so cheap on phones.
+- Ground grain: detail map now 512 px over 128 m with clumps from 16 m to 1 m and dark tufts (was 256 px, 96 m, two octaves); blend 0.6 (was 0.45).
+- Observed (software render): with the sun forced straight down the shadow sits under the aircraft in shape and direction (HC1-shadow-overhead-sun-check.png); real-sun plan view at 30 ft correct. With the current sun (about 50 degrees up) the shadow sits nearly under the aircraft, so the chase view rarely shows it; banking or a lower sun would show it more. Unmet: user feel, phone frame time, grain repetition from height.
+- Next (planned, second branch): water banks smoothed, flowing rivers and loch ripples, reflections.
