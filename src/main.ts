@@ -471,9 +471,16 @@ async function start(): Promise<void> {
   // Hands-off level flight from a fixed start over Lossiemouth; per-frame times go to window.__bench.
   const benchParams = new URLSearchParams(window.location.search);
   const benchFeet = Number(benchParams.get("bench"));
-  const bench = benchFeet > 0 ? { frames: [] as number[], simSeconds: 0, loadMs: performance.now(), done: false, heapMb: [] as number[] } : undefined;
+  const bench = benchFeet > 0 ? { frames: [] as number[], simSeconds: 0, loadMs: performance.now(), done: false, heapMb: [] as number[], resources: [] as number[][] } : undefined;
+  const benchSeconds = Number(benchParams.get("seconds")) || 31;
   (window as unknown as { __bench?: unknown }).__bench = bench;
-  const BENCH_START = Object.freeze({ ...region.benchStart });
+  // Optional &east=&north=&heading= (metres, metres, radians) move the bench start for checking a particular spot.
+  const BENCH_START = Object.freeze({
+    ...region.benchStart,
+    ...(benchParams.has("east") ? { eastMetres: Number(benchParams.get("east")) } : {}),
+    ...(benchParams.has("north") ? { northMetres: Number(benchParams.get("north")) } : {}),
+    ...(benchParams.has("heading") ? { headingRadians: Number(benchParams.get("heading")) } : {}),
+  });
   // Glens: altitude above the highest ground along the 31 s path, so the requested height is the minimum clearance. Moray keeps the BL1 baseline (feet above sea level).
   const benchGround = bench && region.id !== "moray" ? Math.max(...Array.from({ length: 40 }, (_, step) => terrain.groundHeight(
     BENCH_START.eastMetres + Math.sin(BENCH_START.headingRadians) * 118 * step * 0.8,
@@ -543,7 +550,9 @@ async function start(): Promise<void> {
       if (bench.simSeconds > 1) bench.frames.push(engine.getDeltaTime());
       const heap = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       if (heap && bench.frames.length % 30 === 0) bench.heapMb.push(heap.usedJSHeapSize / 1048576);
-      if (bench.simSeconds >= 31) bench.done = true;
+      // Resource counts every 60 frames: textures, geometries, meshes, materials (leak check for long flights).
+      if (bench.frames.length % 60 === 0) bench.resources.push([scene.textures.length, scene.getEngine().getLoadedTexturesCache().length, scene.geometries.length, scene.meshes.length, scene.materials.length]);
+      if (bench.simSeconds >= benchSeconds) bench.done = true;
     }
   });
 

@@ -25,7 +25,7 @@ import { FLEET, shipMotion } from "./fleet";
 const manifest = region.manifest;
 const chunkMetres = manifest.chunkCells * manifest.cellMetres;
 const DETAIL_RADIUS = region.detailRadius;
-const MIDDLE_RADIUS = 32_000;
+const MIDDLE_RADIUS = region.middleRadius;
 const SKIRT_METRES = 40;
 
 async function fetchSamples(url: string): Promise<Int16Array> {
@@ -324,8 +324,8 @@ function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: n
   (mesh.material as StandardMaterial).diffuseTexture = texture;
 }
 
-/** One chunk at a given sample step, with skirts to hide cracks between detail levels. */
-function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, level: 0 | 1 | 2): void {
+/** The samples behind one chunk at one level: detail posts, or the overview for the middle and far rings. */
+function chunkSamples(store: TerrainStore, cx: number, cz: number, level: 0 | 1 | 2) {
   const key = cz * manifest.chunksPerSide + cx;
   const detail = level === 0 ? store.detail.get(key) : undefined;
   const source = detail ?? store.overview;
@@ -336,7 +336,6 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   const step = level === 2 ? 5 : 1;
   const cells = sourceCells / step;
   const spacing = chunkMetres / cells;
-  const side = cells + 1;
   const originX = manifest.westMetres + cx * chunkMetres;
   const originZ = manifest.southMetres + cz * chunkMetres;
   const valueAt = (i: number, j: number): number => {
@@ -344,10 +343,20 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     const sj = Math.max(0, Math.min(sourceSide - 1, offsetJ + j * step));
     return source[sj * sourceSide + si];
   };
+  return { valueAt, cells, spacing, side: cells + 1, originX, originZ };
+}
+
+/** Lochs sit this far below their surface so a separate water plane can lie cleanly above the bed. */
+const LOCH_DEPTH = 2.5;
+
+/** One chunk at a given sample step, with skirts to hide cracks between detail levels. */
+function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, level: 0 | 1 | 2): void {
+  const { valueAt, cells, spacing, side, originX, originZ } = chunkSamples(store, cx, cz, level);
   const heightAt = (i: number, j: number): number => {
     const value = valueAt(i, j);
     const height = sampleHeightMetres(value);
-    return sampleIsWater(value) && height <= 0 ? SEABED_METRES : height;
+    if (!sampleIsWater(value)) return height;
+    return height <= 0 ? SEABED_METRES : height - LOCH_DEPTH;
   };
   const positions: number[] = [];
   const colours: number[] = [];
@@ -395,16 +404,15 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     for (let n = 0; n < edge.length - 1; n += 1) if (positions[edge[n] * 3 + 1] !== SEABED_METRES || positions[edge[n + 1] * 3 + 1] !== SEABED_METRES) indices.push(edge[n], edge[n + 1], base + n, edge[n + 1], base + n + 1, base + n);
   }
   const data = new VertexData();
-  data.positions = positions;
-  data.normals = normals;
-  data.colors = colours;
-  data.uvs = uvs;
-  data.uvs2 = grain;
-  data.indices = indices;
+  data.positions = new Float32Array(positions);
+  data.normals = new Float32Array(normals);
+  data.colors = new Float32Array(colours);
+  data.uvs = new Float32Array(uvs);
+  data.uvs2 = new Float32Array(grain);
+  data.indices = new Uint32Array(indices);
   mesh.setEnabled(indices.length > 0);
   data.applyToMesh(mesh);
   mesh.position.copyFromFloats(originX, 0, originZ);
-  mesh.refreshBoundingInfo();
 }
 
 function rawTexture(scene: Scene, size: number, texel: (u: number, v: number) => [number, number, number, number]): RawTexture {
@@ -464,11 +472,60 @@ function skyReflection(scene: Scene): RawCubeTexture {
   return cube;
 }
 
+/** Flat water for inland lochs in one chunk: one quad per run of water posts at the same height. Returns false if none. */
+function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, level: 0 | 1): boolean {
+  const { valueAt, cells, spacing, originX, originZ } = chunkSamples(store, cx, cz, level);
+  const surface = (i: number, j: number): number => {
+    const value = valueAt(i, j);
+    const height = sampleHeightMetres(value);
+    return sampleIsWater(value) && height > 0 ? height : Number.NaN;
+  };
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const half = spacing / 2;
+  // Greedy rectangles of water posts at about the same height: far fewer seams than one quad per row.
+  const side = cells + 1;
+  const used = new Uint8Array(side * side);
+  const fits = (i: number, j: number, height: number): boolean => i <= cells && j <= cells && !used[j * side + i] && Math.abs(surface(i, j) - height) < 0.6;
+  // A generous overlap hides hairline cracks; the quads share one shading, so overlap is invisible.
+  const lap = Math.min(2, spacing / 4);
+  for (let j = 0; j <= cells; j += 1) for (let i = 0; i <= cells; i += 1) {
+    const height = surface(i, j);
+    if (Number.isNaN(height) || used[j * side + i]) continue;
+    let end = i;
+    while (fits(end + 1, j, height)) end += 1;
+    let top = j;
+    for (;;) {
+      let row = true;
+      for (let k = i; k <= end && row; k += 1) row = fits(k, top + 1, height);
+      if (!row) break;
+      top += 1;
+    }
+    for (let q = j; q <= top; q += 1) for (let k = i; k <= end; k += 1) used[q * side + k] = 1;
+    const x0 = i * spacing - half - lap, x1 = end * spacing + half + lap, z0 = j * spacing - half - lap, z1 = top * spacing + half + lap;
+    const base = positions.length / 3;
+    positions.push(x0, height, z0, x0, height, z1, x1, height, z0, x1, height, z1);
+    // UVs are world metres; the water material scales them by its wave tile.
+    uvs.push(originX + x0, originZ + z0, originX + x0, originZ + z1, originX + x1, originZ + z0, originX + x1, originZ + z1);
+    indices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  }
+  if (!indices.length) return false;
+  const data = new VertexData();
+  data.positions = new Float32Array(positions);
+  data.normals = Float32Array.from(positions, (_, n) => (n % 3 === 1 ? 1 : 0));
+  data.uvs = new Float32Array(uvs);
+  data.indices = new Uint32Array(indices);
+  data.applyToMesh(mesh);
+  mesh.position.copyFromFloats(originX, 0, originZ);
+  return true;
+}
+
 const SWELL_TILE = 220;
 const CHOP_TILE = 37;
 const SEA_SIZE = 160_000;
 
-function createSea(scene: Scene): (x: number, z: number, seconds: number) => void {
+function createSea(scene: Scene): { update: (x: number, z: number, seconds: number) => void; material: PBRMaterial; swell: RawTexture; chop: RawTexture } {
   const sea = MeshBuilder.CreateGround("sea", { width: SEA_SIZE, height: SEA_SIZE, subdivisions: 64 }, scene);
   const material = new PBRMaterial("sea-material", scene);
   material.albedoColor = new Color3(0.012, 0.055, 0.075);
@@ -498,7 +555,7 @@ function createSea(scene: Scene): (x: number, z: number, seconds: number) => voi
   sea.material = material;
   sea.isPickable = false;
   const fraction = (value: number): number => value - Math.floor(value);
-  return (x, z, seconds) => {
+  const update = (x: number, z: number, seconds: number): void => {
     const centreX = Math.round(x / 1_000) * 1_000;
     const centreZ = Math.round(z / 1_000) * 1_000;
     sea.position.copyFromFloats(centreX, 0, centreZ);
@@ -507,6 +564,38 @@ function createSea(scene: Scene): (x: number, z: number, seconds: number) => voi
     swell.vOffset = fraction((centreZ - SEA_SIZE / 2 - seconds * 4) / SWELL_TILE);
     chop.uOffset = fraction((centreX - SEA_SIZE / 2 - seconds * 2.5) / CHOP_TILE);
     chop.vOffset = fraction((centreZ - SEA_SIZE / 2 + seconds * 1.5) / CHOP_TILE);
+  };
+  return { update, material, swell, chop };
+}
+
+/** Inland water: the sea's look, calmer, with world-metre UVs so waves stay anchored as chunks rebuild. */
+function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { material: PBRMaterial; update: (seconds: number) => void } {
+  const material = new PBRMaterial("loch-material", scene);
+  material.albedoColor = new Color3(0.02, 0.05, 0.05);
+  material.metallic = 0;
+  material.roughness = 0.12;
+  material.environmentIntensity = 0.9;
+  material.reflectionTexture = sea.material.reflectionTexture;
+  const swell = sea.swell.clone();
+  const chop = sea.chop.clone();
+  swell.uScale = swell.vScale = 1 / SWELL_TILE;
+  chop.uScale = chop.vScale = 1 / CHOP_TILE;
+  material.bumpTexture = swell;
+  material.bumpTexture.level = 0.2;
+  material.detailMap.texture = chop;
+  material.detailMap.isEnabled = true;
+  material.detailMap.bumpLevel = 0.2;
+  material.zOffsetUnits = 4;
+  material.backFaceCulling = false;
+  const fraction = (value: number): number => value - Math.floor(value);
+  return {
+    material,
+    update: seconds => {
+      swell.uOffset = fraction(-seconds * 1.5 / SWELL_TILE);
+      swell.vOffset = fraction(-seconds * 1 / SWELL_TILE);
+      chop.uOffset = fraction(-seconds * 0.6 / CHOP_TILE);
+      chop.vOffset = fraction(seconds * 0.4 / CHOP_TILE);
+    },
   };
 }
 
@@ -662,7 +751,10 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     mesh.isPickable = false;
     return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1 };
   });
-  const updateSea = createSea(scene);
+  const sea = createSea(scene);
+  const updateSea = sea.update;
+  const lochWater = createLochWater(scene, sea);
+  const lochs = new Map<number, Mesh>();
   const airfield = region.hasAirfield ? createAirfield(scene) : { update: (): void => undefined };
   const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
   const target = ships[0].vessel.root;
@@ -697,6 +789,21 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
       for (const { chunk, level } of first ? stale : stale.slice(0, 1)) {
         buildChunk(store, chunk.mesh, chunk.cx, chunk.cz, level);
         chunk.level = level;
+        if (level === 2 || !lochs.has(chunk.key)) {
+          lochs.get(chunk.key)?.dispose();
+          lochs.delete(chunk.key);
+        }
+        if (level !== 2) {
+          const lochMesh = lochs.get(chunk.key) ?? new Mesh(`loch-${chunk.key}`, scene);
+          if (buildLoch(store, lochMesh, chunk.cx, chunk.cz, level)) {
+            lochMesh.material = lochWater.material;
+            lochMesh.isPickable = false;
+            lochs.set(chunk.key, lochMesh);
+          } else {
+            lochMesh.dispose();
+            lochs.delete(chunk.key);
+          }
+        }
         nearGround.get(chunk.key)?.diffuseTexture?.dispose();
         if (level === 2) {
           nearGround.get(chunk.key)?.dispose();
@@ -717,6 +824,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
       }
       first = false;
       updateSea(x, z, seconds);
+      lochWater.update(seconds);
       updateWoodland(x, z);
       updateBuildings(x, z);
       if (scene.activeCamera) airfield.update(scene.activeCamera.globalPosition);
