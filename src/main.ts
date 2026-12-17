@@ -34,6 +34,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import { createWorld, loadTerrain } from "./worldView";
 import { createAircraftShadow } from "./shadow";
+import { createExhaust } from "./exhaust";
 import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
 import { AIR_START, RUNWAY_START } from "./scenario";
@@ -452,6 +453,7 @@ async function start(): Promise<void> {
     { x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres },
   ]);
   const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow } = await buildScene(engine, terrain);
+  const updateExhaust = createExhaust(camera, aircraft);
   const pilotCockpit = createPilotCockpit(scene);
   const sight = createSight();
   const look = createLook(renderCanvas);
@@ -571,6 +573,7 @@ async function start(): Promise<void> {
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
     updateShadow(aircraft);
+    updateExhaust(worldSeconds, flightState.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(flightState);
