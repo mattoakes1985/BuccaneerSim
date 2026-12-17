@@ -146,11 +146,14 @@ function groundColour(x: number, z: number, height: number, slope: number, water
 
 const WOOD = 0, WATER = 1, STREAM = 2, MINOR = 3, MAIN = 4, PRIMARY = 5, RAIL = 6;
 /** Texture pixels across one chunk at each detail level; the far level uses vertex colours only. */
-// Moray imagery is native 10 m. Keep its near canvas at 1024 to avoid a 2048 px upload.
+// Moray imagery is native 10 m, but lanes disappear at one texel. Restore the
+// 5 m map only next to the aircraft (at most four 10 km tiles).
 const texturePixels = (metresPerPixel: number): number => 2 ** Math.round(Math.log2(chunkMetres / metresPerPixel));
 const GRAIN_METRES = 128;
 const morayImagery = region.id === "moray" && region.imagery;
 const TEXTURE_PIXELS = [texturePixels(morayImagery ? 9.8 : 4.9), texturePixels(19.5)] as const;
+
+const ROAD_PIXELS = texturePixels(4.9);
 
 const mapCache = new Map<number, Int16Array | null>();
 function loadMap(key: number): void {
@@ -308,9 +311,15 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   context.fill(yards);
   line(STREAM, 4, 0.5, "rgb(40,66,74)");
   line(RAIL, 7, 0.7, "rgb(82,74,68)");
-  line(MINOR, 7, 0.8, "rgb(150,146,136)");
-  line(MAIN, 10, 1.1, "rgb(172,166,150)");
-  line(PRIMARY, 15, 1.5, "rgb(188,178,156)");
+  // Paint all the verges first so junctions share a continuous surface.
+  // The dark edge carries the contrast over pale crops without bright tarmac.
+  const verge = "rgba(35,39,31,0.72)";
+  line(MINOR, 13, 1.2, verge);
+  line(MAIN, 17, 1.5, verge);
+  line(PRIMARY, 23, 1.9, verge);
+  line(MINOR, 7, 0.8, "rgb(111,110,104)");
+  line(MAIN, 10, 1.1, "rgb(122,121,115)");
+  line(PRIMARY, 15, 1.5, "rgb(132,131,124)");
   if (region.hasAirfield) paintAirfield(context, originX, originZ, scale, "concrete");
   // Roofs, so towns still read beyond the range of the 3D buildings.
   context.fillStyle = "rgb(74,72,74)";
@@ -324,8 +333,8 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   return canvas;
 }
 
-function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, level: 0 | 1, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): void {
-  const canvas = paintGround(store, cx, cz, TEXTURE_PIXELS[level], features, buildings, imagery);
+function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): void {
+  const canvas = paintGround(store, cx, cz, pixels, features, buildings, imagery);
   const texture = new DynamicTexture(`ground-${cx}-${cz}`, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
   texture.update(false);
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -939,7 +948,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     const mesh = new Mesh(`terrain-${key}`, scene);
     mesh.material = farGround;
     mesh.isPickable = false;
-    return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1 };
+    return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1, pixels: 0 };
   });
   const sea = createSea(scene);
   const updateSea = sea.update;
@@ -964,7 +973,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     update: (x, z, seconds) => {
       placeShips(seconds);
       // One rebuild per frame after the first, nearest first, to avoid hitches.
-      const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; distance: number }> = [];
+      const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; pixels: number; distance: number }> = [];
       for (const chunk of chunks) {
         const distance = chunkDistance(chunk.cx, chunk.cz, x, z);
         if (distance < DETAIL_RADIUS) void loadDetail(store, chunk.key);
@@ -980,17 +989,23 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
         const mapped = Boolean(mapCache.get(chunk.key) && buildingCache.get(chunk.key)) && imageryCache.get(chunk.key) !== null;
         const level = distance < DETAIL_RADIUS && store.detail.has(chunk.key) && mapped ? 0
           : distance < MIDDLE_RADIUS && mapped ? 1 : 2;
-        if (level !== chunk.level) stale.push({ chunk, level, distance });
+        // Hysteresis avoids uploading a new texture repeatedly near the boundary.
+        const fineMap = morayImagery && level === 0 && mapCache.get(chunk.key)?.length
+          && distance < (chunk.pixels === ROAD_PIXELS ? 3_000 : 2_000);
+        const pixels = level === 2 ? 0 : fineMap ? ROAD_PIXELS : TEXTURE_PIXELS[level];
+        if (level !== chunk.level || pixels !== chunk.pixels) stale.push({ chunk, level, pixels, distance });
       }
       stale.sort((a, b) => a.distance - b.distance);
-      for (const { chunk, level } of first ? stale : stale.slice(0, 1)) {
-        buildChunk(store, chunk.mesh, chunk.cx, chunk.cz, level);
+      for (const { chunk, level, pixels } of first ? stale : stale.slice(0, 1)) {
+        const rebuild = level !== chunk.level;
+        if (rebuild) buildChunk(store, chunk.mesh, chunk.cx, chunk.cz, level);
         chunk.level = level;
+        chunk.pixels = pixels;
         if (level === 2 || !lochs.has(chunk.key)) {
           lochs.get(chunk.key)?.dispose();
           lochs.delete(chunk.key);
         }
-        if (level !== 2) {
+        if (rebuild && level !== 2) {
           const lochMesh = lochs.get(chunk.key) ?? new Mesh(`loch-${chunk.key}`, scene);
           if (buildLoch(store, lochMesh, chunk.cx, chunk.cz, level)) {
             lochMesh.material = lochWater.material;
@@ -1017,7 +1032,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
           nearGround.set(chunk.key, material);
         }
         chunk.mesh.material = material;
-        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, level, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!, imageryCache.get(chunk.key) ?? false);
+        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, pixels, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!, imageryCache.get(chunk.key) ?? false);
       }
       first = false;
       updateSea(x, z, seconds);

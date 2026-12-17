@@ -143,3 +143,9 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 ## WE1 world edge (2026-12-10)
 - Ground beyond the mapped data: outerTerrain.ts eases edge heights into generated ridged hills over ~5-9 km; sea stays sea. Coarse 1 km static ring mesh reaching 70 km past every edge; flight ground height uses the same function, so you can no longer fly under the map.
 - Unmet: colour seam at the join on photo regions is visible but continuous; phone cost of the ring (32k-90k vertices, built once) unmeasured.
+
+## RD1 Moray roads (2026-12-17, branch `codex/roads-and-exhaust`)
+
+- User reported missing roads after satellite imagery and excessive brightness before it. Pass condition against MI1 at the same positions: follow lanes across pale fields and primary roads through woods with less glare.
+- Reused OS OpenMap Local NH/NJ (OGL, existing screen credit and `scripts/build-map.py`). The existing map was still drawn but a 7 m lane was under one 9.77 m texel. Dark verges and muted grey surfaces now use the former 4.88 m resolution on mapped tiles within 2 km, retained to 3 km to avoid repeated uploads. These are visual tuning values. Collision, imagery, controls and the unmapped Glens are unchanged.
+- [WebGPU comparison](evidence/RD1-moray-roads.jpg) shows MI1 left, RD1 right. Top: 550 ft, east −3800, north −5770, heading 2.1 rad. Bottom: 1000 ft, east 2200, north −2930, heading 3.73 rad. Frozen benchmark starts. The field lane is visible and the woodland road is greyer. Typecheck, 59 tests, build and diff check passed. Extra near-tile memory and upload cost unmeasured on iPhone. User verdict pending.
