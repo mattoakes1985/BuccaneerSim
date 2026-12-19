@@ -5,13 +5,13 @@ import { throttleRate } from "./touchMap";
 
 export interface GamepadControls {
   /** Analogue demands for this frame; empty when nothing is bound or moving so the keyboard still works. */
-  read: (seconds: number, throttle: number) => { pitch?: number; roll?: number; yaw?: number; throttle?: number };
+  read: (seconds: number, throttle: number) => { pitch?: number; roll?: number; yaw?: number; throttle?: number; look?: { yaw: number; pitch: number } };
   connected: () => boolean;
   legend: string;
 }
 
 const key = (type: "keydown" | "keyup", code: string): void => { window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true })); };
-const storageKey = (id: string): string => `buccaneer.pad.${id}`;
+const storageKey = (id: string): string => `buccaneer.pad.v2.${id}`;
 const AXES = [["pitch", "Pitch"], ["roll", "Roll"], ["yaw", "Rudder"]] as const;
 
 export function createGamepadControls(): GamepadControls {
@@ -152,7 +152,8 @@ export function createGamepadControls(): GamepadControls {
       });
       previous = down;
       const d = padDemands(p, profile, invertPitch);
-      const out: { pitch?: number; roll?: number; yaw?: number; throttle?: number } = {};
+      const out: { pitch?: number; roll?: number; yaw?: number; throttle?: number; look?: { yaw: number; pitch: number } } = {};
+      if (d.lookYaw || d.lookPitch) out.look = { yaw: d.lookYaw, pitch: d.lookPitch };
       if (d.pitch) out.pitch = d.pitch;
       if (d.roll) out.roll = d.roll;
       if (d.yaw) out.yaw = d.yaw;

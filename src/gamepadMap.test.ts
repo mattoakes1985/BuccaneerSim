@@ -8,6 +8,17 @@ const pad = (axes: number[], pressed: Record<number, number> = {}) => ({
 });
 const std = standardProfile();
 
+test("cross and circle move the throttle, L2/R2 are rudder, the right stick looks (up looks up)", () => {
+  assert.equal(padDemands(pad([0, 0, 0, 0], { 0: 1 }), std).throttleRate, 1);
+  assert.equal(padDemands(pad([0, 0, 0, 0], { 1: 1 }), std).throttleRate, -1);
+  assert.equal(padDemands(pad([0, 0, 0, 0], { 7: 1 }), std).yaw, 1);
+  assert.equal(padDemands(pad([0, 0, 0, 0], { 6: 0.5 }), std).yaw, -0.5);
+  assert.equal(padDemands(pad([0, 0, 0, 0], { 6: 1, 7: 1 }), std).yaw, 0);
+  const look = padDemands(pad([0, 0, 1, -1]), std);
+  assert.deepEqual([look.lookYaw, look.lookPitch], [1, 1]);
+  assert.equal(padDemands(pad([0, 0, 1, 0]), std).roll, 0);
+});
+
 test("stick back raises the nose, right banks right; invert flips pitch only", () => {
   const d = padDemands(pad([0, 1, 0, 0]), std);
   assert.equal(d.pitch, 1);
@@ -21,12 +32,6 @@ test("a resting or slightly worn stick does nothing; half travel is gentle", () 
   assert.deepEqual([d.pitch, d.roll, d.yaw], [0, 0, 0]);
   const half = padDemands(pad([0.5, 0, 0, 0]), std).roll;
   assert.ok(half > 0.15 && half < 0.4);
-});
-
-test("triggers give a throttle rate in proportion; both together cancel", () => {
-  assert.equal(padDemands(pad([0, 0, 0, 0], { 7: 1 }), std).throttleRate, 1);
-  assert.equal(padDemands(pad([0, 0, 0, 0], { 6: 0.5 }), std).throttleRate, -0.5);
-  assert.equal(padDemands(pad([0, 0, 0, 0], { 6: 1, 7: 1 }), std).throttleRate, 0);
 });
 
 test("an absolute throttle axis maps its travel to 0..1, and invert swaps the ends", () => {

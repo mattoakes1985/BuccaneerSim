@@ -458,6 +458,7 @@ async function start(): Promise<void> {
   const pilotCockpit = createPilotCockpit(scene);
   const sight = createSight();
   const look = createLook(renderCanvas);
+  let padLooking = false;
   const chase: { state?: ChaseState } = {};
   const head: { state: HeadState } = { state: createHead() };
   const headTracking = createHeadTrackingService();
@@ -555,7 +556,12 @@ async function start(): Promise<void> {
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
-    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...pad.read(engine.getDeltaTime() / 1000, flightState.throttle) }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
+    const padRead = pad.read(engine.getDeltaTime() / 1000, flightState.throttle);
+    // The right stick looks around while held and springs back to straight ahead when let go.
+    if (padRead.look) { look.yaw = padRead.look.yaw * 2.7; look.pitch = padRead.look.pitch * 1.1; padLooking = true; }
+    else if (padLooking) { look.reset(); padLooking = false; }
+    const { look: _look, ...padControls } = padRead;
+    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...padControls }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     const steaming = shipMotion(FLEET[0], worldSeconds);
