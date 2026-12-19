@@ -19,6 +19,11 @@ export interface PadProfile {
   roll: AxisBinding | null;
   yaw: AxisBinding | null;
   throttle: ThrottleBinding | null;
+  /** Rudder from two buttons (L2 left, R2 right on a DualSense), added to any rudder axis. */
+  rudder?: { left: number; right: number };
+  /** Look-around stick axes (standard pads only; a HOTAS hat is not bound). */
+  lookX?: AxisBinding;
+  lookY?: AxisBinding;
   /** action id to button index */
   buttons: Record<string, number | null>;
 }
@@ -47,10 +52,13 @@ export function standardProfile(): PadProfile {
   return {
     pitch: { index: 1, invert: false },
     roll: { index: 0, invert: false },
-    yaw: { index: 2, invert: false },
-    throttle: { kind: "triggers", up: 7, down: 6 },
+    yaw: null,
+    throttle: { kind: "triggers", up: 0, down: 1 },
+    rudder: { left: 6, right: 7 },
+    lookX: { index: 2, invert: false },
+    lookY: { index: 3, invert: false },
     buttons: {
-      release: 0, airbrake: 1, brake: 2, gear: 3, blow: 4, view: 5, pause: 9,
+      release: 5, airbrake: 4, brake: 2, gear: 3, blow: 10, view: 11, pause: 9,
       flapDown: 12, flapUp: 13, trimDown: 14, trimUp: 15, restartAir: 8, restartRunway: 17,
     },
   };
@@ -61,10 +69,10 @@ export function emptyProfile(): PadProfile {
 }
 
 export const PAD_LEGEND = [
-  "LEFT STICK  pitch / roll      RIGHT STICK  rudder",
-  "R2 / L2  throttle   TRIANGLE  gear   CIRCLE  airbrake",
-  "D-PAD ↑↓  flaps   ←→  trim   L1  blow   R1  view   SQUARE  brake",
-  "CROSS  release   OPTIONS  pause   hold CREATE  restart   hold TOUCHPAD  runway   J  controller setup",
+  "LEFT STICK  steer (pitch / roll)      RIGHT STICK  look around",
+  "CROSS  throttle up   CIRCLE  throttle down   L2 / R2  rudder left / right",
+  "TRIANGLE  gear   SQUARE  brake   L1  airbrake   R1  release   L3  blow   R3  view",
+  "D-PAD ↑↓  flaps   ←→  trim   OPTIONS  pause   hold CREATE  restart   hold TOUCHPAD  runway   J  setup",
 ].join("\n");
 
 const button = (pad: PadSnapshot, index: number): number => pad.buttons[index]?.value ?? 0;
@@ -76,7 +84,7 @@ export function axisDemand(pad: PadSnapshot, binding: AxisBinding | null): numbe
   return shapeAxis(binding.invert ? -raw : raw);
 }
 
-export interface PadDemands { pitch: number; roll: number; yaw: number; throttleRate: number; throttleTarget?: number }
+export interface PadDemands { pitch: number; roll: number; yaw: number; throttleRate: number; throttleTarget?: number; lookYaw: number; lookPitch: number }
 
 /**
  * Flight demands. Pulling back raises the nose, like a flight stick. Triggers give a throttle rate; an absolute
@@ -84,7 +92,7 @@ export interface PadDemands { pitch: number; roll: number; yaw: number; throttle
  */
 export function padDemands(pad: PadSnapshot, profile: PadProfile, invertPitch = false): PadDemands {
   const pitch = axisDemand(pad, profile.pitch);
-  const out: PadDemands = { pitch: invertPitch ? -pitch : pitch, roll: axisDemand(pad, profile.roll), yaw: axisDemand(pad, profile.yaw), throttleRate: 0 };
+  const out: PadDemands = { pitch: invertPitch ? -pitch : pitch, roll: axisDemand(pad, profile.roll), yaw: Math.max(-1, Math.min(1, axisDemand(pad, profile.yaw) + (profile.rudder ? button(pad, profile.rudder.right) - button(pad, profile.rudder.left) : 0))), throttleRate: 0, lookYaw: axisDemand(pad, profile.lookX ?? null), lookPitch: -axisDemand(pad, profile.lookY ?? null) };
   const t = profile.throttle;
   if (t?.kind === "triggers") out.throttleRate = button(pad, t.up) - button(pad, t.down);
   else if (t) {
