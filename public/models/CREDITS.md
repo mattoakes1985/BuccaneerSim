@@ -4,3 +4,25 @@
 (http://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/buccaneer-db82ad0e1f5644ccaee1b25b77566dc7.
 Licence and author are as embedded in the file, which was supplied by the project owner.
 Changes: the file is unmodified; the game rotates and positions it and hides the gear meshes in flight.
+
+## `sea-king-har3.glb`
+
+[Westland Sea King HAR.3 — RAF Rescue](https://sketchfab.com/3d-models/westland-sea-king-har3-raf-rescue-d549997221334a219d9900cda201cbeb)
+by [mgg8](https://sketchfab.com/mgg8), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The [Aviation Gazetteer download](https://airmuseums.co.uk/hangar/westland-sea-king) depicts XZ585 in RAF rescue yellow.
+
+Decoded the meshopt geometry, converted positions and normals to floats, simplified the meshes
+and converted the embedded WebP textures to JPEG and PNG, resizing the paint and normal maps.
+Kept the original scale and markings. Moved the origin to ground level under the main wheels
+and separated `main_rotor` and `tail_rotor` with pivots at their hubs.
+
+## `nimrod-mr2.glb`
+
+[Hawker Siddeley Nimrod MR.2](https://sketchfab.com/3d-models/hawker-siddeley-nimrod-mr2-7b64d711502a4e4b93942d308b35552c)
+by [mgg8](https://sketchfab.com/mgg8), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The [Aviation Gazetteer download](https://airmuseums.co.uk/hangar/hawker-siddeley-nimrod) depicts XV250 in RAF hemp.
+
+Decoded the meshopt geometry, converted positions and normals to floats, simplified the meshes
+and converted the embedded WebP textures to JPEG and PNG, resizing the paint and normal maps.
+Scaled uniformly to 38.6 m overall and moved the origin to ground level under the main wheels.
+Kept the original paint and markings.
