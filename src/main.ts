@@ -52,6 +52,7 @@ import { FLEET, shipMotion } from "./fleet";
 import "./style.css";
 import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
 import { createTouchControls, isTouchDevice } from "./touch";
+import { createGamepadControls } from "./gamepad";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -462,6 +463,7 @@ async function start(): Promise<void> {
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
   const touch = isTouchDevice() ? createTouchControls() : undefined;
+  const pad = createGamepadControls();
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
   // A phone's full pixel density costs far more than it shows.
@@ -519,7 +521,7 @@ async function start(): Promise<void> {
     paused = value;
     pauseButton.textContent = paused ? "▶" : "II";
     pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
-    cover.textContent = "Paused — tap ▶ or press P";
+    cover.textContent = pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
     cover.classList.toggle("is-hidden", !paused);
   };
   pauseButton.addEventListener("click", () => setPaused(!paused));
@@ -553,7 +555,7 @@ async function start(): Promise<void> {
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
-    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle) }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
+    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...pad.read(engine.getDeltaTime() / 1000, flightState.throttle) }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     const steaming = shipMotion(FLEET[0], worldSeconds);
