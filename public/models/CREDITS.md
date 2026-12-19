@@ -26,3 +26,14 @@ Decoded the meshopt geometry, converted positions and normals to floats, simplif
 and converted the embedded WebP textures to JPEG and PNG, resizing the paint and normal maps.
 Scaled uniformly to 38.6 m overall and moved the origin to ground level under the main wheels.
 Kept the original paint and markings.
+
+## `shackleton-mr3.glb`
+
+[Avro Shackleton MR.3](https://sketchfab.com/3d-models/avro-shackleton-mr3-c12c8faa65f249c4a0878b8215e9f8c4)
+by [mgg8](https://sketchfab.com/mgg8), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The [Aviation Gazetteer download](https://airmuseums.co.uk/hangar/avro-shackleton) depicts XF708 in RAF Dark Sea Grey
+with 203 Squadron markings. This MR.3 serves as a stand-in for the Lossiemouth AEW.2.
+
+Decoded the meshopt geometry, converted positions and normals to floats, simplified the meshes
+and converted the embedded WebP textures to JPEG and PNG, resizing the paint and normal maps.
+Kept the source scale, paint and markings. Moved the origin to ground level under the main wheels.
