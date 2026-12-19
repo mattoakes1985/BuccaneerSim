@@ -21,6 +21,8 @@ export function runwayPoint(along: number, across: number): { x: number; z: numb
   return { x: Math.sin(HEADING) * along + Math.cos(HEADING) * across, z: Math.cos(HEADING) * along - Math.sin(HEADING) * across };
 }
 
+export const runwayHeading = (): number => HEADING;
+
 /** Mown grass, taxiway and apron, painted into a ground chunk whose south-west corner is given. */
 export function paintAirfield(context: CanvasRenderingContext2D, originX: number, originZ: number, scale: number, layer: "grass" | "concrete"): void {
   const area = (along0: number, along1: number, across0: number, across1: number): void => {
@@ -56,7 +58,7 @@ export function createAirfield(scene: Scene): { update: (eye: Vector3) => void }
     else m.diffuseColor = colour;
     return m;
   };
-  const asphalt = material("runway-material", new Color3(0.1, 0.105, 0.11));
+  const asphalt = material("runway-material", new Color3(0.27, 0.275, 0.28));
   const paint = material("runway-paint", new Color3(0.95, 0.95, 0.9));
   paint.emissiveColor = new Color3(0.25, 0.25, 0.24);
   paint.zOffset = -2;
@@ -71,6 +73,11 @@ export function createAirfield(scene: Scene): { update: (eye: Vector3) => void }
     return mesh;
   };
   slab(0, 0, 46, LENGTH, TOP - 0.25, asphalt, 0.5);
+
+  // Worn, rubber-streaked touchdown zones read darker than the rest of the surface.
+  const rubber = material("runway-rubber", new Color3(0.14, 0.145, 0.15));
+  rubber.zOffset = -1;
+  for (const end of [-1, 1]) slab(end * (HALF - 420), 0, 9, 330, TOP + 0.02, rubber);
 
   const marks: Mesh[] = [];
   const mark = (along: number, across: number, width: number, depth: number): void => { marks.push(slab(along, across, width, depth, TOP + 0.04, paint)); };

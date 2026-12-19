@@ -132,7 +132,8 @@ export function createExhaust(camera: Camera, aircraft: TransformNode) {
     // strength there, then fade out as the airframe hides them from the front.
     const toCamera = camera.position.subtract(aircraft.position).normalize();
     const rear = -Vector3.Dot(toCamera, aircraft.forward);
-    visibility = Math.min(1, Math.max(0, 0.5 + rear * 1.6));
+    // Seen from ahead the trail lies behind the airframe, so keep most of it and fade only when nearly head-on.
+    visibility = Math.min(1, Math.max(0, rear >= 0 ? 0.5 + rear * 1.6 : 0.5 + rear * 0.6));
     const visible = aircraft.isEnabled() && visibility > 0;
     if (attached === visible) return;
     if (visible) slot = camera.attachPostProcess(haze, slot);
