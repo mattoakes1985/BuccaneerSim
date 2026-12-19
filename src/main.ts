@@ -558,7 +558,7 @@ async function start(): Promise<void> {
     for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
     const padRead = pad.read(engine.getDeltaTime() / 1000, flightState.throttle);
     // The right stick looks around while held and springs back to straight ahead when let go.
-    if (padRead.look) { look.yaw = padRead.look.yaw * 2.7; look.pitch = padRead.look.pitch * 1.1; padLooking = true; }
+    if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
     const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...padControls }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
