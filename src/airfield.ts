@@ -6,6 +6,7 @@
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
@@ -129,12 +130,85 @@ export function createAirfield(scene: Scene): { update: (eye: Vector3) => void }
     }
   }
 
-  // A tall chequered tower as a landmark (invented position).
+  // Taxiways and apron as real surfaces, so their edges and markings stay crisp at low level where the painted ground blurs.
+  const taxiAsphalt = material("taxiway-material", new Color3(0.3, 0.305, 0.31));
+  const concrete = material("apron-material", new Color3(0.5, 0.5, 0.48));
+  const yellow = material("taxi-yellow", new Color3(0.95, 0.78, 0.1));
+  yellow.emissiveColor = new Color3(0.28, 0.22, 0.03);
+  yellow.zOffset = -3;
+  concrete.zOffset = -1;
+  taxiAsphalt.zOffset = -1;
+  const surfaces: Mesh[] = [];
+  const flat = (along: number, across: number, width: number, depth: number, m: StandardMaterial, rise = 0): Mesh => slab(along, across, width, depth, TOP + 0.1 + rise, m, 0.08);
+  const taxiways: Array<[number, number, number, number]> = [[0, 161.5, 23, LENGTH - 40]]; // along, across, width, depth
+  for (const along of [-HALF + 31.5, 11.5, HALF - 31.5]) taxiways.push([along, 96.5, 153, 23]);
+  const taxiLines: Mesh[] = [];
+  for (const [along, across, width, depth] of taxiways) {
+    surfaces.push(flat(along, across, width, depth, taxiAsphalt));
+    // Centreline: along the long axis of each strip.
+    taxiLines.push(width < depth ? slab(along, across, 0.35, depth - 4, TOP + 0.2, yellow) : slab(along, across, width - 4, 0.35, TOP + 0.2, yellow));
+  }
+  for (const along of [-HALF + 31.5, 11.5, HALF - 31.5]) {
+    // Double holding line short of the runway, and a curve-in of the centreline onto the parallel taxiway.
+    for (const offset of [0, 1.1]) taxiLines.push(slab(along, 24.5 + offset, 0.3, 20, TOP + 0.2, yellow));
+  }
+  surfaces.push(flat(0, 231.5, 117, 520, concrete, 0.01));
+  // Concrete panel joints on the apron.
+  const joints = material("apron-joint", new Color3(0.36, 0.36, 0.34));
+  joints.zOffset = -2;
+  for (let along = -250; along <= 250; along += 20) taxiLines.push(slab(along, 231.5, 117, 0.12, TOP + 0.17, joints));
+  for (let across = 180; across <= 285; across += 20) taxiLines.push(slab(0, across, 0.12, 520, TOP + 0.17, joints));
+  // Stand lead-in lines to each parked aircraft, running out to the taxiway.
+  for (const spot of [-190, -140, -95, -40, 55, 105, 155, 195]) taxiLines.push(slab(spot + 4, 190, 36, 0.3, TOP + 0.2, yellow));
+  // MergeMeshes keeps one material, so merge each material's meshes separately.
+  const mergeByMaterial = (meshes: Mesh[]): void => {
+    const groups = new Map<unknown, Mesh[]>();
+    for (const mesh of meshes) groups.set(mesh.material, [...(groups.get(mesh.material) ?? []), mesh]);
+    for (const group of groups.values()) Mesh.MergeMeshes(group, true, true);
+  };
+  mergeByMaterial(taxiLines);
+  mergeByMaterial(surfaces);
+
+  // Control tower (invented position and form): a stepped base, a tall shaft, a wide glazed visual control room
+  // under a flat roof with a balcony, and a radar and aerial mast, all in the usual red and white.
   const towerWhite = material("tower-white", new Color3(0.9, 0.9, 0.86));
   const towerRed = material("tower-red", new Color3(0.75, 0.1, 0.07));
-  for (let n = 0; n < 6; n += 1) slab(0, 310, 9, 9, TOP + 2.5 + n * 5, n % 2 ? towerWhite : towerRed, 5);
-  slab(0, 310, 15, 15, TOP + 33, material("tower-glass", new Color3(0.12, 0.2, 0.24)), 6);
-  slab(0, 310, 17, 17, TOP + 36.5, towerWhite, 1);
+  const glass = material("tower-glass", new Color3(0.1, 0.17, 0.2));
+  glass.specularColor = new Color3(0.5, 0.55, 0.6);
+  const grey = material("tower-grey", new Color3(0.45, 0.46, 0.48));
+  const TX = 0, TZ = 316;
+  slab(TX, TZ, 26, 26, TOP + 2, towerWhite, 4); // entrance block
+  slab(TX, TZ, 20, 20, TOP + 5, grey, 2);
+  for (let n = 0; n < 4; n += 1) slab(TX, TZ, 7, 7, TOP + 8 + n * 5, n % 2 ? towerWhite : towerRed, 5); // shaft
+  slab(TX, TZ, 20, 20, TOP + 28.5, towerWhite, 2); // gallery floor
+  slab(TX, TZ, 19, 19, TOP + 31.7, glass, 4.4); // glazed cab
+  for (const side of [-1, 1]) for (const edge of [-1, 1]) {
+    slab(TX + side * 9.6, TZ + edge * 9.6, 0.5, 0.5, TOP + 31.7, towerWhite, 4.4); // corner posts
+  }
+  slab(TX, TZ, 22, 22, TOP + 34.4, towerWhite, 1.2); // overhanging roof
+  slab(TX, TZ, 22.4, 22.4, TOP + 29.9, grey, 0.35); // balcony rail
+  slab(TX + 4, TZ - 3, 0.5, 0.5, TOP + 38, grey, 7); // aerial mast
+  slab(TX - 4, TZ + 3, 6, 0.5, TOP + 36.5, grey, 1.5); // radar head
+  slab(TX - 4, TZ + 3, 0.6, 0.6, TOP + 35.6, grey, 1.8);
+  const beacon = slab(TX + 4, TZ - 3, 0.9, 0.9, TOP + 41.8, red, 0.9);
+  beacon.material = red;
+
+  // Hangars behind the apron (invented): long, low, arched.
+  const hangarMat = material("hangar", new Color3(0.36, 0.38, 0.4));
+  const doorMat = material("hangar-door", new Color3(0.25, 0.3, 0.28));
+  for (const along of [-170, 170]) {
+    slab(along, 300, 46, 70, TOP + 5, hangarMat, 10);
+    const arch = new TransformNode("hangar-arch", scene);
+    const hp = runwayPoint(along, 300);
+    arch.position.copyFromFloats(hp.x, TOP + 10, hp.z);
+    arch.rotation.y = HEADING;
+    const roof = MeshBuilder.CreateCylinder("hangar-roof", { diameter: 46, height: 70, tessellation: 24, arc: 0.5, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    roof.rotation.x = Math.PI / 2;
+    roof.rotation.y = Math.PI / 2;
+    roof.parent = arch;
+    roof.material = hangarMat;
+    slab(along, 276.8, 0.6, 56, TOP + 6, doorMat, 12);
+  }
 
   return {
     update: (eye) => {
