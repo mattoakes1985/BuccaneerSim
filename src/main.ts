@@ -34,6 +34,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import { createWorld, loadTerrain } from "./worldView";
 import { createAircraftShadow } from "./shadow";
+import { createParkedBuccaneers } from "./parked";
 import { createExhaust } from "./exhaust";
 import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
@@ -218,7 +219,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   mount.position.copyFrom(AIRFRAME_OFFSET);
   mount.parent = aircraft;
   const gearMeshes = container.meshes.filter((mesh) => GEAR_MESHES.test(mesh.name));
-  aircraft.metadata = { gearMeshes };
+  aircraft.metadata = { gearMeshes, container };
   return aircraft;
 }
 
@@ -251,6 +252,10 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);
   const updateShadow = createAircraftShadow(scene, terrain.groundHeight, sun.direction);
+  if (region.hasAirfield) {
+    const parked = createParkedBuccaneers(scene, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight);
+    for (const body of parked) createAircraftShadow(scene, terrain.groundHeight, sun.direction)(body);
+  }
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
   glow.intensity = 0.32;
