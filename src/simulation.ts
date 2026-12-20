@@ -77,6 +77,8 @@ export interface FlightState extends Configuration {
   rudder: number;
   /** Persistent neutral-elevator offset, in normalised surface-command units. */
   pitchTrim: number;
+  /** Airspeed at which the pilot last set pitch (stick or trim); trim is scaled to hold load near this. */
+  trimReferenceMps: number;
   /** Latched pilot lever position and lagged engine response. */
   throttle: number;
   engineSpool: number;
@@ -353,8 +355,17 @@ function availableThrust(altitudeMeters: number, speedMps: number): number {
   return maxThrustNewtons * densityFactor * speedFactor;
 }
 
+/**
+ * Thrust rises faster than lever position, as a jet's does with RPM: the top of the lever matters most.
+ * Exponent is an estimate (characterisation), chosen so 60% lever gives about 40% thrust.
+ */
+const THRUST_EXPONENT = 1.8;
+/** Clean-wing angle of attack giving zero lift, from the lift curve. */
+const zeroLiftAlpha = (() => { let a = -10; while (a < 10 && interpolateCurve(liftCurve, a) < 0) a += 0.01; return radians(a); })();
+const POWER_PITCH_COMPENSATION = 0.7;
+const thrustFraction = (lever: number): number => 0.035 + 0.965 * Math.max(0, lever) ** THRUST_EXPONENT;
 const engineThrust = (engineSpool: number, altitudeMeters: number, speedMps: number): number =>
-  availableThrust(altitudeMeters, speedMps) * (0.035 + 0.965 * engineSpool);
+  availableThrust(altitudeMeters, speedMps) * thrustFraction(engineSpool);
 
 /** Level, unaccelerated flight for a given speed, weight and configuration. */
 export function levelTrim(speedMps: number, altitudeMetres: number, massKg: number, selection: Pick<Configuration, "flapSetting" | "blow" | "gearDown">): {
@@ -375,7 +386,7 @@ export function levelTrim(speedMps: number, altitudeMetres: number, massKg: numb
     if (qS * coefficients.lift + thrust * Math.sin(alpha) > massKg * gravity) high = alpha;
     else low = alpha;
   }
-  const throttle = clamp((thrust / availableThrust(altitudeMetres, speedMps) - 0.035) / 0.965, 0, 1);
+  const throttle = clamp(Math.max(0, (thrust / availableThrust(altitudeMetres, speedMps) - 0.035) / 0.965) ** (1 / THRUST_EXPONENT), 0, 1);
   return { angleOfAttackRadians: (low + high) / 2, pitchTrim: clamp(pitchTrim, ...trimLimits), throttle };
 }
 
@@ -482,7 +493,7 @@ export function createFlightState(start: FlightStart = "airborne", runwayGroundH
   const gearDown = options.gearDown ?? runwayStart;
   const flapSetting = options.flapSetting ?? (runwayStart ? 1 : 0);
   const blow = options.blow ?? false;
-  const speed = options.speedMps ?? 118;
+  const speed = options.speedMps ?? (runwayStart ? 0 : 216); // 420 kt, where the real aircraft handled best
   const altitude = options.altitudeMetres ?? 145;
   const trim = runwayStart ? null : levelTrim(speed, altitude, massKg, { flapSetting, blow, gearDown });
   const pitchTrim = trim?.pitchTrim ?? 0.2;
@@ -516,6 +527,7 @@ export function createFlightState(start: FlightStart = "airborne", runwayGroundH
     aileron: 0,
     rudder: 0,
     pitchTrim,
+    trimReferenceMps: speed,
     throttle,
     engineSpool: throttle,
     onGround: runwayStart,
@@ -545,11 +557,21 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
   const gearing = stickGearing(length(velocityBody), -previous.positionNed.z);
   const pitchTrim = clamp(previous.pitchTrim + input.pitchTrim * pitchTrimRatePerSecond * Math.max(0.2, gearing) * step, ...trimLimits);
-  const elevator = approach(previous.elevator, clamp(input.pitch * gearing + pitchTrim, -1, 1), 7.2, step);
   const gearPosition = travel(previous.gearPosition, previous.gearDown ? 1 : 0, 0.2);
   const flapPosition = travel(previous.flapPosition, previous.flapSetting, 0.35);
   const airbrakePosition = travel(previous.airbrakePosition, previous.airbrake ? 1 : 0, 0.7);
   const configuration = aeroConfiguration({ flapPosition, blow: previous.blow, gearPosition, airbrakePosition });
+  // Power and speed changes mostly go into speed, not climb: with the stick centred, the trimmed tailplane is
+  // scaled towards the load it gave at the speed the pilot last set it. 0 = raw aircraft, 1 = neutral speed
+  // stability. The real aircraft's value is unsourced; 0.7 keeps a small, real-feeling power-induced climb.
+  const speedNow = Math.max(length(velocityBody), 1);
+  const pilotPitching = Math.abs(input.pitch) > 0.05 || input.pitchTrim !== 0 || previous.onGround;
+  const trimReferenceMps = pilotPitching ? speedNow : previous.trimReferenceMps;
+  const speedRatio = clamp((trimReferenceMps / speedNow) ** 2, 0.5, 1.6);
+  // Hold (alpha - zero-lift alpha) * q roughly constant: adjust the tailplane by the alpha change that needs.
+  const trimmedAlpha = (pitchTrim * elevatorPower + configuration.pitchMoment) / pitchStiffness;
+  const heldTrim = pitchTrim + POWER_PITCH_COMPENSATION * (pitchStiffness / elevatorPower) * (trimmedAlpha - zeroLiftAlpha) * (speedRatio - 1);
+  const elevator = approach(previous.elevator, clamp(input.pitch * gearing + heldTrim, -1, 1), 7.2, step);
   const inertiaScale = previous.massKg / TAKEOFF_MASS_KG;
   const inertiaKgM2 = { x: inertiaAtTakeoffKgM2.x * inertiaScale, y: inertiaAtTakeoffKgM2.y * inertiaScale, z: inertiaAtTakeoffKgM2.z * inertiaScale };
   // With weight on the wheels the left and right keys steer instead of banking.
@@ -594,6 +616,7 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
     aileron,
     rudder,
     pitchTrim,
+    trimReferenceMps,
     throttle,
     engineSpool,
     onGround: ground.onGround,

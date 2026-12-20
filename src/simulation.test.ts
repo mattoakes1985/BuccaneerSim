@@ -24,7 +24,7 @@ function closeTo(actual: number, expected: number, tolerance = 1e-8): void {
 }
 
 function simulateWithFrameCadence(frameSeconds: number, frameCount: number): FlightState {
-  let state = createFlightState();
+  let state = createFlightState("airborne", 0, { speedMps: 118 });
   let remainder = 0;
   for (let frame = 0; frame < frameCount; frame += 1) {
     const advanced = advanceFixedStep(state, manoeuvreControls, remainder, frameSeconds);
@@ -53,8 +53,8 @@ test("six-degree-of-freedom state is deterministic across 60 and 120 Hz presenta
 });
 
 test("ideal indicated airspeed equals true speed near sea level and falls with air density", () => {
-  const seaLevel = stepFlight({ ...createFlightState(), positionNed: { x: 0, y: 0, z: -2.48 } }, neutral);
-  const highAltitude = stepFlight({ ...createFlightState(), positionNed: { x: 0, y: 0, z: -6_000 } }, neutral);
+  const seaLevel = stepFlight({ ...createFlightState("airborne", 0, { speedMps: 118 }), positionNed: { x: 0, y: 0, z: -2.48 } }, neutral);
+  const highAltitude = stepFlight({ ...createFlightState("airborne", 0, { speedMps: 118 }), positionNed: { x: 0, y: 0, z: -6_000 } }, neutral);
   closeTo(seaLevel.indicatedAirspeedKnots, seaLevel.airspeedKnots, 0.1);
   assert.ok(highAltitude.indicatedAirspeedKnots < highAltitude.airspeedKnots * 0.75);
   assert.ok(highAltitude.indicatedAirspeedKnots > highAltitude.airspeedKnots * 0.55);
@@ -63,7 +63,7 @@ test("ideal indicated airspeed equals true speed near sea level and falls with a
 
 test("pitch input moves the tailplane and pitches the airframe, with no auto-levelling on release", () => {
   // CHARACTERISATION
-  const initial = createFlightState();
+  const initial = createFlightState("airborne", 0, { speedMps: 118 });
   const firstTick = stepFlight(initial, { ...neutral, pitch: 0.55 });
   assert.ok(firstTick.loadFactor < 1.15, "tailplane deflection must not create a lift jump before angle of attack changes");
   const held = tick(initial, { ...neutral, pitch: 0.55 }, 60);
@@ -75,7 +75,7 @@ test("pitch input moves the tailplane and pitches the airframe, with no auto-lev
 });
 
 test("pitch trim persists after its keys are released", () => {
-  const initial = createFlightState();
+  const initial = createFlightState("airborne", 0, { speedMps: 118 });
   const trimmed = tick(initial, { ...neutral, pitchTrim: 1 }, 120);
   assert.ok(trimmed.pitchTrim > initial.pitchTrim + 0.05);
   const released = tick(trimmed, neutral, 120);
@@ -84,7 +84,7 @@ test("pitch trim persists after its keys are released", () => {
 });
 
 test("roll input produces a body roll and neutral controls retain the bank instead of injecting an auto-level command", () => {
-  const held = tick(createFlightState(), { ...neutral, roll: 1 }, 240);
+  const held = tick(createFlightState("airborne", 0, { speedMps: 118 }), { ...neutral, roll: 1 }, 240);
   assert.ok(held.aileron > 0.98);
   assert.ok(held.rollRadians > 0.18, "right aileron should bank the aircraft right");
 
@@ -94,7 +94,7 @@ test("roll input produces a body roll and neutral controls retain the bank inste
 });
 
 test("rudder generates yaw rate and sideslip through the aerodynamic model", () => {
-  const state = tick(createFlightState(), { ...neutral, yaw: 1 }, 120);
+  const state = tick(createFlightState("airborne", 0, { speedMps: 118 }), { ...neutral, yaw: 1 }, 120);
   assert.ok(state.rudder > 0.99);
   assert.ok(state.angularVelocityBody.z > 0.15, "right rudder should produce right yaw rate");
   assert.ok(state.headingRadians > 0.1, "yaw must change heading through rigid-body motion");
@@ -103,7 +103,7 @@ test("rudder generates yaw rate and sideslip through the aerodynamic model", () 
 
 test("the air start is trimmed for hands-off level flight", () => {
   // CHARACTERISATION: trim solver and integrator agree.
-  const initial = createFlightState();
+  const initial = createFlightState("airborne", 0, { speedMps: 118 });
   assert.equal(initial.massKg, CRUISE_MASS_KG);
   const later = tick(initial, neutral, 3_600);
   closeTo(later.altitudeMeters, initial.altitudeMeters, 3);
@@ -112,7 +112,8 @@ test("the air start is trimmed for hands-off level flight", () => {
 });
 
 test("throttle is a latched command with engine spool before speed changes", () => {
-  const initial = createFlightState();
+  // Start from a low lever so the spool lag is visible (the trimmed setting is higher since thrust became non-linear).
+  const initial = { ...createFlightState("airborne", 0, { speedMps: 118 }), throttle: 0.15, engineSpool: 0.15 };
   const commanded = tick(initial, { ...neutral, throttle: 1 }, 240);
   assert.ok(commanded.throttle > Math.min(0.95, initial.throttle + 0.65), "the lever should retain an increased setting");
   assert.ok(commanded.engineSpool < commanded.throttle, "engine response must lag the lever");
@@ -124,8 +125,8 @@ test("throttle is a latched command with engine spool before speed changes", () 
 });
 
 test("the lift curve falls beyond its peak rather than allowing unbounded high-alpha lift", () => {
-  const nearPeak = stepFlight({ ...createFlightState(), velocityNed: { x: 90, y: 0, z: 28 } }, neutral);
-  const stalled = stepFlight({ ...createFlightState(), velocityNed: { x: 80, y: 0, z: 46 } }, neutral);
+  const nearPeak = stepFlight({ ...createFlightState("airborne", 0, { speedMps: 118 }), velocityNed: { x: 90, y: 0, z: 28 } }, neutral);
+  const stalled = stepFlight({ ...createFlightState("airborne", 0, { speedMps: 118 }), velocityNed: { x: 80, y: 0, z: 46 } }, neutral);
   assert.ok(nearPeak.angleOfAttackRadians > 0.28 && nearPeak.angleOfAttackRadians < 0.34);
   assert.ok(stalled.angleOfAttackRadians > 0.48);
   assert.ok(stalled.loadFactor < nearPeak.loadFactor * 0.65, "post-peak lift should reduce at high angle of attack");
@@ -185,12 +186,12 @@ test("configuration moves over time, and the gear cannot be raised on the ground
   const runway = createFlightState("runway");
   assert.equal(runway.massKg, TAKEOFF_MASS_KG);
   assert.equal(selectConfiguration(runway, { gearDown: false }).gearDown, true);
-  const selected = selectConfiguration(createFlightState(), { gearDown: true, flapSetting: 9, airbrake: true });
+  const selected = selectConfiguration(createFlightState("airborne", 0, { speedMps: 118 }), { gearDown: true, flapSetting: 9, airbrake: true });
   assert.equal(selected.flapSetting, 4);
   const moving = tick(selected, neutral, 120);
   assert.ok(moving.gearPosition > 0 && moving.gearPosition < 1);
   assert.ok(moving.flapPosition > 0 && moving.flapPosition < 1);
-  const clean = tick(createFlightState(), neutral, 600);
+  const clean = tick(createFlightState("airborne", 0, { speedMps: 118 }), neutral, 600);
   assert.ok(tick(selected, neutral, 600).airspeedKnots < clean.airspeedKnots - 10, "gear, flap and airbrake add drag");
 });
 
@@ -208,11 +209,23 @@ test("runway start lifts off with full power and held back stick", () => {
 });
 
 test("presentation derives its transform from the same authoritative orientation and NED position", () => {
-  const state = tick(createFlightState(), { ...neutral, roll: 0.6, pitch: 0.2 }, 90);
+  const state = tick(createFlightState("airborne", 0, { speedMps: 118 }), { ...neutral, roll: 0.6, pitch: 0.2 }, 90);
   const presentation = flightPresentation(state);
   closeTo(presentation.position.x, state.positionNed.y);
   closeTo(presentation.position.y, -state.positionNed.z);
   closeTo(presentation.position.z, state.positionNed.x);
   closeTo(Math.hypot(presentation.forward.x, presentation.forward.y, presentation.forward.z), 1, 1e-6);
   closeTo(Math.hypot(presentation.up.x, presentation.up.y, presentation.up.z), 1, 1e-6);
+});
+
+test("power mostly becomes speed, not climb (characterisation, PR handling)", () => {
+  const initial = createFlightState();
+  const after = tick(tick(initial, { ...neutral, throttle: 1 }, 120), neutral, 1800);
+  assert.ok(after.airspeedKnots > initial.airspeedKnots + 30, "full power should add speed");
+  assert.ok(-after.velocityNed.z * 196.85 < 2000, "a power step should not become a steep climb");
+});
+
+test("the lever's top end adds the most thrust: 60% is well short of full speed", () => {
+  const sixty = levelTrim(0.5144 * 400, 150, 18_000, { flapSetting: 0, blow: false, gearDown: false }).throttle;
+  assert.ok(sixty > 0.55, "400 kt should need more than 55% lever");
 });
