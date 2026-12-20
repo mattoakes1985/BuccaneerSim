@@ -241,3 +241,12 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 |---|---|
 | ![Loaded](evidence/ST1-load.jpg) | ![Released](evidence/ST1-ripple.jpg) |
 | ![Approach](evidence/ST1-approach.jpg) | ![Mixer](evidence/ST1-mixer.jpg) |
+
+## CV5 · 2026-12-20 · deck crew movement
+- User found the CV2 limbs too static. Pass condition is visible opposing arm and leg movement and give-and-take gestures at cockpit and deck height. The simulation clock, ship frame, articulated meshes and batched transforms allow individual limbs to move without UI or handling changes.
+- Seven runners, three walkers and five pairs in conversation among 47 figures. Side-by-side frames below. Chrome WebGPU and WebGL2 measured wrist, boot, knee and elbow movement of 55, 81, 32 and 41 cm relative to a runner's progress between the frames. Characterisation tests cover lane, equipment and runner clearance, pauses and alternating gestures. 117 tests and typecheck passed. Choreographed loops, no audible deck dialogue. User review pending.
+
+| Start | Later |
+|---|---|
+| ![Runner](evidence/CV5-stride.jpg) | ![Other stride](evidence/CV5-push.jpg) |
+| ![Gesture](evidence/CV5-point.jpg) | ![Response](evidence/CV5-answer.jpg) |

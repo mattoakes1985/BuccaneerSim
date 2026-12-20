@@ -1,6 +1,6 @@
 import { Color3, Matrix, Mesh, Quaternion, StandardMaterial, Vector3, VertexData, type Scene } from "@babylonjs/core";
 import { DECK } from "./carrier";
-import { directorSignal, stations, stationPose, type Jersey } from "./deckLayout";
+import { conversation, directorSignal, stations, stationPose, type Jersey } from "./deckLayout";
 import type { FlightState } from "./simulation";
 import { SUN_TOWARD } from "./sun";
 
@@ -454,67 +454,132 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
     last = t;
     const signal = directorSignal(state.carrier!, state.engineSpool);
     stations.forEach((station, i) => {
-      const { x, z, yaw, stride, step, phase } = stationPose(station, i, t);
+      const { x, z, yaw, stride, step, phase, pace } = stationPose(station, i, t);
       const job = station[3],
         scan = Math.sin(t * 0.89 + phase),
         wave = Math.sin(t * 3.6 + phase);
-      const sit = job === "inspect" ? 0.39 + 0.044 * scan : job === "service" ? 0.17 + 0.06 * scan : 0;
+      const moving = job === "walk" || job === "run",
+        running = job === "run";
+      const chat = job === "talk" || job === "reply" ? conversation(i, job, t) : null;
+      // Shift weight between boots, twist the shoulders and look independently.
+      const beat = Math.sin(t * 1.36 + phase);
+      const reach = 0.5 + 0.5 * Math.sin(t * 2.4 + phase);
+      const alert = state.carrier!.phase === "launch" && x > 14 && z > 10 && z < 60;
+      const sit =
+        job === "inspect" ? 0.33 + 0.14 * scan : job === "service" ? 0.13 + 0.09 * beat : alert && !moving ? 0.17 : 0;
       const lean =
-        job === "service" ? 0.73 + 0.1 * scan : job === "inspect" ? 0.39 : job === "walk" ? 0.1 : 0.043 + 0.025 * scan;
-      const lift = 0.951 - sit - 0.063 * stride * stride;
+        job === "service"
+          ? 0.65 + 0.24 * scan
+          : job === "inspect"
+            ? 0.51 + 0.14 * beat
+            : moving
+              ? (running ? 0.28 : 0.1) * pace
+              : job === "direct"
+                ? 0.05 + 0.18 * Math.max(0, signal - 1)
+                : 0.045 + 0.035 * scan + (chat?.talk ?? 0) * 0.12;
+      const lift =
+        (moving ? 0.935 : 0.961) -
+        sit -
+        (running ? 0.095 : 0.067) * stride * stride +
+        (running ? 0.052 : 0) * step * step;
+      const shift = moving ? 0.043 * step : 0.052 * beat;
+      const twist = moving
+        ? -0.2 * stride
+        : chat?.glance
+          ? chat.glance * 0.5
+          : job === "direct"
+            ? 0.025 * scan
+            : 0.145 * scan;
       const cos = Math.cos(yaw),
         sin = Math.sin(yaw);
       const at = (right: number, h: number, fwd: number) =>
         new Vector3(x + right * cos + fwd * sin, DECK + h, z + fwd * cos - right * sin);
-      const spine = (right: number, h: number) => at(right, lift + h * Math.cos(lean), h * Math.sin(lean));
+      const spine = (right: number, h: number) =>
+        at(right * Math.cos(twist) + shift, lift + h * Math.cos(lean), h * Math.sin(lean) - right * Math.sin(twist));
       const hip = spine(0, 0),
         neck = spine(0, 0.709);
-      body.place(i, hip, yaw, lean);
-      vest.place(i, hip, yaw, lean);
-      const gaze = yaw + scan * (job === "watch" ? 0.71 : 0.22);
-      head.place(i, neck, gaze, lean * 0.65);
-      helmet.place(i, neck, gaze, lean * 0.65);
+      body.place(i, hip, yaw + twist, lean);
+      vest.place(i, hip, yaw + twist, lean);
+      const gaze = yaw + (chat ? chat.glance : scan * (job === "watch" ? 0.85 : 0.26));
+      const nod = lean * 0.57 + (chat?.nod ?? 0.05 * beat);
+      head.place(i, neck, gaze, nod);
+      helmet.place(i, neck, gaze, nod);
       shadow.place(i, at(0, 0.038, 0), Math.atan2(-SUN_TOWARD[0], -SUN_TOWARD[2]) - heading, 0, 1 - sit * 0.7);
       for (const s of [-1, 1]) {
         const j = 2 * i + Number(s > 0);
-        const footZ = job === "walk" ? stride * 0.3425 * s : s * (job === "inspect" ? 0.27 : 0.09);
-        const footY = 0.105 * Math.max(0, s * step);
-        const width = job === "walk" ? 0.12 : 0.185;
+        const pivotStep = moving ? 0 : Math.max(0, Math.sin(t * 0.94 + phase) * s - 0.65) / 0.35;
+        const footZ = moving
+          ? stride * s * (running ? 0.4 : 0.3425)
+          : s * (job === "inspect" ? 0.27 : 0.09) + 0.14 * pivotStep;
+        const footY =
+          (running
+            ? 0.27 * Math.max(0, s * step) + 0.195 * Math.max(0, -s * stride) ** 2
+            : 0.115 * Math.max(0, s * step)) +
+          0.065 * Math.sin(Math.PI * pivotStep);
+        const width = moving ? 0.104 : 0.162;
         const ankle = at(s * width, 0.11 + footY, footZ);
         const kneeZ =
           footZ * 0.5 + Math.sqrt(Math.max(0.002, 0.43 ** 2 - ((lift - 0.11 - footY) ** 2 + footZ ** 2) / 4));
-        const knee = at(s * width, (lift + 0.11 + footY) * 0.5, kneeZ);
+        const knee = at(
+          s * width + shift * 0.5,
+          (lift + 0.11 + footY) * 0.5 + (footZ * (kneeZ - footZ * 0.5)) / (lift - 0.11 - footY),
+          kneeZ,
+        );
         thigh.link(j, spine(0.1 * s, 0), knee);
         shin.link(j, knee, ankle);
-        shoe.place(j, at(s * width, footY, footZ), yaw + s * 0.1);
+        shoe.place(j, at(s * width, footY, footZ), yaw + s * 0.1, running ? footY * 1.7 : 0);
         const shoulder = spine(0.21 * s, 0.461);
         let elbow = [0.285, -0.29, -0.06],
           wrist = [0.287, -0.55, 0.042];
-        if (job === "walk") {
+        if (running) {
+          // Bent elbows pump against the opposite leg. Relax them on arrival.
+          const a = -0.35 - 0.91 * s * stride;
+          elbow = [0.265, -0.3 * Math.cos(a), 0.3 * Math.sin(a)];
+          wrist = [
+            0.245,
+            elbow[1] - 0.27 * Math.cos(a + 0.42 + pace * 1.18),
+            elbow[2] + 0.27 * Math.sin(a + 0.42 + pace * 1.18),
+          ];
+        } else if (chat && s === (job === "talk" ? 1 : -1)) {
+          const gesture = chat.talk;
+          elbow = [0.274 + 0.1 * gesture, -0.29 + 0.2 * gesture, 0.21 * gesture];
+          wrist = [
+            0.265 + gesture * (0.06 + 0.16 * wave),
+            -0.54 + gesture * (0.59 + 0.12 * beat),
+            0.07 + 0.32 * gesture,
+          ];
+        } else if (job === "walk") {
           elbow = [0.26, -0.295, -s * stride * 0.136];
           wrist = [0.268, -0.522, 0.095 - s * stride * 0.29];
         } else if (job === "inspect" || job === "service") {
-          elbow = [0.29, -0.235, 0.15];
-          wrist = [0.178, -0.285, 0.395 + s * 0.051 * wave];
+          const work = s > 0 ? reach : 1 - reach;
+          elbow = [0.29, -0.28 + 0.16 * work, 0.06 + 0.16 * work];
+          wrist = [0.17, -0.43 + 0.29 * work, 0.25 + 0.22 * work];
         } else if (job === "radio" && s > 0) {
-          elbow = [0.354, 0.01, 0.225];
-          wrist = [0.164, 0.232, 0.055];
+          const listen = Math.min(1, Math.max(0, 1.9 * scan + 0.76));
+          elbow = [0.29 + 0.07 * listen, -0.27 + 0.28 * listen, 0.09 + 0.135 * listen];
+          wrist = [0.27 - 0.105 * listen, -0.51 + 0.742 * listen, 0.11 - 0.055 * listen];
         } else if (job === "signal" && s > 0) {
           elbow = [0.466, 0.135, 0.04];
           wrist = [0.466 + 0.177 * wave, 0.39, 0.081];
         } else if (job === "watch" && s < 0) {
-          elbow = [0.415, -0.247, -0.039];
-          wrist = [0.189, -0.396, 0.059];
+          const point = Math.max(0, scan);
+          elbow = [0.37 - 0.12 * point, -0.24 + 0.3 * point, 0.02 + 0.26 * point];
+          wrist = [0.19, -0.39 + 0.51 * point, 0.06 + 0.48 * point];
         } else if (job === "direct" && state.carrier!.phase !== "flying" && !state.carrier!.hook) {
           const up = Math.min(1, signal),
             go = Math.max(0, signal - 1);
-          const theta = 0.12 + up * 0.97 - go * (s === 1 ? 1.37 : 2.25);
+          const theta = 0.12 + (1 - up) * (0.32 * wave + 0.18 * beat) + up * 0.97 - go * (s === 1 ? 1.37 : 2.25);
           elbow = [0.21 + 0.31 * Math.cos(theta), 0.31 * Math.sin(theta), 0.034];
           wrist = [elbow[0] + 0.26 * Math.cos(theta + 0.65), elbow[1] + 0.26 * Math.sin(theta + 0.65), 0.103];
+        } else {
+          elbow = [0.285, -0.29, -0.06 + 0.07 * beat];
+          wrist = [0.287, -0.54 + 0.05 * scan, 0.054 + 0.14 * beat];
         }
-        const arm = (v: number[]) => at(s * v[0], shoulder.y - DECK + v[1], 0.461 * Math.sin(lean) + v[2]);
-        const mid = arm(elbow),
-          end = arm(wrist);
+        const arm = (v: number[]) =>
+          at(shift + s * v[0], shoulder.y - DECK + v[1], 0.461 * Math.sin(lean) + v[2] - s * 0.21 * Math.sin(twist));
+        const mid = shoulder.add(arm(elbow).subtract(shoulder).normalize().scale(0.313));
+        const end = mid.add(arm(wrist).subtract(mid).normalize().scale(0.267));
         sleeve.link(j, shoulder, mid);
         cuff.link(j, mid, end);
         hand.link(j, end, end.add(end.subtract(mid).normalize().scale(0.145)));

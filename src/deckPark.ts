@@ -8,7 +8,7 @@ import {
 } from "@babylonjs/core";
 import { SUN_TOWARD, SHADOW_REACH } from "./sun";
 import { DECK } from "./carrier";
-import { parking } from "./deckLayout";
+import { carts, parking, tractors } from "./deckLayout";
 import type { Kit } from "./vessels";
 
 export async function parkAircraft(scene: Scene, ship: Mesh) {
@@ -35,20 +35,6 @@ const gold = new Color3(0.57, 0.32, 0.027),
   tyre = new Color3(0.045, 0.048, 0.047);
 const red = new Color3(0.48, 0.073, 0.039),
   steel = new Color3(0.31, 0.35, 0.34);
-const tractors = [
-  [24.7, 37],
-  [26, -47],
-  [-14, 96],
-  [-12, 131.7],
-];
-const carts = [
-  [16.3, 20],
-  [17.5, 40],
-  [25, -65],
-  [-19.8, -93],
-  [-3.3, 94],
-];
-
 /** Chocks, compact tow tractors with open seats, hose trolleys and equipment cases. */
 export function parkEquipment(k: Kit) {
   const wheel = (x: number, z: number, r: number) => {

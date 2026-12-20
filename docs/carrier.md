@@ -25,7 +25,7 @@ Choose **HMS Ark Royal** on the mission screen or open `/?region=moray&carrier=d
 
 ## Deck activity
 
-Look to starboard from the shuttle. The director in yellow raises both arms during the engine run-up and gives the launch signal as the shuttle moves. Teams inspect aircraft, signal, keep watch, use radios and walk between stations. Their movement follows simulation time and freezes on pause. At long range individual figures are hidden.
+Look to starboard from the shuttle. The director in yellow raises both arms during the engine run-up and gives the launch signal as the shuttle moves. Teams inspect aircraft, signal, keep watch, use radios, gesture in pairs and run or walk between stations. Their movement follows simulation time and freezes on pause. At long range individual figures are hidden.
 
 [Deck views](../.ai-game/evidence/CV2-deck.jpg) · [Historical reference and in-game layout](../.ai-game/evidence/CV2-compare.jpg)
 

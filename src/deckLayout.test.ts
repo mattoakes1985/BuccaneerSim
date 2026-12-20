@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { carrierAction, carrierPose, CAT_X, deckPoint, landingOffset, overDeck, WIRE_HALF } from "./carrier.ts";
-import { directorSignal, parking, stationPose, stations } from "./deckLayout.ts";
+import { carts, tractors, conversation, directorSignal, parking, stationPose, stations } from "./deckLayout.ts";
 import { createCarrierFlight, stepFlight, neutralControls } from "./simulation.ts";
 
 // Characterisation of the chosen parking layout, not historical dimensions.
@@ -61,9 +61,9 @@ test("crew routes stay on deck and clear of both lanes, including turns", () => 
     stations.forEach((station, index) => {
       const pose = stationPose(station, index, time);
       assert.ok(clear(pose.x, pose.z), station.toString());
-      if (station[3] === "walk") {
+      if (station[3] === "walk" || station[3] === "run") {
         const next = stationPose(station, index, time + 1 / 24);
-        assert.ok(Math.abs(pose.z - next.z) < 0.052);
+        assert.ok(Math.abs(pose.z - next.z) < (station[3] === "run" ? 3.6 : 1.34) / 24);
         assert.ok(Math.abs(Math.sin((pose.yaw - next.yaw) / 2)) < 0.11);
       }
     });
@@ -80,4 +80,39 @@ test("the launch director follows power, release and resetting the shuttle", () 
   for (let i = 0; i < 120; i++) s = stepFlight(s, neutralControls);
   assert.equal(signal(s), 2);
   assert.equal(signal(createCarrierFlight("deck")), 0);
+});
+
+test("runners accelerate, stop and return without crossing a colleague or trolley", () => {
+  // Animation characterisation. Metres of clearance between centres.
+  const runners = stations.flatMap((s, i) => (s[3] === "run" ? [i] : []));
+  const seen = new Set<string>();
+  for (let frame = 0; frame < 24 * 45; frame++) {
+    const poses = stations.map((station, index) => stationPose(station, index, frame / 24));
+    for (const i of runners) {
+      const { x, z, yaw, pace } = poses[i];
+      if (pace === 1) seen.add(i + (Math.cos(yaw) > 0 ? "+" : "-"));
+      if (pace === 0) seen.add(i + "stopped");
+      for (const [j, p] of poses.entries()) if (i !== j) assert.ok(Math.hypot(x - p.x, z - p.z) > 0.8);
+      for (const [cx, cz] of carts) assert.ok(Math.abs(x - cx) > 0.85 || Math.abs(z - cz) > 1.25);
+      for (const [cx, cz] of tractors) assert.ok(Math.abs(x - cx) > 1.4 || Math.abs(z - cz) > 2.15);
+    }
+  }
+  assert.equal(seen.size, 3 * runners.length);
+});
+
+test("partners face each other and alternate speaking and nodding", () => {
+  stations.forEach(([x, z, yaw, job], i) => {
+    if (job !== "talk") return;
+    const [px, pz, heading, other] = stations[i + 1];
+    assert.equal(other, "reply");
+    assert.ok(Math.cos(Math.atan2(px - x, pz - z) - yaw) > 0.98 && Math.cos(heading - yaw) < -0.98);
+    const turns = [0, 0];
+    for (let t = 0; t < 11; t += 0.1) {
+      const a = conversation(i, job, t),
+        b = conversation(i + 1, other, t);
+      if (a.talk > 0.4 && Math.abs(b.nod) > 0.04) turns[0]++;
+      if (b.talk > 0.4 && Math.abs(a.nod) > 0.04) turns[1]++;
+    }
+    assert.ok(turns.every((n) => n > 0));
+  });
 });
