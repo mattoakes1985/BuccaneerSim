@@ -50,7 +50,7 @@ import { createHead, stepHead, type HeadState } from "./headMotion";
 import { ZERO_POSE, type TrackedPose } from "./headTracking";
 import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
-import { createChaseState, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
+import { createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { FLEET, shipMotion } from "./fleet";
 import "./style.css";
 import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
@@ -432,9 +432,9 @@ function updateFlightPresentation(
     aim(camera, forward, tilted, yaw, pitch);
     return;
   }
+  const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
   if (cameraMode === CHASE) {
     const view = stepped.view;
-    const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
     // Looking around orbits the aircraft.
     const spin = Quaternion.RotationAxis(v(view.up), look.yaw);
     const offset = v(view.position).subtract(aircraft.position);
@@ -445,13 +445,9 @@ function updateFlightPresentation(
     aim(camera, focus.subtract(camera.position).normalize(), v(view.up), 0, 0);
     return;
   }
-  const from = cameraMode === 2 ? aircraft.position.add(right.scale(25)).add(up.scale(1)).subtract(forward.scale(2))
-    : cameraMode === 3 ? aircraft.position.add(Vector3.Up().scale(40)).subtract(forward.scale(12))
-      : aircraft.position.add(forward.scale(34)).add(up.scale(4));
-  camera.position.copyFrom(from);
-  const direction = aircraft.position.subtract(from).normalize();
-  const level = cameraMode === 3 ? forward : Vector3.Up();
-  aim(camera, direction, level.subtract(direction.scale(Vector3.Dot(level, direction))).normalize(), 0, 0);
+  const view = exteriorView(cameraMode, target, stepped.state, ground);
+  camera.position.copyFrom(v(view.position));
+  aim(camera, v(view.direction), v(view.up), 0, 0);
 }
 
 async function start(): Promise<void> {
@@ -558,6 +554,7 @@ async function start(): Promise<void> {
       mission = createStrikeMission();
       target.setEnabled(true);
       chase.state = undefined;
+      head.state = createHead();
       look.reset();
       touch?.reset();
     }
@@ -590,7 +587,7 @@ async function start(): Promise<void> {
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds);
     updateVisitors(camera.globalPosition);
     const frameSeconds = engine.getDeltaTime() / 1000;
-    updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, frameSeconds,
+    updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
     updateAirframe(flightState);
     updateShadow(aircraft);

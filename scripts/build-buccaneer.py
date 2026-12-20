@@ -208,7 +208,119 @@ def cylinder(name, start, end, radius, color):
     panel(name, end + ring, color, axis)
 
 
+def skin(name, rings, colours, closed=True, material=metal):
+    """Smooth strips with vertex shading, batched with the existing hardware."""
+    xyz = np.asarray(rings)
+    around = (np.roll(xyz, -1, 1) - np.roll(xyz, 1, 1)) if closed else np.gradient(xyz, axis=1)
+    normals = np.cross(around, np.gradient(xyz, axis=0))
+    data = np.ones((*xyz.shape[:2], 12))
+    data[:, :, :3], data[:, :, 3:6] = xyz, normals
+    data[:, :, 6:8] = 0
+    data[:, :, 8:11] = colours
+    n = xyz.shape[1]
+    i, j = np.indices((len(rings) - 1, n if closed else n - 1))
+    k = (j + 1) % n
+    a, b, c, d = data[i, j], data[i+1, j], data[i+1, k], data[i, k]
+    batches[name, material].append(np.stack([a, b, c, a, c, d], axis=2).reshape(-1, 3, 12))
+
+
+def aircrew(offset, eye):
+    # The two figures share topology. Keep the seated figures and replace
+    # their exposed heads (face, hair, lips, brows and eyes) under the gear.
+    for index in range(85, 110, 4):
+        parts.pop((index + offset, 0))
+    for index in (113, 117, 121, 145, 149, 153, 193, 197, 201, 209, 213, 217, 225, 229):
+        cloth = parts.pop((index + offset, 0))
+        cloth[:, :, 8:11] = recess if index in (113, 117, 145, 153) else [.105, .129, .078]
+        batches["fixed", metal].append(cloth)
+
+    # Elliptical sections in millimetres relative to the eye line.
+    def local(x, y, z):
+        return eye + np.array([x, y, z]) * .001
+
+    def loft(rows, colour):
+        t = np.arange(24) * np.pi / 12
+        skin("fixed", [eye + np.column_stack([w*np.sin(t), np.full_like(t, h),
+                                               z + r*np.cos(t)]) * .001 for h, w, r, z in rows], colour)
+
+    shell = [.62, .63, .56]
+    rubber = [.012, .016, .018]
+    olive = [.082, .107, .077]
+    loft([(-165, 85, 91, -8), (-106, 112, 121, 7), (-45, 127, 147, 4), (53, 125, 138, 0)], rubber)
+    loft([(-77, 126, 108, -29), (-62, 139, 122, -26), (22, 145, 148, -8),
+          (72, 134, 143, -5), (107, 113, 123, -7), (136, 79, 92, -10),
+          (151, 46, 55, -12), (157, 1, 1, -12)], shell)
+
+    # Wraparound tinted visor, brow seal and a narrow sky reflection.
+    t = np.linspace(-1.31, 1.31, 31)
+    visor = []
+    colours = []
+    for height, width, depth, shade in [
+            (-53, 137, 152, rubber), (-46, 144, 163, rubber), (-31, 148, 172, [.009, .014, .019]),
+            (4, 151, 179, [.013, .021, .028]), (18, 151, 177, [.066, .103, .14]),
+            (47, 148, 166, [.035, .054, .068]), (55, 149, 163, rubber), (56, 131, 124, rubber)]:
+        y = height + 11*np.cos(2*t)
+        visor.append(eye + .001*np.column_stack([width*np.sin(t), y, depth*np.cos(t)]))
+        colours.append(shade)
+    skin("fixed", visor, np.array(colours)[:, None, :], False)
+    # Moulded oxygen mask, retaining straps, visor pivots and hose socket.
+    loft([(-152, 22, 20, 124), (-133, 64, 53, 130), (-101, 85, 66, 138),
+          (-70, 81, 65, 143), (-47, 60, 51, 151), (-16, 23, 21, 161), (-10, 8, 8, 159)], olive)
+    for s in (-1, 1):
+        cylinder("fixed", local(s*124, 13, 44), local(s*157, 13, 44), .026, rubber)
+        cylinder("fixed", local(s*157, 13, 44), local(s*161, 13, 44), .013, steel)
+        for y in (-64, -102):
+            cylinder("fixed", local(s*124, -44, 28), local(s*73, y, 145), .009, recess)
+        cylinder("fixed", local(s*91, -176, 6), local(s*176, -298, 142), .031, [.23, .23, .14])
+    cylinder("fixed", local(0, -98, 183), local(0, -98, 219), .039, rubber)
+    cylinder("fixed", local(0, -98, 219), local(0, -98, 224), .027, [.13, .145, .14])
+    cylinder("fixed", local(0, -98, 224), local(0, -98, 226), .018, recess)
+    rings, shades = [], []
+    for i, u in enumerate(np.linspace(0, 1, 37)):
+        centre = local(112*u*u, -111 - 233*u, 186 + 67*np.sin(np.pi*u))
+        t = -np.arange(10)*np.pi/5
+        rings.append(centre + (.021 if i % 2 else .025)*np.column_stack([np.sin(t), 0*t, np.cos(t)]))
+        shades.append(rubber if i % 2 else [.078, .084, .072])
+    skin("fixed", rings, np.array(shades)[:, None, :])
+
+
+# The airframe receives direct sun, but the compressor sits inside the duct.
+duct = len(doc["materials"])
+doc["materials"].append(dict(name="Intake shadow", doubleSided=True,
+                             pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=1)))
+
+
+def fan(side, index):
+    # Shaded original blades on the apron. The running fan uses a swept
+    # annulus, with wide highlights to prevent spoke aliasing at low fps.
+    blades = parts[index, 0]
+    blades[:, :, 8:11] *= .14
+    xyz = blades[:, :, :3].reshape(-1, 3)
+    centre = (xyz.max(0) + xyz.min(0)) / 2
+    centre[2] -= .06
+    name = "fan" + side
+    joint(name, centre)
+    t = np.arange(72) * np.pi / 36
+    rings, colours = [], []
+    for r, light in [(.065, .01), (.105, .038), (.17, .02), (.363, .033),
+                     (.44, .029), (.495, .019), (.517, .008)]:
+        rings.append(centre + np.column_stack([r*np.sin(t), r*np.cos(t), t*0]))
+        streak = 1 + .36*np.sin(3*t + 3*r) + .22*np.cos(9*t + 6*r)
+        colours.append((.44 * light * streak[:, None]) * [.88, .96, 1.0])
+    skin(name, rings, colours, material=duct)
+
+
 joint("fixed", (0, 0, 0), None)
+aircrew(0, np.array([.01, .695, 3.29]))
+# The front seat's wide head box extended through the helmet. Taper
+# its forward projections behind the shell, retaining the seat base.
+seat = parts[391, 0][:, :, :3]
+z = seat[:, :, 2]
+headrest = (seat[:, :, 1] > .5) & (z > 4.17)
+z[headrest] = 4.17 + (z[headrest] - 4.17) * .24
+aircrew(154, np.array([.01, .623, 4.371]))
+fan("L", 11)
+fan("R", 5)
 joint("tailplane", (0, 2.5, -7.67))
 attach("tailplane", 67, 1, 2)
 body = parts.pop((67, 0))

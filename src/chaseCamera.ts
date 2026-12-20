@@ -43,3 +43,40 @@ export function stepChaseCamera(state: ChaseState, target: ChaseTarget, seconds:
     view: { position, target: add(add(target.position, scale(forward, 14)), scale(up, 1.2)), forward, up },
   };
 }
+
+const cross = (a: Vec, b: Vec): Vec => ({
+  x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x,
+});
+const vertical = { x: 0, y: 1, z: 0 };
+
+/** Use the same continuously stepped suspension in every exterior view.
+ * Keep most of the original mount angle, so a fast roll cannot swing the
+ * profile camera all the way behind the aircraft. Distances in metres. */
+export function exteriorView(mode: number, target: ChaseTarget, chase: ChaseState, ground: number) {
+  const forward = approach(target.forward, chase.forward, .6);
+  const above = approach(target.up, chase.up, .4);
+  const right = unit(cross(above, forward), cross(target.up, target.forward));
+  const up = cross(forward, right);
+  const plan = mode === 3;
+  const mount = mode === 2 ? add(scale(right, 25), add(up, scale(forward, -2)))
+    : plan ? add(scale(vertical, 40), scale(forward, -12))
+      : add(scale(forward, 34), scale(up, 4));
+
+  // Let some of the displacement appear in the frame. A permanent lock
+  // on the centre would hide nearly all heave in a head-on view.
+  // Roll lag also displaces the lens sideways, most visible in plan and front.
+  const sway = 1.25 * dot(target.up, right);
+  const drift = add(scale(right, sway), add(scale(forward, -.65 * chase.surge), scale(up, -.9 * chase.sag)));
+  const position = add(target.position, add(mount, drift));
+  position.y = Math.max(position.y, ground + 1.5);
+  const focus = add(target.position, scale(drift, .4));
+  const direction = unit(add(focus, scale(position, -1)), scale(forward, -1));
+  // Keep the nose pointing across the screen through a profile roll,
+  // while still showing the flight path's pitch relative to the horizon.
+  const profileUp = add(scale(up, Math.hypot(forward.x, forward.z)), scale(forward, forward.y));
+  const level = plan ? forward : mode === 2 ? profileUp : vertical;
+  const projected = add(level, scale(direction, -dot(level, direction)));
+  // Look straight down a vertical flight path using the aircraft's lateral axis.
+  const fallback = plan ? cross(direction, right) : up;
+  return { position, direction, up: unit(projected, fallback) };
+}

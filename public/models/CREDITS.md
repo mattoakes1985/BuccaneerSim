@@ -5,7 +5,10 @@
 Licence and author are as embedded in the file, which was supplied by the project owner.
 The original is preserved in `assets/buccaneer-manilov.glb`. The derived model retains the paint and markings.
 We realigned and grouped the mesh, split and capped the controls and airbrake, deepened the bays,
-and added hinges, brake hardware and sliding gear supports. See `scripts/build-buccaneer.py` for the conversion.
+and added hinges, brake hardware and sliding gear supports. The two seated figures have new
+helmets, visors, oxygen masks and hoses, with changes to clothing and headrest clearance.
+The intakes have tinted blades and rotating blur geometry. These additions were built for the
+simulator without additional third-party assets. See `scripts/build-buccaneer.py` for the conversion.
 
 ## `sea-king-har3.glb`
 

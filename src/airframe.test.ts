@@ -132,3 +132,22 @@ test("wheel bottoms meet the runway at rest, then steering and rolling track gro
   assert.ok(point("noseFork", 0, 0, 1).x > point("noseFork").x);
   assert.ok(angle("wheelL") > 0 && angle("noseWheel") > angle("wheelL"));
 });
+
+test("both running fan streaks rotate with spool, freeze on pause and reset with the flight", () => {
+  const sample = (simulationTime: number, engineSpool: number) => {
+    pose({ ...clean, simulationTime, engineSpool });
+    return ["fanL", "fanR"].map(name => joint(name).rotationQuaternion!.z);
+  };
+  const start = sample(0, 0);
+  const idle = sample(.1, 0);
+  assert.ok(idle.every(value => Math.abs(value) > 0));
+  assert.deepEqual(sample(.1, 1), idle);
+  assert.deepEqual(sample(0, 1), start);
+  const fast = sample(.1, 1);
+  assert.ok(fast.every((value, i) => Math.abs(value) > Math.abs(idle[i])));
+  for (const side of ["L", "R"]) {
+    const hub = point("fan" + side);
+    assert.ok(hub.z > 2.604 && hub.z < 2.62);
+    assert.ok(vertices("fan" + side).every(v => Vector3.Distance(hub, v) < .52));
+  }
+});

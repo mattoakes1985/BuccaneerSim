@@ -49,10 +49,14 @@ export function bindAirframe(nodes: TransformNode[]): (state: FlightState) => vo
   const noseDoor = hinge("noseDoor", 0, .04, 1);
   const noseFork = hinge("noseFork", 0, 1, 0);
   const noseWheel = hinge("noseWheel", 1, 0, 0);
+  let fanDegrees = 0, lastTime = 0;
   const sides = (["L", "R"] as const).map((side, i) => {
     const s = i === 0 ? -1 : 1;
+    // Move the blur from behind the parked blades to just ahead of them.
+    part("fan" + side).position.z = 2.613;
     return {
       s, index: i + 1,
+      fan: hinge("fan" + side, 0, 0, 1),
       flap: hinge("flap" + side, 1, .013 * s, -.325 * s),
       aileron: hinge("aileron" + side, 1, .013 * s, -.325 * s),
       tail: hinge("tailFlap" + side, 1, .056 * s, -.302 * s),
@@ -68,6 +72,10 @@ export function bindAirframe(nodes: TransformNode[]): (state: FlightState) => vo
   });
 
   return state => {
+    // Integrate a visual alias of shaft speed. Idle is still running.
+    const dt = state.simulationTime - lastTime;
+    fanDegrees = dt < 0 ? 0 : (fanDegrees + dt * (48 + 225 * state.engineSpool)) % 360;
+    lastTime = state.simulationTime;
     // Positive pitch raises the trailing edge. Trim is already in elevator.
     pitch(state.elevator * (state.elevator >= 0 ? 19 : 8));
     rudder(-30 * state.rudder);
@@ -90,6 +98,7 @@ export function bindAirframe(nodes: TransformNode[]): (state: FlightState) => vo
     noseWheel(front.rollingMetres / (.326 * DEG));
     for (const side of sides) {
       const { s, index } = side;
+      side.fan(fanDegrees);
       side.flap(-atDetent(mainFlap, f));
       side.aileron(s * 12.5 * state.aileron - atDetent(droop, f));
       side.tail(atDetent(tailFlap, f));
