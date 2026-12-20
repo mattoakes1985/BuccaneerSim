@@ -231,3 +231,13 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 | Earlier deck start | Revised final |
 |---|---|
 | ![No HUD](evidence/CV4-before.jpg) | ![HUD with range](evidence/CV4-final.jpg) |
+
+## ST1 · 2026-12-20 · strike, navigator and sound
+- User selected visible stores, single/ripple and count, spoken and captioned calls with mute, strike, home and carrier help. The browser voice was judged robotic. Replaced it with 42 offline British male calls, original headset processing and a separate procedural aircraft mix. See [controls](../docs/strike.md) and [provenance](../public/sound/README.md).
+- Pass condition is a matching store count and visible release, relevant crew corrections without repeated chatter, persistent levels and different sound inside and out. The existing store geometry, fixed step, target, base and approach data support this. Babylon parents mounted stores to the airframe. Web Audio needs a gesture. Flight handling is unchanged.
+- Desktop WebGPU and touch WebGL2 exercised four stores, single then ripple, impact, home, mute, captions and rearming. Chrome analyser confirmed quieter cockpit and silent pause at idle. The intercom check played and both sliders saved. 115 tests, typecheck and production build passed with existing bundle warning. User judgement of sound, synthetic voice character and physical iPhone behaviour pending.
+
+| Load | Ripple |
+|---|---|
+| ![Loaded](evidence/ST1-load.jpg) | ![Released](evidence/ST1-ripple.jpg) |
+| ![Approach](evidence/ST1-approach.jpg) | ![Mixer](evidence/ST1-mixer.jpg) |

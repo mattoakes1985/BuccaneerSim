@@ -1,0 +1,59 @@
+.sim-cover {
+  flex-direction: column;
+  gap: 16px;
+}
+.sim-cover:not(.is-hidden) {
+  pointer-events: auto;
+}
+.sim-cover.is-hidden {
+  visibility: hidden;
+}
+.flight-mixer {
+  border: 1px solid #ffffff32;
+  border-radius: 14px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  width: min(360px, 90vw);
+  background: #0c1824de;
+  font:
+    600 14px/1.25 system-ui,
+    sans-serif;
+}
+.flight-mixer label {
+  display: grid;
+  grid-template-columns: 5rem 1fr 3rem;
+  align-items: center;
+  text-align: left;
+}
+.flight-mixer input {
+  width: 100%;
+  accent-color: #d5ee55;
+  min-height: 30px;
+  touch-action: none;
+}
+.flight-mixer output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.flight-mixer button {
+  color: #eef4f7;
+  background: #ffffff0c;
+  border: 1px solid #ffffff50;
+  border-radius: 8px;
+  min-height: 38px;
+  letter-spacing: 0.06em;
+  font-size: 0.75rem;
+}
+@media (max-height: 450px) {
+  .sim-cover {
+    padding-top: 48px;
+    gap: 6px;
+    font-size: 14px;
+    overflow: auto;
+  }
+  .flight-mixer {
+    gap: 4px;
+    padding: 8px 14px;
+  }
+}

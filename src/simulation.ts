@@ -221,7 +221,7 @@ const normalizeOrientation = (orientation: Orientation): Orientation => {
     ? { x: orientation.x / magnitude, y: orientation.y / magnitude, z: orientation.z / magnitude, w: orientation.w / magnitude }
     : identityOrientation();
 };
-const rotate = (orientation: Orientation, value: Vec3): Vec3 => {
+export const rotate = (orientation: Orientation, value: Vec3): Vec3 => {
   const axis = { x: orientation.x, y: orientation.y, z: orientation.z };
   const twiceCross = scale(cross(axis, value), 2);
   return add(value, add(scale(twiceCross, orientation.w), cross(axis, twiceCross)));
@@ -758,12 +758,14 @@ export function advanceFixedStep(
   remainingSeconds: number,
   frameSeconds: number,
   environment: FlightEnvironment = flatFlightEnvironment,
+  afterStep?: (flight: FlightState) => void,
 ): FixedStepResult {
   let accumulator = remainingSeconds + Math.min(Math.max(frameSeconds, 0), 0.25);
   let nextState = state;
   let steps = 0;
   while (accumulator >= SIMULATION_STEP_SECONDS) {
     nextState = stepFlight(nextState, controls, environment);
+    afterStep?.(nextState);
     accumulator -= SIMULATION_STEP_SECONDS;
     steps += 1;
   }

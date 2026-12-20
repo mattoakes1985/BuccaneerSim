@@ -31,7 +31,12 @@ import {
   type FlightState,
 } from "./simulation";
 import { keyboardAxisTargets } from "./controlMap";
-import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
+import { setStrikeTarget } from "./strikeMission";
+import { createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
+import { createFlightAudio } from "./flightAudio";
+import { createCrewPanel } from "./crewPanel";
+import { createStoreView } from "./storeView";
+import { headingText } from "./navigator";
 import { createWorld, loadTerrain } from "./worldView";
 import { createAircraftShadow } from "./shadow";
 import { bindAirframe } from "./airframe";
@@ -45,7 +50,6 @@ import { AIR_START, BASE, RUNWAY_START } from "./scenario";
 import { region } from "./regions";
 import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
-import { createBomb } from "./vessels";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
 import { ZERO_POSE, type TrackedPose } from "./headTracking";
@@ -132,7 +136,7 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
   const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT", "KeyU", "KeyL", "Space", ...CONFIGURATION_KEYS]);
 
   window.addEventListener("keydown", (event) => {
-    if (!relevantCodes.has(event.code)) return;
+    if (!relevantCodes.has(event.code) || event.target instanceof HTMLInputElement) return;
     event.preventDefault();
     if (atSea && event.code === "KeyU") startQueued = "deck";
     else if (atSea && event.code === "KeyL") startQueued = "approach";
@@ -234,7 +238,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -260,7 +264,6 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
 
   createSky(scene);
   const world = createWorld(scene, terrain);
-  const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);
   let ship = carrierPose(0);
   const shadow = createAircraftShadow(scene, atSea ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
@@ -294,7 +297,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, target: world.target, bomb, updateWorld: world.update, updateShadow, updateVisitors };
+  return { scene, camera, aircraft, target: world.target, updateWorld: world.update, updateShadow, updateVisitors };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -339,31 +342,19 @@ function updateFlightReadout(state: FlightState): void {
   baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
-function updateMissionReadout(state: FlightState, mission: StrikeMissionState, groundHeight: (north: number, east: number) => number): void {
-  if (mission.phase === "hit") {
-    missionElement.textContent = "TARGET VESSEL HIT · R RETRY";
-  } else if (mission.phase === "miss") {
-    missionElement.textContent = `STRIKE MISSED BY ${Math.round(mission.missDistanceMetres ?? 0)} M · R RETRY`;
-  } else if (mission.phase === "falling") {
-    missionElement.textContent = "WEAPON AWAY · TRACKING IMPACT";
-  } else {
-    const rangeMetres = Math.hypot(state.positionNed.x - STRIKE_TARGET.northMetres, state.positionNed.y - STRIKE_TARGET.eastMetres);
-    const impact = predictedBombImpact(state, groundHeight);
-    const aim = impact ? targetAfter(impact.time) : STRIKE_TARGET;
-    const aimNorth = "north" in aim ? aim.north : aim.northMetres, aimEast = "east" in aim ? aim.east : aim.eastMetres;
-    const error = impact ? Math.hypot(impact.x - aimNorth, impact.y - aimEast) : null;
-    if (error !== null && error <= STRIKE_TARGET.radiusMetres) {
-      missionElement.textContent = `RELEASE CUE · SPACE DROP · RADAR ${Math.round(rangeMetres)} M`;
-    } else if (impact) {
-      const lateral = Math.abs(impact.y - aimEast);
-      const guidance = lateral > STRIKE_TARGET.radiusMetres
-        ? `AIM ${Math.round(lateral)} M OFF LINE`
-        : impact.x < aimNorth ? `IMPACT ${Math.round(aimNorth - impact.x)} M SHORT` : `IMPACT ${Math.round(impact.x - aimNorth)} M LONG`;
-      missionElement.textContent = `TARGET VESSEL ${Math.round(rangeMetres)} M · ${guidance}`;
-    } else {
-      missionElement.textContent = `TARGET VESSEL ${Math.round(rangeMetres)} M · CLIMB FOR RELEASE`;
-    }
+function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide): string {
+  if (stores.home && BASE) {
+    const home = baseVector(BASE, state.positionNed.x, state.positionNed.y);
+    const course = headingText(home.bearing);
+    const result = stores.hit ? "TARGET HIT" : !stores.remaining ? "MISS " + Math.round(stores.bestMiss) + " M" : "RETURN";
+    missionElement.textContent = result + " · " + BASE.icao + " " + course + "° · " + home.nauticalMiles.toFixed(1) + " NM";
+    return "HOME " + course;
   }
+  const { range, falling, onTarget, along, across } = guide;
+  const advice = onTarget ? "RELEASE" : falling ? falling + " AWAY" : state.onGround ? "ON GROUND"
+    : along < 0 ? "GO AROUND" : Math.abs(across) > 50 ? (across > 0 ? "RIGHT" : "LEFT") : "ON LINE";
+  missionElement.textContent = "TARGET VESSEL " + Math.round(range) + " M · " + advice;
+  return onTarget || falling ? advice : "TGT " + (range / 1852).toFixed(1);
 }
 
 const CHASE = 0, PILOT = 1, PROFILE = 2;
@@ -498,7 +489,7 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
+  const { scene, camera, aircraft, target, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
   const updateAirframe = bindAirframe(aircraft.getChildTransformNodes());
   const updateExhaust = createExhaust(camera, aircraft);
   const pilotCockpit = createPilotCockpit(scene);
@@ -550,7 +541,19 @@ async function start(): Promise<void> {
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
     : startFlight(initialStart);
   let remainingSimulationSeconds = 0;
-  let mission = createStrikeMission();
+  const strike = region.id === "moray" && !atSea && !bench;
+  document.body.classList.toggle("strike", strike);
+  const updateStores = strike ? createStoreView(scene, aircraft) : undefined;
+  let stores = createStores();
+  if (strike) {
+    const hint = document.querySelector(".hud__hint")!;
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE RELEASE · M SINGLE / RIPPLE · N TARGET / HOME · Y NAV VOICE");
+  } else if (!atSea) {
+    document.querySelector("h1")!.textContent = region.label;
+    document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
+    missionElement.hidden = true;
+    document.querySelector<HTMLElement>(".t-release")?.setAttribute("hidden", "");
+  }
   let cameraMode = bench && benchParams.get("view") === "pilot" ? PILOT : 0;
   const startedAt = performance.now();
   // Hold the aircraft still until the world has loaded and frames are coming steadily, behind a cover,
@@ -559,6 +562,10 @@ async function start(): Promise<void> {
   cover.className = "sim-cover";
   cover.classList.add("is-hidden");
   document.body.appendChild(cover);
+  const pauseText = document.createElement("div");
+  cover.append(pauseText);
+  const sound = bench ? undefined : createFlightAudio(strike || atSea,cover);
+  const panel = sound && (strike || atSea) ? createCrewPanel(sound,atSea,BASE) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
@@ -572,9 +579,11 @@ async function start(): Promise<void> {
   const setPaused = (value: boolean): void => {
     if (warming) return;
     paused = value;
+    if (paused) panel?.clear();
     pauseButton.textContent = paused ? "▶" : "II";
     pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
-    cover.textContent = pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
+    sound?.pause(paused);
+    pauseText.textContent = pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
     cover.classList.toggle("is-hidden", !paused);
   };
   pauseButton.addEventListener("click", () => setPaused(!paused));
@@ -583,6 +592,13 @@ async function start(): Promise<void> {
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
 
+  const stepWorld = (state: FlightState) => {
+    worldSeconds += SIMULATION_STEP_SECONDS;
+    if (!strike) return;
+    const ship = shipMotion(FLEET[0], worldSeconds);
+    setStrikeTarget(ship.north, ship.east, ship.northMps, ship.eastMps);
+    stepStores(stores, state, groundHeight);
+  };
   engine.runRenderLoop(() => {
     if (warming) {
       steadyFrames = engine.getDeltaTime() < 70 ? steadyFrames + 1 : 0;
@@ -592,7 +608,6 @@ async function start(): Promise<void> {
       }
     }
     const holding = warming || paused;
-    if (!holding) worldSeconds += engine.getDeltaTime() / 1000;
     const requestedStart = input.consumeStart();
     if (requestedStart && (requestedStart !== "runway" || RUNWAY_START)) {
       if (atSea && (requestedStart === "runway" || requestedStart === "airborne")) {
@@ -603,7 +618,8 @@ async function start(): Promise<void> {
       }
       remainingSimulationSeconds = 0;
       flightState = startFlight(requestedStart);
-      mission = createStrikeMission();
+      stores = createStores();
+      panel?.reset();
       target.setEnabled(true);
       chase.state = undefined;
       head.state = createHead();
@@ -629,21 +645,12 @@ async function start(): Promise<void> {
     if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
-    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...padControls }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
+    if (release && strike) releaseStores(stores, flightState, groundHeight);
+    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...padControls }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment, stepWorld);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
-    const steaming = shipMotion(FLEET[0], worldSeconds);
-    setStrikeTarget(steaming.north, steaming.east, steaming.northMps, steaming.eastMps);
-    if (release && !atSea) mission = releaseBomb(mission, flightState, groundHeight);
-    for (let step = 0; step < advanced.steps; step += 1) mission = stepStrikeMission(mission, groundHeight, SIMULATION_STEP_SECONDS);
-    bomb.setEnabled(mission.phase === "falling" && mission.bomb !== null);
-    if (mission.bomb) {
-      const at = mission.bomb.positionNed, v = mission.bomb.velocityNed;
-      bomb.position.copyFromFloats(at.y, -at.z, at.x);
-      // The store flies nose along its path, so it noses over as it falls.
-      bomb.lookAt(new Vector3(at.y + v.y, -(at.z + v.z), at.x + v.x));
-    }
-    if (mission.phase === "hit") target.setEnabled(false);
+    updateStores?.(stores);
+    if (stores.hit) target.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds);
     updateVisitors(camera.globalPosition);
     const frameSeconds = engine.getDeltaTime() / 1000;
@@ -656,19 +663,17 @@ async function start(): Promise<void> {
     headTrackingUi?.update();
     updateFlightReadout(flightState);
     touch?.update(flightState);
-    if (updateCarrierUi) updateCarrierUi(flightState);
-    else updateMissionReadout(flightState, mission, groundHeight);
+    updateCarrierUi?.(flightState);
+    const guide = strike ? strikeGuide(stores, flightState, groundHeight) : null;
+    const cue = atSea ? carrierCue(flightState) : guide ? updateMissionReadout(flightState, stores, guide) : "";
+    sound?.update(flightState, cameraMode, holding);
+    panel?.update(flightState, stores, guide, holding);
     scene.render();
-    if (cameraMode === PILOT && atSea) {
-      sight.draw(camera, pilotCockpit.glass, flightState, { impact: null, cue: carrierCue(flightState) });
-    } else if (cameraMode === PILOT) {
-      const impact = mission.phase === "ready" ? predictedBombImpact(flightState, groundHeight) : null;
-      const lead = impact ? targetAfter(impact.time) : null;
-      const onTarget = impact && lead && Math.hypot(impact.x - lead.north, impact.y - lead.east) <= STRIKE_TARGET.radiusMetres;
-      const range = Math.hypot(flightState.positionNed.x - STRIKE_TARGET.northMetres, flightState.positionNed.y - STRIKE_TARGET.eastMetres);
+    if (cameraMode === PILOT) {
+      const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.glass, flightState, {
-        impact: impact ? { x: impact.y, y: groundHeight(impact.x, impact.y), z: impact.x } : null,
-        cue: onTarget ? "RELEASE" : mission.phase === "hit" ? "HIT" : mission.phase === "miss" ? "MISS" : `TGT ${(range / 1852).toFixed(1)}`,
+        impact: impact ? { x: impact.y, y: -impact.z, z: impact.x } : null,
+        cue,
       });
     } else sight.hide();
     updateFrameReadout(engine, performance.now() - startedAt);

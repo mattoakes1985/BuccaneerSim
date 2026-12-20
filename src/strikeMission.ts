@@ -32,8 +32,7 @@ const horizontalDistance = (point: Vec3, secondsAhead = 0): number => {
 };
 
 /** Predicts an unpowered, drag-free impact on the same heightfield used by flight collision. */
-export function predictedBombImpact(flight: FlightState, groundHeight: (north: number, east: number) => number): (Vec3 & { time: number }) | null {
-  const origin = { ...flight.positionNed, z: flight.positionNed.z + bombReleaseOffsetDownMetres };
+export function predictedBombImpact(flight: FlightState, groundHeight: (north: number, east: number) => number, origin: Vec3 = { ...flight.positionNed, z: flight.positionNed.z + bombReleaseOffsetDownMetres }): (Vec3 & { time: number }) | null {
   if (origin.z >= -groundHeight(origin.x, origin.y)) return null;
   let groundDown = -groundHeight(STRIKE_TARGET.northMetres, STRIKE_TARGET.eastMetres);
   let time = 0;
@@ -52,12 +51,12 @@ export function releaseCueMetres(flight: FlightState, groundHeight: (north: numb
   return impact ? horizontalDistance(impact, impact.time) : null;
 }
 
-export function releaseBomb(mission: StrikeMissionState, flight: FlightState, groundHeight: (north: number, east: number) => number): StrikeMissionState {
-  if (mission.phase !== "ready" || flight.onGround || !predictedBombImpact(flight, groundHeight)) return mission;
+export function releaseBomb(mission: StrikeMissionState, flight: FlightState, groundHeight: (north: number, east: number) => number, origin?: Vec3): StrikeMissionState {
+  if (mission.phase !== "ready" || flight.onGround || !predictedBombImpact(flight, groundHeight, origin)) return mission;
   return {
     phase: "falling",
     bomb: {
-      positionNed: { ...flight.positionNed, z: flight.positionNed.z + bombReleaseOffsetDownMetres },
+      positionNed: origin ?? { ...flight.positionNed, z: flight.positionNed.z + bombReleaseOffsetDownMetres },
       velocityNed: { ...flight.velocityNed },
     },
     impactNed: null,

@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  createCarrierFlight,
+  createFlightState,
+  SIMULATION_STEP_SECONDS,
+  stepFlight,
+  neutralControls,
+} from "./simulation.ts";
+import { AIR_START, BASE } from "./scenario.ts";
+import { createStores, releaseStores, stepStores, strikeGuide } from "./stores.ts";
+import { createNavigator } from "./navigator.ts";
+import { carrierAction } from "./carrier.ts";
+
+const flat = () => 0;
+const start = () => createFlightState("airborne", 0, AIR_START);
+
+test("station count and order follow single, then ripple on the simulation clock", () => {
+  const stores = createStores(),
+    flight = start();
+  releaseStores(stores, createFlightState("runway"), flat);
+  releaseStores(stores, createCarrierFlight("approach"), flat);
+  assert.equal(stores.remaining, 4);
+  releaseStores(stores, flight, flat);
+  assert.equal(stores.remaining, 3);
+  assert.ok(stores.rounds[0].bomb!.positionNed.x > flight.positionNed.x);
+  stores.ripple = true;
+  releaseStores(stores, flight, flat);
+  releaseStores(stores, flight, flat);
+  assert.equal(stores.remaining, 2);
+  for (let i = 1; i <= Math.round(0.4 / SIMULATION_STEP_SECONDS); i++) {
+    stepStores(stores, flight, flat);
+    assert.equal(stores.remaining, 2 - Math.floor((i * SIMULATION_STEP_SECONDS + 1e-8) / 0.2));
+  }
+  assert.equal(stores.home, false);
+  for (let i = 0; i < 1200; i++) stepStores(stores, flight, flat);
+  assert.ok(stores.rounds.every((r) => r.phase === "miss"));
+  assert.ok(stores.home);
+  assert.equal(createStores().remaining, 4);
+});
+
+test("earlier misses leave another pass, a hit is retained and unreleased stores stay mounted", () => {
+  const stores = createStores();
+  let flight = start();
+  releaseStores(stores, flight, flat);
+  for (let i = 0; i < 7200 && !stores.hit; i++) {
+    flight = stepFlight(flight, neutralControls);
+    stepStores(stores, flight, flat);
+    if (stores.remaining === 3 && strikeGuide(stores, flight, flat).onTarget) releaseStores(stores, flight, flat);
+  }
+  assert.equal(stores.rounds[0].phase, "miss");
+  assert.ok(stores.hit && stores.home);
+  releaseStores(stores, flight, flat);
+  assert.equal(stores.remaining, 2);
+});
+
+test("navigator corrects relative to the aircraft, suppresses chatter and switches to the selected base", () => {
+  const stores = createStores(),
+    flight = start(),
+    nav = createNavigator();
+  flight.positionNed.x -= 300;
+  flight.positionNed.y -= 2500;
+  const guide = strikeGuide(stores, flight, flat);
+  assert.ok(guide.across > 0);
+  assert.match(nav(flight, stores, guide, BASE)!.caption, /right/i);
+  flight.simulationTime += 2;
+  assert.equal(nav(flight, stores, guide, BASE), null);
+  stores.home = true;
+  assert.match(nav(flight, stores, guide, BASE)!.caption, /Lossie/);
+  assert.equal(nav(flight, stores, guide, BASE), null);
+});
+test("deck navigator gives immediate hook warning and corrects a high approach", () => {
+  const flight = createCarrierFlight("approach"),
+    nav = createNavigator(),
+    stores = createStores();
+  const prompt = () => nav(flight, stores, null);
+  assert.match(prompt()!.caption, /Hold her/);
+  assert.equal(prompt(), null);
+  assert.match(nav(carrierAction(flight), stores, null)!.caption, /hook/i);
+  flight.simulationTime += 5;
+  flight.altitudeMeters += 20;
+  assert.match(prompt()!.caption, /high/);
+});
+test("a rapid ripple call replaces the previous single count and does not replay", () => {
+  const flight = start(),
+    stores = createStores(),
+    nav = createNavigator();
+  const prompt = () => nav(flight, stores, strikeGuide(stores, flight, flat), BASE);
+  releaseStores(stores, flight, flat);
+  assert.match(prompt()!.caption, /Three left/);
+  stores.ripple = true;
+  releaseStores(stores, flight, flat);
+  for (let i = 0; i < Math.round(0.4 / SIMULATION_STEP_SECONDS); i++) stepStores(stores, flight, flat);
+  assert.equal(prompt()?.key, "away0");
+  assert.equal(prompt(), null);
+});
