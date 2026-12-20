@@ -46,8 +46,7 @@ import { createExhaust } from "./exhaust";
 import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
 import { baseVector } from "./airfieldGeometry";
-import { AIR_START, BASE, RUNWAY_START } from "./scenario";
-import { region } from "./regions";
+import { AIR_START, BASE, RUNWAY_START, region } from "./scenario";
 import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
@@ -57,8 +56,6 @@ import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { FLEET, shipMotion } from "./fleet";
-import "./style.css";
-import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
@@ -125,7 +122,7 @@ function applySelection(state: FlightState, code: string): FlightState {
   return selectConfiguration(state, { airbrake: !state.airbrake });
 }
 
-function createInputCapture(): { controls: () => FlightControls; consumeStart: () => Start | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean; consumeSelections: () => string[] } {
+function createInputCapture(): { queueStart: (start: Start) => void; controls: () => FlightControls; consumeStart: () => Start | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean; consumeSelections: () => string[] } {
   let selectionQueue: string[] = [];
   const pressed = new Set<string>();
   let startQueued: Start | undefined;
@@ -133,15 +130,13 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
   let releaseQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT", "KeyU", "KeyL", "Space", ...CONFIGURATION_KEYS]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "Space", ...CONFIGURATION_KEYS]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code) || event.target instanceof HTMLInputElement) return;
     event.preventDefault();
     if (atSea && event.code === "KeyU") startQueued = "deck";
     else if (atSea && event.code === "KeyL") startQueued = "approach";
-    else if (event.code === "KeyR") startQueued = "airborne";
-    else if (event.code === "KeyT") startQueued = "runway";
     else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
     else if (event.code === "Space" && !event.repeat) releaseQueued = true;
     else if (CONFIGURATION_KEYS.includes(event.code)) { if (!event.repeat) selectionQueue.push(event.code); }
@@ -173,6 +168,7 @@ function createInputCapture(): { controls: () => FlightControls; consumeStart: (
         pitchTrim: targets.pitchTrim,
       };
     },
+    queueStart: (start) => { startQueued = start; },
     consumeStart: () => {
       const requested = startQueued;
       startQueued = undefined;
@@ -564,7 +560,7 @@ async function start(): Promise<void> {
   document.body.appendChild(cover);
   const pauseText = document.createElement("div");
   cover.append(pauseText);
-  const sound = bench ? undefined : createFlightAudio(strike || atSea,cover);
+  const sound = bench ? undefined : createFlightAudio(strike || atSea, cover);
   const panel = sound && (strike || atSea) ? createCrewPanel(sound, atSea, region.airfields, BASE) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
@@ -586,6 +582,16 @@ async function start(): Promise<void> {
     pauseText.textContent = pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
     cover.classList.toggle("is-hidden", !paused);
   };
+  if (!atSea && !bench) {
+    const retry = document.createElement("button");
+    retry.className = "sim-retry";
+    retry.textContent = "RESTART FLIGHT";
+    retry.onclick = () => {
+      input.queueStart(initialStart);
+      setPaused(false);
+    };
+    cover.append(retry);
+  }
   pauseButton.addEventListener("click", () => setPaused(!paused));
   window.addEventListener("keydown", event => {
     if (!event.defaultPrevented && (event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
@@ -609,13 +615,7 @@ async function start(): Promise<void> {
     }
     const holding = warming || paused;
     const requestedStart = input.consumeStart();
-    if (requestedStart && (requestedStart !== "runway" || RUNWAY_START)) {
-      if (atSea && (requestedStart === "runway" || requestedStart === "airborne")) {
-        params.delete("carrier");
-        params.set("start", requestedStart);
-        location.search = params.toString();
-        return;
-      }
+    if (requestedStart) {
       remainingSimulationSeconds = 0;
       flightState = startFlight(requestedStart);
       stores = createStores();
@@ -640,7 +640,7 @@ async function start(): Promise<void> {
       flightState = carrierAction(flightState);
       if (flightState.carrier?.phase === "power") touch?.reset();
     }
-    const padRead = pad.read(engine.getDeltaTime() / 1000, flightState.throttle);
+    const padRead = pad.read(flightState.throttle);
     // The right stick looks around while held and springs back to straight ahead when let go.
     if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
@@ -699,8 +699,7 @@ async function start(): Promise<void> {
   else startupElement.textContent = "BUILDING TERRAIN…";
 }
 
-if (needsAreaChoice()) showAreaSelect();
-else void start().catch((error: unknown) => {
+void start().catch((error: unknown) => {
   console.error(error);
   startupElement.textContent = "RENDERER INITIALISATION FAILED";
 });

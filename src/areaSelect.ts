@@ -1,4 +1,4 @@
-/** Mission-area chooser. Shown when the URL names no region; choosing one reloads with `?region=<id>`. */
+/** Mission-area chooser. Shown when the URL names no region; choosing one sets `?region=<id>`. */
 import { PLANNED_REGIONS, REGION_LIST } from "./regions.ts";
 
 const STORAGE_KEY = "buccaneer-area";
@@ -18,10 +18,12 @@ function choose(id: string): void {
   const url = new URL(window.location.href);
   url.searchParams.set("region", id === "carrier" ? "moray" : id);
   if (id === "carrier") url.searchParams.set("carrier", "deck");
-  window.location.assign(url.toString());
+  history.pushState(null, "", url);
+  // Back returns to the chooser and releases the current scene.
+  window.addEventListener("popstate", () => location.reload(), { once: true });
 }
 
-export function showAreaSelect(): void {
+export function showAreaSelect(onSelect: () => void): void {
   const last = remembered();
   const overlay = document.createElement("div");
   overlay.className = "area-select";
@@ -33,6 +35,12 @@ export function showAreaSelect(): void {
   list.className = "area-select__list";
   const options = [...REGION_LIST, { id: "carrier", label: "HMS ARK ROYAL",
     blurb: "Moving carrier off Moray. Launch from the bow or select Final to practise catching a wire on the angled deck." }];
+  function launch(id: string) {
+    choose(id);
+    window.removeEventListener("keydown", shortcut);
+    overlay.remove();
+    onSelect();
+  }
   options.forEach((region, index) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -40,7 +48,7 @@ export function showAreaSelect(): void {
     button.innerHTML = `<span class="area-select__key">${index + 1}</span><strong></strong><span class="area-select__blurb"></span>`;
     button.querySelector("strong")!.textContent = region.label;
     button.querySelector(".area-select__blurb")!.textContent = region.blurb;
-    button.addEventListener("click", () => choose(region.id));
+    button.addEventListener("click", () => launch(region.id));
     list.append(button);
   });
   for (const planned of PLANNED_REGIONS) {
@@ -53,9 +61,10 @@ export function showAreaSelect(): void {
   }
   overlay.append(heading, list);
   document.body.append(overlay);
-  window.addEventListener("keydown", event => {
+  function shortcut(event: KeyboardEvent) {
     const region = options[Number(event.key) - 1];
-    if (region) choose(region.id);
-  });
+    if (region && !event.repeat) launch(region.id);
+  }
+  window.addEventListener("keydown", shortcut);
   overlay.querySelector<HTMLElement>(".is-last, .area-select__card:not(.is-planned)")?.focus();
 }

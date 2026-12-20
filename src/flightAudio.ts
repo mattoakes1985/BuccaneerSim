@@ -75,6 +75,32 @@ function aircraftSound(ctx: AudioContext, recording: AudioBuffer) {
   };
 }
 
+let context: AudioContext | undefined;
+
+// Run synchronously during a mission selection or a flight control gesture.
+// Safari may require both resume and a source start before the gesture ends.
+export function enableFlightSound() {
+  if (typeof AudioContext === "undefined" || document.hidden || context?.state === "running") return;
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session && session.type !== "playback") session.type = "playback";
+  } catch {
+    /* Older WebKit versions may expose a read-only session. */
+  }
+  try {
+    context ??= new AudioContext();
+    void context.resume().catch(() => {
+      /* Retry on the next gesture. */
+    });
+    const pulse = context.createBufferSource();
+    pulse.buffer = context.createBuffer(1, 1, context.sampleRate);
+    pulse.connect(context.destination);
+    pulse.start();
+  } catch {
+    /* Keep the sound button available if startup was blocked. */
+  }
+}
+
 export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   const available = typeof AudioContext !== "undefined";
   const settings = document.createElement("section");
@@ -105,7 +131,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   let ctx: AudioContext | undefined, mix: ReturnType<typeof aircraftSound> | undefined;
   const players = new Set<AudioBufferSourceNode>();
   let voice: GainNode | undefined, bank: AudioBuffer | undefined;
-  let pending: Call[] | undefined,
+  let pending: { keys: Call[]; preview: boolean } | undefined,
     muted = false,
     paused = false;
   try {
@@ -121,7 +147,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     stop();
     if (!available || document.hidden || (!preview && (muted || paused))) return;
     if (!ctx || !bank || !voice || ctx.state !== "running") {
-      pending = keys;
+      pending = { keys, preview };
       return;
     }
     // Schedule the complete readback on the audio clock. A low frame rate
@@ -139,8 +165,13 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       if (index === 3 && keys[0].startsWith("to")) at += 0.28;
     }
   };
+  const enable = document.createElement("button");
+  enable.className = "sim-sound";
+  enable.textContent = "TAP FOR SOUND";
+  if (available) document.body.append(enable);
   const ready = () => {
-    if (pending && bank && ctx?.state === "running") say(pending, paused);
+    enable.hidden = ctx?.state === "running";
+    if (pending && bank && ctx?.state === "running") say(pending.keys, pending.preview);
   };
   const turbine = available
     ? fetch("/sound/turbine.mp3")
@@ -153,45 +184,55 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
           .then((r) => r.arrayBuffer())
           .catch(() => null)
       : null;
+  function attach(active: AudioContext) {
+    ctx = active;
+    active.addEventListener("statechange", ready);
+    if (turbine)
+      void turbine
+        .then(async (data) => {
+          if (!data) throw Error("Turbine recording unavailable");
+          mix = aircraftSound(active, await active.decodeAudioData(data));
+        })
+        .catch(() => {
+          aircraft.disabled = true;
+          aircraft.title = "Aircraft audio unavailable";
+        });
+    voice = active.createGain();
+    voice.gain.value = level();
+    voice.connect(active.destination);
+    if (bytes)
+      void bytes
+        .then(async (data) => {
+          if (!data) throw Error("Navigator audio unavailable");
+          bank = await active.decodeAudioData(data);
+          ready();
+        })
+        .catch(() => {
+          test.disabled = true;
+          test.textContent = "CAPTIONS ONLY";
+        });
+    ready();
+  }
+  if (context) attach(context);
   const unlock = (event: Event) => {
-    if (!event.isTrusted || !available) return;
-    if (!ctx) {
-      const context = (ctx = new AudioContext());
-      if (turbine)
-        void turbine
-          .then(async (data) => {
-            if (!data) throw Error("Turbine recording unavailable");
-            mix = aircraftSound(context, await context.decodeAudioData(data));
-          })
-          .catch(() => {
-            aircraft.disabled = true;
-            aircraft.title = "Aircraft audio unavailable";
-          });
-      voice = context.createGain();
-      voice.gain.value = level();
-      voice.connect(context.destination);
-      if (bytes)
-        void bytes
-          .then(async (data) => {
-            if (!data) throw Error("Navigator audio unavailable");
-            bank = await context.decodeAudioData(data);
-            ready();
-          })
-          .catch(() => {
-            test.disabled = true;
-            test.textContent = "CAPTIONS ONLY";
-          });
-    }
-    if (ctx.state !== "running") void ctx.resume().then(ready);
-    else ready();
+    if (!event.isTrusted || !available || ctx?.state === "running") return;
+    // Keep this button under the finger through touchend. Hiding it at
+    // pointerdown can deliver the rest of the gesture to the flight canvas.
+    if (event.target === enable && event.type !== "click") return;
+    enableFlightSound();
+    if (!ctx && context) attach(context);
   };
-  for (const event of ["pointerdown", "touchend", "keydown"]) window.addEventListener(event, unlock, true);
+  for (const event of ["pointerdown", "touchend", "click", "keydown"]) window.addEventListener(event, unlock, true);
+  const restore = () => {
+    if (ctx && !document.hidden && ctx.state !== "running") void ctx.resume().then(ready, ready);
+  };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stop();
-      void ctx?.suspend();
-    }
+      void ctx?.suspend().catch(ready);
+    } else restore();
   });
+  window.addEventListener("pageshow", restore);
   test.onclick = () => say(["check"], true);
   nav?.addEventListener("level", () => {
     if (ctx && voice) voice.gain.setTargetAtTime(level(), ctx.currentTime, 0.02);

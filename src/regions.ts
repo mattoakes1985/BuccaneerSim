@@ -50,7 +50,7 @@ const REGIONS: Record<Region["id"], Region> = {
   glens: {
     id: "glens",
     label: "GLENS",
-    blurb: "Southern Highland glens and lochs, Perthshire and the Trossachs. 10 m terrain, LiDAR in places. Air start, no airfield.",
+    blurb: "Southern Highland glens and lochs, Perthshire and the Trossachs. 10 m terrain, LiDAR in places. Begin in flight. No airfield.",
     manifest: glensManifest as unknown as TerrainManifest,
     path: "/terrain-glens",
     detailRadius: 3_600,
@@ -67,5 +67,4 @@ const REGIONS: Record<Region["id"], Region> = {
 export const PLANNED_REGIONS = [{ label: "CAIRNGORMS", blurb: "Planned." }] as const;
 export const REGION_LIST: readonly Region[] = Object.values(REGIONS);
 
-const requested = typeof location === "undefined" ? "" : new URLSearchParams(location.search).get("region");
-export const region: Region = REGIONS[requested === "glens" ? "glens" : "moray"];
+export const regionFor = (id: string | null): Region => REGIONS[id === "glens" ? "glens" : "moray"];

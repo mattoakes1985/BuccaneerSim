@@ -1,11 +1,11 @@
 /** Game controllers through the browser's Gamepad API: PS5 DualSense and Xbox pads out of the box, HOTAS and other devices by binding (press K). */
-import { LONG_PRESS_SECONDS, PAD_ACTIONS, PAD_LEGEND, bindButton, emptyProfile, movedAxis, padDemands, parseProfile, pressedEdges, standardProfile } from "./gamepadMap";
+import { PAD_ACTIONS, PAD_LEGEND, bindButton, emptyProfile, movedAxis, padDemands, parseProfile, pressedEdges, standardProfile } from "./gamepadMap";
 import type { AxisBinding, PadProfile } from "./gamepadMap";
 import { throttleRate } from "./touchMap";
 
 export interface GamepadControls {
   /** Analogue demands for this frame; empty when nothing is bound or moving so the keyboard still works. */
-  read: (seconds: number, throttle: number) => { pitch?: number; roll?: number; yaw?: number; throttle?: number; look?: { yaw: number; pitch: number } };
+  read: (throttle: number) => { pitch?: number; roll?: number; yaw?: number; throttle?: number; look?: { yaw: number; pitch: number } };
   connected: () => boolean;
   legend: string;
 }
@@ -20,8 +20,6 @@ export function createGamepadControls(): GamepadControls {
   let standard = false;
   let profile: PadProfile = emptyProfile();
   let previous: boolean[] = [];
-  const heldFor = new Map<number, number>();
-  const sentLong = new Set<number>();
   const invertPitch = new URLSearchParams(location.search).has("invertpitch");
   /** What the setup panel is waiting for. */
   let learning: { target: string; baseline: number[] } | undefined;
@@ -127,7 +125,7 @@ export function createGamepadControls(): GamepadControls {
   return {
     legend: PAD_LEGEND,
     connected: () => active !== undefined,
-    read: (seconds, throttle) => {
+    read: (throttle) => {
       const p = pad();
       if (!p) return {};
       const down = p.buttons.map(b => b.pressed);
@@ -144,11 +142,6 @@ export function createGamepadControls(): GamepadControls {
         const a = byIndex.get(index);
         if (!a) return;
         if (a.mode === "hold" && !isDown && previous[index]) key("keyup", a.code);
-        if (a.mode !== "long") return;
-        if (!isDown) { heldFor.delete(index); sentLong.delete(index); return; }
-        const held = (heldFor.get(index) ?? 0) + seconds;
-        heldFor.set(index, held);
-        if (held >= LONG_PRESS_SECONDS && !sentLong.has(index)) { sentLong.add(index); key("keydown", a.code); key("keyup", a.code); }
       });
       previous = down;
       const d = padDemands(p, profile, invertPitch);

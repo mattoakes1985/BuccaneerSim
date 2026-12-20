@@ -3,8 +3,7 @@ import test from "node:test";
 import { createNavRadio } from "./navRadio.ts";
 import { createCarrierFlight, createFlightState, neutralControls, stepFlight } from "./simulation.ts";
 import { createStores, strikeGuide } from "./stores.ts";
-import { AIR_START, BASE } from "./scenario.ts";
-import { region } from "./regions.ts";
+import { AIR_START, BASE, region } from "./scenario.ts";
 import { carrierPose } from "./carrier.ts";
 import { setStrikeTarget } from "./strikeMission.ts";
 

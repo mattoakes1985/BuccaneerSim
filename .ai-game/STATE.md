@@ -264,3 +264,13 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 | Earlier automatic calls | Menu | Bearing reply |
 |---|---|---|
 | ![Before](evidence/ST1-approach.jpg) | ![Instructions](evidence/NAV1-menu.jpg) | ![Requested position](evidence/NAV1-reply.jpg) |
+
+## IOS1 · 2026-12-20 · flight controls and iPhone audio
+- User reported silence on iPhone and asked to retire Air Start and Runway. Pass condition is that the mission tap starts engines and intercom, both return after an interruption, and neither old option is available through the controls. Land flights can retry the selected mission from Pause. Existing start URLs still work. Deck and Final remain on Ark Royal.
+- The chooser sets the URL in the same document and unlocks Web Audio before loading the scenario. Direct links and suspended sessions offer Tap for Sound. The mixer requests [playback](https://developer.mozilla.org/en-US/docs/Web/API/AudioSession/type) where supported and handles [audio state changes](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/state). Same licensed recordings and mixer levels as ST2.
+- Typecheck, all 124 tests and production build passed with the existing bundle-size warning. Touch WebKit and Chrome at 844 × 390 exercised the carrier chooser and direct Moray link. The analyser observed output, silence in Pause, isolated voice from Check Intercom, and output after suspend and simulated app switching, with one context and no extra loops. Verified Deck, Final, Back and land restart. Built app checked in WebKit on Ark Royal and Chrome in Glens. Chrome multitouch trim and stick tests passed across nine viewport sizes.
+- Physical iPhone speaker output and user verdict pending. Check the first deck call and engine idle with the ringer silenced, then switch apps and resume. Test Pause → Check Intercom and direct launch from a saved link.
+
+| Previous menu | Updated menu |
+|---|---|
+| ![Old flight controls](evidence/IOS1-before.jpg) | ![Blow and trim](evidence/IOS1-menu.jpg) |

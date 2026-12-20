@@ -11,7 +11,7 @@ npm run dev
 
 Then open the localhost URL printed by Vite (normally `http://127.0.0.1:5173/`).
 
-In Moray, open `?base=lossiemouth` (default) or `?base=kinloss` and press **T** for a runway start. The HUD shows bearing and distance to the selected main runway midpoint. **R** returns to the regional air start.
+In Moray, open `?base=lossiemouth` (default) or `?base=kinloss`. The HUD shows bearing and distance to the selected main runway midpoint.
 
 ## Checks
 
@@ -38,7 +38,7 @@ The air start is clean at 18,000 kg; the runway start is 20,865 kg (46,000 lb) w
 `npm run flight:card` compares the model with four S.2 Aircrew Notes speeds. The lift increments were
 calibrated to those speeds, so this checks calibration rather than proving the model.
 * `C` — cycle chase, pilot, profile, plan and front views
-* `R` / `T` — reset to airborne / runway start
+* `P` — pause to adjust sound or restart the current land-based flight
 
 The current build uses a provisional six-degree-of-freedom flight model and a basic pilot-view instrument frame. It is not yet a validated Buccaneer model or a complete cockpit.
 

@@ -28,7 +28,7 @@ export interface PadProfile {
   buttons: Record<string, number | null>;
 }
 
-export interface PadAction { id: string; label: string; code: string; mode: "tap" | "hold" | "long" }
+export interface PadAction { id: string; label: string; code: string; mode: "tap" | "hold" }
 
 export const PAD_ACTIONS: ReadonlyArray<PadAction> = [
   { id: "release", label: "Release bomb", code: "Space", mode: "tap" },
@@ -42,10 +42,7 @@ export const PAD_ACTIONS: ReadonlyArray<PadAction> = [
   { id: "brake", label: "Wheel brake (hold)", code: "KeyW", mode: "hold" },
   { id: "trimDown", label: "Trim nose down (hold)", code: "BracketLeft", mode: "hold" },
   { id: "trimUp", label: "Trim nose up (hold)", code: "BracketRight", mode: "hold" },
-  { id: "restartAir", label: "Restart airborne (hold 1 s)", code: "KeyR", mode: "long" },
-  { id: "restartRunway", label: "Restart on runway (hold 1 s)", code: "KeyT", mode: "long" },
 ];
-export const LONG_PRESS_SECONDS = 1;
 
 /** DualSense / Xbox layout: axes 0/1 left stick, 2 right stick X; buttons 0 Cross 1 Circle 2 Square 3 Triangle 4 L1 5 R1 6 L2 7 R2 8 Create 9 Options 12-15 d-pad. */
 export function standardProfile(): PadProfile {
@@ -59,7 +56,7 @@ export function standardProfile(): PadProfile {
     lookY: { index: 3, invert: false },
     buttons: {
       release: 5, airbrake: 4, brake: 2, gear: 3, blow: 10, view: 11, pause: 9,
-      flapDown: 12, flapUp: 13, trimDown: 14, trimUp: 15, restartAir: 8, restartRunway: 17,
+      flapDown: 12, flapUp: 13, trimDown: 14, trimUp: 15,
     },
   };
 }
@@ -72,7 +69,7 @@ export const PAD_LEGEND = [
   "LEFT STICK  steer (pitch / roll)      RIGHT STICK  look around",
   "CROSS  throttle up   CIRCLE  throttle down   L2 / R2  rudder left / right",
   "TRIANGLE  gear   SQUARE  brake   L1  airbrake   R1  release   L3  blow   R3  view",
-  "D-PAD ↑↓  flaps   ←→  trim   OPTIONS  pause   hold CREATE  restart   hold TOUCHPAD  runway   K  setup",
+  "D-PAD ↑↓  flaps   ←→  trim   OPTIONS  pause   K  setup",
 ].join("\n");
 
 const button = (pad: PadSnapshot, index: number): number => pad.buttons[index]?.value ?? 0;

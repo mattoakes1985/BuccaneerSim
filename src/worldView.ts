@@ -20,7 +20,7 @@ import {
   createTerrainStore, sampleHeightMetres, sampleIsWater, sampleIsWood, type TerrainStore,
 } from "./terrain";
 import { createAirfield } from "./airfield";
-import { region } from "./regions";
+import { region } from "./scenario";
 import { createRoadIndex, forEachMapRing, WOOD, WATER, STREAM, MINOR, MAIN, PRIMARY, RAIL, ROAD_WIDTH } from "./mapFeatures";
 import { createShip, type Vessel } from "./vessels";
 import { FLEET, shipMotion } from "./fleet";

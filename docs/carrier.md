@@ -8,7 +8,6 @@ Choose **HMS Ark Royal** on the mission screen or open `/?region=moray&carrier=d
 | Hook | Space in flight | Raises or lowers the hook. The label shows the selection. |
 | Final | L | Restarts on a trimmed 24-second approach with gear, flaps, blow and hook set. |
 | Deck | U | Resets on the catapult. |
-| Air start / Runway | R / T | Leaves the carrier exercise for ordinary Moray flying. |
 
 **Final** is also available at `/?region=moray&carrier=approach`. Let the first approach fly with the controls centred to see the third-wire catch. The ship turns gradually to starboard. The range and alignment display accounts for the ship moving during the approach. Left, right, high and low describe your position relative to the approach. A bolter leaves you in control. Increase power and ease the nose up to climb clear, or tap Final to try again.
 

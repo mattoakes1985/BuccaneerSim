@@ -26,7 +26,6 @@ export function createTouchControls(): TouchControls {
     <div class="t-strip"><span><b data-r="ias">0</b>KT</span><span><b data-r="alt">0</b>FT</span><span><b data-r="hdg">000</b>HDG</span><span><b data-r="g">1.0</b>G</span></div>
     <div class="t-top"><button data-tap="KeyC">VIEW</button><button data-menu>•••</button></div>
     <div class="t-menu" hidden>
-      <button data-tap="KeyR">AIR START</button><button data-tap="KeyT">RUNWAY</button>
       <button data-tap="KeyB">BLOW</button><button data-hold="BracketLeft">TRIM −</button><button data-hold="BracketRight">TRIM +</button>
     </div>
     <div class="t-lever" aria-label="Throttle"><div class="t-fill"></div><div class="t-handle"></div><span data-r="thr">0%</span></div>

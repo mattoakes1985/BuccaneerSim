@@ -36,7 +36,9 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.sim-retry,
 .flight-mixer button {
+  cursor: pointer;
   color: #eef4f7;
   background: #ffffff0c;
   border: 1px solid #ffffff50;
@@ -56,4 +58,28 @@
     gap: 4px;
     padding: 8px 14px;
   }
+}
+.sim-retry {
+  padding: 0 16px;
+}
+.sim-sound {
+  position: fixed;
+  z-index: 60;
+  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #ffffff50;
+  border-radius: 12px;
+  color: #d5ee55;
+  background: #0c1824dc;
+  font: 650 11px system-ui, sans-serif;
+  letter-spacing: .04em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+body:has(.startup:not(.is-hidden)) .sim-sound,
+body:has(.sim-cover:not(.is-hidden)) .sim-sound {
+  display: none;
 }
