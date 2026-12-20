@@ -10,6 +10,8 @@ import {
   type TransformNode,
 } from "@babylonjs/core";
 import earcut from "earcut";
+import { createDeckCrew } from "./deckCrew";
+import { createParkShadows, parkAircraft, parkEquipment, paintContactShadows } from "./deckPark";
 import { Kit, createWake } from "./vessels";
 import {
   AIM,
@@ -170,6 +172,8 @@ function flightDeck(scene: Scene): Mesh {
   g.fillStyle = chalk;
   g.font = "bold 13px sans-serif";
   g.fillText("R", -10, -126);
+  g.scale(1, -1);
+  paintContactShadows(g);
   g.resetTransform();
   for (let i = 0; i < 100000; i++) {
     g.fillStyle = rnd() > 0.5 ? "rgba(235,232,223,.09)" : "rgba(10,14,16,.11)";
@@ -316,8 +320,13 @@ function structure(k: Kit) {
 export function createCarrierView(scene: Scene, aircraft: TransformNode) {
   const kit = new Kit(scene, "HMS Ark Royal");
   structure(kit);
+  parkEquipment(kit);
   const root = kit.finish();
-  flightDeck(scene).parent = root;
+  const deck = flightDeck(scene);
+  deck.parent = root;
+  const shade = createParkShadows(scene, deck);
+  const crew = createDeckCrew(scene, root);
+  void parkAircraft(scene, root).catch((error) => console.warn("Could not load deck aircraft", error));
   const wake = createWake(scene, "Ark Royal", 294, 39);
   wake.parent = root;
   wake.material!.alpha = 0.49;
@@ -348,6 +357,8 @@ export function createCarrierView(scene: Scene, aircraft: TransformNode) {
     const ship = carrierPose(state.simulationTime);
     root.position.set(ship.east, 0, ship.north);
     root.rotation.y = ship.heading;
+    crew(state, ship.heading);
+    shade(ship.heading);
     hook.rotation.x = -0.7 * c.hookPosition;
     const tip = hookTip(state);
     cables.forEach((pair, i) => {

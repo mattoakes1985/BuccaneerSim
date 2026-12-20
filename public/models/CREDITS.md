@@ -42,3 +42,15 @@ with 203 Squadron markings. This MR.3 serves as a stand-in for the Lossiemouth A
 Decoded the meshopt geometry, converted positions and normals to floats, simplified the meshes
 and converted the embedded WebP textures to JPEG and PNG, resizing the paint and normal maps.
 Kept the source scale, paint and markings. Moved the origin to ground level under the main wheels.
+
+## `deck-aircraft.glb`
+
+The parked jets adapt the [Buccaneer by manilov.ap](https://sketchfab.com/3d-models/buccaneer-db82ad0e1f5644ccaee1b25b77566dc7)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They derive from the rigged version credited above.
+The Sea King derives from [mgg8's Westland Sea King HAR.3](https://sketchfab.com/3d-models/westland-sea-king-har3-raf-rescue-d549997221334a219d9900cda201cbeb)
+under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+`scripts/build-deck-aircraft.py` folds the jet's outer wings and ailerons, removes seated crew and hidden hardware,
+stows the five main rotor blades aft, removes the helicopter's raised RAF rescue lettering and applies blue-grey paint.
+It combines static parts and bakes small details into vertex colours. The helicopter is a visual stand-in for a naval
+Sea King. Crew, clothing, equipment and their animation are original work for the simulator.
