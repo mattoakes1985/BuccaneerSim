@@ -54,3 +54,17 @@ under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 stows the five main rotor blades aft, removes the helicopter's raised RAF rescue lettering and applies blue-grey paint.
 It combines static parts and bakes small details into vertex colours. The helicopter is a visual stand-in for a naval
 Sea King. Crew, clothing, equipment and their animation are original work for the simulator.
+
+## `jaguar-gr1a.glb` and `hercules-c3.glb`
+
+Two static Lossiemouth visitors by [mgg8](https://sketchfab.com/mgg8). Both matching Sketchfab records identify the creator and [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) terms, checked 20 December 2026.
+
+- [SEPECAT Jaguar GR.1A](https://sketchfab.com/3d-models/sepecat-jaguar-gr1a-e480ff14ae1d409c8ebeee007bd10e83) from the [Aviation Gazetteer download](https://airmuseums.co.uk/hangar/sepecat-jaguar). The two examples reuse the same XX824 paint and 14 Squadron markings. These are stand-ins for the training aircraft.
+- [Lockheed C-130 Hercules](https://sketchfab.com/3d-models/lockheed-c-130-hercules-d2f92fa0bc004cbba8d4733b29014588) from the [Aviation Gazetteer download](https://airmuseums.co.uk/hangar/lockheed-hercules). The visiting transport retains the source model's XV202 C.3 details.
+
+Decoded meshopt geometry and quantised positions, simplified with meshoptimizer while retaining wheel contact points and extents, converted textures to JPEG and PNG and set the ground origin below the main gear. Source metre scale retained. The shadows use `scripts/build-visitor-shadows.py` with the Lossiemouth apron heading.
+
+Original GLB SHA-256 checksums
+
+- `sepecat-jaguar.glb` — `06202a0eccdefd2fbd1634507b1286dff1641bea72bbd86c616a1ac55a5fbca0`
+- `lockheed-hercules.glb` — `b56647648a0fa37beb1bde3c2cdb6aa2b40c55fa71d15d4eda253598cf831430`

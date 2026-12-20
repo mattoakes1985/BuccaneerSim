@@ -142,3 +142,20 @@ test("every visiting aircraft has a shadow for its actual apron heading", () => 
     });
   }
 });
+
+test("Lossiemouth visitors preserve source model dimensions and stand on their wheels", () => {
+  assert.deepEqual(lossie.stands.map((stand, i) => standType(lossie.id, i, stand.type)),
+    ["hercules", "jaguar", "jaguar", "buccaneer", "shackleton", "buccaneer", "sea-king"]);
+  // Characterisation of the downloaded meshes in metres, before the apron heading rotation.
+  for (const [type, span, length] of [["hercules", 40.48, 34.41], ["jaguar", 8.73, 16.84]] as const) {
+    const bytes = readFileSync(new URL("../public" + VISITOR_MODELS[type].url, import.meta.url));
+    const gltf = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+    const bounds = gltf.meshes[0].primitives.map((p: { attributes: { POSITION: number } }) => gltf.accessors[p.attributes.POSITION]);
+    const low = (axis: number) => Math.min(...bounds.map((b: {min: number[]}) => b.min[axis]));
+    const extent = (axis: number) => Math.max(...bounds.map((b: {max: number[]}) => b.max[axis])) - low(axis);
+    assert.ok(Math.abs(extent(0) - span) < 0.01);
+    assert.ok(Math.abs(extent(2) - length) < 0.01);
+    assert.equal(low(1), 0);
+    assert.deepEqual(gltf.nodes[0].translation, [0, 0, 0]);
+  }
+});

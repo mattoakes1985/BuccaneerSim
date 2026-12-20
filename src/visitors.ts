@@ -1,4 +1,4 @@
-/** Nimrods, Shackletons and Sea Kings on the apron stands. Each model is fetched once, when the eye first comes near a base that uses it. */
+/** Visiting and resident aircraft on the apron stands. Each model is fetched once, when the eye first comes near a base that uses it. */
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";

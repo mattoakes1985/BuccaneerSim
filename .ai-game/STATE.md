@@ -283,3 +283,11 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 | Earlier deck controls | Choose a start and objective | Choose next leg | Carrier final |
 |---|---|---|---|
 | ![Old](evidence/IOS1-menu.jpg) | ![Briefing](evidence/MOR1-briefing.jpg) | ![Objective](evidence/MOR1-objectives.jpg) | ![Final](evidence/MOR1-final.jpg) |
+
+## RAF1 · 2026-12-20 · Lossiemouth visitors
+- From the user's Aircraft at Lossiemouth discussion, added one parked Hercules C.3 on the end stand and two Jaguar GR.1As. Two Buccaneers, one Shackleton and a rescue Sea King share the apron. The new visitors use existing distance-based loading and baked shadows. The simulation, world positions and interface need no per-aircraft changes. [Source, terms and adaptations](../public/models/CREDITS.md).
+- Chrome inspection from above and at wheel level found all three new aircraft on the apron with visible space between wings. Static scenery with the original paint and duplicated Jaguar serial. No training-unit repaint. In a WebKit touch test of the production build, Lossiemouth final loaded both new models, deck aircraft and both audio files. The navigator reported Ark Royal from free flight, then ripple used all four stores after a change to Strike. Desktop and WebKit caught wire 3 on the preceding flight checks. Typecheck, 129 tests and build passed with the existing bundle-size warning. User and phone hardware review pending.
+
+| Previous stands | New allocation | At wheel level |
+|---|---|---|
+| ![Before](evidence/RAF1-before.jpg) | ![After](evidence/RAF1-row.jpg) | ![Jaguar and Hercules](evidence/RAF1-close.jpg) |

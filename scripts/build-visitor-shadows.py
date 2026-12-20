@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "public/models"
 # These GLBs have only root meshes with translations, in metres.
-FILES = {"nimrod": "nimrod-mr2", "shackleton": "shackleton-mr3", "sea-king": "sea-king-har3"}
+FILES = {"jaguar": "jaguar-gr1a", "hercules": "hercules-c3", "nimrod": "nimrod-mr2", "shackleton": "shackleton-mr3", "sea-king": "sea-king-har3"}
 ELEVATION, AZIMUTH = np.radians([16, 200])
 # The low winter sun throws shadows north-east. Use the same tight
 # rectangle for each stand, in metres relative to its origin (visitors.ts).
@@ -63,6 +63,6 @@ def bake(field, heading, model):
 for field in ["kinloss", "lossiemouth"]:
     stands = json.loads((ROOT / f"src/airfields/{field}.json").read_text())["stands"]
     heading, = {stand["heading"] for stand in stands}
-    for model in FILES:
-        if model != "nimrod" or field == "kinloss":
-            bake(field, heading, model)
+    visitors = ["shackleton", "sea-king"] + (["nimrod"] if field == "kinloss" else ["hercules", "jaguar"])
+    for model in visitors:
+        bake(field, heading, model)
