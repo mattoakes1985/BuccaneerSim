@@ -1,5 +1,5 @@
 /**
- * Phone controls: a floating stick under the right thumb, a throttle lever under the left, and a few
+ * Phone controls: a fixed stick under the right thumb, a throttle lever under the left, and a few
  * buttons at the edges. Buttons send the same key codes as the keyboard. Styled after Gremlin Hunter.
  */
 import { STICK_RADIUS, stickDemand, throttleRate } from "./touchMap";
@@ -36,7 +36,7 @@ export function createTouchControls(): TouchControls {
       <button data-tap="KeyV">FLAP ▲</button>
       <button data-tap="KeyX" data-r="airbrake">AIRBRAKE</button>
     </div>
-    <div class="t-zone"><div class="t-ring"><div class="t-knob"></div></div></div>
+    <div class="t-ring"><div class="t-knob"></div></div>
     <button class="t-brake" data-hold="KeyW">BRAKE</button>
     <button class="t-release" data-tap="Space">RELEASE</button>
     <p class="t-turn">Turn the phone for a bigger view.</p>`;
@@ -59,27 +59,28 @@ export function createTouchControls(): TouchControls {
     for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(end, () => key("keyup", button.dataset.hold!));
   }
 
-  // The stick appears where the thumb lands, so there is nothing to aim for.
-  const zone = get(".t-zone"), ring = get(".t-ring"), knob = get(".t-knob");
+  // Start only on the visible ring. Use the initial touch as neutral so an
+  // off-centre press doesn't jerk the aircraft. Capture allows a longer drag.
+  const ring = get(".t-ring"), knob = get(".t-knob");
   let stick: { id: number; x: number; y: number; pitch: number; roll: number } | null = null;
-  const releaseStick = (): void => { stick = null; ring.removeAttribute("style"); knob.style.transform = ""; ring.classList.remove("is-held"); };
-  zone.addEventListener("pointerdown", (event) => {
+  const releaseStick = (): void => { stick = null; knob.style.transform = ""; ring.classList.remove("is-held"); };
+  ring.addEventListener("pointerdown", (event) => {
     if (stick) return;
     event.preventDefault();
-    zone.setPointerCapture(event.pointerId);
+    ring.setPointerCapture(event.pointerId);
     stick = { id: event.pointerId, x: event.clientX, y: event.clientY, pitch: 0, roll: 0 };
-    const box = zone.getBoundingClientRect();
-    Object.assign(ring.style, { left: `${event.clientX - box.left}px`, top: `${event.clientY - box.top}px`, right: "auto", bottom: "auto", margin: "-60px 0 0 -60px" });
     ring.classList.add("is-held");
   });
-  zone.addEventListener("pointermove", (event) => {
+  ring.addEventListener("pointermove", (event) => {
     if (stick?.id !== event.pointerId) return;
     const dx = event.clientX - stick.x, dy = event.clientY - stick.y;
     const over = Math.max(1, Math.hypot(dx, dy) / STICK_RADIUS);
     knob.style.transform = `translate(${dx / over}px, ${dy / over}px)`;
     Object.assign(stick, stickDemand(dx, dy));
   });
-  for (const end of ["pointerup", "pointercancel"]) zone.addEventListener(end, (event) => { if (stick?.id === (event as PointerEvent).pointerId) releaseStick(); });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+    ring.addEventListener(end, (event) => { if (stick?.id === event.pointerId) releaseStick(); });
+  }
 
   const lever = get(".t-lever");
   let target: number | null = null;

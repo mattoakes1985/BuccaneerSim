@@ -18,7 +18,7 @@
 .t-strip { top: var(--top); left: var(--left); display: flex; gap: 10px; padding: 7px 10px; font-size: .55rem; color: #9aa3ad; }
 .t-strip b { margin-right: 2px; font: 700 .85rem ui-monospace, Menlo, monospace; color: #fff; }
 .t-top { top: var(--top); right: var(--right); display: flex; gap: 6px; }
-.t-menu { top: calc(var(--top) + 48px); right: var(--right); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.t-menu { top: calc(var(--top) + 48px); right: var(--right); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; z-index: 1; }
 
 .t-lever { left: var(--left); bottom: var(--bottom); width: 52px; height: min(190px, 48vh); pointer-events: auto; touch-action: none; }
 .t-fill { position: absolute; left: 23px; bottom: 18px; width: 4px; border-radius: 2px; background: var(--acid); height: calc((100% - 36px) * var(--level, 0)); }
@@ -27,16 +27,24 @@
 .t-lever span { position: absolute; top: -16px; width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
 .t-config { left: calc(var(--left) + 60px); bottom: var(--bottom); display: grid; gap: 6px; }
 
-.t-zone { right: 0; bottom: 0; width: 44%; height: 68%; pointer-events: auto; touch-action: none; }
-.t-ring { position: absolute; right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 8px); width: 120px; height: 120px; border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.06); opacity: .45; pointer-events: none; }
+.t-ring { right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 8px); width: 120px; height: 120px; border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.06); opacity: .45; pointer-events: auto; touch-action: none; }
 .t-ring.is-held { opacity: .85; }
-.t-knob { position: absolute; left: 39px; top: 39px; width: 40px; height: 40px; border-radius: 50%;
+.t-knob { position: absolute; left: 39px; top: 39px; width: 40px; height: 40px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at 35% 30%, #fff, var(--acid)); box-shadow: 0 0 18px color-mix(in srgb, var(--acid) 60%, transparent); }
 .t-release { right: calc(var(--right) + 150px); bottom: var(--bottom); }
 .t-brake { left: 50%; bottom: var(--bottom); transform: translateX(-50%); min-width: 84px; }
 .touch .t-brake:active { transform: translateX(-50%) scale(.96); }
 .t-turn { display: none; top: 22%; width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
+
+/* Keep the trim row above the stick when Safari leaves little vertical space. */
+@media (orientation: landscape) and (max-height: 360px) {
+  .t-menu { grid-template-columns: repeat(3, auto); }
+}
+
+@media (orientation: landscape) and (max-height: 310px) {
+  .t-menu { right: calc(var(--right) + 80px); }
+}
 
 @media (orientation: portrait) {
   .t-turn { display: block; }
@@ -44,5 +52,4 @@
   .t-menu { top: calc(var(--top) + 48px); }
   .t-release { right: var(--right); bottom: calc(var(--bottom) + 160px); }
   .t-brake { bottom: calc(var(--bottom) + 210px); }
-  .t-zone { width: 52%; height: 45%; }
 }
