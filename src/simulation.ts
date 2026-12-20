@@ -56,11 +56,19 @@ export interface FlightOptions extends Partial<Configuration> {
 export interface Vec3 { x: number; y: number; z: number; }
 export interface Orientation { x: number; y: number; z: number; w: number; }
 
+export interface WheelState {
+  compression: number;
+  rollingMetres: number;
+  steer: number;
+}
+
 export interface FlightState extends Configuration {
   simulationTime: number;
   massKg: number;
   /** Actual positions, which lag the selections. Gear and airbrake are 0..1. */
   gearPosition: number;
+  /** Ground contact telemetry in nose, port, starboard order. */
+  wheels: WheelState[];
   flapPosition: number;
   airbrakePosition: number;
   /** Authoritative local position: north, east, down in metres. */
@@ -394,14 +402,16 @@ function groundReaction(
   state: FlightState,
   controls: Required<FlightControls>,
   environment: FlightEnvironment,
-): { forceBody: Vec3; momentBody: Vec3; onGround: boolean } {
+): { forceBody: Vec3; momentBody: Vec3; onGround: boolean; wheelState: WheelState[] } {
   const groundHeight = environment.groundHeightMetres ?? flatFlightEnvironment.groundHeightMetres!;
   let forceBody = zero();
   let momentBody = zero();
   let onGround = false;
   const heading = attitude(state.orientation).headingRadians;
 
-  for (const contact of state.gearPosition > 0.95 ? gearContacts : bellyContacts) {
+  const wheelState = state.wheels.map(({ rollingMetres }) => ({ compression: 0, rollingMetres, steer: 0 }));
+  const contacts = state.gearPosition > 0.95 ? gearContacts : bellyContacts;
+  for (const [index, contact] of contacts.entries()) {
     const contactNed = add(state.positionNed, rotate(state.orientation, contact));
     const groundDown = -groundHeight(contactNed.x, contactNed.y);
     const penetration = contactNed.z - groundDown;
@@ -424,6 +434,11 @@ function groundReaction(
     const wheelAlong = { x: Math.cos(heading + steer), y: Math.sin(heading + steer), z: 0 };
     const wheelAcross = { x: -wheelAlong.y, y: wheelAlong.x, z: 0 };
     const rollingSpeed = velocity.x * wheelAlong.x + velocity.y * wheelAlong.y;
+    if (wheels) {
+      wheelState[index].compression = Math.min(penetration, maximumGearTravel);
+      wheelState[index].rollingMetres += rollingSpeed * SIMULATION_STEP_SECONDS;
+      wheelState[index].steer = steer;
+    }
     const sideSpeed = velocity.x * wheelAcross.x + velocity.y * wheelAcross.y;
     // Only the main wheels are braked. Gear up, the belly just scrapes.
     const grip = !wheels ? 0.4 : rollingResistance + (isNose ? 0 : brakingGrip * controls.brakes);
@@ -442,7 +457,7 @@ function groundReaction(
     forceBody = add(forceBody, contactForceBody);
     momentBody = add(momentBody, cross(contact, contactForceBody));
   }
-  return { forceBody, momentBody, onGround };
+  return { forceBody, momentBody, onGround, wheelState };
 }
 
 /** Backstop for impacts beyond the gear's travel; normal support comes from the springs. */
@@ -513,6 +528,9 @@ export function createFlightState(start: FlightStart = "airborne", runwayGroundH
     blow,
     airbrake: options.airbrake ?? false,
     gearPosition: gearDown ? 1 : 0,
+    wheels: gearContacts.map(() => ({
+      compression: runwayStart ? gearHeight - restingHeight : 0, rollingMetres: 0, steer: 0,
+    })),
     flapPosition: flapSetting,
     airbrakePosition: options.airbrake ? 1 : 0,
     positionNed: {
@@ -606,6 +624,7 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
     blow: previous.blow,
     airbrake: previous.airbrake,
     gearPosition,
+    wheels: ground.wheelState,
     flapPosition,
     airbrakePosition,
     positionNed,

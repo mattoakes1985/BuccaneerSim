@@ -1,9 +1,11 @@
 # Model credits
 
-`buccaneer-manilov.glb`: "Buccaneer" by manilov.ap (https://sketchfab.com/manilov.ap), licensed CC BY 4.0
+`buccaneer-rigged.glb` is adapted from "Buccaneer" by manilov.ap (https://sketchfab.com/manilov.ap), licensed CC BY 4.0
 (http://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/buccaneer-db82ad0e1f5644ccaee1b25b77566dc7.
 Licence and author are as embedded in the file, which was supplied by the project owner.
-Changes: the file is unmodified; the game rotates and positions it and hides the gear meshes in flight.
+The original is preserved in `assets/buccaneer-manilov.glb`. The derived model retains the paint and markings.
+We realigned and grouped the mesh, split and capped the controls and airbrake, deepened the bays,
+and added hinges, brake hardware and sliding gear supports. See `scripts/build-buccaneer.py` for the conversion.
 
 ## `sea-king-har3.glb`
 

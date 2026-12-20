@@ -7,7 +7,7 @@ import type { Airfield } from "./airfieldGeometry";
 import { standType } from "./visitorTypes";
 
 /** Height of the body origin above the ground when standing on the gear. */
-const STAND_HEIGHT = 2.5;
+const STAND_HEIGHT = 2.48;
 
 export function createParkedBuccaneers(
   scene: Scene, field: Airfield, container: AssetContainer, mountYaw: number, mountOffset: Vector3, ground: (x: number, z: number) => number,

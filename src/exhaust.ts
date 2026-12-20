@@ -22,6 +22,16 @@ uniform sampler2D textureSampler;
 uniform sampler2D turbulence;
 uniform vec3 leftStart, leftEnd, rightStart, rightEnd;
 uniform vec3 flow;
+uniform vec3 tail, leftTip, rightTip;
+
+// Keep the moving brake surfaces out of the screen-space refraction.
+// Approximate each tapering half of the cone with a projected capsule.
+float clearOfBrake(vec2 p, vec3 tip) {
+  vec2 v = tip.xy - tail.xy;
+  float t = clamp(dot(p - tail.xy, v) / max(dot(v,v), .000001), 0.0, 1.0);
+  float r = mix(.72 * tail.z, .34 * tip.z, t);
+  return smoothstep(.95 * r, 1.4 * r, length(p - tail.xy - t * v));
+}
 
 vec2 jet(vec2 p, vec3 a, vec3 b, float seed) {
   vec2 axis = b.xy - a.xy;
@@ -46,6 +56,7 @@ void main() {
   vec2 aspect = vec2(flow.x, 1.0);
   vec2 p = (vUV - 0.5) * aspect;
   vec2 shift = jet(p, leftStart, leftEnd, 0.0) + jet(p, rightStart, rightEnd, 7.0);
+  shift *= min(clearOfBrake(p, leftTip), clearOfBrake(p, rightTip));
   gl_FragColor = texture2D(textureSampler, vUV + shift * flow.z / aspect);
 }`;
 
@@ -60,6 +71,16 @@ uniform leftEnd: vec3f;
 uniform rightStart: vec3f;
 uniform rightEnd: vec3f;
 uniform flow: vec3f;
+uniform tail: vec3f;
+uniform leftTip: vec3f;
+uniform rightTip: vec3f;
+
+fn clearOfBrake(p: vec2f, tip: vec3f) -> f32 {
+  let v = tip.xy - uniforms.tail.xy;
+  let t = clamp(dot(p - uniforms.tail.xy, v) / max(dot(v,v), 0.000001), 0.0, 1.0);
+  let r = mix(0.72 * uniforms.tail.z, 0.34 * tip.z, t);
+  return smoothstep(0.95 * r, 1.4 * r, length(p - uniforms.tail.xy - t * v));
+}
 
 fn jet(p: vec2f, a: vec3f, b: vec3f, seed: f32) -> vec2f {
   let axis = b.xy - a.xy;
@@ -85,7 +106,8 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
   let aspect = vec2f(uniforms.flow.x, 1.0);
   let p = (input.vUV - 0.5) * aspect;
   let shift = jet(p, uniforms.leftStart, uniforms.leftEnd, 0.0) + jet(p, uniforms.rightStart, uniforms.rightEnd, 7.0);
-  fragmentOutputs.color = textureSample(textureSampler, textureSamplerSampler, input.vUV + shift * uniforms.flow.z / aspect);
+  let mask = min(clearOfBrake(p, uniforms.leftTip), clearOfBrake(p, uniforms.rightTip));
+  fragmentOutputs.color = textureSample(textureSampler, textureSamplerSampler, input.vUV + shift * mask * uniforms.flow.z / aspect);
 }`;
 
 /** Refract the finished scene without rendering the terrain a second time. */
@@ -103,17 +125,23 @@ export function createExhaust(camera: Camera, aircraft: TransformNode) {
   const haze = new PostProcess("exhaust", "exhaust", {
     engine, samplingMode: Texture.BILINEAR_SAMPLINGMODE,
     shaderLanguage: engine.isWebGPU ? ShaderLanguage.WGSL : ShaderLanguage.GLSL,
-    uniforms: ["leftStart", "leftEnd", "rightStart", "rightEnd", "flow"],
+    uniforms: ["leftStart", "leftEnd", "rightStart", "rightEnd", "flow", "tail", "leftTip", "rightTip"],
     samplers: ["turbulence"],
   });
   haze.autoClear = false;
   let power = 0, time = 0, visibility = 0, attached = false;
   let slot: number | undefined;
+  const hinges = aircraft.getChildTransformNodes();
+  const left = hinges.find(node => node.name === "brakeL")!;
+  const right = hinges.find(node => node.name === "brakeR")!;
+  // Tip offsets are in the GLB's reflected local X coordinates.
+  const leftTip = new Vector3(-.39, .06, -2.56);
+  const rightTip = new Vector3(.39, .06, -2.56);
   haze.onApply = effect => {
     const view = aircraft.getWorldMatrix().multiply(camera.getViewMatrix());
     const focus = 0.5 / Math.tan(camera.fov * 0.5);
-    const project = (name: string, point: Vector3) => {
-      const p = Vector3.TransformCoordinates(point, view);
+    const project = (name: string, point: Vector3, matrix = view) => {
+      const p = Vector3.TransformCoordinates(point, matrix);
       const scale = focus / Math.max(camera.minZ, p.z);
       effect.setFloat3(name, p.x * scale, p.y * scale, scale);
     };
@@ -122,6 +150,10 @@ export function createExhaust(camera: Camera, aircraft: TransformNode) {
     project("leftEnd", port.add(trail));
     project("rightStart", starboard);
     project("rightEnd", starboard.add(trail));
+    const cameraView = camera.getViewMatrix();
+    project("tail", left.getAbsolutePosition().add(right.getAbsolutePosition()).scale(.5), cameraView);
+    project("leftTip", leftTip, left.getWorldMatrix().multiply(cameraView));
+    project("rightTip", rightTip, right.getWorldMatrix().multiply(cameraView));
     effect.setTexture("turbulence", noise);
     effect.setFloat3("flow", haze.width / haze.height, time * 0.24, visibility * (0.09 + 0.19 * power));
   };

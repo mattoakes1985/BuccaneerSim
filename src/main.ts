@@ -1,6 +1,5 @@
 import {
   AbstractEngine,
-  AbstractMesh,
   Color3,
   Color4,
   DirectionalLight,
@@ -34,6 +33,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import { createWorld, loadTerrain } from "./worldView";
 import { createAircraftShadow } from "./shadow";
+import { bindAirframe } from "./airframe";
 import { createParkedBuccaneers } from "./parked";
 import { createVisitors } from "./visitors";
 import { createExhaust } from "./exhaust";
@@ -205,11 +205,10 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
 
 
 // Licensed model: "Buccaneer" by manilov.ap, CC BY 4.0. See public/models/CREDITS.md.
-const AIRFRAME_URL = "/models/buccaneer-manilov.glb";
-// The source file is yawed 45 degrees; these place it on the flight model's body origin.
-const AIRFRAME_YAW = -Math.PI / 4;
-const AIRFRAME_OFFSET = new Vector3(0, -0.05, -0.75);
-const GEAR_MESHES = /^(BUCCMPLA|BUCCGOMA|Object01|Object04|Object05)/;
+const AIRFRAME_URL = "/models/buccaneer-rigged.glb";
+// Undo the builder's centreline alignment, preserving the original nozzles and shadow.
+const AIRFRAME_YAW = 2 * Math.PI / 180;
+const AIRFRAME_OFFSET = new Vector3(-0.13 * Math.cos(AIRFRAME_YAW), 0, 0.13 * Math.sin(AIRFRAME_YAW));
 
 async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   const aircraft = new TransformNode("buccaneer-exterior", scene);
@@ -220,8 +219,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   mount.rotation.y = AIRFRAME_YAW;
   mount.position.copyFrom(AIRFRAME_OFFSET);
   mount.parent = aircraft;
-  const gearMeshes = container.meshes.filter((mesh) => GEAR_MESHES.test(mesh.name));
-  aircraft.metadata = { gearMeshes, container };
+  aircraft.metadata = { container };
   return aircraft;
 }
 
@@ -395,7 +393,6 @@ function updateFlightPresentation(
   const up = new Vector3(presentation.up.x, presentation.up.y, presentation.up.z).normalize();
   // The airframe's radome is local +Z; Babylon's helper faces local -Z at its argument.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
-  for (const mesh of (aircraft.metadata?.gearMeshes ?? []) as AbstractMesh[]) mesh.setEnabled(state.gearPosition > 0.5);
   aircraft.setEnabled(cameraMode !== PILOT);
   cockpit.setEnabled(cameraMode === PILOT);
 
@@ -467,6 +464,7 @@ async function start(): Promise<void> {
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
   const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
+  const updateAirframe = bindAirframe(aircraft.getChildTransformNodes());
   const updateExhaust = createExhaust(camera, aircraft);
   const pilotCockpit = createPilotCockpit(scene);
   const sight = createSight();
@@ -594,6 +592,7 @@ async function start(): Promise<void> {
     const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
+    updateAirframe(flightState);
     updateShadow(aircraft);
     updateExhaust(worldSeconds, flightState.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);

@@ -1,4 +1,4 @@
-// Top-view outline of the shipped airframe model (buccaneer-manilov.glb as mounted in main.ts), in the
+// Top-view outline of the shipped airframe model (buccaneer-rigged.glb as mounted in main.ts), in the
 // aircraft node's frame: [x, z] metres, nose towards +z. Traced from the model's triangles, simplified to 6 cm.
 export const OUTLINE: ReadonlyArray<readonly [number, number]> = [
   [0.22, 8.3], [0.1, 8.3], [-0.24, 7.46], [-0.38, 6.84], [-0.76, 3.62], [-1.5, 3.64],

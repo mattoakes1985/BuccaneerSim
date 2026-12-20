@@ -37,10 +37,12 @@ npm run build
 The air start is clean at 18,000 kg; the runway start is 20,865 kg (46,000 lb) with 15-10-10 set.
 `npm run flight:card` compares the model with four S.2 Aircrew Notes speeds. The lift increments were
 calibrated to those speeds, so this checks calibration rather than proving the model.
-* `C` — toggle pilot and chase views
+* `C` — cycle chase, pilot, profile, plan and front views
 * `R` / `T` — reset to airborne / runway start
 
 The current build uses a provisional six-degree-of-freedom flight model and a basic pilot-view instrument frame. It is not yet a validated Buccaneer model or a complete cockpit.
+
+See [articulated aircraft controls and rebuild instructions](docs/airframe.md).
 
 ## World data
 
