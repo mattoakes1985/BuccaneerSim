@@ -40,3 +40,22 @@ Modern Sentinel-2 imagery on the left and the simulator on the right, with match
 ![Lossiemouth reference and simulator](../.ai-game/evidence/AF1-lossiemouth-compare.jpg)
 
 ![Kinloss reference and simulator](../.ai-game/evidence/AF1-kinloss-compare.jpg)
+
+## Parked aircraft and perspective
+
+![Kinloss mobile camera comparison, original left and updated right](../.ai-game/evidence/AS1-kinloss.jpg)
+
+Both views use the same aircraft, stands and 187° heading. A scripted start at local east −13931, north −6589 places the Buccaneer between a Nimrod and a Shackleton. The original orbit puts the camera roughly twice as far from the Nimrod as from the Buccaneer. That nearly cancels their length difference. In the updated view the lens moves back and narrows, with room for the far aircraft at the top of the frame.
+
+The change applies to profile and sideways chase orbits on the ground. It fades out from 50 to 100 m from the nearest stand and from 4 to 16 m/s. Dragging down to wheel level restores the close orbit. These thresholds are visual tuning values.
+
+| Type | Model measurement | Reference |
+| --- | --- | --- |
+| Buccaneer S.2 | 19.33 m mounted length | [RAF Museum, 19.3 m](https://www.rafmuseum.org.uk/documents/LargePrintGuides/The%20RAF%20in%20an%20Age%20of%20Uncertainty.pdf#page=26) |
+| Nimrod MR.2 | 38.60 m long, 34.92 m span | [Air Force Magazine, 126 ft 9 in long and 114 ft 10 in span](https://www.airandspaceforces.com/app/uploads/2012/08/AFmag_2012_08.pdf#page=78) |
+| Shackleton MR.3 | 36.54 m span | [Shackleton Association, 119.83 ft](https://www.thegrowler.org.uk/avroshackleton/shackleton-data.htm) |
+| Sea King HAR.3 | 18.91 m swept rotor diameter | [RAF Museum, 18.8 m](https://www.rafmuseum.org.uk/documents/LargePrintGuides/Support.pdf#page=29) |
+
+The tests record the Shackleton's full mesh length and the stationary Sea King's full footprint as regression baselines. The rotor diameter is twice the maximum horizontal distance from its hub to a blade tip. The measurements establish scale, without claiming exact geometry for every variant.
+
+Run `python3 scripts/build-visitor-shadows.py` with NumPy and Pillow after changing the [CC0 visitor models](../public/models/CREDITS.md), stand headings or winter sun. The script projects triangles onto level concrete once per type and heading. Each stand shares its type's mask at that base. The masks assume a fixed sun and stationary aircraft.

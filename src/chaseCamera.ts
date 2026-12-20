@@ -80,3 +80,31 @@ export function exteriorView(mode: number, target: ChaseTarget, chase: ChaseStat
   const fallback = plan ? cross(direction, right) : up;
   return { position, direction, up: unit(projected, fallback) };
 }
+
+/** At the close chase distance a visitor one stand away can look toy-sized.
+ * Back the lens away along the sightline and narrow its angle together.
+ * Leave some extra room above the Buccaneer for a neighbouring fin. */
+export function apronView(target: ChaseTarget, eye: Vec, fov: number, side: number, stands: readonly (readonly [number, number])[]) {
+  if (!side || target.speedMps >= 16) return;
+  const origin = target.position;
+  let distance = Infinity;
+  for (const [x, z] of stands) distance = Math.min(distance, Math.hypot(origin.x - x, origin.z - z));
+  if (distance >= 100) return;
+  const smooth = (x: number) => {
+    const t = clamp(x, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  // Tuning values, in metres and m/s. Fade out before the takeoff roll.
+  const weight = side * side * smooth((100 - distance) / 50) * smooth((16 - target.speedMps) / 12);
+  const pull = 1 + 2.6 * weight;
+  const offset = add(eye, scale(origin, -1));
+  // See over the aircraft on the camera side of a narrow gap between stands.
+  offset.y += Math.max(0, .32 * Math.hypot(offset.x, offset.z) - offset.y) * weight;
+  const position = add(origin, scale(offset, pull));
+  const focus = add(origin, scale(vertical, 2.7 * weight));
+  return {
+    position,
+    direction: unit(add(focus, scale(position, -1)), target.forward),
+    fov: 2 * Math.atan(Math.tan(fov / 2) * (1 + .22 * weight) / pull),
+  };
+}

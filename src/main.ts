@@ -50,7 +50,7 @@ import { createHead, stepHead, type HeadState } from "./headMotion";
 import { ZERO_POSE, type TrackedPose } from "./headTracking";
 import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
-import { createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
+import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { FLEET, shipMotion } from "./fleet";
 import "./style.css";
 import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
@@ -345,7 +345,8 @@ function updateMissionReadout(state: FlightState, mission: StrikeMissionState, g
   }
 }
 
-const CHASE = 0, PILOT = 1;
+const CHASE = 0, PILOT = 1, PROFILE = 2;
+const standPositions = region.airfields.flatMap(field => field.stands.map(stand => stand.position));
 
 /** Mouse or trackpad drag to look around; double click to look ahead again. */
 function createLook(target: HTMLElement): { yaw: number; pitch: number; reset: () => void } {
@@ -433,6 +434,15 @@ function updateFlightPresentation(
     return;
   }
   const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
+  const frameApron = (side: number): boolean => {
+    if (!state.onGround) return false;
+    const view = apronView(target, camera.position, camera.fov, side, standPositions);
+    if (!view) return false;
+    camera.position.copyFrom(v(view.position));
+    camera.fov = view.fov;
+    aim(camera, v(view.direction), Vector3.Up(), 0, 0);
+    return true;
+  };
   if (cameraMode === CHASE) {
     const view = stepped.view;
     // Looking around orbits the aircraft.
@@ -441,12 +451,16 @@ function updateFlightPresentation(
     offset.applyRotationQuaternionInPlace(spin);
     camera.position.copyFrom(aircraft.position.add(offset).add(v(view.up).scale(-look.pitch * 14)));
     camera.position.y = Math.max(camera.position.y, ground + 1.5);
+    // A deliberate drag down to wheel height restores the close orbit.
+    const side = Math.sin(look.yaw) * Math.max(0, 1 - Math.max(0, look.pitch) * 2.5);
+    if (frameApron(side)) return;
     const focus = look.yaw || look.pitch ? aircraft.position : v(view.target);
     aim(camera, focus.subtract(camera.position).normalize(), v(view.up), 0, 0);
     return;
   }
   const view = exteriorView(cameraMode, target, stepped.state, ground);
   camera.position.copyFrom(v(view.position));
+  if (cameraMode === PROFILE && frameApron(1)) return;
   aim(camera, v(view.direction), v(view.up), 0, 0);
 }
 

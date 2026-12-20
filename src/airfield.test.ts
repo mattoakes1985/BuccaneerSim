@@ -122,10 +122,23 @@ test("characterisation against the shipped OS OpenMap Local boxes, including til
   }
 });
 
-import { standType } from "./visitorTypes.ts";
+import { standType, VISITOR_MODELS } from "./visitorTypes.ts";
 test("visitor aircraft replace some stands; others keep the manifest type", () => {
   assert.equal(standType("kinloss", 0, "buccaneer"), "nimrod");
   assert.equal(standType("kinloss", 5, "buccaneer"), "buccaneer");
   assert.equal(standType("lossiemouth", 6, "buccaneer"), "sea-king");
   assert.equal(standType("elsewhere", 0, "buccaneer"), "buccaneer");
+});
+
+test("every visiting aircraft has a shadow for its actual apron heading", () => {
+  for (const field of airfields) {
+    field.stands.forEach((stand, index) => {
+      const type = standType(field.id, index, stand.type);
+      if (!(type in VISITOR_MODELS)) return;
+      const mask = new URL(`../public/models/${field.id}-${type}-shadow.png`, import.meta.url);
+      assert.ok(existsSync(mask), mask.href);
+      // The masks are projected in world space for these orientations.
+      assert.equal(stand.heading, field.id === "kinloss" ? 3.07 : 1.45);
+    });
+  }
 });

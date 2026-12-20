@@ -1,6 +1,10 @@
 /** Nimrods, Shackletons and Sea Kings on the apron stands. Each model is fetched once, when the eye first comes near a base that uses it. */
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Airfield } from "./airfieldGeometry";
@@ -12,12 +16,25 @@ export function createVisitors(scene: Scene, fields: readonly Airfield[], ground
   const place = async (type: VisitorType, field: Airfield, indexes: number[]): Promise<void> => {
     const container = await LoadAssetContainerAsync(VISITOR_MODELS[type].url, scene);
     container.addAllToScene();
+    // One baked mask per model and apron heading (scripts/build-visitor-shadows.py).
+    const name = field.id + "-" + type + "-shadow";
+    const shade = new StandardMaterial(name, scene);
+    shade.disableLighting = true;
+    shade.emissiveColor = new Color3(.02, .03, .03);
+    shade.diffuseColor = Color3.Black();
+    shade.opacityTexture = new Texture("/models/" + name + ".png", scene);
+    shade.alpha = .72;
+    shade.zOffset = -6;
     for (const index of indexes) {
       const { position: [x, z], heading } = field.stands[index];
       const body = new TransformNode(`parked-${field.id}-${type}-${index}`, scene);
       // Clones share geometry and materials; the models are metres, nose +Z, origin on the ground under the main wheels.
       for (const root of container.rootNodes) root.clone(`${root.name}-${field.id}-${index}`, body);
       body.position.copyFromFloats(x, ground(x, z), z);
+      const shadow = CreateGround(name + "-" + index, { width: 48, height: 64 }, scene);
+      shadow.position.copyFromFloats(x + 4, body.position.y + .035, z + 15);
+      shadow.material = shade;
+      shadow.isPickable = false;
       body.rotationQuaternion = Quaternion.FromLookDirectionLH(new Vector3(-Math.sin(heading), 0, -Math.cos(heading)), Vector3.Up());
     }
     // The originals stay out of sight; only the placed clones show.

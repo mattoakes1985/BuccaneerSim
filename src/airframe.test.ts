@@ -151,3 +151,27 @@ test("both running fan streaks rotate with spool, freeze on pause and reset with
     assert.ok(vertices("fan" + side).every(v => Vector3.Distance(hub, v) < .52));
   }
 });
+
+test("the actual parked meshes use metre scale and meet the apron at wheel height", async () => {
+  // Reference dimensions in docs/airfields.md. Tolerances characterise the game meshes.
+  for (const [file, span, length] of [
+    ["nimrod-mr2", 35, 38.63],
+    ["shackleton-mr3", 36.52, 28.25],
+    ["sea-king-har3", 18.12, 20.45],
+  ] as const) {
+    const data = readFileSync(new URL("../public/models/" + file + ".glb", import.meta.url));
+    const model = await LoadAssetContainerAsync(new Uint8Array(data), scene, { pluginExtension: ".glb" });
+    try {
+      const bounds = model.rootNodes[0].getHierarchyBoundingVectors(true);
+      const size = bounds.max.subtract(bounds.min);
+      assert.ok(Math.abs(bounds.min.y) < .01, file + " wheel contact");
+      assert.ok(Math.abs(size.x - span) < .1 && Math.abs(size.z - length) < .1, file + " footprint");
+      if (file === "nimrod-mr2") {
+        const buc = container.rootNodes[0].getHierarchyBoundingVectors(true);
+        assert.ok(Math.abs(size.z / (buc.max.z - buc.min.z) - 2) < .02);
+      }
+    } finally {
+      model.dispose();
+    }
+  }
+});

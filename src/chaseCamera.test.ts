@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createChaseState, exteriorView, stepChaseCamera, type ChaseTarget } from "./chaseCamera.ts";
+import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseTarget } from "./chaseCamera.ts";
 
 const level: ChaseTarget = { position: { x: 0, y: 500, z: 0 }, forward: { x: 0, y: 0, z: 1 }, up: { x: 0, y: 1, z: 0 }, speedMps: 200, loadFactor: 1 };
 const run = (target: ChaseTarget, seconds: number, from = createChaseState(level)) => {
@@ -67,4 +67,33 @@ test("roll moves the lens laterally in plan and front, then the mount catches up
     assert.ok(Math.abs(x(.1) - trim) > .1);
     assert.ok(Math.abs(x(6) - trim) < .001);
   }
+});
+
+test("a Nimrod on the next stand reads larger without altering aircraft dimensions", () => {
+  const target = { ...level, speedMps: 0 };
+  const eye = { x: 24, y: 513, z: 0 };
+  const next = 29;
+  const view = apronView(target, eye, .88, 1, [[-next, 0]])!;
+  // Broadside projection of two parallel fuselage centrelines. The aircraft
+  // lengths are sourced in docs/airfields.md. Framing limits are characterisation.
+  const ratio = (x: number, y: number) => 38.6 / 19.3 * (x*x + y*y) / (x*(x+next) + y*y);
+  assert.ok(ratio(eye.x, eye.y - 500) < 1.1);
+  assert.ok(ratio(view.position.x, view.position.y - 500) > 1.5);
+  const width = (x: number, y: number, fov: number) => 19.3 / (Math.hypot(x, y) * Math.tan(fov / 2));
+  const relative = width(view.position.x, view.position.y - 500, view.fov) / width(eye.x, eye.y - 500, .88);
+  assert.ok(relative > .8 && relative < 1);
+});
+
+test("apron framing fades with distance and speed and leaves the straight chase alone", () => {
+  const eye = { x: 25, y: 501, z: -2 };
+  const lens = (speedMps: number, metres: number, side = 1) =>
+    apronView({ ...level, speedMps }, eye, .7, side, [[metres, 0]]);
+  assert.equal(lens(0, 0, 0), undefined);
+  assert.equal(lens(0, 100), undefined);
+  assert.equal(lens(16, 0), undefined);
+  assert.equal(apronView({ ...level, speedMps: 0 }, eye, .7, 1, []), undefined);
+  assert.ok(lens(0, 30)!.fov < lens(10, 30)!.fov);
+  assert.ok(lens(0, 30)!.fov < lens(0, 75)!.fov);
+  assert.ok(Math.abs(lens(0, 99.99)!.fov - .7) < .00001);
+  assert.ok(Math.abs(lens(15.99, 0)!.fov - .7) < .00001);
 });
