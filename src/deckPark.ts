@@ -175,8 +175,8 @@ export function createParkShadows(scene: Scene, deck: Mesh) {
         line(0, -6.7, 2.6, 0, -8, 5.04, 1.32);
         line(-2, -8, 5.04, 2, -8, 5.04, 1.4);
         for (const side of [-1, 1]) {
-          line(side * 1.4, -0.95, 2.3, side * 3.65, -2.2, 2.2, 3.1);
-          line(side * 3.65, -2.2, 2.2, side * 2.85, -3.83, 5.35, 2.28);
+          line(side * 1.4, -0.95, 2.3, side * 2.72, -1.8, 2.46, 3.1);
+          line(side * 2.72, -1.8, 2.46, side * 0.96, -3.83, 6.0, 2.28);
           line(side * 1.68, -1.24, 0, side * 1.68, -0.8, 2.2, 0.4);
         }
         line(0, 4.95, 0, 0, 5, 2, 0.32);

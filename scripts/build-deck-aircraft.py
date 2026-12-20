@@ -15,15 +15,21 @@ from PIL import Image
 MODELS = Path(__file__).resolve().parents[1] / "public/models"
 
 
+# Deck-relative hinge fitted to this mesh. See docs/carrier.md for references.
+HINGE_X = 2.72
+HINGE_Y = 2.46
+
+
 def fold_wings(faces):
-    """Split the skin at the flap/aileron seam before turning each outer panel."""
+    """Split the skin at the inboard hinge before turning each outer panel."""
     result = []
     for side in (-1, 1):
-        distance = side * faces[:, :, 0] - 3.66
+        distance = side * faces[:, :, 0] - HINGE_X
         keep = distance.max(axis=1) <= 1e-5
         outside = distance.min(axis=1) >= -1e-5
         moving = list(faces[outside & ~keep])
         fixed = list(faces[keep])
+        seams = []
         for tri, ds in zip(faces[~(keep | outside)], distance[~(keep | outside)]):
             halves = [[], []]
             for i, d in enumerate(ds):
@@ -32,18 +38,36 @@ def fold_wings(faces):
                     for half in halves:
                         half.append(point)
                 halves[int(d > 0)].append(tri[i])
+            # The shared cut runs in opposite directions on the two halves.
+            fixed_edge = [v for v in halves[0] if abs(side * v[0] - HINGE_X) < 1e-5]
+            if len(fixed_edge) == 2:
+                a, b = fixed_edge
+                if halves[0][0] is a and halves[0][-1] is b:
+                    a, b = b, a
+                seams.append([a, b])
             for target, polygon in zip((fixed, moving), halves):
                 target.extend([polygon[0], polygon[k-1], polygon[k]] for k in range(2, len(polygon)))
         faces = np.asarray(fixed).reshape(-1, 3, faces.shape[-1])
         if moving:
             panel = np.asarray(moving)
-            angle = side * np.radians(106)
+            angle = side * np.radians(120)
             c, s = np.cos(angle), np.sin(angle)
-            pivot = [side * 3.66, 2.48 - .115]
+            pivot = [side * HINGE_X, HINGE_Y]
             rot = [[c, s], [-s, c]]
             panel[:, :, :2] = (panel[:, :, :2] - pivot) @ rot + pivot
             panel[:, :, 3:5] = panel[:, :, 3:5] @ rot
             result.append(panel)
+            if seams:
+                # Bridge the exposed skin with a dark metal hinge strip.
+                edge = np.array(seams)
+                turn = edge.copy()
+                turn[:, :, :2] = (edge[:, :, :2] - pivot) @ rot + pivot
+                strip = np.concatenate([edge, turn], axis=1)[:, [[1, 0, 2], [1, 2, 3]]].reshape(-1, 3, 11)
+                a, b, c = strip[:, :, :3].transpose(1, 0, 2)
+                normals = np.cross(b - a, c - a)
+                strip[:, :, 3:6] = normals[:, None, :]
+                strip[:, :, 6:9] = [.08, .09, .10]
+                batches["buccaneer"].append(strip[np.linalg.norm(normals, axis=1) > 1e-9])
     return np.concatenate(result + [faces])
 
 
@@ -154,7 +178,7 @@ def aircraft(file, jet):
                 rescue = (abs(x) > .71) & (y > .87) & (y < 1.18) & (z > 1.46) & (z < 2.88)
                 raf = (abs(x) > 1.05) & (y > 1.5) & (y < 1.79) & (z > 1.4) & (z < 2.09)
                 tris = tris[~(rescue | raf).all(axis=1)]
-            if jet and abs(vertices[:, 0]).max() > 3.66:
+            if jet and abs(vertices[:, 0]).max() > HINGE_X:
                 tris = fold_wings(tris)
             batches[group].append(tris)
 

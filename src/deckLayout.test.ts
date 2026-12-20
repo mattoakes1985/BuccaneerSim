@@ -40,12 +40,16 @@ test("all parked vertices fit on the deck outside the recovery strip and bow lau
         low = Math.min(low, h);
         high = Math.max(high, h);
         span = Math.max(span, Math.abs(dx));
-        if (h > 4.6 && Math.abs(dx) > 2.5 && dz > -6) foldedTips |= dx < 0 ? 1 : 2;
+        if (type === "buccaneer" && h > 5.45 && dz > -6) {
+          // Characterise the photo-matched tip clearance above the spine.
+          assert.ok(Math.abs(dx) > 0.5);
+          if (Math.abs(dx) < 1.2) foldedTips |= dx < 0 ? 1 : 2;
+        }
       }
     }
     assert.ok(Math.abs(low) < 0.01 && high > 5);
     if (type === "buccaneer") {
-      assert.ok(span < 4);
+      assert.ok(Math.abs(span * 2 - 6.07) < 0.05); // Published folded span, see docs/carrier.md.
       assert.equal(foldedTips, 3);
     } else assert.ok(span < 2.6);
   }

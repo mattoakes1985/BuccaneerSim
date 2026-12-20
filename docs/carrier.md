@@ -30,3 +30,11 @@ Look to starboard from the shuttle. The director in yellow raises both arms duri
 [Deck views](../.ai-game/evidence/CV2-deck.jpg) · [Historical reference and in-game layout](../.ai-game/evidence/CV2-compare.jpg)
 
 Seven folded Buccaneers, a Sea King, four tractors and five service carts ride with the ship. The aircraft and personnel are scenery. They add no collisions or changes to flight handling. The lineup, jersey colours, gestures and timing are artistic approximations. The jets share the player's paint and markings. The blue-grey helicopter is adapted from the airfield HAR.3. See the [model credits](../public/models/CREDITS.md) for attribution. Run `python3 scripts/build-deck-aircraft.py` with NumPy and Pillow after changing the source GLBs.
+
+### Parked wing fold
+
+| [Elvington photograph by Brian Burnell](https://commons.wikimedia.org/wiki/File:Buccaneer_S_2_-_Elvington_-_BB.jpg) | [Previous and revised simulator views](../.ai-game/evidence/CV3-fold.jpg) |
+|---|---|
+| ![Folded S.2 at Elvington](https://upload.wikimedia.org/wikipedia/commons/8/82/Buccaneer_S_2_-_Elvington_-_BB.jpg) | ![Parked jets on the bow](../.ai-game/evidence/CV3-fold.jpg) |
+
+The builder uses the [120° fold](https://www.faqs.org/docs/air/avbucc.html) and fits the hinge to the [19 ft 11 in folded span](https://www.historyofwar.org/articles/weapons_blackburn_buccaneer.html). The mesh measures 6.095 m across. The hinge strip, clearance and projected shadows approximate the photo. The player's rig is unchanged.
