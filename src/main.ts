@@ -20,6 +20,7 @@ import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPi
 import {
   advanceFixedStep,
   createFlightState,
+  createCarrierFlight,
   flightPresentation,
   FLAP_SETTINGS,
   SIMULATION_STEP_SECONDS,
@@ -56,6 +57,14 @@ import "./style.css";
 import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
+
+import { carrierAction, carrierPose, DECK, overDeck, type CarrierStart } from "./carrier";
+import { createCarrierView } from "./carrierView";
+import { createCarrierUi } from "./carrierUi";
+
+const params = new URLSearchParams(location.search);
+const atSea = region.id === "moray" && params.has("carrier") && !params.has("bench");
+type Start = FlightStart | CarrierStart;
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -112,20 +121,22 @@ function applySelection(state: FlightState, code: string): FlightState {
   return selectConfiguration(state, { airbrake: !state.airbrake });
 }
 
-function createInputCapture(): { controls: () => FlightControls; consumeStart: () => FlightStart | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean; consumeSelections: () => string[] } {
+function createInputCapture(): { controls: () => FlightControls; consumeStart: () => Start | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean; consumeSelections: () => string[] } {
   let selectionQueue: string[] = [];
   const pressed = new Set<string>();
-  let startQueued: FlightStart | undefined;
+  let startQueued: Start | undefined;
   let viewToggleQueued = false;
   let releaseQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT", "Space", ...CONFIGURATION_KEYS]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyR", "KeyT", "KeyU", "KeyL", "Space", ...CONFIGURATION_KEYS]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code)) return;
     event.preventDefault();
-    if (event.code === "KeyR") startQueued = "airborne";
+    if (atSea && event.code === "KeyU") startQueued = "deck";
+    else if (atSea && event.code === "KeyL") startQueued = "approach";
+    else if (event.code === "KeyR") startQueued = "airborne";
     else if (event.code === "KeyT") startQueued = "runway";
     else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
     else if (event.code === "Space" && !event.repeat) releaseQueued = true;
@@ -223,7 +234,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (aircraft: TransformNode) => void; updateVisitors: (eye: Vector3) => void }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -233,7 +244,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   camera.fov = 0.88;
   // Depth precision at range is proportional to the near distance. Nothing is drawn closer than this:
   // the chase camera stays well back and the cockpit is enlarged to match.
-  camera.minZ = 6;
+  camera.minZ = atSea ? 1 : 6;
   camera.maxZ = 100_000;
 
   const sun = new DirectionalLight("sun", new Vector3(-SUN_TOWARD[0], -SUN_TOWARD[1], -SUN_TOWARD[2]), scene);
@@ -251,7 +262,17 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const world = createWorld(scene, terrain);
   const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);
-  const updateShadow = createAircraftShadow(scene, terrain.groundHeight, sun.direction);
+  let ship = carrierPose(0);
+  const shadow = createAircraftShadow(scene, atSea ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
+    : terrain.groundHeight, sun.direction);
+  const carrier = atSea ? createCarrierView(scene, aircraft) : undefined;
+  const updateShadow = (state: FlightState) => {
+    if (carrier) {
+      ship = carrierPose(state.simulationTime);
+      carrier(state);
+    }
+    shadow(aircraft);
+  };
   for (const field of region.airfields) {
     const parked = createParkedBuccaneers(scene, field, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight);
     for (const body of parked) createAircraftShadow(scene, terrain.groundHeight, sun.direction)(body);
@@ -313,7 +334,7 @@ function updateFlightReadout(state: FlightState): void {
   const bearing = (radians: number): string => String(Math.round((radians * 180 / Math.PI + 360) % 360)).padStart(3, "0");
   headingElement.textContent = `${bearing(state.headingRadians)}°`;
   const { x: north, y: east } = state.positionNed;
-  if (state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
+  if (!state.carrier && state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
   const home = BASE && baseVector(BASE, north, east);
   baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
@@ -448,6 +469,8 @@ function updateFlightPresentation(
     // Looking around orbits the aircraft.
     const spin = Quaternion.RotationAxis(v(view.up), look.yaw);
     const offset = v(view.position).subtract(aircraft.position);
+    // Keep the ramp visible above the tail when the hook is extended.
+    if (state.carrier) offset.y += 3.2 * state.carrier.hookPosition;
     offset.applyRotationQuaternionInPlace(spin);
     camera.position.copyFrom(aircraft.position.add(offset).add(v(view.up).scale(-look.pitch * 14)));
     camera.position.y = Math.max(camera.position.y, ground + 1.5);
@@ -455,10 +478,11 @@ function updateFlightPresentation(
     const side = Math.sin(look.yaw) * Math.max(0, 1 - Math.max(0, look.pitch) * 2.5);
     if (frameApron(side)) return;
     const focus = look.yaw || look.pitch ? aircraft.position : v(view.target);
+    if (state.carrier && focus !== aircraft.position) focus.y -= 2.2 * state.carrier.hookPosition;
     aim(camera, focus.subtract(camera.position).normalize(), v(view.up), 0, 0);
     return;
   }
-  const view = exteriorView(cameraMode, target, stepped.state, ground);
+  const view = exteriorView(cameraMode, target, stepped.state, ground, state.carrier ? -1 : 1);
   camera.position.copyFrom(v(view.position));
   if (cameraMode === PROFILE && frameApron(1)) return;
   aim(camera, v(view.direction), v(view.up), 0, 0);
@@ -466,10 +490,11 @@ function updateFlightPresentation(
 
 async function start(): Promise<void> {
   const sceneName = document.getElementById("scene-name");
-  if (sceneName) sceneName.textContent = (BASE?.id ?? region.id).toUpperCase();
+  if (sceneName) sceneName.textContent = atSea ? "MORAY FIRTH" : (BASE?.id ?? region.id).toUpperCase();
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
   const terrain = await loadTerrain([
+    ...(atSea ? [{ x: carrierPose(0).east, z: carrierPose(0).north }] : []),
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
@@ -485,15 +510,18 @@ async function start(): Promise<void> {
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
   const touch = isTouchDevice() ? createTouchControls() : undefined;
+  const updateCarrierUi = atSea ? createCarrierUi() : undefined;
   const pad = createGamepadControls();
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
   // A phone's full pixel density costs far more than it shows.
   if (touch) engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
-  const startFlight = (start: FlightStart): FlightState => start === "runway" && BASE && RUNWAY_START
-    ? createFlightState("runway", BASE.elevation, RUNWAY_START)
-    : createFlightState("airborne", 0, AIR_START);
+  const startFlight = (start: Start): FlightState => {
+    if (start === "deck" || start === "approach") return createCarrierFlight(start);
+    if (start === "runway" && BASE && RUNWAY_START) return createFlightState("runway", BASE.elevation, RUNWAY_START);
+    return createFlightState("airborne", 0, AIR_START);
+  };
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
   };
@@ -515,9 +543,12 @@ async function start(): Promise<void> {
   const benchGround = bench && region.id !== "moray" ? Math.max(...Array.from({ length: 40 }, (_, step) => terrain.groundHeight(
     BENCH_START.eastMetres + Math.sin(BENCH_START.headingRadians) * 118 * step * 0.8,
     BENCH_START.northMetres + Math.cos(BENCH_START.headingRadians) * 118 * step * 0.8))) : 0;
+  const initialStart = atSea
+    ? (params.get("carrier") === "approach" ? "approach" : "deck")
+    : (params.get("start") === "runway" ? "runway" : "airborne");
   let flightState = bench
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
-    : startFlight("airborne");
+    : startFlight(initialStart);
   let remainingSimulationSeconds = 0;
   let mission = createStrikeMission();
   let cameraMode = bench && benchParams.get("view") === "pilot" ? PILOT : 0;
@@ -564,6 +595,13 @@ async function start(): Promise<void> {
     if (!holding) worldSeconds += engine.getDeltaTime() / 1000;
     const requestedStart = input.consumeStart();
     if (requestedStart && (requestedStart !== "runway" || RUNWAY_START)) {
+      if (atSea && (requestedStart === "runway" || requestedStart === "airborne")) {
+        params.delete("carrier");
+        params.set("start", requestedStart);
+        location.search = params.toString();
+        return;
+      }
+      remainingSimulationSeconds = 0;
       flightState = startFlight(requestedStart);
       mission = createStrikeMission();
       target.setEnabled(true);
@@ -577,7 +615,15 @@ async function start(): Promise<void> {
       look.reset();
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
-    for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
+    for (const code of input.consumeSelections()) {
+      const phase = flightState.carrier?.phase;
+      if (!phase || phase === "flying" || phase === "bolter") flightState = applySelection(flightState, code);
+    }
+    const release = input.consumeRelease() && !holding;
+    if (release && atSea) {
+      flightState = carrierAction(flightState);
+      if (flightState.carrier?.phase === "power") touch?.reset();
+    }
     const padRead = pad.read(engine.getDeltaTime() / 1000, flightState.throttle);
     // The right stick looks around while held and springs back to straight ahead when let go.
     if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
@@ -588,7 +634,7 @@ async function start(): Promise<void> {
     remainingSimulationSeconds = advanced.remainingSeconds;
     const steaming = shipMotion(FLEET[0], worldSeconds);
     setStrikeTarget(steaming.north, steaming.east, steaming.northMps, steaming.eastMps);
-    if (input.consumeRelease() && !holding) mission = releaseBomb(mission, flightState, groundHeight);
+    if (release && !atSea) mission = releaseBomb(mission, flightState, groundHeight);
     for (let step = 0; step < advanced.steps; step += 1) mission = stepStrikeMission(mission, groundHeight, SIMULATION_STEP_SECONDS);
     bomb.setEnabled(mission.phase === "falling" && mission.bomb !== null);
     if (mission.bomb) {
@@ -602,17 +648,18 @@ async function start(): Promise<void> {
     updateVisitors(camera.globalPosition);
     const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
-      terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
+      flightState.altitudeMeters - flightState.heightAboveGroundMeters);
     updateAirframe(flightState);
-    updateShadow(aircraft);
+    updateShadow(flightState);
     updateExhaust(worldSeconds, flightState.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(flightState);
     touch?.update(flightState);
-    updateMissionReadout(flightState, mission, groundHeight);
+    if (updateCarrierUi) updateCarrierUi(flightState);
+    else updateMissionReadout(flightState, mission, groundHeight);
     scene.render();
-    if (cameraMode === PILOT) {
+    if (cameraMode === PILOT && !atSea) {
       const impact = mission.phase === "ready" ? predictedBombImpact(flightState, groundHeight) : null;
       const lead = impact ? targetAfter(impact.time) : null;
       const onTarget = impact && lead && Math.hypot(impact.x - lead.north, impact.y - lead.east) <= STRIKE_TARGET.radiusMetres;

@@ -1,3 +1,6 @@
+import { ANGLE, CAT_END, CAT_START, CAT_X, DECK, EXIT_SPEED, carrierPose, deckPoint, deckVelocity,
+  finalApproach, landingPoint, overDeck, recovery, yawRate, type CarrierStart, type CarrierState } from "./carrier.ts";
+
 /**
  * Deterministic six-degree-of-freedom Buccaneer S.2B model.
  *
@@ -63,6 +66,7 @@ export interface WheelState {
 }
 
 export interface FlightState extends Configuration {
+  carrier?: CarrierState;
   simulationTime: number;
   massKg: number;
   /** Actual positions, which lag the selections. Gear and airbrake are 0..1. */
@@ -375,8 +379,8 @@ const thrustFraction = (lever: number): number => 0.035 + 0.965 * Math.max(0, le
 const engineThrust = (engineSpool: number, altitudeMeters: number, speedMps: number): number =>
   availableThrust(altitudeMeters, speedMps) * thrustFraction(engineSpool);
 
-/** Level, unaccelerated flight for a given speed, weight and configuration. */
-export function levelTrim(speedMps: number, altitudeMetres: number, massKg: number, selection: Pick<Configuration, "flapSetting" | "blow" | "gearDown">): {
+/** Steady flight, level by default for a given speed, weight and configuration. */
+export function levelTrim(speedMps: number, altitudeMetres: number, massKg: number, selection: Pick<Configuration, "flapSetting" | "blow" | "gearDown">, descent = 0): {
   angleOfAttackRadians: number; pitchTrim: number; throttle: number;
 } {
   const configuration = aeroConfiguration({ flapPosition: selection.flapSetting, blow: selection.blow, gearPosition: selection.gearDown ? 1 : 0, airbrakePosition: 0 });
@@ -390,8 +394,8 @@ export function levelTrim(speedMps: number, altitudeMetres: number, massKg: numb
     const alpha = (low + high) / 2;
     const coefficients = liftAndDrag(alpha, 0, configuration, mach);
     pitchTrim = (pitchStiffness * alpha - configuration.pitchMoment) / elevatorPower;
-    thrust = qS * (coefficients.drag + 0.012 * Math.abs(pitchTrim)) / Math.cos(alpha);
-    if (qS * coefficients.lift + thrust * Math.sin(alpha) > massKg * gravity) high = alpha;
+    thrust = (qS * (coefficients.drag + 0.012 * Math.abs(pitchTrim)) - massKg * gravity * Math.sin(descent)) / Math.cos(alpha);
+    if (qS * coefficients.lift + thrust * Math.sin(alpha) > massKg * gravity * Math.cos(descent)) high = alpha;
     else low = alpha;
   }
   const throttle = clamp(Math.max(0, (thrust / availableThrust(altitudeMetres, speedMps) - 0.035) / 0.965) ** (1 / THRUST_EXPONENT), 0, 1);
@@ -410,6 +414,7 @@ function groundReaction(
   const heading = attitude(state.orientation).headingRadians;
 
   const wheelState = state.wheels.map(({ rollingMetres }) => ({ compression: 0, rollingMetres, steer: 0 }));
+  const ship = state.carrier && carrierPose(state.simulationTime);
   const contacts = state.gearPosition > 0.95 ? gearContacts : bellyContacts;
   for (const [index, contact] of contacts.entries()) {
     const contactNed = add(state.positionNed, rotate(state.orientation, contact));
@@ -419,6 +424,11 @@ function groundReaction(
     onGround = true;
     const rotationalVelocityBody = cross(state.angularVelocityBody, contact);
     const velocity = add(state.velocityNed, rotate(state.orientation, rotationalVelocityBody));
+    if (ship && groundDown === -DECK && overDeck(ship, contactNed.x, contactNed.y)) {
+      const deck = deckVelocity(ship, contactNed);
+      velocity.x -= deck.x;
+      velocity.y -= deck.y;
+    }
     const normalNewtons = clamp(
       contact.share * (gearStiffness * penetration + gearDamping * velocity.z),
       0,
@@ -552,6 +562,92 @@ export function createFlightState(start: FlightStart = "airborne", runwayGroundH
   }, undefined, runwayStart ? { groundHeightMetres: () => runwayGroundHeightMetres } : flatFlightEnvironment);
 }
 
+function deckEnvironment(time: number, altitude: number, environment: FlightEnvironment): FlightEnvironment {
+  const ship = carrierPose(time);
+  return { groundHeightMetres: (north, east) => altitude >= DECK && overDeck(ship, north, east)
+    ? DECK : environment.groundHeightMetres?.(north, east) ?? 0 };
+}
+
+function deckOrientation(heading: number, pitch: number, roll = 0): Orientation {
+  return multiplyOrientation(
+    { x: 0, y: 0, z: Math.sin(heading / 2), w: Math.cos(heading / 2) },
+    multiplyOrientation({ x: 0, y: Math.sin(pitch / 2), z: 0, w: Math.cos(pitch / 2) },
+      { x: Math.sin(roll / 2), y: 0, z: 0, w: Math.cos(roll / 2) }),
+  );
+}
+
+export function createCarrierFlight(start: CarrierStart): FlightState {
+  const approach = start === "approach";
+  const carrier: CarrierState = { phase: approach ? "flying" : "ready", hook: approach, hookPosition: Number(approach), elapsed: 0 };
+  const massKg = 15_500;
+  if (!approach) {
+    const state = createFlightState("runway", DECK, { massKg, blow: true, flapSetting: 2 });
+    return restrainedFlight({ ...state, carrier }, carrier, 0);
+  }
+  const final = finalApproach();
+  const state = createFlightState("airborne", 0, { ...final, massKg, gearDown: true, blow: true, flapSetting: 4 });
+  // Trim near mid-descent density to offset lift increasing towards sea level. No corrections after spawn.
+  const trim = levelTrim(final.speedMps, DECK + 0.56 * (final.altitudeMetres - DECK), massKg, state, final.descent);
+  const velocityNed = scale(state.velocityNed, Math.cos(final.descent));
+  velocityNed.z = final.speedMps * Math.sin(final.descent);
+  return withTelemetry({ ...state, carrier, velocityNed, throttle: trim.throttle, engineSpool: trim.throttle,
+    pitchTrim: trim.pitchTrim, elevator: trim.pitchTrim,
+    orientation: deckOrientation(final.headingRadians, trim.angleOfAttackRadians - final.descent) });
+}
+
+/** While attached to the shuttle or cable, integrate the prescribed run in the ship's frame.
+ * At release the ordinary flight solver inherits the full inertial velocity and attitude. */
+function restrainedFlight(state: FlightState, c: CarrierState, step: number): FlightState {
+  const simulationTime = state.simulationTime + step;
+  const ship = carrierPose(simulationTime);
+  let { phase, elapsed } = c;
+  const throttle = phase === "launch" || phase === "power" ? 1 : 0;
+  const engineSpool = approach(state.engineSpool, throttle, throttle ? 2.25 : 0.82, step);
+  const rest = gearHeight - gearStaticDeflection * state.massKg / TAKEOFF_MASS_KG;
+  let x = CAT_X, z = CAT_START, pitch = 0, roll = 0, height = rest, speed = 0, heading = ship.heading;
+  let trim = state.pitchTrim;
+  if (phase === "power" && engineSpool >= 0.96) phase = "launch";
+  if (phase === "launch") {
+    const duration = 2 * (CAT_END - CAT_START) / EXIT_SPEED;
+    elapsed += step;
+    const fraction = Math.min(1, elapsed / duration);
+    speed = EXIT_SPEED * fraction;
+    z += (CAT_END - CAT_START) * fraction ** 2;
+    pitch = radians(7) * Math.max(0, (fraction - 0.8) * 5) ** 2;
+    height += -mainGearX * Math.sin(pitch);
+    if (fraction === 1) {
+      phase = "flying";
+      trim = levelTrim(EXIT_SPEED + Math.hypot(ship.northMps, ship.eastMps), DECK, state.massKg, state).pitchTrim + 0.065;
+    }
+  } else if (c.run) {
+    const run = c.run;
+    elapsed += step;
+    const rollout = 84; // game tuning, constant deceleration to rest
+    const duration = 2 * rollout / run.speed;
+    const fraction = Math.min(1, elapsed / duration);
+    speed = run.speed * (1 - fraction);
+    const point = landingPoint(run.across, run.along + rollout * (2 * fraction - fraction ** 2));
+    x = point.x; z = point.z;
+    const settle = Math.exp(-elapsed * 5);
+    heading += -ANGLE + run.yaw * settle;
+    pitch = run.pitch * settle;
+    roll = run.roll * settle;
+    height += (run.height - rest) * settle;
+    if (fraction === 1) phase = "stopped";
+  }
+  const position = deckPoint(ship, x, z);
+  const deck = deckVelocity(ship, position);
+  const track = ship.heading - (c.run ? ANGLE : 0);
+  const wheels = state.wheels.map((wheel, i) => ({ ...wheel, rollingMetres: wheel.rollingMetres + speed * step,
+    compression: Math.max(0, gearHeight - height - gearContacts[i].x * Math.sin(pitch)) }));
+  return withTelemetry({ ...state, simulationTime, carrier: { ...c, phase, elapsed }, throttle, engineSpool, wheels,
+    positionNed: { ...position, z: -(DECK + height) }, orientation: deckOrientation(heading, pitch, roll),
+    angularVelocityBody: { x: 0, y: 0, z: yawRate }, onGround: phase !== "flying",
+    elevator: trim, pitchTrim: trim, trimReferenceMps: speed + Math.hypot(ship.northMps, ship.eastMps),
+    velocityNed: { x: deck.x + speed * Math.cos(track), y: deck.y + speed * Math.sin(track), z: 0 },
+  }, undefined, { groundHeightMetres: () => DECK });
+}
+
 /** Applies a pilot selection. The gear cannot be raised with weight on the wheels. */
 export function selectConfiguration(state: FlightState, change: Partial<Configuration>): FlightState {
   return {
@@ -570,6 +666,11 @@ const travel = (current: number, target: number, rate: number): number =>
 export function stepFlight(previous: FlightState, controls: FlightControls, environment: FlightEnvironment = flatFlightEnvironment): FlightState {
   const input = boundedControls(controls);
   const step = SIMULATION_STEP_SECONDS;
+  const carrier = previous.carrier;
+  if (carrier) {
+    if (carrier.phase === "miss") return previous;
+    if (carrier.phase !== "flying" && carrier.phase !== "bolter") return restrainedFlight(previous, carrier, step);
+  }
   const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, 1);
   const engineSpool = approach(previous.engineSpool, throttle, throttle > previous.engineSpool ? 2.25 : 0.82, step);
   const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
@@ -596,7 +697,8 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const aileron = approach(previous.aileron, previous.onGround ? 0 : input.roll, 9.0, step);
   const rudder = approach(previous.rudder, input.yaw, 6.4, step);
   const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration);
-  const ground = groundReaction(previous, input, environment);
+  const ground = groundReaction(previous, input, carrier
+    ? deckEnvironment(previous.simulationTime, previous.altitudeMeters, environment) : environment);
   const thrust = engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody));
   const forceBody = add(add(aero.forceBody, { x: thrust, y: 0, z: 0 }), ground.forceBody);
   const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: previous.massKg * gravity });
@@ -640,10 +742,14 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
     engineSpool,
     onGround: ground.onGround,
   };
+  if (carrier) environment = deckEnvironment(unresolved.simulationTime, -positionNed.z, environment);
   const resolved = resolveGroundPenetration(withTelemetry(unresolved, aero, environment), environment);
-  return withTelemetry({ ...unresolved, ...resolved }, aerodynamicModel(
+  const next = withTelemetry({ ...unresolved, ...resolved }, aerodynamicModel(
     rotateInverse(orientation, resolved.velocityNed), angularVelocityBody, elevator, aileron, rudder, -resolved.positionNed.z, configuration,
   ), environment);
+  if (carrier) next.carrier = recovery(previous, next, { ...carrier,
+    hookPosition: travel(carrier.hookPosition, Number(carrier.hook), 0.85) });
+  return next;
 }
 
 export function advanceFixedStep(

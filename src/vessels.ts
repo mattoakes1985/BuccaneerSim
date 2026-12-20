@@ -35,7 +35,7 @@ interface Spec {
 }
 
 /** Builds one ship at the origin from lofted hull surfaces and boxes, then merges by material for few draw calls. */
-class Kit {
+export class Kit {
   readonly root: Mesh;
   private readonly materials = new Map<string, StandardMaterial>();
   private readonly parts: Mesh[] = [];
@@ -208,7 +208,7 @@ const scatter = (seed: number): (() => number) => {
  * A wake lying on the sea: foam along the hull, a bow wave, a turbulent trail and the two spreading arms.
  * One flat plane, painted once, that moves with the ship.
  */
-function createWake(scene: Scene, name: string, length: number, beam: number): Mesh {
+export function createWake(scene: Scene, name: string, length: number, beam: number): Mesh {
   const tail = length * 2.8, bowReach = length / 2 + 8, total = bowReach + tail;
   const spread = Math.tan(19.5 * Math.PI / 180);
   const width = beam * 2.4 + 2 * tail * spread * 0.9;

@@ -16,7 +16,8 @@ export const needsAreaChoice = (): boolean => {
 function choose(id: string): void {
   try { localStorage.setItem(STORAGE_KEY, id); } catch { /* storage unavailable: choice still applies */ }
   const url = new URL(window.location.href);
-  url.searchParams.set("region", id);
+  url.searchParams.set("region", id === "carrier" ? "moray" : id);
+  if (id === "carrier") url.searchParams.set("carrier", "deck");
   window.location.assign(url.toString());
 }
 
@@ -30,7 +31,9 @@ export function showAreaSelect(): void {
   heading.textContent = "CHOOSE MISSION AREA";
   const list = document.createElement("div");
   list.className = "area-select__list";
-  REGION_LIST.forEach((region, index) => {
+  const options = [...REGION_LIST, { id: "carrier", label: "HMS ARK ROYAL",
+    blurb: "Moving carrier off Moray. Launch from the bow or select Final to practise catching a wire on the angled deck." }];
+  options.forEach((region, index) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "area-select__card" + (region.id === last ? " is-last" : "");
@@ -51,7 +54,7 @@ export function showAreaSelect(): void {
   overlay.append(heading, list);
   document.body.append(overlay);
   window.addEventListener("keydown", event => {
-    const region = REGION_LIST[Number(event.key) - 1];
+    const region = options[Number(event.key) - 1];
     if (region) choose(region.id);
   });
   overlay.querySelector<HTMLElement>(".is-last, .area-select__card:not(.is-planned)")?.focus();

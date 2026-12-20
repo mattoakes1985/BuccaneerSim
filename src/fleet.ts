@@ -26,7 +26,7 @@ export const FLEET: readonly FleetShip[] = [
 ];
 
 /** Position, heading and velocity after `seconds` of steaming clockwise on the ship's circle. */
-export function shipMotion(ship: FleetShip, seconds: number): ShipMotion {
+export function shipMotion(ship: Pick<FleetShip, "north0" | "east0" | "heading0" | "speedMps" | "radiusMetres">, seconds: number): ShipMotion {
   const heading = ship.heading0 + ship.speedMps * seconds / ship.radiusMetres;
   const centreEast = ship.east0 + ship.radiusMetres * Math.cos(ship.heading0);
   const centreNorth = ship.north0 - ship.radiusMetres * Math.sin(ship.heading0);

@@ -52,13 +52,13 @@ const vertical = { x: 0, y: 1, z: 0 };
 /** Use the same continuously stepped suspension in every exterior view.
  * Keep most of the original mount angle, so a fast roll cannot swing the
  * profile camera all the way behind the aircraft. Distances in metres. */
-export function exteriorView(mode: number, target: ChaseTarget, chase: ChaseState, ground: number) {
+export function exteriorView(mode: number, target: ChaseTarget, chase: ChaseState, ground: number, profileSide = 1) {
   const forward = approach(target.forward, chase.forward, .6);
   const above = approach(target.up, chase.up, .4);
   const right = unit(cross(above, forward), cross(target.up, target.forward));
   const up = cross(forward, right);
   const plan = mode === 3;
-  const mount = mode === 2 ? add(scale(right, 25), add(up, scale(forward, -2)))
+  const mount = mode === 2 ? add(scale(right, 25 * profileSide), add(up, scale(forward, -2)))
     : plan ? add(scale(vertical, 40), scale(forward, -12))
       : add(scale(forward, 34), scale(up, 4));
 
