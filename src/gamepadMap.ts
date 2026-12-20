@@ -72,7 +72,7 @@ export const PAD_LEGEND = [
   "LEFT STICK  steer (pitch / roll)      RIGHT STICK  look around",
   "CROSS  throttle up   CIRCLE  throttle down   L2 / R2  rudder left / right",
   "TRIANGLE  gear   SQUARE  brake   L1  airbrake   R1  release   L3  blow   R3  view",
-  "D-PAD ↑↓  flaps   ←→  trim   OPTIONS  pause   hold CREATE  restart   hold TOUCHPAD  runway   J  setup",
+  "D-PAD ↑↓  flaps   ←→  trim   OPTIONS  pause   hold CREATE  restart   hold TOUCHPAD  runway   K  setup",
 ].join("\n");
 
 const button = (pad: PadSnapshot, index: number): number => pad.buttons[index]?.value ?? 0;

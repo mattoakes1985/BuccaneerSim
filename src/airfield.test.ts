@@ -121,3 +121,11 @@ test("characterisation against the shipped OS OpenMap Local boxes, including til
     }
   }
 });
+
+import { standType } from "./visitorTypes.ts";
+test("visitor aircraft replace some stands; others keep the manifest type", () => {
+  assert.equal(standType("kinloss", 0, "buccaneer"), "nimrod");
+  assert.equal(standType("kinloss", 5, "buccaneer"), "buccaneer");
+  assert.equal(standType("lossiemouth", 6, "buccaneer"), "sea-king");
+  assert.equal(standType("elsewhere", 0, "buccaneer"), "buccaneer");
+});

@@ -1,4 +1,4 @@
-/** Game controllers through the browser's Gamepad API: PS5 DualSense and Xbox pads out of the box, HOTAS and other devices by binding (press J). */
+/** Game controllers through the browser's Gamepad API: PS5 DualSense and Xbox pads out of the box, HOTAS and other devices by binding (press K). */
 import { LONG_PRESS_SECONDS, PAD_ACTIONS, PAD_LEGEND, bindButton, emptyProfile, movedAxis, padDemands, parseProfile, pressedEdges, standardProfile } from "./gamepadMap";
 import type { AxisBinding, PadProfile } from "./gamepadMap";
 import { throttleRate } from "./touchMap";
@@ -80,9 +80,9 @@ export function createGamepadControls(): GamepadControls {
       render();
     }
   });
-  // J opens or closes setup. While it is open the pad does not fly or fire actions, so binding is safe.
+  // K opens or closes setup. While it is open the pad does not fly or fire actions, so binding is safe.
   window.addEventListener("keydown", (event) => {
-    if (event.code === "KeyJ" && !event.repeat && active !== undefined) { panelOpen ? close() : open(); }
+    if (event.code === "KeyK" && !event.repeat && active !== undefined) { panelOpen ? close() : open(); }
   });
 
   window.addEventListener("gamepadconnected", (event) => {
@@ -93,8 +93,8 @@ export function createGamepadControls(): GamepadControls {
     profile = parseProfile((() => { try { return localStorage.getItem(storageKey(p.id)); } catch { return null; } })()) ?? (standard ? standardProfile() : emptyProfile());
     document.body.classList.add("has-gamepad");
     previous = [];
-    if (standard) say("Controller connected — press J to remap");
-    else { say("Controller found — press J to bind its axes and buttons"); if (!parseProfile(localStorage.getItem(storageKey(p.id)))) open(); }
+    if (standard) say("Controller connected — press K to remap");
+    else { say("Controller found — press K to bind its axes and buttons"); if (!parseProfile(localStorage.getItem(storageKey(p.id)))) open(); }
   });
   window.addEventListener("gamepaddisconnected", (event) => {
     if (event.gamepad.index !== active) return;

@@ -4,6 +4,7 @@ import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Airfield } from "./airfieldGeometry";
+import { standType } from "./visitorTypes";
 
 /** Height of the body origin above the ground when standing on the gear. */
 const STAND_HEIGHT = 2.5;
@@ -13,7 +14,7 @@ export function createParkedBuccaneers(
 ): TransformNode[] {
   const parked: TransformNode[] = [];
   field.stands.forEach(({ position: [x, z], heading, type }, n) => {
-    if (type !== "buccaneer") return;
+    if (standType(field.id, n, type) !== "buccaneer") return;
     const body = new TransformNode(`parked-${field.id}-buccaneer-${n}`, scene);
     const mount = new TransformNode(`parked-${field.id}-buccaneer-mount-${n}`, scene);
     // Clones share the geometry; the whole hierarchy comes with each root.

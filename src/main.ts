@@ -35,6 +35,7 @@ import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predi
 import { createWorld, loadTerrain } from "./worldView";
 import { createAircraftShadow } from "./shadow";
 import { createParkedBuccaneers } from "./parked";
+import { createVisitors } from "./visitors";
 import { createExhaust } from "./exhaust";
 import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
@@ -224,7 +225,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (aircraft: TransformNode) => void }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (aircraft: TransformNode) => void; updateVisitors: (eye: Vector3) => void }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -258,6 +259,8 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
     for (const body of parked) createAircraftShadow(scene, terrain.groundHeight, sun.direction)(body);
   }
 
+  const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight);
+
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
   glow.intensity = 0.32;
   const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
@@ -272,7 +275,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, target: world.target, bomb, updateWorld: world.update, updateShadow };
+  return { scene, camera, aircraft, target: world.target, bomb, updateWorld: world.update, updateShadow, updateVisitors };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -460,7 +463,7 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow } = await buildScene(engine, terrain);
+  const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
   const updateExhaust = createExhaust(camera, aircraft);
   const pilotCockpit = createPilotCockpit(scene);
   const sight = createSight();
@@ -584,6 +587,7 @@ async function start(): Promise<void> {
     }
     if (mission.phase === "hit") target.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds);
+    updateVisitors(camera.globalPosition);
     const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
