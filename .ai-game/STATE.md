@@ -165,3 +165,10 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 
 ## Controllers (gamepad branch)
 Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTAS and other devices are bound in the J panel and saved per device in localStorage. Untested on real hardware.
+
+## AF1 Moray airfields (2026-12-20, codex/moray-airfields)
+
+- Pass condition against diagrams and imagery is recognisable runway intersections, ramps and shelter groups, with continuous pavement and level starts at both stations. [Lossiemouth comparison](evidence/AF1-lossiemouth-compare.jpg) and [Kinloss comparison](evidence/AF1-kinloss-compare.jpg) show Sentinel-2 left and the sim right.
+- [Sources, reconstruction choices and gaps](../docs/airfields.md). UK MIL AIP data and mapped axes replace single-strip gameplay. The two manifests drive rendering, ground contact, OS overlap removal and parking. No terrain, imagery or GLB changes. Use T on ?base=lossiemouth or ?base=kinloss. R still starts over the Firth.
+- Observed WebGPU starts at 0 KIAS, 8 ft AGL with EGQS 045° 0.7 NM and EGQK 072° 0.6 NM. Typecheck, 82 tests, production build and offline regeneration passed. Existing Vite size warning persists.
+- Frame characterisation on Chrome 159 WebGPU at 1280 × 720, default ?bench=250, 1–31 s. Main 0ca190d median/p99 16.6/104.0 ms (1462 samples), AF1 16.8/105.4 ms (1454 samples). One run each for the comparison. User visual verdict, phone testing and precise 1980s feature dates remain open.

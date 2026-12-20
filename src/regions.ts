@@ -8,6 +8,10 @@ import morayManifest from "./terrainManifest.json" with { type: "json" };
 import glensManifest from "./terrainManifestGlens.json" with { type: "json" };
 import type { TerrainManifest } from "./terrain.ts";
 
+import type { Airfield } from "./airfieldGeometry.ts";
+import lossiemouth from "./airfields/lossiemouth.json" with { type: "json" };
+import kinloss from "./airfields/kinloss.json" with { type: "json" };
+
 export interface Region {
   id: "moray" | "glens";
   /** Shown on the mission-area chooser. */
@@ -18,7 +22,7 @@ export interface Region {
   path: string;
   /** Radius, in metres, within which chunks load at full resolution. Scaled to the post spacing. */
   detailRadius: number;
-  hasAirfield: boolean;
+  airfields: Airfield[];
   /** Ground colour comes from satellite tiles (i_<x>_<z>.jpg) instead of the procedural palette. */
   imagery: boolean;
   /** Chunks inside this range get textured middle-ring meshes; beyond it only cheap vertex-coloured ones. */
@@ -33,11 +37,11 @@ const REGIONS: Record<Region["id"], Region> = {
   moray: {
     id: "moray",
     label: "MORAY",
-    blurb: "Lossiemouth and the Moray Firth. Coast, farmland and the airfield, with ships to attack. OS Terrain 50 over 160 km.",
+    blurb: "Lossiemouth, Kinloss and the Moray Firth. Coast and farmland, with ships to attack. OS Terrain 50 over 160 km.",
     manifest: morayManifest as TerrainManifest,
     path: "/terrain",
     detailRadius: 9_000,
-    hasAirfield: true,
+    airfields: [lossiemouth, kinloss] as Airfield[],
     imagery: true,
     middleRadius: 32_000,
     airStart: { northMetres: 4_500, eastMetres: 6_000, headingRadians: 3 * Math.PI / 2, altitudeMetres: 145 },
@@ -50,7 +54,7 @@ const REGIONS: Record<Region["id"], Region> = {
     manifest: glensManifest as unknown as TerrainManifest,
     path: "/terrain-glens",
     detailRadius: 3_600,
-    hasAirfield: false,
+    airfields: [],
     imagery: true,
     middleRadius: 14_000,
     // A glen floor about 360 m up with 180 m walls inside 900 m (found by scanning the built terrain).
