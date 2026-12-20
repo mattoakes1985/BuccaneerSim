@@ -17,6 +17,7 @@ export function createNavigator() {
     remaining = stations.length,
     impacts = 0,
     returning = false;
+  const alternate = new Set<Call>();
   const said = new Map<string, number>();
   return (state: FlightState, stores: Stores, guide: StrikeGuide | null, base?: Airfield) => {
     const now = state.simulationTime;
@@ -24,6 +25,11 @@ export function createNavigator() {
       if (now - (said.get(group) ?? -Infinity) < repeat || (!priority && now - lastTime < 4)) return null;
       lastTime = now;
       said.set(group, now);
+      const other = (key + "Alt") as Call;
+      if (other in clips) {
+        if (alternate.delete(key)) key = other;
+        else alternate.add(key);
+      }
       return { key, caption: clips[key].text + detail };
     };
     const vector = (destination: Destination, bearing: number, nm: number, changed = false) => {

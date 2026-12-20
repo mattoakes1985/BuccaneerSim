@@ -244,9 +244,14 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 
 ## CV5 · 2026-12-20 · deck crew movement
 - User found the CV2 limbs too static. Pass condition is visible opposing arm and leg movement and give-and-take gestures at cockpit and deck height. The simulation clock, ship frame, articulated meshes and batched transforms allow individual limbs to move without UI or handling changes.
-- Seven runners, three walkers and five pairs in conversation among 47 figures. Side-by-side frames below. Chrome WebGPU and WebGL2 measured wrist, boot, knee and elbow movement of 55, 81, 32 and 41 cm relative to a runner's progress between the frames. Characterisation tests cover lane, equipment and runner clearance, pauses and alternating gestures. 117 tests and typecheck passed. Choreographed loops, no audible deck dialogue. User review pending.
+- Eight runners, three walkers and five pairs in conversation among 47 figures. Side-by-side frames below. Chrome WebGPU and WebGL2 measured wrist, boot, knee and elbow movement of 55, 81, 32 and 41 cm relative to a runner's progress between the frames. Characterisation tests cover lane, equipment and runner clearance, pauses and alternating gestures. 117 tests and typecheck passed. Choreographed loops, no audible deck dialogue. User review pending.
 
 | Start | Later |
 |---|---|
 | ![Runner](evidence/CV5-stride.jpg) | ![Other stride](evidence/CV5-push.jpg) |
 | ![Gesture](evidence/CV5-point.jpg) | ![Response](evidence/CV5-answer.jpg) |
+
+## ST2 · 2026-12-20 · intercom and twin-jet recordings
+- User found the earlier voice too formal and the outside mix too close to white noise. Pass condition is a conversational Northern English voice and distinct twin turbine spool-up outside with a quieter, filtered cockpit. Replaced the voice bank and the synthesized engine source. Existing engine state, camera and Web Audio mixer provide the controls, no changes to world or flight behaviour.
+- 50 offline takes including eight alternates. [Credits and reproduction steps](../public/sound/README.md). The jet source is a CC0 F-22 idle recording, not a Spey. Delivery is synthetic. User judgement and physical iPhone testing pending.
+- Chrome captured 16 seconds of stereo playback including launch and final. Both source rates rose independently from about 0.74 to 1.33 at power. Measured quieter cockpit, silent pause, persisted slider values, working check and muted captions. 118 tests, typecheck and production build passed with existing bundle-size warning.

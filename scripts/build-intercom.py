@@ -5,16 +5,15 @@ import subprocess
 import sys
 
 import numpy as np
-from kokoro_onnx import Kokoro
+from piper_tts import PiperVoice, SynthesisConfig
 from scipy import signal
 
 root = Path(__file__).resolve().parents[1]
 model = Path(sys.argv[1])
-k = Kokoro(str(model / "kokoro-v1.0.onnx"), str(model / "voices-v1.0.bin"))
-voice = .65 * k.get_voice_style("bm_george") + .35 * k.get_voice_style("bm_lewis")
+voice = PiperVoice.load(model)
 lines = {
     "check": "Yep, I've got you.",
-    "cat": "Right, we're on the cat. All yours.",
+    "cat": "Right, on the cat. All yours.",
     "bolter": "Go round, go round!",
     "trap1": "First wire. We're down.",
     "trap2": "Second wire. We're down.",
@@ -48,15 +47,23 @@ lines = {
     "arkAhead": "There's the ship, dead ahead.",
     "lossiemouthLeft": "Come left for Lossie.",
     "lossiemouthRight": "Come right for Lossie.",
-    "lossiemouthAhead": "That's us lined up for Lossie.",
+    "lossiemouthAhead": "Lossie's straight ahead.",
     "kinlossLeft": "Left for Kinloss.",
     "kinlossRight": "Right for Kinloss.",
     "kinlossAhead": "Kinloss, straight ahead.",
     "targetLeft": "Target's off to the left.",
     "targetRight": "Target's off to the right.",
-    "targetAhead": "There's our chap, dead ahead.",
+    "targetAhead": "Got him, straight ahead.",
+    "stableAlt": "Lovely. Keep that coming.",
+    "rightAlt": "Bit more right.",
+    "leftAlt": "Bit more left.",
+    "highAlt": "Still a bit high.",
+    "lowAlt": "Bring her up a bit.",
+    "runAlt": "Yeah, that's good.",
+    "standbyAlt": "Nearly there.",
+    "missAlt": "Ah, just missed him.",
 }
-rate = 24000
+rate = 22050
 rng = np.random.default_rng(82)
 band = signal.butter(3, [290, 3550], btype="bandpass", fs=rate, output="sos")
 presence = signal.butter(2, [1000, 2350], btype="bandpass", fs=rate, output="sos")
@@ -64,9 +71,12 @@ index = {}
 track = []
 cursor = 0
 for key, line in lines.items():
-    speed = 1.18 if key in {"release", "low", "bolter", "hook"} else rng.uniform(1.055, 1.13)
-    audio, sr = k.create(line.replace("Lossie", "Lossy"), voice=voice, speed=speed, lang="en-gb")
-    assert sr == rate
+    # A sharper delivery for immediate calls. Vary the rhythm on routine ones.
+    urgent = key in {"release", "low", "bolter", "hook"}
+    config = SynthesisConfig(length_scale=.82 if urgent else rng.uniform(.87, .97),
+                             noise_scale=.59, noise_w_scale=.39)
+    chunks = voice.synthesize(line.replace("Lossie", "Lossy"), syn_config=config)
+    audio = np.concatenate([c.audio_float_array for c in chunks])
     # Trim dead air and simulate a close boom mic and limited-bandwidth headset.
     start, end = np.flatnonzero(abs(audio) > .008)[[0, -1]]
     audio = np.pad(audio[max(0, start-840):end+1750], (900, 1200))

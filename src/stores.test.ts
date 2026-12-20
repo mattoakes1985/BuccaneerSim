@@ -94,3 +94,16 @@ test("a rapid ripple call replaces the previous single count and does not replay
   assert.equal(prompt()?.key, "away0");
   assert.equal(prompt(), null);
 });
+
+test("routine intercom calls alternate takes without losing captions", () => {
+  let flight = createCarrierFlight("approach"),
+    nav = createNavigator(),
+    stores = createStores();
+  const prompt = () => nav(flight, stores, null);
+  const first = prompt()!;
+  for (let i = 0; i < 16 / SIMULATION_STEP_SECONDS; i++) flight = stepFlight(flight, neutralControls);
+  const second = prompt()!;
+  assert.equal(first.key, "stable");
+  assert.equal(second.key, "stableAlt");
+  assert.notEqual(second.caption, first.caption);
+});

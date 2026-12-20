@@ -1,5 +1,11 @@
-# Navigator voice
+# Simulator audio
 
-Original in-game dialogue, generated offline with a 65/35 blend of the British male bm_george and bm_lewis presets from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) ([voice list](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md), Apache 2.0 model). No actor recording or model weights are served. The original intercom processing and synthetic twin-engine, wind and intake layers are artistic approximations.
+## Intercom
 
-To rebuild, install kokoro-onnx 0.6.1, NumPy, SciPy and ffmpeg. Download kokoro-v1.0.onnx and voices-v1.0.bin from the [ONNX release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) to a temporary folder. Run `python3 scripts/build-intercom.py /path/to/folder` from the repository. Commit navigator.mp3 and src/intercom.json together. The JSON maps each phrase to its caption and location in the audio file.
+Original dialogue for a fictional navigator, synthesised offline using [Piper Northern English male](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium). The [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/northern_english_male/medium/MODEL_CARD) credits the [OpenSLR 83 dataset](https://www.openslr.org/83/) licensed under CC BY-SA 4.0. The navigator audio bank, including the added intercom filtering, noise and switch transients, is released under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No model weights ship with the game.
+
+Install piper-tts 1.9.2, NumPy, SciPy and ffmpeg. Download the model and its matching .onnx.json sidecar. Run `python3 scripts/build-intercom.py /path/to/model.onnx`. Commit navigator.mp3 and src/intercom.json together. The latter maps each take to its caption and position. Performance and duration may vary on regeneration.
+
+## Engines
+
+[Idle F-22 Jet Plane](https://freesound.org/people/qubodup/sounds/187734/) by qubodup, sourced from US Government footage, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The simulator uses a high-pass filtered, crossfaded mono loop of the [HQ preview](https://cdn.freesound.org/previews/187/187734_71257-hq.mp3). Run `python3 scripts/build-turbine.py /path/to/187734_71257-hq.mp3` with NumPy, SciPy and ffmpeg. The two engines have distinct positions, pitches and spool responses. Cockpit filtering, intake emphasis, exhaust bass and synthetic airflow are tuned by ear. This is a stand-in for a Spey recording.

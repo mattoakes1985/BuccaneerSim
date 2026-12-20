@@ -17,62 +17,61 @@ function remember(key: string, value: string) {
   } catch {}
 }
 
-/** Original procedural twin-engine and slipstream mix. Parameters are by ear. */
-function aircraftSound(ctx: AudioContext) {
+/** One loop per side with different phase, spool lag and speed. See public/sound/README.md. */
+function aircraftSound(ctx: AudioContext, recording: AudioBuffer) {
   const bus = ctx.createGain();
   bus.gain.value = 0;
   bus.connect(ctx.destination);
-  const noise = ctx.createBuffer(1, ctx.sampleRate * 5, ctx.sampleRate);
-  const samples = noise.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-  const gain = () => {
-    const level = ctx.createGain();
-    level.gain.value = 0;
-    level.connect(bus);
-    return level;
-  };
-  const layer = (type: BiquadFilterType, q: number) => {
+  const engines = [-1, 1].map((side) => {
     const source = ctx.createBufferSource(),
-      filter = ctx.createBiquadFilter(),
-      level = gain();
-    source.buffer = noise;
+      bass = ctx.createBiquadFilter(),
+      turbine = ctx.createBiquadFilter();
+    const canopy = ctx.createBiquadFilter(),
+      pan = ctx.createStereoPanner();
+    source.buffer = recording;
     source.loop = true;
-    filter.type = type;
-    filter.Q.value = q;
-    source.connect(filter).connect(level);
-    source.start(0, Math.random() * 4);
-    return { filter, level };
-  };
-  const rumble = layer("lowpass", 1),
-    roar = layer("bandpass", 0.72),
-    air = layer("bandpass", 0.48),
-    intake = layer("bandpass", 7);
-  const tones = [1, 1.011, 2.006, 3.014].map((ratio) => {
-    const osc = ctx.createOscillator(),
-      level = gain();
-    osc.connect(level);
-    osc.start();
-    return { ratio, osc, level };
+    bass.type = "lowshelf";
+    bass.frequency.value = 245;
+    turbine.type = "peaking";
+    turbine.Q.value = 4.5;
+    canopy.type = "lowpass";
+    canopy.Q.value = -2;
+    source.connect(bass).connect(turbine).connect(canopy).connect(pan).connect(bus);
+    source.start(0, side < 0 ? 0 : recording.duration * 0.43);
+    return { source, side, bass, turbine, canopy, pan };
   });
-  const smooth = (param: AudioParam, value: number) => param.setTargetAtTime(value, ctx.currentTime, 0.11);
+  // A separate, subdued canopy rush builds with airspeed.
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+  const slipstream = ctx.createBufferSource(),
+    filter = ctx.createBiquadFilter(),
+    air = ctx.createGain();
+  slipstream.buffer = buffer;
+  slipstream.loop = true;
+  filter.type = "bandpass";
+  filter.Q.value = 0.68;
+  air.gain.value = 0;
+  slipstream.connect(filter).connect(air).connect(ctx.destination);
+  slipstream.start();
+  const smooth = (param: AudioParam, value: number, lag = 0.095) => param.setTargetAtTime(value, ctx.currentTime, lag);
   return (power: number, speed: number, mode: number, volume: number) => {
     const pilot = mode === 1,
       front = mode === 4;
-    const p = Math.max(0, Math.min(1, power)),
+    const spool = Math.max(0, Math.min(1, power)),
       wind = Math.min(1, speed / 280);
-    smooth(bus.gain, volume);
-    smooth(rumble.filter.frequency, 65 + 95 * p);
-    smooth(rumble.level.gain, (0.32 + 0.86 * p * p) * (pilot ? 0.58 : front ? 0.72 : 1));
-    smooth(roar.filter.frequency, (pilot ? 155 : 330) + p * (pilot ? 200 : 720));
-    smooth(roar.level.gain, (0.08 + 0.39 * p * p) * (pilot ? 0.29 : front ? 0.65 : 1));
-    smooth(intake.filter.frequency, 600 + 2060 * p);
-    smooth(intake.level.gain, (0.02 + 0.19 * p) * (pilot ? 0.14 : front ? 1.6 : 0.7));
-    smooth(air.filter.frequency, (pilot ? 450 : 1050) + wind * (pilot ? 700 : 1450));
-    smooth(air.level.gain, (pilot ? 0.145 : 0.098) * wind * wind);
-    for (const { osc, ratio, level } of tones) {
-      smooth(osc.frequency, ratio * (112 + 398 * p));
-      smooth(level.gain, ((0.006 + 0.009 * p) * (pilot ? 0.34 : front ? 1 : 0.65)) / ratio);
+    smooth(bus.gain, volume * (0.098 + 0.29 * spool ** 1.7) * (pilot ? 0.46 : 1));
+    for (const { source, side, bass, turbine, canopy, pan } of engines) {
+      const rate = (0.74 + 0.59 * spool) * (1 + side * 0.006);
+      smooth(source.playbackRate, rate, side < 0 ? 0.28 : 0.38);
+      smooth(bass.gain, front ? -2 : 1.8 + spool * 2);
+      smooth(turbine.frequency, (front ? 2640 : 415) * rate);
+      smooth(turbine.gain, front ? 4 : 2.5);
+      smooth(canopy.frequency, pilot ? 720 + spool * 430 : front ? 9300 : 4600 + spool * 1650);
+      smooth(pan.pan, side * (pilot ? 0.15 : front ? -0.53 : 0.53));
     }
+    smooth(filter.frequency, 380 + wind * 580);
+    smooth(air.gain, volume * (pilot ? 0.067 : 0.012) * wind ** 2);
   };
 }
 
@@ -139,6 +138,11 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   const ready = () => {
     if (pending && bank && ctx?.state === "running") say(pending, paused);
   };
+  const turbine = available
+    ? fetch("/sound/turbine.mp3")
+        .then((r) => r.arrayBuffer())
+        .catch(() => null)
+    : null;
   const bytes =
     crew && available
       ? fetch("/sound/navigator.mp3")
@@ -149,7 +153,16 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     if (!event.isTrusted || !available) return;
     if (!ctx) {
       const context = (ctx = new AudioContext());
-      mix = aircraftSound(context);
+      if (turbine)
+        void turbine
+          .then(async (data) => {
+            if (!data) throw Error("Turbine recording unavailable");
+            mix = aircraftSound(context, await context.decodeAudioData(data));
+          })
+          .catch(() => {
+            aircraft.disabled = true;
+            aircraft.title = "Aircraft audio unavailable";
+          });
       voice = context.createGain();
       voice.gain.value = level();
       voice.connect(context.destination);
@@ -198,7 +211,12 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     },
     update(state: FlightState, mode: number, holding: boolean) {
       const amount = holding ? 0 : Number(aircraft.value) / 100;
-      mix?.(state.engineSpool, state.airspeedKnots * 0.51444, mode, amount * (source && !muted ? 0.48 : 1));
+      mix?.(
+        state.engineSpool,
+        state.airspeedKnots * 0.51444,
+        mode,
+        amount * (source && !muted && level() > 0 ? 0.48 : 1),
+      );
     },
   };
 }

@@ -2,211 +2,251 @@
   "check": {
     "text": "Yep, I've got you.",
     "at": 0.0,
-    "seconds": 1.29667
+    "seconds": 0.96948
   },
   "cat": {
-    "text": "Right, we're on the cat. All yours.",
-    "at": 1.39667,
-    "seconds": 2.16688
+    "text": "Right, on the cat. All yours.",
+    "at": 1.07832,
+    "seconds": 2.02576
   },
   "bolter": {
     "text": "Go round, go round!",
-    "at": 3.66354,
-    "seconds": 1.47092
+    "at": 3.21293,
+    "seconds": 1.02408
   },
   "trap1": {
     "text": "First wire. We're down.",
-    "at": 5.23446,
-    "seconds": 1.82096
+    "at": 4.34585,
+    "seconds": 1.76739
   },
   "trap2": {
     "text": "Second wire. We're down.",
-    "at": 7.15542,
-    "seconds": 1.90046
+    "at": 6.22209,
+    "seconds": 1.71034
   },
   "trap3": {
     "text": "Three wire. Nicely done.",
-    "at": 9.15587,
-    "seconds": 1.97962
+    "at": 8.04127,
+    "seconds": 1.89206
   },
   "trap4": {
     "text": "Fourth wire. That was close.",
-    "at": 11.2355,
-    "seconds": 1.85288
+    "at": 10.04218,
+    "seconds": 2.07705
   },
   "gear": {
     "text": "Check your gear.",
-    "at": 13.18838,
-    "seconds": 1.26692
+    "at": 12.22807,
+    "seconds": 0.88712
   },
   "hook": {
     "text": "Hook's still up.",
-    "at": 14.55529,
-    "seconds": 1.06871
+    "at": 13.22404,
+    "seconds": 0.84313
   },
   "both": {
     "text": "Gear and hook, mate.",
-    "at": 15.724,
-    "seconds": 1.58579
+    "at": 14.17601,
+    "seconds": 0.9171
   },
   "high": {
     "text": "We're a bit high.",
-    "at": 17.40979,
-    "seconds": 1.159
+    "at": 15.20195,
+    "seconds": 0.95043
   },
   "low": {
     "text": "Mind the ramp, we're low.",
-    "at": 18.66879,
-    "seconds": 1.56042
+    "at": 16.26122,
+    "seconds": 1.20204
   },
   "left": {
     "text": "Left a touch.",
-    "at": 20.32921,
-    "seconds": 1.135
+    "at": 17.57211,
+    "seconds": 0.88073
   },
   "right": {
     "text": "Right a touch.",
-    "at": 21.56421,
-    "seconds": 1.04533
+    "at": 18.56168,
+    "seconds": 0.87937
   },
   "stable": {
     "text": "That's it. Hold her there.",
-    "at": 22.70954,
-    "seconds": 1.66187
+    "at": 19.54989,
+    "seconds": 1.64989
   },
   "hit": {
     "text": "Got him. Let's head home.",
-    "at": 24.47142,
-    "seconds": 1.53563
+    "at": 21.30862,
+    "seconds": 1.59628
   },
   "away3": {
     "text": "Away. Three left.",
-    "at": 26.10704,
-    "seconds": 1.36367
+    "at": 23.01374,
+    "seconds": 1.50168
   },
   "away2": {
     "text": "Away. Two left.",
-    "at": 27.57071,
-    "seconds": 1.34862
+    "at": 24.62426,
+    "seconds": 1.45551
   },
   "away1": {
     "text": "Away. One left.",
-    "at": 29.01933,
-    "seconds": 1.38675
+    "at": 26.18862,
+    "seconds": 1.5488
   },
   "away0": {
     "text": "That's the lot away.",
-    "at": 30.50608,
-    "seconds": 1.43921
+    "at": 27.84626,
+    "seconds": 1.01986
   },
   "miss": {
     "text": "Missed him. Fancy another go?",
-    "at": 32.04529,
-    "seconds": 2.089
+    "at": 28.97497,
+    "seconds": 1.93696
   },
   "empty": {
     "text": "Missed him. We're clean, let's head back.",
-    "at": 34.23429,
-    "seconds": 2.43379
+    "at": 31.02077,
+    "seconds": 2.23433
   },
   "field": {
     "text": "We're over the field.",
-    "at": 36.76808,
-    "seconds": 1.4445
+    "at": 33.36395,
+    "seconds": 1.06186
   },
   "fieldGear": {
     "text": "Field's just ahead. Check your gear.",
-    "at": 38.31258,
-    "seconds": 2.45683
+    "at": 34.53465,
+    "seconds": 2.37184
   },
   "release": {
     "text": "Now!",
-    "at": 40.86942,
-    "seconds": 0.67208
+    "at": 37.01533,
+    "seconds": 0.49501
   },
   "past": {
     "text": "We've gone past. Come round again.",
-    "at": 41.6415,
-    "seconds": 2.1825
+    "at": 37.61918,
+    "seconds": 2.00667
   },
   "easeRight": {
     "text": "Ease her right a bit.",
-    "at": 43.924,
-    "seconds": 1.44004
+    "at": 39.73469,
+    "seconds": 1.15937
   },
   "easeLeft": {
     "text": "Ease her left a bit.",
-    "at": 45.46404,
-    "seconds": 1.40229
+    "at": 41.0029,
+    "seconds": 0.92422
   },
   "standby": {
     "text": "Steady now, stand by.",
-    "at": 46.96633,
-    "seconds": 1.68575
+    "at": 42.03596,
+    "seconds": 1.38363
   },
   "run": {
     "text": "That's good. Keep her there.",
-    "at": 48.75208,
-    "seconds": 1.56146
+    "at": 43.52844,
+    "seconds": 1.68385
   },
   "arkLeft": {
     "text": "Ark's round to port.",
-    "at": 50.41354,
-    "seconds": 1.37862
+    "at": 45.32113,
+    "seconds": 0.98789
   },
   "arkRight": {
     "text": "Ark's round to starboard.",
-    "at": 51.89217,
-    "seconds": 1.53383
+    "at": 46.41787,
+    "seconds": 1.15764
   },
   "arkAhead": {
     "text": "There's the ship, dead ahead.",
-    "at": 53.526,
-    "seconds": 1.74375
+    "at": 47.68435,
+    "seconds": 1.22753
   },
   "lossiemouthLeft": {
     "text": "Come left for Lossie.",
-    "at": 55.36975,
-    "seconds": 1.43037
+    "at": 49.02073,
+    "seconds": 1.01995
   },
   "lossiemouthRight": {
     "text": "Come right for Lossie.",
-    "at": 56.90013,
-    "seconds": 1.35554
+    "at": 50.14952,
+    "seconds": 1.08145
   },
   "lossiemouthAhead": {
-    "text": "That's us lined up for Lossie.",
-    "at": 58.35567,
-    "seconds": 1.76133
+    "text": "Lossie's straight ahead.",
+    "at": 51.33982,
+    "seconds": 1.06027
   },
   "kinlossLeft": {
     "text": "Left for Kinloss.",
-    "at": 60.217,
-    "seconds": 1.23242
+    "at": 52.50893,
+    "seconds": 1.05714
   },
   "kinlossRight": {
     "text": "Right for Kinloss.",
-    "at": 61.54942,
-    "seconds": 1.21879
+    "at": 53.67492,
+    "seconds": 1.04268
   },
   "kinlossAhead": {
     "text": "Kinloss, straight ahead.",
-    "at": 62.86821,
-    "seconds": 1.50808
+    "at": 54.82644,
+    "seconds": 1.29474
   },
   "targetLeft": {
     "text": "Target's off to the left.",
-    "at": 64.47629,
-    "seconds": 1.68696
+    "at": 56.23002,
+    "seconds": 1.23184
   },
   "targetRight": {
     "text": "Target's off to the right.",
-    "at": 66.26325,
-    "seconds": 1.73558
+    "at": 57.5707,
+    "seconds": 1.21256
   },
   "targetAhead": {
-    "text": "There's our chap, dead ahead.",
-    "at": 68.09883,
-    "seconds": 1.84888
+    "text": "Got him, straight ahead.",
+    "at": 58.89211,
+    "seconds": 1.17619
+  },
+  "stableAlt": {
+    "text": "Lovely. Keep that coming.",
+    "at": 60.17714,
+    "seconds": 1.6312
+  },
+  "rightAlt": {
+    "text": "Bit more right.",
+    "at": 61.91719,
+    "seconds": 0.87878
+  },
+  "leftAlt": {
+    "text": "Bit more left.",
+    "at": 62.90481,
+    "seconds": 0.89515
+  },
+  "highAlt": {
+    "text": "Still a bit high.",
+    "at": 63.9088,
+    "seconds": 1.041
+  },
+  "lowAlt": {
+    "text": "Bring her up a bit.",
+    "at": 65.05864,
+    "seconds": 1.07215
+  },
+  "runAlt": {
+    "text": "Yeah, that's good.",
+    "at": 66.23964,
+    "seconds": 0.77379
+  },
+  "standbyAlt": {
+    "text": "Nearly there.",
+    "at": 67.12227,
+    "seconds": 0.7137
+  },
+  "missAlt": {
+    "text": "Ah, just missed him.",
+    "at": 67.94481,
+    "seconds": 0.94925
   }
 }
