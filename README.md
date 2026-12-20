@@ -11,6 +11,8 @@ npm run dev
 
 Then open the localhost URL printed by Vite (normally `http://127.0.0.1:5173/`).
 
+In Moray, open `?base=lossiemouth` (default) or `?base=kinloss` and press **T** for a runway start. The HUD shows bearing and distance to the selected main runway midpoint. **R** returns to the regional air start.
+
 ## Checks
 
 ```bash
@@ -41,6 +43,8 @@ calibrated to those speeds, so this checks calibration rather than proving the m
 The current build uses a provisional six-degree-of-freedom flight model and a basic pilot-view instrument frame. It is not yet a validated Buccaneer model or a complete cockpit.
 
 ## World data
+
+[Moray airfield sources, estimates and rebuild instructions](docs/airfields.md). Airfield data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
 
 `python3 -I scripts/build-terrain.py <terrain50 zip> <openmap zip>` rebuilds `public/terrain` (needs numpy, scipy, pillow, pyshp).
 Contains OS data © Crown copyright and database right 2026, used under the Open Government Licence.

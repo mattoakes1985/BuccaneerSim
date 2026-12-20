@@ -151,3 +151,31 @@ Follow the order in `plans/foundation-reset.md`. Earlier candidate tasks are sup
 - Power-induced climb reduced: trimmed tailplane holds ~70% of trimmed load as speed changes (unsourced, playability). Full-power step at 420 kt: 900 fpm after 15 s (was 2,980).
 - Max G full pull (model): 3.6 @300, 4.6 @420, 5.6 @520 kt — within the sourced limit. OVER-G HUD warning added.
 - Unmet/unknown: no sourced roll rate (model ~100 deg/s at 420 kt); user/son verdict pending.
+## RD1 Moray roads (2026-12-17, branch `codex/roads-and-exhaust`)
+
+- User reported missing roads after satellite imagery and excessive brightness before it. Pass condition against MI1 at the same positions: follow lanes across pale fields and primary roads through woods with less glare.
+- Reused OS OpenMap Local NH/NJ (OGL, existing screen credit and `scripts/build-map.py`). The existing map was still drawn but a 7 m lane was under one 9.77 m texel. Dark verges and muted grey surfaces now use the former 4.88 m resolution on mapped tiles within 2 km, retained to 3 km to avoid repeated uploads. These are visual tuning values. Collision, imagery, controls and the unmapped Glens are unchanged.
+- [WebGPU comparison](evidence/RD1-moray-roads.jpg) shows MI1 left, RD1 right. Top: 550 ft, east −3800, north −5770, heading 2.1 rad. Bottom: 1000 ft, east 2200, north −2930, heading 3.73 rad. Frozen benchmark starts. The field lane is visible and the woodland road is greyer. Typecheck, 59 tests, build and diff check passed. Extra near-tile memory and upload cost unmeasured on iPhone. User verdict pending.
+
+## HZ1 Exterior engine heat haze (2026-12-17, branch `codex/roads-and-exhaust`)
+
+- Pass condition against the same exterior view without haze: two patches of moving distortion originate at the exhaust rims, spread and fade aft, respond to engine spool, and leave the pilot view clear. Existing flight state and world clock drive the effect. No changes to controls, physics or the scene assets.
+- Nozzle positions measured on the mounted manilov.ap Buccaneer (CC BY 4.0, see public/models/CREDITS.md). A Babylon.js post-process uses native WGSL and GLSL with a seeded noise texture. The trails are visual approximations. The profile view reduces the combined effect where projected trails overlap. Occlusion is estimated from viewing angle, so some of the tail can shimmer in profile.
+- [Frozen Moray comparison](evidence/HZ1-exhaust.gif) at the RD1 1000 ft start, WebGPU. Left is RD1, right is HZ1. Aircraft fixed at cruise trim with 24 samples of world time over one second. A pixel comparison 0.125 s apart showed movement behind both engines. In Chrome WebGPU and WebGL2 the camera attached one pass in chase, side and plan views and zero in pilot and front views. Checked idle and full spool on WebGL2. Glens live pause held world time at 5.7193 s until resumed. The existing follow camera can still settle during pause.
+- Typecheck, 59 tests, build and diff check passed. Vite large bundle warning persists. iPhone performance and user verdict pending.
+
+## RD2 Woodland road clearance (2026-12-17, branch `codex/roads-and-exhaust`)
+
+- User verdict on RD1/HZ1 was "looks good" with trees in roads as the remaining issue. Pass condition against those views is to clear mapped tarmac while keeping adjacent woodland.
+- Tree placement used only 50 m woodland posts. It now checks each scaled crown against nearby OS OpenMap Local road segments before creating a tree or shadow. The renderer and exclusion check share the binary path reader and road widths. A 100 m spatial index is reused while the same tiles cover the tree radius. Adjacent tiles are included at boundaries. No change to road paint, flight or Glens placement.
+- [Before and after](evidence/RD2-woodland.jpg) at 370 ft, east −3690, north −6280, heading 1.9 rad. WebGPU, before left. Independent checks of rendered tree matrices against the road polylines at the RD1 starts found 70 and 105 centres on tarmac before, zero after. Including crown overlaps, 120 and 185 trees were excluded, with all others retained. The 370 ft view also had zero overlaps after. Checked Chrome WebGPU and WebGL2, typecheck, 62 tests, build and diff check. These counts characterise sampled locations. Physical iPhone and user review pending.
+
+## Controllers (gamepad branch)
+Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTAS and other devices are bound in the J panel and saved per device in localStorage. Untested on real hardware.
+
+## AF1 Moray airfields (2026-12-20, codex/moray-airfields)
+
+- Pass condition against diagrams and imagery is recognisable runway intersections, ramps and shelter groups, with continuous pavement and level starts at both stations. [Lossiemouth comparison](evidence/AF1-lossiemouth-compare.jpg) and [Kinloss comparison](evidence/AF1-kinloss-compare.jpg) show Sentinel-2 left and the sim right.
+- [Sources, reconstruction choices and gaps](../docs/airfields.md). UK MIL AIP data and mapped axes replace single-strip gameplay. The two manifests drive rendering, ground contact, OS overlap removal and parking. No terrain, imagery or GLB changes. Use T on ?base=lossiemouth or ?base=kinloss. R still starts over the Firth.
+- Observed WebGPU starts at 0 KIAS, 8 ft AGL with EGQS 045° 0.7 NM and EGQK 072° 0.6 NM. Typecheck, 82 tests, production build and offline regeneration passed. Existing Vite size warning persists.
+- Frame characterisation on Chrome 159 WebGPU at 1280 × 720, default ?bench=250, 1–31 s. Main 0ca190d median/p99 16.6/104.0 ms (1462 samples), AF1 16.8/105.4 ms (1454 samples). One run each for the comparison. User visual verdict, phone testing and precise 1980s feature dates remain open.

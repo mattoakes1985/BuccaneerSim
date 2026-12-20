@@ -34,9 +34,13 @@ import { keyboardAxisTargets } from "./controlMap";
 import { STRIKE_TARGET, setStrikeTarget, targetAfter, createStrikeMission, predictedBombImpact, releaseBomb, stepStrikeMission, type StrikeMissionState } from "./strikeMission";
 import { createWorld, loadTerrain } from "./worldView";
 import { createAircraftShadow } from "./shadow";
+import { createParkedBuccaneers } from "./parked";
+import { createVisitors } from "./visitors";
+import { createExhaust } from "./exhaust";
 import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
-import { AIR_START, RUNWAY_START } from "./scenario";
+import { baseVector } from "./airfieldGeometry";
+import { AIR_START, BASE, RUNWAY_START } from "./scenario";
 import { region } from "./regions";
 import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
@@ -51,6 +55,7 @@ import { FLEET, shipMotion } from "./fleet";
 import "./style.css";
 import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
 import { createTouchControls, isTouchDevice } from "./touch";
+import { createGamepadControls } from "./gamepad";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -216,11 +221,11 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   mount.position.copyFrom(AIRFRAME_OFFSET);
   mount.parent = aircraft;
   const gearMeshes = container.meshes.filter((mesh) => GEAR_MESHES.test(mesh.name));
-  aircraft.metadata = { gearMeshes };
+  aircraft.metadata = { gearMeshes, container };
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (aircraft: TransformNode) => void }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; bomb: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (aircraft: TransformNode) => void; updateVisitors: (eye: Vector3) => void }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -249,6 +254,12 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);
   const updateShadow = createAircraftShadow(scene, terrain.groundHeight, sun.direction);
+  for (const field of region.airfields) {
+    const parked = createParkedBuccaneers(scene, field, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight);
+    for (const body of parked) createAircraftShadow(scene, terrain.groundHeight, sun.direction)(body);
+  }
+
+  const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
   glow.intensity = 0.32;
@@ -264,7 +275,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, target: world.target, bomb, updateWorld: world.update, updateShadow };
+  return { scene, camera, aircraft, target: world.target, bomb, updateWorld: world.update, updateShadow, updateVisitors };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -305,7 +316,8 @@ function updateFlightReadout(state: FlightState): void {
   headingElement.textContent = `${bearing(state.headingRadians)}°`;
   const { x: north, y: east } = state.positionNed;
   if (state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
-  baseElement.textContent = `${bearing(Math.atan2(-east, -north))}° ${(Math.hypot(north, east) / 1852).toFixed(1)} NM`;
+  const home = BASE && baseVector(BASE, north, east);
+  baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
 function updateMissionReadout(state: FlightState, mission: StrikeMissionState, groundHeight: (north: number, east: number) => number): void {
@@ -447,29 +459,32 @@ function updateFlightPresentation(
 
 async function start(): Promise<void> {
   const sceneName = document.getElementById("scene-name");
-  if (sceneName) sceneName.textContent = region.id.toUpperCase();
+  if (sceneName) sceneName.textContent = (BASE?.id ?? region.id).toUpperCase();
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
   const terrain = await loadTerrain([
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
-    { x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres },
+    ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow } = await buildScene(engine, terrain);
+  const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
+  const updateExhaust = createExhaust(camera, aircraft);
   const pilotCockpit = createPilotCockpit(scene);
   const sight = createSight();
   const look = createLook(renderCanvas);
+  let padLooking = false;
   const chase: { state?: ChaseState } = {};
   const head: { state: HeadState } = { state: createHead() };
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
   const touch = isTouchDevice() ? createTouchControls() : undefined;
+  const pad = createGamepadControls();
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
   // A phone's full pixel density costs far more than it shows.
   if (touch) engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
-  const startFlight = (start: FlightStart): FlightState => start === "runway"
-    ? createFlightState("runway", terrain.runwaySurfaceMetres, RUNWAY_START)
+  const startFlight = (start: FlightStart): FlightState => start === "runway" && BASE && RUNWAY_START
+    ? createFlightState("runway", BASE.elevation, RUNWAY_START)
     : createFlightState("airborne", 0, AIR_START);
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
@@ -520,7 +535,7 @@ async function start(): Promise<void> {
     paused = value;
     pauseButton.textContent = paused ? "▶" : "II";
     pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
-    cover.textContent = "Paused — tap ▶ or press P";
+    cover.textContent = pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
     cover.classList.toggle("is-hidden", !paused);
   };
   pauseButton.addEventListener("click", () => setPaused(!paused));
@@ -540,7 +555,7 @@ async function start(): Promise<void> {
     const holding = warming || paused;
     if (!holding) worldSeconds += engine.getDeltaTime() / 1000;
     const requestedStart = input.consumeStart();
-    if (requestedStart) {
+    if (requestedStart && (requestedStart !== "runway" || RUNWAY_START)) {
       flightState = startFlight(requestedStart);
       mission = createStrikeMission();
       target.setEnabled(true);
@@ -554,7 +569,12 @@ async function start(): Promise<void> {
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     for (const code of input.consumeSelections()) flightState = applySelection(flightState, code);
-    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle) }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
+    const padRead = pad.read(engine.getDeltaTime() / 1000, flightState.throttle);
+    // The right stick looks around while held and springs back to straight ahead when let go.
+    if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
+    else if (padLooking) { look.reset(); padLooking = false; }
+    const { look: _look, ...padControls } = padRead;
+    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...padControls }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     const steaming = shipMotion(FLEET[0], worldSeconds);
@@ -570,10 +590,12 @@ async function start(): Promise<void> {
     }
     if (mission.phase === "hit") target.setEnabled(false);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds);
+    updateVisitors(camera.globalPosition);
     const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, frameSeconds,
       terrain.groundHeight(flightState.positionNed.y, flightState.positionNed.x));
     updateShadow(aircraft);
+    updateExhaust(worldSeconds, flightState.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(flightState);

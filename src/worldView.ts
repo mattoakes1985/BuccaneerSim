@@ -19,8 +19,9 @@ import {
   OVERVIEW_STRIDE, SEABED_METRES,
   createTerrainStore, sampleHeightMetres, sampleIsWater, sampleIsWood, type TerrainStore,
 } from "./terrain";
-import { createAirfield, paintAirfield } from "./airfield";
+import { createAirfield } from "./airfield";
 import { region } from "./regions";
+import { createRoadIndex, forEachMapRing, WOOD, WATER, STREAM, MINOR, MAIN, PRIMARY, RAIL, ROAD_WIDTH } from "./mapFeatures";
 import { createShip, type Vessel } from "./vessels";
 import { FLEET, shipMotion } from "./fleet";
 import { SHADOW_REACH, SUN_TOWARD, sunlight } from "./sun";
@@ -61,7 +62,7 @@ function loadDetail(store: TerrainStore, key: number): Promise<void> {
 
 /** Loads the overview and the full-detail ground under each given point, so collision is exact from the first tick. */
 export async function loadTerrain(points: ReadonlyArray<{ x: number; z: number }>): Promise<TerrainStore> {
-  const store = createTerrainStore(manifest, await fetchSamples(`${region.path}/overview.bin`), OUTER_STYLES[region.id]);
+  const store = createTerrainStore(manifest, await fetchSamples(`${region.path}/overview.bin`), OUTER_STYLES[region.id], region.airfields);
   const wanted = manifest.chunks.filter(key => points.some(point =>
     chunkDistance(key % manifest.chunksPerSide, Math.floor(key / manifest.chunksPerSide), point.x, point.z) < 3_000));
   const side = manifest.chunksPerSide;
@@ -69,7 +70,7 @@ export async function loadTerrain(points: ReadonlyArray<{ x: number; z: number }
     await loadDetail(store, key);
     if (manifest.buildingChunks.includes(key)) {
       const response = await fetch(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`);
-      buildingCache.set(key, new Float32Array(await response.arrayBuffer()));
+      buildingCache.set(key, store.airfields.filterBuildings(new Float32Array(await response.arrayBuffer())));
     }
     if (!manifest.mapChunks?.includes(key)) return;
     mapCache.set(key, await fetchSamples(`${region.path}/v_${key % side}_${Math.floor(key / side)}.bin`));
@@ -144,13 +145,15 @@ function groundColour(x: number, z: number, height: number, slope: number, water
   return [colour[0] * shade, colour[1] * shade, colour[2] * shade];
 }
 
-const WOOD = 0, WATER = 1, STREAM = 2, MINOR = 3, MAIN = 4, PRIMARY = 5, RAIL = 6;
 /** Texture pixels across one chunk at each detail level; the far level uses vertex colours only. */
-// Moray imagery is native 10 m. Keep its near canvas at 1024 to avoid a 2048 px upload.
+// Moray imagery is native 10 m, but lanes disappear at one texel. Restore the
+// 5 m map only next to the aircraft (at most four 10 km tiles).
 const texturePixels = (metresPerPixel: number): number => 2 ** Math.round(Math.log2(chunkMetres / metresPerPixel));
 const GRAIN_METRES = 128;
 const morayImagery = region.id === "moray" && region.imagery;
 const TEXTURE_PIXELS = [texturePixels(morayImagery ? 9.8 : 4.9), texturePixels(19.5)] as const;
+
+const ROAD_PIXELS = texturePixels(4.9);
 
 const mapCache = new Map<number, Int16Array | null>();
 function loadMap(key: number): void {
@@ -179,7 +182,7 @@ function loadImagery(key: number): void {
 }
 
 const buildingCache = new Map<number, Float32Array | null>();
-function loadBuildings(key: number): void {
+function loadBuildings(store: TerrainStore, key: number): void {
   if (buildingCache.has(key)) return;
   if (!manifest.buildingChunks.includes(key)) { buildingCache.set(key, new Float32Array(0)); return; }
   buildingCache.set(key, null);
@@ -187,7 +190,7 @@ function loadBuildings(key: number): void {
   void fetch(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`)
     .then(async response => {
       if (!response.ok) throw new Error(`Building request failed: ${response.status}`);
-      buildingCache.set(key, new Float32Array(await response.arrayBuffer()));
+      buildingCache.set(key, store.airfields.filterBuildings(new Float32Array(await response.arrayBuffer())));
     })
     .catch(error => { console.warn(error); buildingCache.set(key, new Float32Array(0)); });
 }
@@ -265,22 +268,13 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   }
 
   const paths = Array.from({ length: 7 }, () => new Path2D());
-  for (let n = 0; n < features.length;) {
-    const kind = features[n];
-    const rings = features[n + 1];
-    n += 2;
-    for (let r = 0; r < rings; r += 1) {
-      const count = features[n];
-      n += 1;
-      for (let p = 0; p < count; p += 1) {
-        const px = features[n + p * 2] * scale;
-        const py = features[n + p * 2 + 1] * scale;
-        if (p) paths[kind].lineTo(px, py); else paths[kind].moveTo(px, py);
-      }
-      if (kind === WOOD || kind === WATER) paths[kind].closePath();
-      n += count * 2;
+  forEachMapRing(features, (kind, start, end) => {
+    for (let p = start; p < end; p += 2) {
+      const px = features[p] * scale, py = features[p + 1] * scale;
+      if (p === start) paths[kind].moveTo(px, py); else paths[kind].lineTo(px, py);
     }
-  }
+    if (kind === WOOD || kind === WATER) paths[kind].closePath();
+  });
   context.lineJoin = context.lineCap = "round";
   context.fillStyle = "rgb(24,42,27)";
   context.fill(paths[WOOD], "evenodd");
@@ -297,7 +291,6 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
     const [x, z, length, width, heading] = buildings.subarray(n, n + 5);
     near.push([(x - originX) * scale, (z - originZ) * scale, length * scale, width * scale, heading]);
   }
-  if (region.hasAirfield) paintAirfield(context, originX, originZ, scale, "grass");
   const yards = new Path2D();
   for (const [x, y, length] of near) {
     const radius = Math.max(1.5, 22 * scale + length / 2);
@@ -308,10 +301,15 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   context.fill(yards);
   line(STREAM, 4, 0.5, "rgb(40,66,74)");
   line(RAIL, 7, 0.7, "rgb(82,74,68)");
-  line(MINOR, 7, 0.8, "rgb(150,146,136)");
-  line(MAIN, 10, 1.1, "rgb(172,166,150)");
-  line(PRIMARY, 15, 1.5, "rgb(188,178,156)");
-  if (region.hasAirfield) paintAirfield(context, originX, originZ, scale, "concrete");
+  // Paint all the verges first so junctions share a continuous surface.
+  // The dark edge carries the contrast over pale crops without bright tarmac.
+  const verge = "rgba(35,39,31,0.72)";
+  line(MINOR, 13, 1.2, verge);
+  line(MAIN, 17, 1.5, verge);
+  line(PRIMARY, 23, 1.9, verge);
+  line(MINOR, ROAD_WIDTH[MINOR], 0.8, "rgb(111,110,104)");
+  line(MAIN, ROAD_WIDTH[MAIN], 1.1, "rgb(122,121,115)");
+  line(PRIMARY, ROAD_WIDTH[PRIMARY], 1.5, "rgb(132,131,124)");
   // Roofs, so towns still read beyond the range of the 3D buildings.
   context.fillStyle = "rgb(74,72,74)";
   for (const [x, y, length, width, heading] of near) {
@@ -324,8 +322,8 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   return canvas;
 }
 
-function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, level: 0 | 1, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): void {
-  const canvas = paintGround(store, cx, cz, TEXTURE_PIXELS[level], features, buildings, imagery);
+function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): void {
+  const canvas = paintGround(store, cx, cz, pixels, features, buildings, imagery);
   const texture = new DynamicTexture(`ground-${cx}-${cz}`, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
   texture.update(false);
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
@@ -361,7 +359,10 @@ const LOCH_DEPTH = 2.5;
 /** One chunk at a given sample step, with skirts to hide cracks between detail levels. */
 function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, level: 0 | 1 | 2): void {
   const { valueAt, cells, spacing, side, originX, originZ } = chunkSamples(store, cx, cz, level);
+  const postStep = spacing / manifest.cellMetres;
   const heightAt = (i: number, j: number): number => {
+    const levelled = store.airfields.level(cx * manifest.chunkCells + i * postStep, cz * manifest.chunkCells + j * postStep, postStep > 1);
+    if (levelled !== undefined) return levelled;
     const value = valueAt(i, j);
     const height = sampleHeightMetres(value);
     if (!sampleIsWater(value)) return height;
@@ -761,7 +762,7 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
   let loaded = 0;
   return (x, z) => {
     const near = manifest.buildingChunks.filter(key => chunkDistance(key % manifest.chunksPerSide, Math.floor(key / manifest.chunksPerSide), x, z) < radius);
-    near.forEach(loadBuildings);
+    near.forEach(key => loadBuildings(store, key));
     const ready = near.filter(key => buildingCache.get(key)).length;
     if (ready === loaded && Math.hypot(x - lastX, z - lastZ) < 600) return;
     loaded = ready;
@@ -789,6 +790,13 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
         castShadows.add(shadowMatrices, px, pz, ground + 0.5, Math.sqrt(length * width) * 1.15, height + Math.min(3.5, width * 0.3));
       }
     }
+    for (const field of region.airfields) {
+      const [tx, tz] = field.tower;
+      castShadows.add(shadowMatrices, tx, tz, field.elevation, 19, 22);
+      for (const h of field.hangars) {
+        castShadows.add(shadowMatrices, ...h.centre, field.elevation, Math.sqrt(h.width * h.depth), h.height);
+      }
+    }
     for (const [mesh, matrices] of [[walls, wallMatrices], [roofs, roofMatrices], [castShadows.mesh, shadowMatrices]] as const) {
       mesh.setEnabled(matrices.length > 0);
       if (matrices.length) mesh.thinInstanceSetBuffer("matrix", new Float32Array(matrices), 16, false);
@@ -808,11 +816,27 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
   const castShadows = createCastShadows(scene, store, "tree-shadows");
   const spacing = 26;
   const radius = 2_200;
+  let roads = createRoadIndex();
+  let roadTiles: number[] = [];
   let lastX = Number.NaN;
   let lastZ = Number.NaN;
   const smooth = (a: number, b: number, t: number): number => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
   return (x, z) => {
     if (Math.hypot(x - lastX, z - lastZ) < 350) return;
+    // Include neighbouring tiles within a road half-width plus the largest crown.
+    // Wait for their map data before committing a new set of trees and shadows.
+    const side = manifest.chunksPerSide;
+    const near = manifest.mapChunks?.filter(key =>
+      chunkDistance(key % side, Math.floor(key / side), x, z) <= radius + 20) ?? [];
+    if (near.some(key => !mapCache.get(key))) return;
+    if (near.length !== roadTiles.length || near.some((key, i) => roadTiles[i] !== key)) {
+      roads = createRoadIndex();
+      for (const key of near) {
+        roads.addTile(mapCache.get(key)!, manifest.westMetres + (key % side) * chunkMetres,
+          manifest.southMetres + Math.floor(key / side) * chunkMetres);
+      }
+      roadTiles = near;
+    }
     lastX = x;
     lastZ = z;
     const kinds = [{ m: [] as number[], c: [] as number[] }, { m: [] as number[], c: [] as number[] }];
@@ -839,9 +863,12 @@ function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: numbe
         const slim = 0.8 + hash(gx + 21, gz + 2) * 0.45;
         const yaw = hash(gx - 31, gz + 13) * Math.PI * 2;
         const sx = size * slim, sy = size * (kind === 1 ? 1.25 : 1.1 + hash(gx, gz + 41) * 0.25), c = Math.cos(yaw), sn = Math.sin(yaw);
+        const diameter = (kind === 1 ? 9 : 7) * sx;
+        if (roadTiles.length && roads.overlaps(px, pz, diameter / 2)) continue;
+        if (store.airfields.overlaps(px, pz, diameter / 2)) continue;
         const lift = (kind === 1 ? 3.4 : 6.5) * sy;
         kinds[kind].m.push(sx * c, 0, -sx * sn, 0, 0, sy, 0, 0, sx * sn, 0, sx * c, 0, px, height + lift, pz, 1);
-        castShadows.add(shadows, px, pz, height, (kind === 1 ? 9 : 7) * sx * 0.85, kind === 1 ? lift + 4.5 * sy : lift + 7 * sy);
+        castShadows.add(shadows, px, pz, height, diameter * 0.85, kind === 1 ? lift + 4.5 * sy : lift + 7 * sy);
         const shade = 0.7 + hash(gx + 5, gz - 29) * 0.6;
         const base: Rgb = kind === 1 ? [0.2, 0.23, 0.1] : [0.06, 0.12, 0.075];
         kinds[kind].c.push(base[0] * shade, base[1] * shade, base[2] * shade, 1);
@@ -939,13 +966,13 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     const mesh = new Mesh(`terrain-${key}`, scene);
     mesh.material = farGround;
     mesh.isPickable = false;
-    return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1 };
+    return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1, pixels: 0 };
   });
   const sea = createSea(scene);
   const updateSea = sea.update;
   const lochWater = createLochWater(scene, sea);
   const lochs = new Map<number, Mesh>();
-  const airfield = region.hasAirfield ? createAirfield(scene) : { update: (): void => undefined };
+  const airfields = region.airfields.map(field => createAirfield(scene, field, store.groundHeight));
   const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
   const target = ships[0].vessel.root;
   const placeShips = (seconds: number): void => {
@@ -964,12 +991,12 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     update: (x, z, seconds) => {
       placeShips(seconds);
       // One rebuild per frame after the first, nearest first, to avoid hitches.
-      const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; distance: number }> = [];
+      const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; pixels: number; distance: number }> = [];
       for (const chunk of chunks) {
         const distance = chunkDistance(chunk.cx, chunk.cz, x, z);
         if (distance < DETAIL_RADIUS) void loadDetail(store, chunk.key);
         else if (distance > DETAIL_RADIUS * 1.8) store.detail.delete(chunk.key);
-        if (distance < MIDDLE_RADIUS) { loadMap(chunk.key); loadBuildings(chunk.key); loadImagery(chunk.key); }
+        if (distance < MIDDLE_RADIUS) { loadMap(chunk.key); loadBuildings(store, chunk.key); loadImagery(chunk.key); }
         else if (morayImagery && distance > MIDDLE_RADIUS + chunkMetres) {
           const bitmap = imageryCache.get(chunk.key);
           if (bitmap) {
@@ -980,17 +1007,23 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
         const mapped = Boolean(mapCache.get(chunk.key) && buildingCache.get(chunk.key)) && imageryCache.get(chunk.key) !== null;
         const level = distance < DETAIL_RADIUS && store.detail.has(chunk.key) && mapped ? 0
           : distance < MIDDLE_RADIUS && mapped ? 1 : 2;
-        if (level !== chunk.level) stale.push({ chunk, level, distance });
+        // Hysteresis avoids uploading a new texture repeatedly near the boundary.
+        const fineMap = morayImagery && level === 0 && mapCache.get(chunk.key)?.length
+          && distance < (chunk.pixels === ROAD_PIXELS ? 3_000 : 2_000);
+        const pixels = level === 2 ? 0 : fineMap ? ROAD_PIXELS : TEXTURE_PIXELS[level];
+        if (level !== chunk.level || pixels !== chunk.pixels) stale.push({ chunk, level, pixels, distance });
       }
       stale.sort((a, b) => a.distance - b.distance);
-      for (const { chunk, level } of first ? stale : stale.slice(0, 1)) {
-        buildChunk(store, chunk.mesh, chunk.cx, chunk.cz, level);
+      for (const { chunk, level, pixels } of first ? stale : stale.slice(0, 1)) {
+        const rebuild = level !== chunk.level;
+        if (rebuild) buildChunk(store, chunk.mesh, chunk.cx, chunk.cz, level);
         chunk.level = level;
+        chunk.pixels = pixels;
         if (level === 2 || !lochs.has(chunk.key)) {
           lochs.get(chunk.key)?.dispose();
           lochs.delete(chunk.key);
         }
-        if (level !== 2) {
+        if (rebuild && level !== 2) {
           const lochMesh = lochs.get(chunk.key) ?? new Mesh(`loch-${chunk.key}`, scene);
           if (buildLoch(store, lochMesh, chunk.cx, chunk.cz, level)) {
             lochMesh.material = lochWater.material;
@@ -1017,14 +1050,14 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
           nearGround.set(chunk.key, material);
         }
         chunk.mesh.material = material;
-        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, level, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!, imageryCache.get(chunk.key) ?? false);
+        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, pixels, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!, imageryCache.get(chunk.key) ?? false);
       }
       first = false;
       updateSea(x, z, seconds);
       lochWater.update(seconds);
       updateWoodland(x, z);
       updateBuildings(x, z);
-      if (scene.activeCamera) airfield.update(scene.activeCamera.globalPosition);
+      if (scene.activeCamera) for (const airfield of airfields) airfield.update(scene.activeCamera.globalPosition);
     },
   };
 }
