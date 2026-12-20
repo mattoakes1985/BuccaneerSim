@@ -10,7 +10,7 @@ const remembered = (): string | null => {
 /** True when no region or benchmark is requested, so the player should choose. */
 export const needsAreaChoice = (): boolean => {
   const params = new URLSearchParams(window.location.search);
-  return !params.has("region") && !params.has("bench");
+  return !params.has("region") && !params.has("base") && !params.has("bench");
 };
 
 function choose(id: string): void {

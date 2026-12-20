@@ -38,7 +38,8 @@ import { createParkedBuccaneers } from "./parked";
 import { createExhaust } from "./exhaust";
 import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
-import { AIR_START, RUNWAY_START } from "./scenario";
+import { baseVector } from "./airfieldGeometry";
+import { AIR_START, BASE, RUNWAY_START } from "./scenario";
 import { region } from "./regions";
 import { createSky, HORIZON_COLOUR } from "./sky";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
@@ -252,8 +253,8 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const bomb = createBomb(scene);
   const aircraft = await loadBuccaneerAirframe(scene);
   const updateShadow = createAircraftShadow(scene, terrain.groundHeight, sun.direction);
-  if (region.hasAirfield) {
-    const parked = createParkedBuccaneers(scene, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight);
+  for (const field of region.airfields) {
+    const parked = createParkedBuccaneers(scene, field, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight);
     for (const body of parked) createAircraftShadow(scene, terrain.groundHeight, sun.direction)(body);
   }
 
@@ -309,7 +310,8 @@ function updateFlightReadout(state: FlightState): void {
   headingElement.textContent = `${bearing(state.headingRadians)}°`;
   const { x: north, y: east } = state.positionNed;
   if (state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
-  baseElement.textContent = `${bearing(Math.atan2(-east, -north))}° ${(Math.hypot(north, east) / 1852).toFixed(1)} NM`;
+  const home = BASE && baseVector(BASE, north, east);
+  baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
 function updateMissionReadout(state: FlightState, mission: StrikeMissionState, groundHeight: (north: number, east: number) => number): void {
@@ -451,12 +453,12 @@ function updateFlightPresentation(
 
 async function start(): Promise<void> {
   const sceneName = document.getElementById("scene-name");
-  if (sceneName) sceneName.textContent = region.id.toUpperCase();
+  if (sceneName) sceneName.textContent = (BASE?.id ?? region.id).toUpperCase();
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
   const terrain = await loadTerrain([
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
-    { x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres },
+    ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
   const { scene, camera, aircraft, target, bomb, updateWorld, updateShadow } = await buildScene(engine, terrain);
   const updateExhaust = createExhaust(camera, aircraft);
@@ -475,8 +477,8 @@ async function start(): Promise<void> {
   // A phone's full pixel density costs far more than it shows.
   if (touch) engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
-  const startFlight = (start: FlightStart): FlightState => start === "runway"
-    ? createFlightState("runway", terrain.runwaySurfaceMetres, RUNWAY_START)
+  const startFlight = (start: FlightStart): FlightState => start === "runway" && BASE && RUNWAY_START
+    ? createFlightState("runway", BASE.elevation, RUNWAY_START)
     : createFlightState("airborne", 0, AIR_START);
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
@@ -547,7 +549,7 @@ async function start(): Promise<void> {
     const holding = warming || paused;
     if (!holding) worldSeconds += engine.getDeltaTime() / 1000;
     const requestedStart = input.consumeStart();
-    if (requestedStart) {
+    if (requestedStart && (requestedStart !== "runway" || RUNWAY_START)) {
       flightState = startFlight(requestedStart);
       mission = createStrikeMission();
       target.setEnabled(true);

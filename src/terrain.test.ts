@@ -1,6 +1,8 @@
 // SOURCED checks compare against published places; the rest are CHARACTERISATION.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { offset } from "./airfieldGeometry.ts";
+import { REGION_LIST } from "./regions.ts";
 import test from "node:test";
 import { createTerrainStore, type TerrainManifest } from "./terrain.ts";
 
@@ -10,18 +12,19 @@ const load = (name: string): Int16Array => {
   return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2);
 };
 const withDetail = () => {
-  const store = createTerrainStore(manifest, load("overview.bin"));
+  const store = createTerrainStore(manifest, load("overview.bin"), undefined, REGION_LIST[0].airfields);
   for (const key of manifest.chunks) store.detail.set(key, load(`c_${key % 16}_${Math.floor(key / 16)}.bin`));
   return store;
 };
 
 test("runway 05/23 matches the published length and sits on level ground", () => {
-  assert.ok(Math.abs(manifest.runway.lengthMetres - 2_764) < 120);
+  const field = REGION_LIST[0].airfields[0];
+  const runway = field.runways[0];
+  assert.equal(runway.length, 2771);
   const store = withDetail();
   for (let along = -1_200; along <= 1_200; along += 200) {
-    const x = Math.sin(manifest.runway.headingRadians) * along;
-    const z = Math.cos(manifest.runway.headingRadians) * along;
-    assert.ok(Math.abs(store.groundHeight(x, z) - store.runwaySurfaceMetres) < 0.3, `runway uneven at ${along}`);
+    const [x, z] = offset(runway.centre, runway.heading, along);
+    assert.ok(Math.abs(store.groundHeight(x, z) - field.elevation) < 0.3, `runway uneven at ${along}`);
   }
 });
 
