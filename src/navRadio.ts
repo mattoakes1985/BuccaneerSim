@@ -45,11 +45,10 @@ function status(state: FlightState, stores: Stores): Reply {
   const carrier = state.carrier;
   if (carrier) {
     keys.push(carrier.hookPosition >= 0.98 ? "hookDown" : carrier.hookPosition <= 0.02 ? "hookUp" : "hookMoving");
-  } else {
-    const counts: Call[] = ["clean", "one", "two", "three", "four"];
-    keys.push(counts[stores.remaining]);
   }
-  const detail = carrier ? "" : ` · ${stores.ripple ? "Ripple" : "Single"}`;
+  const counts: Call[] = ["clean", "one", "two", "three", "four"];
+  keys.push(counts[stores.remaining]);
+  const detail = ` · ${stores.ripple ? "Ripple" : "Single"}`;
   return {
     keys,
     caption: keys.map((k) => clips[k].text.replace(/\.$/, "")).join(" · ") + ` · Flap ${state.flapSetting}${detail}`,
@@ -89,7 +88,13 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           mode = mode === "guided" ? "normal" : "guided";
           return acknowledge(
             phrase(
-              mode === "normal" ? "routine" : state.carrier ? "guideDeck" : stores.home ? "guideHome" : "guideRun",
+              mode === "normal"
+                ? "routine"
+                : stores.objective === "ark"
+                  ? "guideDeck"
+                  : stores.objective === "lossiemouth"
+                    ? "guideHome"
+                    : "guideRun",
             ),
             now,
             false,
@@ -104,7 +109,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           return fix("Ark Royal", "toArk", carrier.north, carrier.east);
         }
         case "target":
-          if (state.carrier || stores.hit) return acknowledge(phrase(stores.hit ? "hit" : "nothing"), now, false);
+          if (stores.hit) return acknowledge(phrase(stores.hit ? "hit" : "nothing"), now, false);
           return fix("Target", "toTarget", STRIKE_TARGET.northMetres, STRIKE_TARGET.eastMetres);
         case "lossiemouth":
         case "kinloss": {

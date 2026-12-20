@@ -118,7 +118,7 @@ export function createTouchControls(): TouchControls {
       text(readout("flap"), `FLAP ▼ ${state.flapSetting}`);
       readout("flap").classList.toggle("is-on", state.flapSetting > 0);
       readout("airbrake").classList.toggle("is-on", state.airbrake);
-      get(".t-brake").hidden = !state.onGround;
+      get(".t-brake").hidden = !state.onGround || (!!state.carrier && state.carrier.phase !== "flying");
     },
   };
 }

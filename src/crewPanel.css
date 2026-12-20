@@ -12,9 +12,6 @@
   left: max(16px, 2.2vw);
   top: 9rem;
 }
-.at-sea .crew-panel {
-  top: 13rem;
-}
 .crew-panel button,
 .nav-caption {
   background: rgba(9, 19, 26, 0.8);
@@ -88,11 +85,6 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   .is-touch .crew-panel {
     top: calc(env(safe-area-inset-top) + 90px);
   }
-  .is-touch.at-sea .crew-panel {
-    left: auto;
-    top: calc(env(safe-area-inset-top) + 92px);
-    right: calc(env(safe-area-inset-right) + 10px);
-  }
   .is-touch .nav-caption {
     bottom: auto;
     top: 34%;
@@ -144,8 +136,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   .strike .hud__hint {
     display: none;
   }
-  .strike:not(.is-touch) .nav-caption,
-  .at-sea:not(.is-touch) .nav-caption {
+  .strike:not(.is-touch) .nav-caption {
     bottom: 1rem;
   }
 }
@@ -158,7 +149,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   color: #d5ee55;
   border-color: currentColor;
 }
-#nav-menu {
+:is(#nav-menu, #objectives) {
   position: fixed;
   top: 12rem;
   left: max(16px, 2.2vw);
@@ -177,10 +168,10 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
     600 0.78rem/1.1 system-ui,
     sans-serif;
 }
-#nav-menu[hidden] {
+:is(#nav-menu, #objectives)[hidden] {
   display: none;
 }
-#nav-menu header {
+:is(#nav-menu, #objectives) header {
   grid-column: 1/-1;
   padding: 4px 3px 8px;
   display: flex;
@@ -188,13 +179,13 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   font-size: 0.68rem;
   letter-spacing: 0.1em;
 }
-#nav-menu strong {
+:is(#nav-menu, #objectives) strong {
   color: #e9ac59;
 }
-#nav-menu header span {
+:is(#nav-menu, #objectives) header span {
   color: #afc2c9;
 }
-#nav-menu button {
+:is(#nav-menu, #objectives) button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -208,39 +199,36 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   cursor: pointer;
   touch-action: manipulation;
 }
-#nav-menu button:is(:focus-visible, :active) {
+:is(#nav-menu, #objectives) button:is(:focus-visible, :active) {
   color: #d5ee55;
   border-color: currentColor;
 }
 @media (hover: hover) {
-  #nav-menu button:hover {
+  :is(#nav-menu, #objectives) button:hover {
     background: #e1f3ff24;
   }
 }
-#nav-menu button:disabled {
+:is(#nav-menu, #objectives) button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-#nav-menu kbd {
+:is(#nav-menu, #objectives) kbd {
   color: #a0b6be;
 }
-.at-sea #nav-menu {
-  top: 16rem;
-}
-.is-touch #nav-menu {
+.is-touch :is(#nav-menu, #objectives) {
   gap: 4px;
   padding: 5px;
   font-size: clamp(10px, 1.55vw, 12px);
 }
-.is-touch #nav-menu button {
+.is-touch :is(#nav-menu, #objectives) button {
   justify-content: center;
   padding: 0 2px;
 }
-.is-touch #nav-menu kbd {
+.is-touch :is(#nav-menu, #objectives) kbd {
   display: none;
 }
 @media (orientation: landscape) {
-  .is-touch #nav-menu {
+  .is-touch :is(#nav-menu, #objectives) {
     top: calc(env(safe-area-inset-top) + 54px);
     left: auto;
     right: calc(env(safe-area-inset-right) + 10px);
@@ -248,31 +236,91 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .is-touch #nav-menu header {
-    grid-column: auto;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 4px;
-    font-size: 0.56rem;
-    padding: 0;
+    display: none;
   }
-  .is-touch #nav-menu button {
+  .is-touch :is(#nav-menu, #objectives) button {
     min-height: clamp(32px, calc((100dvh - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 216px) / 3), 44px);
   }
 }
 @media (max-height: 510px) {
-  body:not(.is-touch) #nav-menu {
+  body:not(.is-touch) :is(#nav-menu, #objectives) {
     top: auto;
     bottom: 10px;
     left: calc(2.2vw + 15rem);
   }
 }
 @media (orientation: portrait) {
-  .is-touch #nav-menu {
+  .is-touch :is(#nav-menu, #objectives) {
     top: calc(env(safe-area-inset-top) + 184px);
     left: 50%;
     transform: translateX(-50%);
     width: min(290px, 92vw);
     font-size: 12px;
   }
+}
+#objectives strong {
+  grid-column: 1/-1;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  padding: 4px;
+}
+#objectives button[aria-pressed="true"],
+.crew-panel .lit,
+.crew-panel [data-route][aria-expanded="true"] {
+  color: #d5ee55;
+  border-color: currentColor;
+}
+.is-touch #objectives {
+  grid-template-columns: repeat(2, 1fr);
+}
+.is-touch.strike .hud__brand {
+  display: block;
+  border: none;
+  padding: 0;
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 10px);
+  width: auto;
+  max-width: 42vw;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.is-touch.strike .hud__brand > :not(#mission) {
+  display: none;
+}
+.is-touch.strike #mission {
+  background: #09131acc;
+  color: white;
+  border-radius: 8px;
+  padding: 6px;
+  font: 650 10px/1.2 system-ui;
+  letter-spacing: 0.03em;
+}
+.is-touch.strike .t-brake {
+  left: calc(var(--left) + 148px);
+  transform: none;
+}
+.is-touch.strike .hud__brand {
+  max-width: min(42vw, calc(100vw - 450px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+}
+@media (max-width: 640px), (orientation: portrait) {
+  .is-touch.strike .hud__brand {
+    top: calc(env(safe-area-inset-top) + 98px);
+    bottom: auto;
+    max-width: 45vw;
+  }
+  .is-touch.strike .t-brake {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (orientation: portrait) {
+  .is-touch.strike .hud__brand {
+    top: calc(env(safe-area-inset-top) + 140px);
+    max-width: 85vw;
+  }
+}
+.flight-actions {
+  display: flex;
+  gap: 10px;
 }

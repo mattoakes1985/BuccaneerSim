@@ -20,14 +20,12 @@ import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPi
 import {
   advanceFixedStep,
   createFlightState,
-  createCarrierFlight,
   flightPresentation,
   FLAP_SETTINGS,
   SIMULATION_STEP_SECONDS,
   selectConfiguration,
   type FlightControls,
   type FlightEnvironment,
-  type FlightStart,
   type FlightState,
 } from "./simulation";
 import { keyboardAxisTargets } from "./controlMap";
@@ -59,14 +57,17 @@ import { FLEET, shipMotion } from "./fleet";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
-import { carrierAction, carrierPose, DECK, overDeck, type CarrierStart } from "./carrier";
+import { carrierAction, carrierPose, DECK, overDeck } from "./carrier";
 import { createCarrierView } from "./carrierView";
-import { carrierCue, createCarrierUi } from "./carrierUi";
+import { carrierCue, guidance } from "./carrierUi";
+
+import { readPlan, objectives, setPlan, type Start } from "./missions";
+import { startMoray, runwayApproach } from "./sortie";
+import { showAreaSelect } from "./areaSelect";
 
 const params = new URLSearchParams(location.search);
-const atSea = region.id === "moray" && params.has("carrier") && !params.has("bench");
-type Start = FlightStart | CarrierStart;
-
+const moray = region.id === "moray" && !params.has("bench");
+const lossie = region.airfields.find((field) => field.id === "lossiemouth");
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
 const medianReadout = document.querySelector<HTMLElement>("#median");
@@ -122,22 +123,23 @@ function applySelection(state: FlightState, code: string): FlightState {
   return selectConfiguration(state, { airbrake: !state.airbrake });
 }
 
-function createInputCapture(): { queueStart: (start: Start) => void; controls: () => FlightControls; consumeStart: () => Start | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean; consumeSelections: () => string[] } {
+function createInputCapture(): { queueStart: (start: Start) => void; controls: () => FlightControls; consumeStart: () => Start | undefined; consumeViewToggle: () => boolean; consumeRelease: () => boolean; consumeHook: () => boolean; consumeSelections: () => string[] } {
   let selectionQueue: string[] = [];
   const pressed = new Set<string>();
   let startQueued: Start | undefined;
   let viewToggleQueued = false;
-  let releaseQueued = false;
+  let releaseQueued = false, hookQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "Space", ...CONFIGURATION_KEYS]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "KeyO", "Space", ...CONFIGURATION_KEYS]);
 
   window.addEventListener("keydown", (event) => {
-    if (!relevantCodes.has(event.code) || event.target instanceof HTMLInputElement) return;
+    if (!relevantCodes.has(event.code) || event.target instanceof HTMLInputElement || document.querySelector(".area-select")) return;
     event.preventDefault();
-    if (atSea && event.code === "KeyU") startQueued = "deck";
-    else if (atSea && event.code === "KeyL") startQueued = "approach";
+    if (moray && event.code === "KeyU" && !event.repeat) startQueued = "deck";
+    else if (moray && event.code === "KeyL" && !event.repeat) startQueued = "approach";
     else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
+    else if (event.code === "KeyO" && !event.repeat) hookQueued = true;
     else if (event.code === "Space" && !event.repeat) releaseQueued = true;
     else if (CONFIGURATION_KEYS.includes(event.code)) { if (!event.repeat) selectionQueue.push(event.code); }
     else pressed.add(event.code);
@@ -192,6 +194,7 @@ function createInputCapture(): { queueStart: (start: Start) => void; controls: (
       selectionQueue = [];
       return queued;
     },
+    consumeHook: () => { const toggle = hookQueued; hookQueued = false; return toggle; },
     consumeRelease: () => {
       const requested = releaseQueued;
       releaseQueued = false;
@@ -244,7 +247,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   camera.fov = 0.88;
   // Depth precision at range is proportional to the near distance. Nothing is drawn closer than this:
   // the chase camera stays well back and the cockpit is enlarged to match.
-  camera.minZ = atSea ? 1 : 6;
+  camera.minZ = moray ? 1 : 6;
   camera.maxZ = 100_000;
 
   const sun = new DirectionalLight("sun", new Vector3(-SUN_TOWARD[0], -SUN_TOWARD[1], -SUN_TOWARD[2]), scene);
@@ -262,9 +265,9 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const world = createWorld(scene, terrain);
   const aircraft = await loadBuccaneerAirframe(scene);
   let ship = carrierPose(0);
-  const shadow = createAircraftShadow(scene, atSea ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
+  const shadow = createAircraftShadow(scene, moray ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
     : terrain.groundHeight, sun.direction);
-  const carrier = atSea ? createCarrierView(scene, aircraft) : undefined;
+  const carrier = moray ? createCarrierView(scene, aircraft) : undefined;
   const updateShadow = (state: FlightState) => {
     if (carrier) {
       ship = carrierPose(state.simulationTime);
@@ -333,20 +336,42 @@ function updateFlightReadout(state: FlightState): void {
   const bearing = (radians: number): string => String(Math.round((radians * 180 / Math.PI + 360) % 360)).padStart(3, "0");
   headingElement.textContent = `${bearing(state.headingRadians)}°`;
   const { x: north, y: east } = state.positionNed;
-  if (!state.carrier && state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
+  if (state.carrier?.phase === "flying" && state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
   const home = BASE && baseVector(BASE, north, east);
   baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
 function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide): string {
-  if (stores.home && BASE) {
-    const home = baseVector(BASE, state.positionNed.x, state.positionNed.y);
+  if (state.carrier && (state.carrier.phase !== "flying" || stores.objective === "ark")) {
+    missionElement.textContent = guidance(state);
+    return carrierCue(state);
+  }
+  if (stores.objective === "free") {
+    missionElement.textContent = "FREE FLIGHT";
+    return "";
+  }
+  if (stores.objective === "lossiemouth" && lossie) {
+    const home = baseVector(lossie, state.positionNed.x, state.positionNed.y);
     const course = headingText(home.bearing);
-    const result = stores.hit ? "TARGET HIT" : !stores.remaining ? "MISS " + Math.round(stores.bestMiss) + " M" : "RETURN";
-    missionElement.textContent = result + " · " + BASE.icao + " " + course + "° · " + home.nauticalMiles.toFixed(1) + " NM";
-    return "HOME " + course;
+    const a = runwayApproach(state,lossie);
+    const line = Math.abs(a.right)<8 ? "ON LINE" : a.right>0 ? "LEFT" : "RIGHT";
+    const slope = Math.abs(a.error)<5 ? "ON SLOPE" : a.error>0 ? "HIGH" : "LOW";
+    missionElement.textContent = a.onRunway ? "LOSSIE · RUNWAY 05" : a.final ?
+      "RWY 05 · "+Math.round(a.range)+" M · "+line+" · "+slope :
+      "LOSSIE · "+course+"° · "+home.nauticalMiles.toFixed(1)+" NM";
+    return a.final ? "05 "+line+" "+slope : "EGQS "+course;
+  }
+  if(stores.hit || (!stores.remaining && !guide.falling)){
+    const result = stores.hit ? "TARGET HIT" : "MISS " + Math.round(stores.bestMiss) + " M";
+    missionElement.textContent = result + " · SELECT OBJECTIVE";
+    return result;
   }
   const { range, falling, onTarget, along, across } = guide;
+  if (!falling && (range > 3200 || along < 0 && range > 1200)) {
+    const bearing = headingText(state.headingRadians + Math.atan2(across,along));
+    missionElement.textContent = "SHIP · " + bearing + "° · " + (range / 1852).toFixed(1) + " NM";
+    return "TGT " + bearing;
+  }
   const advice = onTarget ? "RELEASE" : falling ? falling + " AWAY" : state.onGround ? "ON GROUND"
     : along < 0 ? "GO AROUND" : Math.abs(across) > 50 ? (across > 0 ? "RIGHT" : "LEFT") : "ON LINE";
   missionElement.textContent = "TARGET VESSEL " + Math.round(range) + " M · " + advice;
@@ -469,7 +494,9 @@ function updateFlightPresentation(
     aim(camera, focus.subtract(camera.position).normalize(), v(view.up), 0, 0);
     return;
   }
-  const view = exteriorView(cameraMode, target, stepped.state, ground, state.carrier ? -1 : 1);
+  const ship = state.carrier && carrierPose(state.simulationTime);
+  const nearShip = ship && Math.hypot(ship.north - state.positionNed.x, ship.east - state.positionNed.y) < 1000;
+  const view = exteriorView(cameraMode, target, stepped.state, ground, nearShip ? -1 : 1);
   camera.position.copyFrom(v(view.position));
   if (cameraMode === PROFILE && frameApron(1)) return;
   aim(camera, v(view.direction), v(view.up), 0, 0);
@@ -477,11 +504,11 @@ function updateFlightPresentation(
 
 async function start(): Promise<void> {
   const sceneName = document.getElementById("scene-name");
-  if (sceneName) sceneName.textContent = atSea ? "MORAY FIRTH" : (BASE?.id ?? region.id).toUpperCase();
+  if (sceneName) sceneName.textContent = moray ? "MORAY FIRTH" : (BASE?.id ?? region.id).toUpperCase();
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
   const terrain = await loadTerrain([
-    ...(atSea ? [{ x: carrierPose(0).east, z: carrierPose(0).north }] : []),
+    ...(moray ? [{ x: carrierPose(0).east, z: carrierPose(0).north }] : []),
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
@@ -497,7 +524,7 @@ async function start(): Promise<void> {
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
   const touch = isTouchDevice() ? createTouchControls() : undefined;
-  const updateCarrierUi = atSea ? createCarrierUi() : undefined;
+
   const pad = createGamepadControls();
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
@@ -505,9 +532,9 @@ async function start(): Promise<void> {
   if (touch) engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
   const startFlight = (start: Start): FlightState => {
-    if (start === "deck" || start === "approach") return createCarrierFlight(start);
-    if (start === "runway" && BASE && RUNWAY_START) return createFlightState("runway", BASE.elevation, RUNWAY_START);
-    return createFlightState("airborne", 0, AIR_START);
+    if (!moray || !lossie) return createFlightState("airborne", 0, AIR_START);
+    const field = start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie;
+    return startMoray(start,field,AIR_START);
   };
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
@@ -530,21 +557,21 @@ async function start(): Promise<void> {
   const benchGround = bench && region.id !== "moray" ? Math.max(...Array.from({ length: 40 }, (_, step) => terrain.groundHeight(
     BENCH_START.eastMetres + Math.sin(BENCH_START.headingRadians) * 118 * step * 0.8,
     BENCH_START.northMetres + Math.cos(BENCH_START.headingRadians) * 118 * step * 0.8))) : 0;
-  const initialStart = atSea
-    ? (params.get("carrier") === "approach" ? "approach" : "deck")
-    : (params.get("start") === "runway" ? "runway" : "airborne");
+  const plan = readPlan(params);
   let flightState = bench
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
-    : startFlight(initialStart);
+    : startFlight(plan.start);
   let remainingSimulationSeconds = 0;
-  const strike = region.id === "moray" && !atSea && !bench;
-  document.body.classList.toggle("strike", strike);
-  const updateStores = strike ? createStoreView(scene, aircraft) : undefined;
-  let stores = createStores();
-  if (strike) {
+  document.body.classList.toggle("strike", moray);
+  const updateStores = moray ? createStoreView(scene, aircraft) : undefined;
+  let stores = createStores(plan.objective);
+  const title = document.querySelector("h1")!;
+  const subtitle = document.querySelector(".hud__brand p")!;
+  if (moray) {
+    title.textContent = "MORAY FIRTH";
     const hint = document.querySelector(".hud__hint")!;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE RELEASE · M SINGLE / RIPPLE · N TARGET / HOME · Q NAV MENU · Y NAV VOICE");
-  } else if (!atSea) {
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
+  } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
     missionElement.hidden = true;
@@ -560,8 +587,8 @@ async function start(): Promise<void> {
   document.body.appendChild(cover);
   const pauseText = document.createElement("div");
   cover.append(pauseText);
-  const sound = bench ? undefined : createFlightAudio(strike || atSea, cover);
-  const panel = sound && (strike || atSea) ? createCrewPanel(sound, atSea, region.airfields, BASE) : undefined;
+  const sound = bench ? undefined : createFlightAudio(moray, cover);
+  const panel = sound && moray ? createCrewPanel(sound, region.airfields, lossie) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
@@ -582,25 +609,50 @@ async function start(): Promise<void> {
     pauseText.textContent = pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
     cover.classList.toggle("is-hidden", !paused);
   };
-  if (!atSea && !bench) {
+  if (!bench) {
     const retry = document.createElement("button");
     retry.className = "sim-retry";
     retry.textContent = "RESTART FLIGHT";
     retry.onclick = () => {
-      input.queueStart(initialStart);
+      input.queueStart(plan.start);
       setPaused(false);
     };
-    cover.append(retry);
+    const change = document.createElement("button");
+    change.textContent = "NEW FLIGHT";
+    change.className = "sim-retry";
+    change.onclick = () => {
+      showAreaSelect((area,next) => {
+        if (area !== region.id) {
+          const url = new URL(location.origin + location.pathname);
+          url.searchParams.set("region", area);
+          if (area === "moray") setPlan(url, next);
+          location.assign(url);
+          return;
+        }
+        Object.assign(plan,next);
+        params.delete("base");
+        const url = new URL(location.href);
+        url.searchParams.delete("base");
+        if(moray) setPlan(url,plan);
+        history.replaceState(null,"",url);
+        input.queueStart(plan.start);
+        setPaused(false);
+      }, {...plan,objective:stores.objective},region.id);
+    };
+    const actions = document.createElement("div");
+    actions.className = "flight-actions";
+    actions.append(retry,change);
+    cover.append(actions);
   }
   pauseButton.addEventListener("click", () => setPaused(!paused));
   window.addEventListener("keydown", event => {
-    if (!event.defaultPrevented && (event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
+    if (!document.querySelector(".area-select") && !event.defaultPrevented && (event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
 
   const stepWorld = (state: FlightState) => {
     worldSeconds += SIMULATION_STEP_SECONDS;
-    if (!strike) return;
+    if (!moray) return;
     const ship = shipMotion(FLEET[0], worldSeconds);
     setStrikeTarget(ship.north, ship.east, ship.northMps, ship.eastMps);
     stepStores(stores, state, groundHeight);
@@ -618,7 +670,14 @@ async function start(): Promise<void> {
     if (requestedStart) {
       remainingSimulationSeconds = 0;
       flightState = startFlight(requestedStart);
-      stores = createStores();
+      worldSeconds = 0;
+      const ship = shipMotion(FLEET[0], 0);
+      setStrikeTarget(ship.north, ship.east, ship.northMps, ship.eastMps);
+      if (requestedStart !== plan.start && (requestedStart === "deck" || requestedStart === "approach")) {
+        plan.start = requestedStart;
+        plan.objective = "ark";
+      }
+      stores = createStores(plan.objective);
       panel?.reset();
       target.setEnabled(true);
       chase.state = undefined;
@@ -636,7 +695,9 @@ async function start(): Promise<void> {
       if (!phase || phase === "flying" || phase === "bolter") flightState = applySelection(flightState, code);
     }
     const release = input.consumeRelease() && !holding;
-    if (release && atSea) {
+    const hook = input.consumeHook() && !holding;
+    const launch = release && flightState.carrier?.phase === "ready";
+    if (launch || (hook && !flightState.onGround && flightState.carrier?.phase !== "ready")) {
       flightState = carrierAction(flightState);
       if (flightState.carrier?.phase === "power") touch?.reset();
     }
@@ -645,7 +706,7 @@ async function start(): Promise<void> {
     if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
-    if (release && strike) releaseStores(stores, flightState, groundHeight);
+    if (release && !launch && moray) releaseStores(stores, flightState, groundHeight);
     const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...padControls }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment, stepWorld);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
@@ -663,9 +724,9 @@ async function start(): Promise<void> {
     headTrackingUi?.update();
     updateFlightReadout(flightState);
     touch?.update(flightState);
-    updateCarrierUi?.(flightState);
-    const guide = strike ? strikeGuide(stores, flightState, groundHeight) : null;
-    const cue = atSea ? carrierCue(flightState) : guide ? updateMissionReadout(flightState, stores, guide) : "";
+    const guide = moray ? strikeGuide(stores, flightState, groundHeight) : null;
+    const cue = guide ? updateMissionReadout(flightState, stores, guide) : "";
+    if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(flightState, cameraMode, holding);
     panel?.update(flightState, stores, guide, holding);
     scene.render();

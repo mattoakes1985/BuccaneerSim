@@ -1,4 +1,5 @@
 import { baseVector, type Airfield } from "./airfieldGeometry.ts";
+import { runwayApproach } from "./sortie.ts";
 import { deckApproach } from "./carrierUi.ts";
 import type { FlightState } from "./simulation.ts";
 import { stations, type Stores, type StrikeGuide } from "./stores.ts";
@@ -16,7 +17,7 @@ export function createNavigator() {
   let lastTime = -Infinity,
     remaining = stations.length,
     impacts = 0,
-    returning = false;
+    objective: Stores["objective"] | undefined;
   const alternate = new Set<Call>();
   const said = new Map<string, number>();
   return (
@@ -49,11 +50,17 @@ export function createNavigator() {
       return call(
         `${destination}${direction}`,
         changed ? 0 : 18,
-        changed,
+        changed && now >= busyUntil,
         `  ${headingText(bearing)}° · ${nm.toFixed(1)} NM`,
         destination,
       );
     };
+    const changed = objective !== undefined && objective !== stores.objective;
+    if (changed) {
+      said.clear();
+      lastTime = -Infinity;
+    }
+    objective = stores.objective;
     const c = state.carrier;
     if (c) {
       if (c.phase === "ready") return call("cat", Infinity);
@@ -63,6 +70,25 @@ export function createNavigator() {
         return call(wire === 1 ? "trap1" : wire === 2 ? "trap2" : wire === 3 ? "trap3" : "trap4", Infinity, true);
       }
       if (c.phase !== "flying") return null;
+    }
+    if (guide) {
+      const away = stores.remaining < remaining;
+      remaining = stores.remaining;
+      const landed = stores.rounds.length - remaining - guide.falling;
+      const result = landed > impacts;
+      impacts = landed;
+
+      if (stores.hit && result && !said.has("hit")) return call("hit", Infinity, true);
+      if (away && !stores.next)
+        return call(
+          remaining === 3 ? "away3" : remaining === 2 ? "away2" : remaining === 1 ? "away1" : "away0",
+          Infinity,
+          true,
+        );
+      if (result && !guide.falling && !stores.hit) return call(remaining ? "miss" : "empty", 0, true);
+    }
+    if (objective === "free") return null;
+    if (c && objective === "ark") {
       const deck = deckApproach(state);
       if (!deck.final) return deck.range < 700 ? null : vector("ark", deck.bearing, deck.range / 1852);
       if (!state.gearDown || !c.hook)
@@ -86,31 +112,23 @@ export function createNavigator() {
       }
       return call("stable", 15);
     }
-    if (!guide) return null;
-    const away = stores.remaining < remaining;
-    remaining = stores.remaining;
-    const landed = stores.rounds.length - remaining - guide.falling;
-    const result = landed > impacts;
-    impacts = landed;
-    const changed = returning !== stores.home;
-    returning = stores.home;
-    if (stores.hit && !said.has("hit")) return call("hit", Infinity, true);
-    if (away && !stores.next)
-      return call(
-        remaining === 3 ? "away3" : remaining === 2 ? "away2" : remaining === 1 ? "away1" : "away0",
-        Infinity,
-        true,
-      );
-    if (result && !guide.falling && !stores.hit) return call(remaining ? "miss" : "empty", 0, true);
     if (state.onGround) return null;
-    if (stores.home && base) {
+    if (objective === "lossiemouth" && base) {
+      const approach = runwayApproach(state, base);
+      if (approach.final) {
+        if (!state.gearDown) return call("fieldGear", 8, true);
+        if (approach.range < 80) return null;
+        if (Math.abs(approach.right) > 8) return call(approach.right > 0 ? "left" : "right", 7);
+        if (Math.abs(approach.error) > 5) return call(approach.error > 0 ? "high" : "lowAlt", 7);
+        return call("stable", 15, false, "  RWY " + base.runways[0].numbers[0]);
+      }
       const home = baseVector(base, state.positionNed.x, state.positionNed.y);
       if (home.nauticalMiles < 0.55) return call("field", 25);
       if (home.nauticalMiles < 2 && !state.gearDown && state.heightAboveGroundMeters < 300)
         return call("fieldGear", 20);
       return vector(base.id === "kinloss" ? "kinloss" : "lossiemouth", home.bearing, home.nauticalMiles, changed);
     }
-    if (guide.falling || !remaining) return null;
+    if (!guide || objective !== "target" || guide.falling || stores.hit || !remaining) return null;
     if (guide.onTarget) return call("release", 5, true);
     const { range, along, across } = guide;
     if (along < 0 && range < 1200) return call("past", 15);

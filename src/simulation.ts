@@ -584,13 +584,17 @@ export function createCarrierFlight(start: CarrierStart): FlightState {
     const state = createFlightState("runway", DECK, { massKg, blow: true, flapSetting: 2 });
     return restrainedFlight({ ...state, carrier }, carrier, 0);
   }
-  const final = finalApproach();
+  return { ...createFinalFlight(finalApproach(), DECK), carrier };
+}
+
+export function createFinalFlight(final: ReturnType<typeof finalApproach>, elevation: number): FlightState {
+  const massKg = 15_500;
   const state = createFlightState("airborne", 0, { ...final, massKg, gearDown: true, blow: true, flapSetting: 4 });
   // Trim near mid-descent density to offset lift increasing towards sea level. No corrections after spawn.
-  const trim = levelTrim(final.speedMps, DECK + 0.56 * (final.altitudeMetres - DECK), massKg, state, final.descent);
+  const trim = levelTrim(final.speedMps, elevation + 0.56 * (final.altitudeMetres - elevation), massKg, state, final.descent);
   const velocityNed = scale(state.velocityNed, Math.cos(final.descent));
   velocityNed.z = final.speedMps * Math.sin(final.descent);
-  return withTelemetry({ ...state, carrier, velocityNed, throttle: trim.throttle, engineSpool: trim.throttle,
+  return withTelemetry({ ...state, velocityNed, throttle: trim.throttle, engineSpool: trim.throttle,
     pitchTrim: trim.pitchTrim, elevator: trim.pitchTrim,
     orientation: deckOrientation(final.headingRadians, trim.angleOfAttackRadians - final.descent) });
 }

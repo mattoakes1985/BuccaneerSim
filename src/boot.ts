@@ -1,3 +1,4 @@
+import { setPlan } from "./missions";
 import "./style.css";
 import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
 import { enableFlightSound } from "./flightAudio";
@@ -12,7 +13,12 @@ function loadFlight() {
 }
 
 if (needsAreaChoice()) {
-  showAreaSelect(() => {
+  showAreaSelect((area, plan) => {
+    const url = new URL(location.href);
+    url.searchParams.set("region", area);
+    if (area === "moray") setPlan(url, plan);
+    history.pushState(null, "", url);
+    window.addEventListener("popstate", () => location.reload(), { once: true });
     enableFlightSound();
     loadFlight();
   });

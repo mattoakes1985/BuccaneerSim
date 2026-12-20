@@ -274,3 +274,12 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 | Previous menu | Updated menu |
 |---|---|
 | ![Old flight controls](evidence/IOS1-before.jpg) | ![Blow and trim](evidence/IOS1-menu.jpg) |
+
+## MOR1 · 2026-12-20 · one Moray area
+- User asked to separate starts from objectives and carry weapons, carrier physics and a navigator across Moray. The briefing pairs five starts with four objectives. Change the current leg using the objective button or N, ask for fixes via NAV or Q, and choose a fresh position from Pause → New Flight. Camera, aircraft and stores persist on a leg change. Carrier practice links remain valid.
+- Terrain overview and existing map coordinates supply the briefing chart. The existing approach trim solver also seeds runway 05 final. The navigator uses the current objective and actual position for calls. Landing and strike are advisory and manually flown. Single target, no automatic rearm. The existing store fit is visual and has no mass or drag effect.
+- Typecheck, 128 tests and production build passed with the existing bundle-size warning. Tests exercised all 20 choices, checked a hands-off touchdown on the shipped Lossiemouth terrain and checked that stores and hook work independently. Chrome touch went through all five starts. WebKit touch launched from Ark Royal, dropped one store, changed to Lossiemouth, obtained an Ark fix, then restarted on carrier final and caught wire 3. Physical phone and user verdict pending.
+
+| Earlier deck controls | Choose a start and objective | Choose next leg | Carrier final |
+|---|---|---|---|
+| ![Old](evidence/IOS1-menu.jpg) | ![Briefing](evidence/MOR1-briefing.jpg) | ![Objective](evidence/MOR1-objectives.jpg) | ![Final](evidence/MOR1-final.jpg) |

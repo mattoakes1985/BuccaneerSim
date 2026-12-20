@@ -15,7 +15,7 @@ test("spoken heading and miles describe the same target fix and preserve the cho
   const nav = radio(),
     stores = createStores(),
     flight = start();
-  stores.home = true;
+  stores.objective = "lossiemouth";
   const original = structuredClone(stores);
   const response = nav.ask("target", flight, stores);
   assert.equal(response.caption, "Target · 270° · 2.7 NM");
@@ -47,7 +47,7 @@ test("Ark Royal answers use the moving ship, including when secured aboard", () 
   flight.positionNed = { x: ship.north, y: ship.east - 18520, z: -100 };
   assert.equal(nav.ask("ark", flight, stores).caption, "Ark Royal · 090° · 10.0 NM");
   flight.carrier!.hookPosition = 0.5;
-  assert.deepEqual(nav.ask("status", flight, stores).keys, ["gearDown", "hookMoving"]);
+  assert.deepEqual(nav.ask("status", flight, stores).keys, ["gearDown", "hookMoving", "four"]);
 });
 test("quiet suppresses unsolicited calls, leaves commands available and resumes without stale events", () => {
   const nav = radio(),
@@ -70,7 +70,7 @@ test("quiet suppresses unsolicited calls, leaves commands available and resumes 
 });
 test("guided final gives distance calls with no flight changes and no talk over a fix", () => {
   const nav = radio(),
-    stores = createStores();
+    stores = createStores("ark");
   let flight = createCarrierFlight("approach");
   const snapshot = structuredClone(flight);
   nav.ask("guide", flight, stores);

@@ -156,7 +156,7 @@ export function recovery(previous: FlightState, next: FlightState, c: CarrierSta
     Math.abs(point.z - ISLAND.z) < ISLAND.length / 2 + 4 &&
     next.altitudeMeters < DECK + 16;
   const belowRamp = previous.altitudeMeters < DECK + 1.4 && overDeck(ship, next.positionNed.x, next.positionNed.y);
-  if (inIsland || belowRamp || (next.onGround && next.altitudeMeters < 4)) return { ...c, phase: "miss" };
+  if (inIsland || belowRamp || (next.onGround && next.altitudeMeters < 4 && Math.abs(point.x) < 150 && Math.abs(point.z) < 350)) return { ...c, phase: "miss" };
   if (c.phase === "bolter" && (along < -80 || along > 450)) return { ...c, phase: "flying" };
   if (c.phase !== "flying" || Math.abs(across) > 45 || Math.abs(along) > 60 || next.altitudeMeters > DECK + 10)
     return c;

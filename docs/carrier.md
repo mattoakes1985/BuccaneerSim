@@ -1,15 +1,15 @@
 # HMS Ark Royal training
 
-Choose **HMS Ark Royal** on the mission screen or open `/?region=moray&carrier=deck`. The flight starts secured to the bow shuttle. The airspeed indicator reads about 23 knots because the ship is moving through still air.
+Choose **Moray → Ark Royal · catapult** and any objective or open `/?region=moray&carrier=deck`. The flight starts secured to the bow shuttle. The airspeed indicator reads about 23 knots because the ship is moving through still air.
 
 | Control | Keyboard | What happens |
 | --- | --- | --- |
 | Launch | Space | Runs the engines up, accelerates along the bow catapult and releases into normal flight. |
-| Hook | Space in flight | Raises or lowers the hook. The label shows the selection. |
+| Hook | O in flight | Raises or lowers the hook. The label shows the selection. |
 | Final | L | Restarts on a trimmed 24-second approach with gear, flaps, blow and hook set. |
 | Deck | U | Resets on the catapult. |
 
-**Final** is also available at `/?region=moray&carrier=approach`. Let the first approach fly with the controls centred to see the third-wire catch. The ship turns gradually to starboard. The range and alignment display accounts for the ship moving during the approach. Left, right, high and low describe your position relative to the approach. A bolter leaves you in control. Increase power and ease the nose up to climb clear, or tap Final to try again.
+**Final** is also available at `/?region=moray&carrier=approach`. Let the first approach fly with the controls centred to see the third-wire catch. The ship turns gradually to starboard. The range and alignment display accounts for the ship moving during the approach. Left, right, high and low describe your position relative to the approach. A bolter leaves you in control. Increase power and ease the nose up to climb clear, or choose **Pause → New Flight** to change starts.
 
 ![Reference alongside the simulator](../.ai-game/evidence/CV1-compare.jpg)
 
