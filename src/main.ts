@@ -60,7 +60,7 @@ import { createGamepadControls } from "./gamepad";
 
 import { carrierAction, carrierPose, DECK, overDeck, type CarrierStart } from "./carrier";
 import { createCarrierView } from "./carrierView";
-import { createCarrierUi } from "./carrierUi";
+import { carrierCue, createCarrierUi } from "./carrierUi";
 
 const params = new URLSearchParams(location.search);
 const atSea = region.id === "moray" && params.has("carrier") && !params.has("bench");
@@ -659,7 +659,9 @@ async function start(): Promise<void> {
     if (updateCarrierUi) updateCarrierUi(flightState);
     else updateMissionReadout(flightState, mission, groundHeight);
     scene.render();
-    if (cameraMode === PILOT && !atSea) {
+    if (cameraMode === PILOT && atSea) {
+      sight.draw(camera, pilotCockpit.glass, flightState, { impact: null, cue: carrierCue(flightState) });
+    } else if (cameraMode === PILOT) {
       const impact = mission.phase === "ready" ? predictedBombImpact(flightState, groundHeight) : null;
       const lead = impact ? targetAfter(impact.time) : null;
       const onTarget = impact && lead && Math.hypot(impact.x - lead.north, impact.y - lead.east) <= STRIKE_TARGET.radiusMetres;

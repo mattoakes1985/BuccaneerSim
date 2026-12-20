@@ -223,3 +223,11 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 - User approved CV2 with a follow-up on the fold. Merged ccb3348 and verified the matching model and ready state on Render dep-dck16frl550s73ak9hgg.
 - Pass condition is a near-point silhouette with separate tips and a folded span within 5 cm of 6.07 m. The existing offline mesh split, shared GLB and projected shadows suffice without changes to simulation, world placement, controls or renderer.
 - [Reference beside preview](../docs/carrier.md#parked-wing-fold). Moved hinges inboard, closed seams, corrected shadows. All seven parked jets clear both lanes. Chrome WebGPU screenshots, 109 tests, typecheck and production build passed with existing bundle warning. User verdict on revised fold pending.
+
+## CV4 · 2026-12-20 · carrier HUD
+- Pass condition is the existing strike cockpit flight display on carrier missions, with deck cues replacing weapons. The same flight and carrier states, glass, world-space projection and canvas work for both. Restored narrow desktop exterior readouts.
+- Chrome WebGPU and touch WebGL2 both drew on the glass on deck, on final and after raising the hook, clearing on leaving pilot view. Typecheck, 110 tests and production build passed with existing bundle warning. Physical phone and user review pending.
+
+| Earlier deck start | Revised final |
+|---|---|
+| ![No HUD](evidence/CV4-before.jpg) | ![HUD with range](evidence/CV4-final.jpg) |

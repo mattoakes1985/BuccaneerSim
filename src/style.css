@@ -129,5 +129,11 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 .at-sea .readout div:last-child dd { font-size: .65rem; }
 .at-sea:has(.startup:not(.is-hidden)) :is(.deck-controls,.deck-status) { visibility: hidden; }
 @media (max-width: 800px) {
-  .at-sea .readout { display: none; }
+  .at-sea .readout {
+    position: absolute; top: 4rem; right: 1rem; margin: 0;
+    grid-template-columns: 1fr; width: auto; gap: .35rem;
+  }
+  .at-sea .readout div:not(:nth-child(5), :nth-child(6), :nth-child(13)) { display: none; }
+  .at-sea:not(.is-touch) .deck-status { top: 11rem; }
+  .at-sea:not(.is-touch) .hud__hint { display: none; }
 }
