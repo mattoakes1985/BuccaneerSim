@@ -19,10 +19,20 @@ export function createNavigator() {
     returning = false;
   const alternate = new Set<Call>();
   const said = new Map<string, number>();
-  return (state: FlightState, stores: Stores, guide: StrikeGuide | null, base?: Airfield) => {
+  return (
+    state: FlightState,
+    stores: Stores,
+    guide: StrikeGuide | null,
+    base?: Airfield,
+    guided = false,
+    busyUntil = -1,
+  ) => {
     const now = state.simulationTime;
     const call = (key: Call, repeat = 12, priority = false, detail = "", group: string = key) => {
-      if (now - (said.get(group) ?? -Infinity) < repeat || (!priority && now - lastTime < 4)) return null;
+      if (!priority && (now < busyUntil || now - lastTime < (guided ? 2.5 : 4))) return null;
+      const interval =
+        guided && !priority && Number.isFinite(repeat) ? Math.min(repeat, group === key ? 5 : 8) : repeat;
+      if (now - (said.get(group) ?? -Infinity) < interval) return null;
       lastTime = now;
       said.set(group, now);
       const other = (key + "Alt") as Call;
@@ -60,6 +70,20 @@ export function createNavigator() {
       if (deck.range < 65) return null;
       if (Math.abs(deck.height) > 3) return call(deck.height > 0 ? "high" : "low", 7);
       if (Math.abs(deck.error) > 5) return call(deck.error > 0 ? "left" : "right", 7);
+      if (guided) {
+        // Leave a gap for each range call and drop it if a correction
+        // or a requested readback took us past the mark.
+        for (const [range, marker] of [
+          [1000, "km"],
+          [500, "halfKm"],
+          [200, "shortFinal"],
+        ] as const) {
+          const distance = deck.range - range;
+          if (distance < -35 || distance > 150 || said.has(marker)) continue;
+          if (distance > 0) return null;
+          return call(marker, Infinity);
+        }
+      }
       return call("stable", 15);
     }
     if (!guide) return null;

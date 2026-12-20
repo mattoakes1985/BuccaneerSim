@@ -9,3 +9,5 @@ Install piper-tts 1.9.2, NumPy, SciPy and ffmpeg. Download the model and its mat
 ## Engines
 
 [Idle F-22 Jet Plane](https://freesound.org/people/qubodup/sounds/187734/) by qubodup, sourced from US Government footage, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The simulator uses a high-pass filtered, crossfaded mono loop of the [HQ preview](https://cdn.freesound.org/previews/187/187734_71257-hq.mp3). Run `python3 scripts/build-turbine.py /path/to/187734_71257-hq.mp3` with NumPy, SciPy and ffmpeg. The two engines have distinct positions, pitches and spool responses. Cockpit filtering, intake emphasis, exhaust bass and synthetic airflow are tuned by ear. This is a stand-in for a Spey recording.
+
+The quick-command replies use the same voice and licence. Number clips are cut without individual switch clicks and scheduled on the audio clock. An extra pause separates the three-digit bearing from the range. The caption uses the same snapshot as the spoken reply.

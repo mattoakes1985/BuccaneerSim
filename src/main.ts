@@ -547,7 +547,7 @@ async function start(): Promise<void> {
   let stores = createStores();
   if (strike) {
     const hint = document.querySelector(".hud__hint")!;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE RELEASE · M SINGLE / RIPPLE · N TARGET / HOME · Y NAV VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE RELEASE · M SINGLE / RIPPLE · N TARGET / HOME · Q NAV MENU · Y NAV VOICE");
   } else if (!atSea) {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -565,7 +565,7 @@ async function start(): Promise<void> {
   const pauseText = document.createElement("div");
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(strike || atSea,cover);
-  const panel = sound && (strike || atSea) ? createCrewPanel(sound,atSea,BASE) : undefined;
+  const panel = sound && (strike || atSea) ? createCrewPanel(sound, atSea, region.airfields, BASE) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
@@ -588,7 +588,7 @@ async function start(): Promise<void> {
   };
   pauseButton.addEventListener("click", () => setPaused(!paused));
   window.addEventListener("keydown", event => {
-    if ((event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
+    if (!event.defaultPrevented && (event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
 

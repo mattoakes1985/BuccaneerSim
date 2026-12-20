@@ -63,6 +63,42 @@ lines = {
     "standbyAlt": "Nearly there.",
     "missAlt": "Ah, just missed him.",
 }
+# Short phrases assembled at playback time. Digits share the same open
+# intercom line, without a fresh switch click between each number.
+phrases = {
+    "toArk": "Ark Royal, steer",
+    "toTarget": "Target, steer",
+    "toLossie": "Lossie, steer",
+    "toKinloss": "Kinloss, steer",
+    "miles": "miles.",
+    "aboard": "We're on the ship.",
+    "overhead": "We're right over it.",
+    "guideDeck": "Right, I'll talk you down.",
+    "guideRun": "Right, I'll talk you in.",
+    "guideHome": "Right, let's get you home.",
+    "routine": "Right, back to normal.",
+    "quiet": "Right. Give us a shout if you need me.",
+    "nothing": "Nothing yet, mate.",
+    "gearUp": "Gear up.",
+    "gearDown": "Gear down.",
+    "hookUp": "Hook up.",
+    "hookDown": "Hook down.",
+    "moving": "Gear travelling.",
+    "hookMoving": "Hook travelling.",
+    "clean": "No stores left.",
+    "one": "One left.",
+    "two": "Two left.",
+    "three": "Three left.",
+    "four": "Four on board.",
+    "km": "A thousand metres.",
+    "halfKm": "Five hundred.",
+    "shortFinal": "Two hundred.",
+}
+digits = dict(enumerate("zero one two three four five six seven eight nine".split()))
+numbers = {"digit"+str(n): word for n, word in digits.items()}
+numbers["point"] = "point"
+lines.update(phrases)
+lines.update(numbers)
 rate = 22050
 rng = np.random.default_rng(82)
 band = signal.butter(3, [290, 3550], btype="bandpass", fs=rate, output="sos")
@@ -75,18 +111,26 @@ for key, line in lines.items():
     urgent = key in {"release", "low", "bolter", "hook"}
     config = SynthesisConfig(length_scale=.82 if urgent else rng.uniform(.87, .97),
                              noise_scale=.59, noise_w_scale=.39)
-    chunks = voice.synthesize(line.replace("Lossie", "Lossy"), syn_config=config)
+    if key in numbers:
+        config = SynthesisConfig(length_scale=.86, noise_scale=.38, noise_w_scale=.23)
+    spoken = line.replace("Lossie", "Lossy")
+    if key in numbers:
+        # Emphasise isolated digits that otherwise lose their vowels on the intercom.
+        spoken = {"digit1": "[[wˈɒn]]", "digit5": "[[fˈɑɪv]]",
+                  "digit9": "[[nˈɑɪnə]]"}.get(key, line) + "."
+    chunks = voice.synthesize(spoken, syn_config=config)
     audio = np.concatenate([c.audio_float_array for c in chunks])
     # Trim dead air and simulate a close boom mic and limited-bandwidth headset.
     start, end = np.flatnonzero(abs(audio) > .008)[[0, -1]]
-    audio = np.pad(audio[max(0, start-840):end+1750], (900, 1200))
+    joined = key in numbers or key in phrases
+    audio = np.pad(audio[max(0, start-650):end+850], (220, 340)) if joined else np.pad(audio[max(0, start-840):end+1750], (900, 1200))
     audio = signal.sosfilt(band, audio)
     audio += .55 * signal.sosfilt(presence, audio)
     audio = .56 * np.tanh(.43 * audio / np.std(audio))
     # A faint open line and short mechanical switch transients, only during calls.
     noise = rng.normal(0, 1, len(audio))
     audio += .009 * signal.sosfilt(band, noise)
-    for n in (250, len(audio)-680):
+    for n in (() if joined else (250, len(audio)-680)):
         audio[n:n+480] += .063 * noise[n:n+480] * np.exp(-np.arange(480)/102)
     audio = signal.sosfilt(band, audio)
     audio[:140] *= np.linspace(0, 1, 140)

@@ -103,8 +103,9 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   if (crew) settings.append(test);
   if (!available) settings.textContent = "Audio unavailable";
   let ctx: AudioContext | undefined, mix: ReturnType<typeof aircraftSound> | undefined;
-  let source: AudioBufferSourceNode | undefined, voice: GainNode | undefined, bank: AudioBuffer | undefined;
-  let pending: Call | undefined,
+  const players = new Set<AudioBufferSourceNode>();
+  let voice: GainNode | undefined, bank: AudioBuffer | undefined;
+  let pending: Call[] | undefined,
     muted = false,
     paused = false;
   try {
@@ -113,27 +114,30 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   const level = () => Number(nav?.value ?? 0) / 100;
   const stop = () => {
     pending = undefined;
-    if (source) {
-      source.stop();
-      source = undefined;
-    }
+    for (const player of players) player.stop();
+    players.clear();
   };
-  const say = (key: Call, preview = false) => {
+  const say = (keys: Call[], preview = false) => {
     stop();
     if (!available || document.hidden || (!preview && (muted || paused))) return;
     if (!ctx || !bank || !voice || ctx.state !== "running") {
-      pending = key;
+      pending = keys;
       return;
     }
-    const clip = clips[key];
-    const player = ctx.createBufferSource();
-    player.buffer = bank;
-    player.connect(voice);
-    player.onended = () => {
-      if (source === player) source = undefined;
-    };
-    source = player;
-    player.start(0, clip.at, clip.seconds);
+    // Schedule the complete readback on the audio clock. A low frame rate
+    // must not stretch the spaces between digits.
+    let at = ctx.currentTime + 0.01;
+    for (const [index, key] of keys.entries()) {
+      const clip = clips[key];
+      const player = ctx.createBufferSource();
+      player.buffer = bank;
+      player.connect(voice);
+      player.onended = () => players.delete(player);
+      players.add(player);
+      player.start(at, clip.at, clip.seconds);
+      at += clip.seconds;
+      if (index === 3 && keys[0].startsWith("to")) at += 0.28;
+    }
   };
   const ready = () => {
     if (pending && bank && ctx?.state === "running") say(pending, paused);
@@ -188,7 +192,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       void ctx?.suspend();
     }
   });
-  test.onclick = () => say("check", true);
+  test.onclick = () => say(["check"], true);
   nav?.addEventListener("level", () => {
     if (ctx && voice) voice.gain.setTargetAtTime(level(), ctx.currentTime, 0.02);
   });
@@ -203,7 +207,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       muted = !muted;
       remember("buccaneer-nav-muted", muted ? "yes" : "no");
       if (muted) stop();
-      else say("check");
+      else say(["check"]);
     },
     pause(value: boolean) {
       paused = value;
@@ -215,7 +219,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
         state.engineSpool,
         state.airspeedKnots * 0.51444,
         mode,
-        amount * (source && !muted && level() > 0 ? 0.48 : 1),
+        amount * (players.size && !muted && level() > 0 ? 0.48 : 1),
       );
     },
   };

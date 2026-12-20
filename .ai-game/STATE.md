@@ -255,3 +255,12 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 - User found the earlier voice too formal and the outside mix too close to white noise. Pass condition is a conversational Northern English voice and distinct twin turbine spool-up outside with a quieter, filtered cockpit. Replaced the voice bank and the synthesized engine source. Existing engine state, camera and Web Audio mixer provide the controls, no changes to world or flight behaviour.
 - 50 offline takes including eight alternates. [Credits and reproduction steps](../public/sound/README.md). The jet source is a CC0 F-22 idle recording, not a Spey. Delivery is synthetic. User judgement and physical iPhone testing pending.
 - Chrome captured 16 seconds of stereo playback including launch and final. Both source rates rose independently from about 0.74 to 1.33 at power. Measured quieter cockpit, silent pause, persisted slider values, working check and muted captions. 118 tests, typecheck and production build passed with existing bundle-size warning.
+
+## NAV1 · 2026-12-20 · pilot instructions
+- User chose a quick menu only, with vectors, more detailed guidance, status, repeat and silence. Pass condition is a spoken, captioned reply drawn from the same fix, without changing the route or covering the flight controls. Existing flight, airfield, ship and store state supply the answers. The same Northern English voice, Web Audio and touch overlay support the additional phrases and scheduled numbers. No microphone, flight model or rendering changes.
+- [Commands](../docs/strike.md#asking-the-navigator). Q or NAV opens the menu. Quiet suppresses all unsolicited calls, mute preserves captions and repeat uses the last report. Guidance mode follows the flight leg. Timing and distance windows are game tuning. The user's verdict and physical iPhone test remain pending.
+- Typecheck, 124 tests and production build passed with the existing bundle-size warning. Desktop WebGPU and touch WebGL2 exercised commands. Checked 844 × 390 with simulated safe areas and 667 × 320. Recorded and checked the Lossiemouth heading and distance, gear and hook response and guided final in Chrome.
+
+| Earlier automatic calls | Menu | Bearing reply |
+|---|---|---|
+| ![Before](evidence/ST1-approach.jpg) | ![Instructions](evidence/NAV1-menu.jpg) | ![Requested position](evidence/NAV1-reply.jpg) |

@@ -80,7 +80,7 @@ export function createCarrierUi() {
   document.querySelector("h1")!.textContent = "HMS ARK ROYAL";
   document.querySelector(".hud__brand p")!.textContent = "MORAY FIRTH · DECK PRACTICE";
   const hint = document.querySelector(".hud__hint")!;
-  hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / HOOK · L FINAL · U DECK");
+  hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / HOOK · L FINAL · U DECK · Q NAV MENU");
   const panel = document.createElement("div");
   panel.className = "deck-controls";
   panel.innerHTML =
