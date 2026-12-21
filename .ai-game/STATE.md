@@ -311,3 +311,13 @@ The previous single target disappeared on impact. Three named ships now share a 
 [Briefing](evidence/SEA1-chart.jpg) · [Target conversation](evidence/SEA1-nav.jpg) · [Old and new 233° then new calls](evidence/NAV2-bearings.mp3)
 
 Typecheck, 137 tests and build passed with the existing chunk warning. Sampled the three circuits against detail terrain. A close camera and controlled impacts in local browser testing showed Alpha taking damage while Charlie was selected. Restart cleared effects and replenished stores. WebKit touch on the production build at 844×390 confirmed ship selection, damage query, cycling, single release, audio scheduling and a live clock reply. Physical iPhone, pilot listening and visual verdict pending.
+
+## LDG1 · 2026-12-21 · Lossiemouth runway guidance
+
+The landing objective now guides a join onto runway 05, then calls corrections, range, threshold, flare, touchdown and rollout. Select NAV → Talk me down for extra calls. The existing runway geometry and neutral practice flight provide the reference. The 130 kt cue rounds the observed 131–132 kt practice speed. Join points, thresholds and call timing are game tuning. Flight physics, carrier guidance and scenery are unchanged. Rebuilt the licensed [Piper intercom](../public/sound/README.md) with the new dialogue. [Sample calls with gaps shortened](evidence/LDG1-calls.mp3)
+
+| Previous final | Practice final | Cockpit warning |
+| --- | --- | --- |
+| ![Previous readout](evidence/LDG1-before.jpg) | ![Course, speed and path](evidence/LDG1-final.jpg) | ![Gear reminder](evidence/LDG1-gear.jpg) |
+
+Neutral approach over the shipped terrain touched down on the runway after 48.5 simulation seconds. Tests cover both joins, left and right turns, high and low, speed, configuration and missed approach. Tested touch controls in WebKit at 844×390 including the cockpit gear warning and audio scheduling. Typecheck, 141 tests and build passed with the existing bundle size warning. Pilot verdict and physical iPhone review pending.

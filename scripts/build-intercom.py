@@ -123,6 +123,28 @@ numbers = {"digit"+str(n): word for n, word in digits.items()}
 numbers["point"] = "point"
 lines.update(phrases)
 lines.update(numbers)
+# Lossiemouth training dialogue. Keep these after the number group so the
+# existing calls keep their seeded rhythm and intercom noise.
+lines.update({
+    "downwind": "Take her round for zero five.",
+    "baseLeg": "Turn in towards the centre line.",
+    "turnIn": "Line up for runway zero five.",
+    "toJoin": "For the approach, steer",
+    "onFinal": "On final, zero five. Looking good.",
+    "landingSpeed": "Aim for a hundred and thirty knots.",
+    "tooFast": "Bit quick. Ease her back.",
+    "tooSlow": "Getting slow. Bit more power.",
+    "flaps": "Check your landing flap.",
+    "checkBlow": "Check the blow.",
+    "belowPath": "Low. Bring her up a touch.",
+    "abovePath": "High. Ease her down a touch.",
+    "twoKm": "Two kilometres to run.",
+    "threshold": "Over the threshold.",
+    "roundOut": "Ease her back now.",
+    "touchdown": "We're down. Throttles back.",
+    "rollout": "Steady on the brakes.",
+    "around": "Go round. Let's try that again.",
+})
 rate = 22050
 rng = np.random.default_rng(82)
 band = signal.butter(3, [290, 3550], btype="bandpass", fs=rate, output="sos")

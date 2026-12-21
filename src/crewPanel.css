@@ -353,3 +353,5 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 @media (orientation: landscape) {
   .is-touch #nav-menu.follow:has([data-follow="damage"]:not([hidden])) header { display: none; }
 }
+
+#mission { white-space: pre-line; }

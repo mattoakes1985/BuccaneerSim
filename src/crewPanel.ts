@@ -166,11 +166,9 @@ export function createCrewPanel(
     nav.classList.toggle("active", !menu.hidden || guided);
     labels[4].textContent = guided
       ? "End guidance"
-      : stores.objective === "ark"
+      : stores.objective === "ark" || stores.objective === "lossiemouth"
         ? "Talk me down"
-        : stores.objective === "lossiemouth"
-          ? "Guide home"
-          : "Talk me in";
+        : "Talk me in";
     buttons[4].disabled = stores.objective === "free" && !guided;
     labels[6].textContent = quiet ? "Resume calls" : "Quiet";
     labels[7].textContent = !audio.available ? "Text only" : audio.muted ? "Unmute voice" : "Mute voice";

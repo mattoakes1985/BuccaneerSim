@@ -1,3 +1,4 @@
+import { runwayApproach, legNames } from "./sortie.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { carrierPose, overDeck } from "./carrier.ts";
 import clips from "./intercom.json" with { type: "json" };
@@ -198,6 +199,17 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         case "kinloss": {
           const field = fields.find((f) => f.id === request);
           if (!field) return acknowledge(phrase("nothing"), now, false);
+          if (request === "lossiemouth" && stores.objective === "lossiemouth" && !state.onGround) {
+            const a = runwayApproach(state, field);
+            if (a.goAround) return acknowledge(phrase("around"), now);
+            if (a.flare) return acknowledge(phrase("roundOut"), now);
+            if (a.final) {
+              if (question)
+                return acknowledge(followUp(question, "RWY 05", a.course, a.range / 1852, state, 0, 0), now);
+              return acknowledge(vector("RWY 05", "toLossie", a.course, a.range / 1852), now);
+            }
+            return fix(legNames[a.leg], "toJoin", a.join[1], a.join[0]);
+          }
           const [east, north] = field.runways[0].centre;
           return request === "kinloss"
             ? fix("Kinloss", "toKinloss", north, east)
@@ -217,6 +229,10 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       const message = automatic(state, stores, guide, base, mode === "guided", Math.max(busyUntil, automaticUntil));
       if (!message || mode === "quiet") return null;
       last = { keys: [message.key], caption: message.caption };
+      if (message.course !== undefined) {
+        last.keys.push("bearing", ...readNumber(headingText(message.course)));
+        automaticUntil = state.simulationTime + replyDuration(last);
+      }
       if (message.ship) {
         last.keys.unshift(message.ship);
         if (

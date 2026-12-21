@@ -25,6 +25,14 @@ Each store uses the existing game impact model. The aiming mark follows the next
 
 In deck practice the navigator watches the same line and slope as the carrier readout, warns about the gear and hook and calls the wire or go-around. Audio uses [locally generated intercom clips](../public/sound/README.md) and a twin jet recording and airflow mix that follows the camera, throttle response and speed.
 
+## Runway practice
+
+Choose **Land at Lossiemouth** for runway 05 guidance. The navigator gives a bearing and distance for each leg of the approach. When returning from over the firth, follow **DOWNWIND**, **BASE** and **JOIN 05** to line up. Starting on **Lossiemouth · final** puts you straight onto the practice descent. Asking for Lossiemouth with another objective active still gives a direct fix to the airfield.
+
+On final, the arrow and three-digit heading show the turn to make. The second line describes your current position. For example, **20 M R OF LINE** means the aircraft is 20 metres right of centre. Range is measured to the game's aiming point 300 m beyond the threshold. The 130 kt cue and the gear, flap and blow prompts reflect the simulator's practice setup.
+
+Select **NAV → Talk me down** for extra distance calls at 2 km and 500 m and a reminder to brake after landing. Corrections take priority. Watch for **GO AROUND** if the approach is badly off near the strip. After touchdown the display shows the runway remaining as you slow. All controls stay with the pilot.
+
 ## Asking the navigator
 
 Tap **NAV** or press **Q** during a Moray flight. Tap an instruction or press its number. After a position report, ask **On course?**, **How long?** or **Which way?** for a fresh course check, estimated time at the current closing speed or a clock direction with bearing. **Say again** repeats the last answer. **Back** returns to the full menu and **Done** closes it. Routine vectors include a bearing and alternate clock references. Tap outside it, press Q again or press Escape to dismiss it. The flight continues while the menu is open.
@@ -34,7 +42,7 @@ Tap **NAV** or press **Q** during a Moray flight. Tap an instruction or press it
 | 1 | Target | Bearing and distance to the selected ship. Follow up with **7** for damage or **8** for the next ship. |
 | 2 | Status | Gear, hook and stores. The caption includes flap setting and, for strikes, release mode. |
 | 3 / 4 | Lossiemouth / Kinloss | Bearing and range to the airfield. Asking leaves the selected destination unchanged. |
-| 5 | Talk me in / Talk me down / Guide home | More frequent guidance on the current leg. Includes range on a steady run or distance calls on a stable final. Choose **End guidance** to return to normal. |
+| 5 | Talk me in / Talk me down | More frequent guidance on the current leg. Includes range on a steady run or distance calls on a stable final. Choose **End guidance** to return to normal. |
 | 6 | Say again | Repeats the last report, including the original numbers. Ask for a fresh bearing to update them. |
 | 7 | Quiet / Resume calls | Stops all unsolicited reports, including warnings. The navigator still answers requests. |
 | 8 | Mute voice / Unmute voice | Toggles audio while leaving captions available. Y also works directly. |

@@ -1,4 +1,4 @@
-import { baseVector, type Airfield } from "./airfieldGeometry.ts";
+import type { Airfield } from "./airfieldGeometry.ts";
 import { runwayApproach } from "./sortie.ts";
 import { deckApproach } from "./carrierUi.ts";
 import type { FlightState } from "./simulation.ts";
@@ -22,6 +22,7 @@ export function relativeDirection(bearing: number, heading: number) {
 type Message = {
   key: Call;
   ship?: Contact;
+  course?: number;
   caption: string;
   fix?: { destination: Destination; bearing: number; nm: number; clock: number };
 };
@@ -34,6 +35,7 @@ export function createNavigator() {
     reported = 0,
     selected: Contact | undefined,
     objective: Stores["objective"] | undefined,
+    landing = false,
     turning = false;
   const alternate = new Set<Call>();
   const said = new Map<string, number>();
@@ -60,7 +62,7 @@ export function createNavigator() {
       }
       return { key, caption: clips[key].text + detail };
     };
-    const vector = (destination: Destination, bearing: number, nm: number, changed = false) => {
+    const vector = (destination: Destination, bearing: number, nm: number, changed = false, leg?: Call) => {
       const { turn, clock } = relativeDirection(bearing, state.headingRadians);
       const ahead = Math.abs(turn) < 0.09;
       if (turning && ahead && guided) {
@@ -70,13 +72,14 @@ export function createNavigator() {
       }
       const direction = ahead ? "Ahead" : turn > 0 ? "Right" : "Left";
       const message = call(
-        `${destination}${direction}`,
+        leg ?? `${destination}${direction}`,
         changed ? 0 : 18,
         changed && now >= busyUntil,
         `  ${headingText(bearing)}° · ${nm.toFixed(1)} NM`,
-        destination,
+        leg ?? destination,
       );
       if (message) {
+        if (leg) message.caption = "Lossie · " + message.caption;
         message.fix = { destination, bearing, nm, clock };
         turning = !ahead;
       }
@@ -85,6 +88,7 @@ export function createNavigator() {
     const changed = objective !== undefined && (objective !== stores.objective || selected !== stores.selected);
     selected = stores.selected;
     if (changed) {
+      landing = false;
       said.clear();
       turning = false;
       lastTime = -Infinity;
@@ -149,22 +153,84 @@ export function createNavigator() {
       }
       return call("stable", 15);
     }
-    if (state.onGround) return null;
     if (objective === "lossiemouth" && base) {
-      const approach = runwayApproach(state, base);
-      if (approach.final) {
-        if (!state.gearDown) return call("fieldGear", 8, true);
-        if (approach.range < 80) return null;
-        if (Math.abs(approach.right) > 8) return call(approach.right > 0 ? "left" : "right", 7);
-        if (Math.abs(approach.error) > 5) return call(approach.error > 0 ? "high" : "lowAlt", 7);
-        return call("stable", 15, false, "  RWY " + base.runways[0].numbers[0]);
+      const a = runwayApproach(state, base);
+      if (state.onGround) {
+        if (a.onRunway && landing) {
+          landing = false;
+          return call("touchdown", Infinity, true);
+        }
+        if (a.onRunway && guided && said.has("touchdown") && state.indicatedAirspeedKnots > 40)
+          return call("rollout", Infinity);
+        return null;
       }
-      const home = baseVector(base, state.positionNed.x, state.positionNed.y);
-      if (home.nauticalMiles < 0.55) return call("field", 25);
-      if (home.nauticalMiles < 2 && !state.gearDown && state.heightAboveGroundMeters < 300)
-        return call("fieldGear", 20);
-      return vector(base.id === "kinloss" ? "kinloss" : "lossiemouth", home.bearing, home.nauticalMiles, changed);
+      if (a.goAround) return call("around", 10, true);
+      if (!a.final && !a.flare) {
+        if (landing) {
+          said.clear();
+          landing = false;
+        }
+        if (
+          a.leg !== "downwind" &&
+          a.nm < 3 &&
+          said.has(a.leg) &&
+          state.indicatedAirspeedKnots > 155 &&
+          now - (said.get("landingSpeed") ?? -Infinity) > 18
+        ) {
+          return call("landingSpeed", 18);
+        }
+        return vector("lossiemouth", a.bearing, a.nm, changed, a.leg);
+      }
+      if (!landing) {
+        landing = true;
+        turning = false;
+        said.clear();
+      }
+      if (!state.gearDown) {
+        const warning = call("fieldGear", 8, true);
+        if (warning) return warning;
+      }
+      if (a.flare) return state.verticalSpeedMps < -1 ? call("roundOut", Infinity, true) : null;
+      if (a.range < 220) return null;
+      // Give one correction at a time. Keep less urgent items available while
+      // an earlier warning is cooling down, without calling an unstable pass good.
+      const corrections: [Call, string][] = [];
+      if (a.pace === "slow") corrections.push(["tooSlow", " · 130 KT"]);
+      if (a.slopeCue === "low") corrections.push(["belowPath", ""]);
+      if (a.turn !== "steady") corrections.push([a.turn, ""]);
+      if (a.slopeCue === "high") corrections.push(["abovePath", ""]);
+      if (a.pace === "fast") corrections.push(["tooFast", " · 130 KT"]);
+      else if (state.flapSetting < 4) corrections.push(["flaps", " · FLAP 4"]);
+      else if (!state.blow) corrections.push(["checkBlow", ""]);
+      for (const [key, detail] of corrections) {
+        const message = call(key, 8, false, detail);
+        if (!message) continue;
+        if (key === "left" || key === "right") {
+          message.course = a.course;
+          message.caption += " " + headingText(a.course) + "°";
+        }
+        return message;
+      }
+      if (!state.gearDown || corrections.length || a.line !== "centre") return null;
+      // Reserve room before each distance mark and drop missed marks.
+      for (const [range, key] of [
+        [2000, "twoKm"],
+        [1000, "km"],
+        [500, "halfKm"],
+        [300, "threshold"],
+      ] as const) {
+        if (!guided && (range === 2000 || range === 500)) continue;
+        if (said.has(key) || a.range < range - 70) continue;
+        if (a.range <= range) return call(key, Infinity);
+        if (a.range - range < (guided ? 180 : 290)) return null;
+      }
+      if (a.range > 2200 && !said.has("onFinal")) return call("onFinal", Infinity);
+      if (a.range > 2100 && !said.has("landingSpeed")) return call("landingSpeed", Infinity);
+      // Keep stable reminders spaced even in talk-down mode.
+      if (a.range < 1000 || now - (said.get("stable") ?? said.get("onFinal") ?? -Infinity) < 12) return null;
+      return call("stable", 12, false, "  RWY 05");
     }
+    if (state.onGround) return null;
     if (!guide || objective !== "target" || guide.falling || guide.complete) return null;
     if (guide.onTarget) return call("release", 5, true);
     const { range, along, across } = guide;

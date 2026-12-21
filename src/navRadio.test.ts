@@ -30,7 +30,7 @@ test("spoken heading and miles describe the same target fix and preserve the cho
     "digit7",
     "miles",
   ]);
-  assert.match(nav.ask("lossiemouth", flight, stores).caption, /Lossiemouth · 233° · 4.0 NM/);
+  assert.match(nav.ask("lossiemouth", flight, stores).caption, /DOWNWIND · 215° · 7.8 NM/);
   assert.match(nav.ask("kinloss", flight, stores).caption, /Kinloss · \d{3}° · \d+\.\d NM/);
   assert.deepEqual(stores, original);
 });
@@ -118,12 +118,12 @@ test("routine directions speak three digits, then add a relative clock cue and k
   f.headingRadians = 0;
   const ask = () => nav.update(f, stores, strikeGuide(stores, f, flat));
   const first = ask()!;
-  assert.deepEqual(first.keys, ["lossiemouthLeft", "bearing", "digit2", "digit3", "digit3"]);
-  assert.match(first.caption, /233°/);
+  assert.deepEqual(first.keys, ["downwind", "bearing", "digit2", "digit1", "digit5"]);
+  assert.match(first.caption, /215°/);
   f.simulationTime += 19;
   const next = ask()!;
-  assert.deepEqual(next.keys.slice(1), ["clock8", "bearing", "digit2", "digit3", "digit3"]);
-  assert.match(next.caption, /8 o’clock/);
+  assert.deepEqual(next.keys.slice(1), ["clock7", "bearing", "digit2", "digit1", "digit5"]);
+  assert.match(next.caption, /7 o’clock/);
   f.simulationTime += 19;
   assert.deepEqual(ask()!.keys, first.keys);
 });
@@ -150,7 +150,7 @@ test("guided conversation confirms rolling out on course and respects an interve
   nav.ask("guide", f, stores);
   f.simulationTime = 5;
   assert.ok(update()?.keys.includes("bearing"));
-  f.headingRadians = (233 * Math.PI) / 180;
+  f.headingRadians = (215 * Math.PI) / 180;
   f.simulationTime = 6;
   assert.equal(update(), null);
   f.simulationTime = 10;

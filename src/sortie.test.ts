@@ -1,8 +1,10 @@
+import { headingText } from "./navigator.ts";
+import { offset } from "./airfieldGeometry.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { starts, objectives, readPlan, setPlan, type Start, type Objective } from "./missions.ts";
-import { startMoray, runwayApproach } from "./sortie.ts";
+import { startMoray, runwayApproach, runwayReadout } from "./sortie.ts";
 import { carrierAction } from "./carrier.ts";
 import { AIR_START, region } from "./scenario.ts";
 import { createNavRadio } from "./navRadio.ts";
@@ -67,7 +69,21 @@ test("Lossiemouth final reaches the actual runway with neutral inputs and deck c
   const env = { groundHeightMetres: (n: number, e: number) => store.groundHeight(e, n) };
   let f = spawn("lossie-final");
   assert.ok(runwayApproach(f, field).final);
-  for (let i = 0; i < 7200 && !f.onGround; i++) f = stepFlight(f, neutralControls, env);
+  const nav = createNavRadio(region.airfields, field, "guided"),
+    stores = createStores("lossiemouth");
+  const calls: string[] = [];
+  for (let i = 0; i < 7200 && !f.onGround; i++) {
+    f = stepFlight(f, neutralControls, env);
+    if (i % 6 === 0 || f.onGround) {
+      const reply = nav.update(f, stores, null);
+      if (reply) calls.push(reply.keys[0]);
+    }
+  }
+  assert.deepEqual(
+    calls.filter((k) => !k.startsWith("stable")),
+    ["onFinal", "landingSpeed", "twoKm", "km", "halfKm", "threshold", "roundOut", "touchdown"],
+  );
+  assert.match(runwayReadout(f, runwayApproach(f, field), headingText).text, /M LEFT · BRAKE/);
   assert.ok(runwayApproach(f, field).onRunway);
   assert.equal(f.carrier!.phase, "flying");
 });
@@ -80,7 +96,7 @@ test("navigator follows the pilot's new task without repeating the previous leg"
   for (const [objective, match] of [
     ["ark", /^ark/],
     ["target", /^target/],
-    ["lossiemouth", /^lossiemouth/],
+    ["lossiemouth", /^downwind/],
   ] as const) {
     stores.objective = objective;
     assert.match(update()!.keys[0], match);
@@ -96,4 +112,73 @@ test("briefed ship survives a reload and unrecognised contacts fall back to Alph
   assert.equal(createStores(plan.objective, plan.target).selected, "bravo");
   url.searchParams.set("target", "constructor");
   assert.equal(readPlan(url.searchParams).target, undefined);
+});
+
+// Characterisation of the Lossiemouth practice route and intercom tolerances.
+function approachPoint(range: number, right: number) {
+  const f = spawn("lossie-final");
+  const r = field.runways[0];
+  const [east, north] = offset(r.centre, r.heading, -r.length / 2 + 300 - range, right);
+  f.positionNed.y = east;
+  f.positionNed.x = north;
+  f.altitudeMeters = field.elevation + 2.58 + range * Math.tan(Math.PI / 60);
+  return f;
+}
+
+test("the runway 05 join works from either side and the first NAV fix matches the HUD", () => {
+  for (const side of [-1, 1]) {
+    const f = approachPoint(-9000, side * 5000);
+    const a = runwayApproach(f, field);
+    assert.equal(a.leg, "downwind");
+    const nav = createNavRadio(region.airfields, field);
+    const answer = nav.ask("lossiemouth", f, createStores("lossiemouth"));
+    assert.equal(answer.caption, runwayReadout(f, a, headingText).text);
+    assert.equal(runwayApproach(approachPoint(5000, side * 3600), field).leg, "baseLeg");
+    const turn = approachPoint(5500, side * 950);
+    turn.headingRadians -= (side * Math.PI) / 2;
+    assert.equal(runwayApproach(turn, field).leg, "turnIn");
+    assert.ok(runwayApproach(approachPoint(5000, side * 350), field).final);
+  }
+});
+test("both sides get a spoken corrective heading, then the turn call stops when established", () => {
+  for (const side of [-1, 1]) {
+    const f = approachPoint(2500, side * 80);
+    const a = runwayApproach(f, field);
+    const nav = createNavRadio(region.airfields, field);
+    const stores = createStores("lossiemouth");
+    const call = nav.update(f, stores, null)!;
+    assert.deepEqual(call.keys.slice(0, 2), [side > 0 ? "left" : "right", "bearing"]);
+    assert.ok(call.caption.includes(headingText(a.course) + "°"));
+    assert.ok((a.course - f.headingRadians) * side < 0);
+    f.headingRadians = a.course;
+    f.simulationTime = 10;
+    assert.equal(nav.update(f, stores, null), null);
+  }
+});
+test("approach calls cover configuration, speed, slope and a missed approach without claiming a landing on spawn", () => {
+  const report = (f: ReturnType<typeof spawn>) =>
+    createNavRadio(region.airfields, field).update(f, createStores("lossiemouth"), null)?.keys[0];
+  const f = spawn("lossie-final");
+  assert.equal(report(spawn("runway")), undefined);
+  assert.equal(report({ ...f, gearDown: false }), "fieldGear");
+  assert.equal(report({ ...f, flapSetting: 2 }), "flaps");
+  assert.equal(report({ ...f, blow: false }), "checkBlow");
+  assert.equal(report({ ...f, indicatedAirspeedKnots: 170 }), "tooFast");
+  assert.equal(report({ ...f, indicatedAirspeedKnots: 110 }), "tooSlow");
+  assert.equal(report({ ...f, altitudeMeters: f.altitudeMeters + 15 }), "abovePath");
+  assert.equal(report({ ...f, altitudeMeters: f.altitudeMeters - 15 }), "belowPath");
+  assert.equal(report({ ...approachPoint(350, 0), gearDown: false }), "around");
+  assert.equal(report(approachPoint(200, 50)), "around");
+});
+
+test("a gear reminder still leaves room for speed guidance and an overshoot never becomes a flare with the gear up", () => {
+  const nav = createNavRadio(region.airfields, field);
+  const stores = createStores("lossiemouth");
+  const f = { ...spawn("lossie-final"), gearDown: false, indicatedAirspeedKnots: 163 };
+  assert.equal(nav.update(f, stores, null)?.keys[0], "fieldGear");
+  f.simulationTime += 4.5;
+  assert.equal(nav.update(f, stores, null)?.keys[0], "tooFast");
+  const over = { ...approachPoint(-20, 0), gearDown: false };
+  const a = runwayApproach(over, field);
+  assert.ok(a.goAround && !a.flare);
 });

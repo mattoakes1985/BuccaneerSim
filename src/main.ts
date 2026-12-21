@@ -60,7 +60,7 @@ import { createCarrierView } from "./carrierView";
 import { carrierCue, guidance } from "./carrierUi";
 
 import { readPlan, objectives, setPlan, type Start } from "./missions";
-import { startMoray, runwayApproach } from "./sortie";
+import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 
 const params = new URLSearchParams(location.search);
@@ -349,15 +349,9 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
     return "";
   }
   if (stores.objective === "lossiemouth" && lossie) {
-    const home = baseVector(lossie, state.positionNed.x, state.positionNed.y);
-    const course = headingText(home.bearing);
-    const a = runwayApproach(state,lossie);
-    const line = Math.abs(a.right)<8 ? "ON LINE" : a.right>0 ? "LEFT" : "RIGHT";
-    const slope = Math.abs(a.error)<5 ? "ON SLOPE" : a.error>0 ? "HIGH" : "LOW";
-    missionElement.textContent = a.onRunway ? "LOSSIE · RUNWAY 05" : a.final ?
-      "RWY 05 · "+Math.round(a.range)+" M · "+line+" · "+slope :
-      "LOSSIE · "+course+"° · "+home.nauticalMiles.toFixed(1)+" NM";
-    return a.final ? "05 "+line+" "+slope : "EGQS "+course;
+    const runway = runwayReadout(state, runwayApproach(state, lossie), headingText);
+    missionElement.textContent = runway.text;
+    return runway.cue;
   }
   const ship = selectedShip(stores);
   const name = contacts[ship.id].name.toUpperCase();
