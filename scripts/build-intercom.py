@@ -27,7 +27,7 @@ lines = {
     "left": "Left a touch.",
     "right": "Right a touch.",
     "stable": "That's it. Hold her there.",
-    "hit": "Got him. Let's head home.",
+    "hit": "That's a hit. She's smoking.",
     "away3": "Away. Three left.",
     "away2": "Away. Two left.",
     "away1": "Away. One left.",
@@ -93,7 +93,31 @@ phrases = {
     "km": "A thousand metres.",
     "halfKm": "Five hundred.",
     "shortFinal": "Two hundred.",
+    "bearing": "Bearing",
+    "comeLeft": "Come left onto",
+    "comeRight": "Come right onto",
+    "onCourse": "That's it, mate. Hold this heading.",
+    "closing": "At this speed, about",
+    "seconds": "seconds.",
+    "minutes": "minutes.",
+    "minute": "About a minute.",
+    "closeBy": "Just a few seconds now.",
+    "opening": "We're going away from it, mate.",
+    "stationary": "I'll time it once we're moving.",
+    "alpha": "Alpha.",
+    "bravo": "Bravo.",
+    "charlie": "Charlie.",
+    "disabled": "She's stopped. That's her finished.",
+    "nextShip": "I've got another one for you.",
+    "allHit": "That's all three hit. Let's head back.",
+    "smoke": "She's on fire.",
+    "afloat": "Still moving. No damage that I can see.",
+    "noStores": "We're clean. Shall we head back?",
+    "steady": "That's it. Roll out there.",
+
 }
+for i, word in enumerate("One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve".split(), 1):
+    phrases[f"clock{i}"] = f"{word} o'clock."
 digits = dict(enumerate("zero one two three four five six seven eight nine".split()))
 numbers = {"digit"+str(n): word for n, word in digits.items()}
 numbers["point"] = "point"
@@ -118,6 +142,10 @@ for key, line in lines.items():
         # Emphasise isolated digits that otherwise lose their vowels on the intercom.
         spoken = {"digit1": "[[wˈɒn]]", "digit5": "[[fˈɑɪv]]",
                   "digit9": "[[nˈɑɪnə]]"}.get(key, line) + "."
+    # Sustain a rounded English oo and retain the unvoiced onset in digit groups.
+    if key == "digit2":
+        spoken = "[[tˈuːw]]."
+        config = SynthesisConfig(length_scale=1.05, noise_scale=.25, noise_w_scale=.14)
     chunks = voice.synthesize(spoken, syn_config=config)
     audio = np.concatenate([c.audio_float_array for c in chunks])
     # Trim dead air and simulate a close boom mic and limited-bandwidth headset.

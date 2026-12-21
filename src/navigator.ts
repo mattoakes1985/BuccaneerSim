@@ -10,14 +10,27 @@ export function headingText(angle: number) {
 }
 
 export type Call = keyof typeof clips;
-type Destination = "ark" | "target" | "lossiemouth" | "kinloss";
+export type Destination = "ark" | "target" | "lossiemouth" | "kinloss";
+
+export function relativeDirection(bearing: number, heading: number) {
+  const turn = Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading));
+  const clock = (Math.round((turn * 6) / Math.PI) + 12) % 12 || 12;
+  return { turn, clock };
+}
+
+type Message = {
+  key: Call;
+  caption: string;
+  fix?: { destination: Destination; bearing: number; nm: number; clock: number };
+};
 
 // Timing and deadbands are game tuning. Re-evaluate the situation instead of queueing old calls.
 export function createNavigator() {
   let lastTime = -Infinity,
     remaining = stations.length,
     impacts = 0,
-    objective: Stores["objective"] | undefined;
+    objective: Stores["objective"] | undefined,
+    turning = false;
   const alternate = new Set<Call>();
   const said = new Map<string, number>();
   return (
@@ -29,7 +42,7 @@ export function createNavigator() {
     busyUntil = -1,
   ) => {
     const now = state.simulationTime;
-    const call = (key: Call, repeat = 12, priority = false, detail = "", group: string = key) => {
+    const call = (key: Call, repeat = 12, priority = false, detail = "", group: string = key): Message | null => {
       if (!priority && (now < busyUntil || now - lastTime < (guided ? 2.5 : 4))) return null;
       const interval =
         guided && !priority && Number.isFinite(repeat) ? Math.min(repeat, group === key ? 5 : 8) : repeat;
@@ -44,20 +57,31 @@ export function createNavigator() {
       return { key, caption: clips[key].text + detail };
     };
     const vector = (destination: Destination, bearing: number, nm: number, changed = false) => {
-      const d = bearing - state.headingRadians;
-      const angle = Math.atan2(Math.sin(d), Math.cos(d));
-      const direction = Math.abs(angle) < 0.09 ? "Ahead" : angle > 0 ? "Right" : "Left";
-      return call(
+      const { turn, clock } = relativeDirection(bearing, state.headingRadians);
+      const ahead = Math.abs(turn) < 0.09;
+      if (turning && ahead && guided) {
+        const steady = call("steady", 8);
+        if (steady) turning = false;
+        return steady;
+      }
+      const direction = ahead ? "Ahead" : turn > 0 ? "Right" : "Left";
+      const message = call(
         `${destination}${direction}`,
         changed ? 0 : 18,
         changed && now >= busyUntil,
         `  ${headingText(bearing)}° · ${nm.toFixed(1)} NM`,
         destination,
       );
+      if (message) {
+        message.fix = { destination, bearing, nm, clock };
+        turning = !ahead;
+      }
+      return message;
     };
     const changed = objective !== undefined && objective !== stores.objective;
     if (changed) {
       said.clear();
+      turning = false;
       lastTime = -Infinity;
     }
     objective = stores.objective;
@@ -133,7 +157,8 @@ export function createNavigator() {
     const { range, along, across } = guide;
     if (along < 0 && range < 1200) return call("past", 15);
     const bearing = state.headingRadians + Math.atan2(across, along);
-    if (range > 3200 || along < 0) return vector("target", bearing, range / 1852, changed);
+    if (range > 3200 || along < 0 || (range > 1200 && Math.abs(across) > 250))
+      return vector("target", bearing, range / 1852, changed);
     if (Math.abs(across) > 50) return call(across > 0 ? "easeRight" : "easeLeft", 7);
     if (guide.impact && along < 520) return call("standby", 9);
     return call("run", 16);

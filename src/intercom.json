@@ -2,441 +2,606 @@
   "check": {
     "text": "Yep, I've got you.",
     "at": 0.0,
-    "seconds": 1.05079
+    "seconds": 1.0371
   },
   "cat": {
     "text": "Right, on the cat. All yours.",
-    "at": 1.15964,
-    "seconds": 2.078
+    "at": 1.14594,
+    "seconds": 1.97823
   },
   "bolter": {
     "text": "Go round, go round!",
-    "at": 3.34649,
-    "seconds": 0.98816
+    "at": 3.23302,
+    "seconds": 1.03506
   },
   "trap1": {
     "text": "First wire. We're down.",
-    "at": 4.44349,
-    "seconds": 1.75401
+    "at": 4.37692,
+    "seconds": 1.75397
   },
   "trap2": {
     "text": "Second wire. We're down.",
-    "at": 6.30635,
-    "seconds": 1.70558
+    "at": 6.23973,
+    "seconds": 1.64889
   },
   "trap3": {
     "text": "Three wire. Nicely done.",
-    "at": 8.12077,
-    "seconds": 1.86122
+    "at": 7.99746,
+    "seconds": 1.99515
   },
   "trap4": {
     "text": "Fourth wire. That was close.",
-    "at": 10.09084,
-    "seconds": 2.03832
+    "at": 10.10145,
+    "seconds": 2.15365
   },
   "gear": {
     "text": "Check your gear.",
-    "at": 12.238,
-    "seconds": 0.90776
+    "at": 12.36395,
+    "seconds": 0.9137
   },
   "hook": {
     "text": "Hook's still up.",
-    "at": 13.2546,
-    "seconds": 0.81664
+    "at": 13.38649,
+    "seconds": 0.77678
   },
   "both": {
     "text": "Gear and hook, mate.",
-    "at": 14.18009,
+    "at": 14.27211,
     "seconds": 0.97873
   },
   "high": {
     "text": "We're a bit high.",
-    "at": 15.26766,
-    "seconds": 0.9107
+    "at": 15.35968,
+    "seconds": 0.9044
   },
   "low": {
     "text": "Mind the ramp, we're low.",
-    "at": 16.28721,
-    "seconds": 1.18626
+    "at": 16.37293,
+    "seconds": 1.16236
   },
   "left": {
     "text": "Left a touch.",
-    "at": 17.58231,
-    "seconds": 0.83819
+    "at": 17.64413,
+    "seconds": 0.9166
   },
   "right": {
     "text": "Right a touch.",
-    "at": 18.52934,
-    "seconds": 0.88236
+    "at": 18.66957,
+    "seconds": 0.93891
   },
   "stable": {
     "text": "That's it. Hold her there.",
-    "at": 19.52054,
-    "seconds": 1.62744
+    "at": 19.71732,
+    "seconds": 1.65769
   },
   "hit": {
-    "text": "Got him. Let's head home.",
-    "at": 21.25683,
-    "seconds": 1.69537
+    "text": "That's a hit. She's smoking.",
+    "at": 21.48385,
+    "seconds": 1.77687
   },
   "away3": {
     "text": "Away. Three left.",
-    "at": 23.06104,
-    "seconds": 1.55315
+    "at": 23.36957,
+    "seconds": 1.559
   },
   "away2": {
     "text": "Away. Two left.",
-    "at": 24.72304,
-    "seconds": 1.49224
+    "at": 25.03741,
+    "seconds": 1.501
   },
   "away1": {
     "text": "Away. One left.",
-    "at": 26.32413,
-    "seconds": 1.61079
+    "at": 26.64726,
+    "seconds": 1.62154
   },
   "away0": {
     "text": "That's the lot away.",
-    "at": 28.04376,
-    "seconds": 1.00063
+    "at": 28.37764,
+    "seconds": 1.00893
   },
   "miss": {
     "text": "Missed him. Fancy another go?",
-    "at": 29.15324,
-    "seconds": 1.96168
+    "at": 29.49542,
+    "seconds": 1.92422
   },
   "empty": {
     "text": "Missed him. We're clean, let's head back.",
-    "at": 31.22376,
-    "seconds": 2.24748
+    "at": 31.52848,
+    "seconds": 2.16594
   },
   "field": {
     "text": "We're over the field.",
-    "at": 33.58009,
-    "seconds": 0.99556
+    "at": 33.80327,
+    "seconds": 1.06998
   },
   "fieldGear": {
     "text": "Field's just ahead. Check your gear.",
-    "at": 34.68449,
-    "seconds": 2.23982
+    "at": 34.98209,
+    "seconds": 2.26839
   },
   "release": {
     "text": "Now!",
-    "at": 37.03315,
-    "seconds": 0.49737
+    "at": 37.35932,
+    "seconds": 0.44757
   },
   "past": {
     "text": "We've gone past. Come round again.",
-    "at": 37.63937,
-    "seconds": 1.97601
+    "at": 37.91574,
+    "seconds": 1.96417
   },
   "easeRight": {
     "text": "Ease her right a bit.",
-    "at": 39.72422,
-    "seconds": 1.10522
+    "at": 39.98875,
+    "seconds": 1.17991
   },
   "easeLeft": {
     "text": "Ease her left a bit.",
-    "at": 40.93828,
-    "seconds": 0.94222
+    "at": 41.27751,
+    "seconds": 0.93601
   },
   "standby": {
     "text": "Steady now, stand by.",
-    "at": 41.98934,
-    "seconds": 1.40807
+    "at": 42.32236,
+    "seconds": 1.54898
   },
   "run": {
     "text": "That's good. Keep her there.",
-    "at": 43.50626,
-    "seconds": 1.71855
+    "at": 43.98018,
+    "seconds": 1.7878
   },
   "arkLeft": {
     "text": "Ark's round to port.",
-    "at": 45.33365,
-    "seconds": 1.02662
+    "at": 45.87683,
+    "seconds": 1.0942
   },
   "arkRight": {
     "text": "Ark's round to starboard.",
-    "at": 46.46912,
-    "seconds": 1.22168
+    "at": 47.07986,
+    "seconds": 1.19986
   },
   "arkAhead": {
     "text": "There's the ship, dead ahead.",
-    "at": 47.79964,
-    "seconds": 1.15356
+    "at": 48.38857,
+    "seconds": 1.18544
   },
   "lossiemouthLeft": {
     "text": "Come left for Lossie.",
-    "at": 49.06204,
-    "seconds": 0.97955
+    "at": 49.68286,
+    "seconds": 1.01719
   },
   "lossiemouthRight": {
     "text": "Come right for Lossie.",
-    "at": 50.15043,
-    "seconds": 1.07152
+    "at": 50.80889,
+    "seconds": 1.07864
   },
   "lossiemouthAhead": {
     "text": "Lossie's straight ahead.",
-    "at": 51.33079,
-    "seconds": 1.11769
+    "at": 51.99637,
+    "seconds": 1.12567
   },
   "kinlossLeft": {
     "text": "Left for Kinloss.",
-    "at": 52.55732,
+    "at": 53.23088,
     "seconds": 1.04685
   },
   "kinlossRight": {
     "text": "Right for Kinloss.",
-    "at": 53.71302,
-    "seconds": 1.0941
+    "at": 54.38658,
+    "seconds": 1.06063
   },
   "kinlossAhead": {
     "text": "Kinloss, straight ahead.",
-    "at": 54.91596,
-    "seconds": 1.32132
+    "at": 55.55605,
+    "seconds": 1.40499
   },
   "targetLeft": {
     "text": "Target's off to the left.",
-    "at": 56.34612,
-    "seconds": 1.17601
+    "at": 57.06989,
+    "seconds": 1.29968
   },
   "targetRight": {
     "text": "Target's off to the right.",
-    "at": 57.63098,
-    "seconds": 1.2483
+    "at": 58.47841,
+    "seconds": 1.27556
   },
   "targetAhead": {
     "text": "Got him, straight ahead.",
-    "at": 58.98812,
-    "seconds": 1.1658
+    "at": 59.86281,
+    "seconds": 1.21755
   },
   "stableAlt": {
     "text": "Lovely. Keep that coming.",
-    "at": 60.26277,
-    "seconds": 1.71401
+    "at": 61.18921,
+    "seconds": 1.62644
   },
   "rightAlt": {
     "text": "Bit more right.",
-    "at": 62.08562,
-    "seconds": 0.88658
+    "at": 62.92449,
+    "seconds": 0.89605
   },
   "leftAlt": {
     "text": "Bit more left.",
-    "at": 63.08104,
-    "seconds": 0.91075
+    "at": 63.92939,
+    "seconds": 0.93202
   },
   "highAlt": {
     "text": "Still a bit high.",
-    "at": 64.10063,
-    "seconds": 1.11098
+    "at": 64.97025,
+    "seconds": 1.12562
   },
   "lowAlt": {
     "text": "Bring her up a bit.",
-    "at": 65.32045,
-    "seconds": 1.07868
+    "at": 66.20472,
+    "seconds": 1.08812
   },
   "runAlt": {
     "text": "Yeah, that's good.",
-    "at": 66.50798,
-    "seconds": 0.81673
+    "at": 67.40168,
+    "seconds": 0.80825
   },
   "standbyAlt": {
     "text": "Nearly there.",
-    "at": 67.43356,
-    "seconds": 0.78254
+    "at": 68.31878,
+    "seconds": 0.75714
   },
   "missAlt": {
     "text": "Ah, just missed him.",
-    "at": 68.32494,
-    "seconds": 0.97637
+    "at": 69.18476,
+    "seconds": 0.93946
   },
   "toArk": {
     "text": "Ark Royal, steer",
-    "at": 69.41016,
-    "seconds": 0.89447
+    "at": 70.23306,
+    "seconds": 0.86263
   },
   "toTarget": {
     "text": "Target, steer",
-    "at": 70.41347,
-    "seconds": 0.8224
+    "at": 71.20454,
+    "seconds": 0.80399
   },
   "toLossie": {
     "text": "Lossie, steer",
-    "at": 71.34472,
-    "seconds": 0.79297
+    "at": 72.11737,
+    "seconds": 0.82104
   },
   "toKinloss": {
     "text": "Kinloss, steer",
-    "at": 72.24653,
-    "seconds": 0.89179
+    "at": 73.04726,
+    "seconds": 0.92562
   },
   "miles": {
     "text": "miles.",
-    "at": 73.24717,
-    "seconds": 0.6195
+    "at": 74.08172,
+    "seconds": 0.63179
   },
   "aboard": {
     "text": "We're on the ship.",
-    "at": 73.97551,
-    "seconds": 0.68893
+    "at": 74.82236,
+    "seconds": 0.65302
   },
   "overhead": {
     "text": "We're right over it.",
-    "at": 74.77329,
-    "seconds": 0.92798
+    "at": 75.58422,
+    "seconds": 0.93755
   },
   "guideDeck": {
     "text": "Right, I'll talk you down.",
-    "at": 75.81011,
-    "seconds": 0.99991
+    "at": 76.63061,
+    "seconds": 0.99546
   },
   "guideRun": {
     "text": "Right, I'll talk you in.",
-    "at": 76.91887,
-    "seconds": 0.9615
+    "at": 77.73492,
+    "seconds": 0.97651
   },
   "guideHome": {
     "text": "Right, let's get you home.",
-    "at": 77.98921,
-    "seconds": 1.0512
+    "at": 78.82027,
+    "seconds": 1.01383
   },
   "routine": {
     "text": "Right, back to normal.",
-    "at": 79.14925,
-    "seconds": 0.94961
+    "at": 79.94295,
+    "seconds": 0.94413
   },
   "quiet": {
     "text": "Right. Give us a shout if you need me.",
-    "at": 80.20771,
-    "seconds": 2.03043
+    "at": 80.99592,
+    "seconds": 2.01447
   },
   "nothing": {
     "text": "Nothing yet, mate.",
-    "at": 82.34698,
-    "seconds": 0.98744
+    "at": 83.11923,
+    "seconds": 0.99283
   },
   "gearUp": {
     "text": "Gear up.",
-    "at": 83.44327,
-    "seconds": 0.53283
+    "at": 84.22091,
+    "seconds": 0.51383
   },
   "gearDown": {
     "text": "Gear down.",
-    "at": 84.08494,
-    "seconds": 0.55515
+    "at": 84.84358,
+    "seconds": 0.54626
   },
   "hookUp": {
     "text": "Hook up.",
-    "at": 84.74893,
-    "seconds": 0.4288
+    "at": 85.49868,
+    "seconds": 0.45202
   },
   "hookDown": {
     "text": "Hook down.",
-    "at": 85.28658,
-    "seconds": 0.55138
+    "at": 86.05955,
+    "seconds": 0.57279
   },
   "moving": {
     "text": "Gear travelling.",
-    "at": 85.9468,
-    "seconds": 0.68993
+    "at": 86.74118,
+    "seconds": 0.65669
   },
   "hookMoving": {
     "text": "Hook travelling.",
-    "at": 86.74558,
-    "seconds": 0.67215
+    "at": 87.50671,
+    "seconds": 0.65188
   },
   "clean": {
     "text": "No stores left.",
-    "at": 87.52658,
-    "seconds": 0.96009
+    "at": 88.26744,
+    "seconds": 0.91048
   },
   "one": {
     "text": "One left.",
-    "at": 88.59551,
-    "seconds": 0.66676
+    "at": 89.28676,
+    "seconds": 0.67193
   },
   "two": {
     "text": "Two left.",
-    "at": 89.37111,
-    "seconds": 0.5624
+    "at": 90.06753,
+    "seconds": 0.56304
   },
   "three": {
     "text": "Three left.",
-    "at": 90.04236,
-    "seconds": 0.66694
+    "at": 90.73941,
+    "seconds": 0.68939
   },
   "four": {
     "text": "Four on board.",
-    "at": 90.81814,
-    "seconds": 0.7029
+    "at": 91.53764,
+    "seconds": 0.67791
   },
   "km": {
     "text": "A thousand metres.",
-    "at": 91.62989,
-    "seconds": 1.00259
+    "at": 92.3244,
+    "seconds": 1.062
   },
   "halfKm": {
     "text": "Five hundred.",
-    "at": 92.74132,
-    "seconds": 0.83057
+    "at": 93.49524,
+    "seconds": 0.79506
   },
   "shortFinal": {
     "text": "Two hundred.",
-    "at": 93.68073,
-    "seconds": 0.77828
+    "at": 94.39914,
+    "seconds": 0.77764
+  },
+  "bearing": {
+    "text": "Bearing",
+    "at": 95.28562,
+    "seconds": 0.52776
+  },
+  "comeLeft": {
+    "text": "Come left onto",
+    "at": 95.92222,
+    "seconds": 0.83832
+  },
+  "comeRight": {
+    "text": "Come right onto",
+    "at": 96.86939,
+    "seconds": 0.82272
+  },
+  "onCourse": {
+    "text": "That's it, mate. Hold this heading.",
+    "at": 97.80095,
+    "seconds": 1.91624
+  },
+  "closing": {
+    "text": "At this speed, about",
+    "at": 99.82603,
+    "seconds": 0.91619
+  },
+  "seconds": {
+    "text": "seconds.",
+    "at": 100.85107,
+    "seconds": 0.66585
+  },
+  "minutes": {
+    "text": "minutes.",
+    "at": 101.62576,
+    "seconds": 0.71814
+  },
+  "minute": {
+    "text": "About a minute.",
+    "at": 102.45274,
+    "seconds": 0.83438
+  },
+  "closeBy": {
+    "text": "Just a few seconds now.",
+    "at": 103.39596,
+    "seconds": 1.25125
+  },
+  "opening": {
+    "text": "We're going away from it, mate.",
+    "at": 104.75605,
+    "seconds": 1.21152
+  },
+  "stationary": {
+    "text": "I'll time it once we're moving.",
+    "at": 106.07642,
+    "seconds": 1.19537
+  },
+  "alpha": {
+    "text": "Alpha.",
+    "at": 107.38063,
+    "seconds": 0.44943
+  },
+  "bravo": {
+    "text": "Bravo.",
+    "at": 107.93891,
+    "seconds": 0.53937
+  },
+  "charlie": {
+    "text": "Charlie.",
+    "at": 108.58712,
+    "seconds": 0.51129
+  },
+  "disabled": {
+    "text": "She's stopped. That's her finished.",
+    "at": 109.20726,
+    "seconds": 1.92821
+  },
+  "nextShip": {
+    "text": "I've got another one for you.",
+    "at": 111.24431,
+    "seconds": 1.18599
+  },
+  "allHit": {
+    "text": "That's all three hit. Let's head back.",
+    "at": 112.53914,
+    "seconds": 2.06694
+  },
+  "smoke": {
+    "text": "She's on fire.",
+    "at": 114.71492,
+    "seconds": 0.79937
+  },
+  "afloat": {
+    "text": "Still moving. No damage that I can see.",
+    "at": 115.62313,
+    "seconds": 2.54077
+  },
+  "noStores": {
+    "text": "We're clean. Shall we head back?",
+    "at": 118.27274,
+    "seconds": 1.74018
+  },
+  "steady": {
+    "text": "That's it. Roll out there.",
+    "at": 120.12177,
+    "seconds": 1.65247
+  },
+  "clock1": {
+    "text": "One o'clock.",
+    "at": 121.88308,
+    "seconds": 0.63696
+  },
+  "clock2": {
+    "text": "Two o'clock.",
+    "at": 122.62889,
+    "seconds": 0.65206
+  },
+  "clock3": {
+    "text": "Three o'clock.",
+    "at": 123.3898,
+    "seconds": 0.68245
+  },
+  "clock4": {
+    "text": "Four o'clock.",
+    "at": 124.18109,
+    "seconds": 0.7259
+  },
+  "clock5": {
+    "text": "Five o'clock.",
+    "at": 125.01583,
+    "seconds": 0.79234
+  },
+  "clock6": {
+    "text": "Six o'clock.",
+    "at": 125.91701,
+    "seconds": 0.78381
+  },
+  "clock7": {
+    "text": "Seven o'clock.",
+    "at": 126.80966,
+    "seconds": 0.79492
+  },
+  "clock8": {
+    "text": "Eight o'clock.",
+    "at": 127.71342,
+    "seconds": 0.70222
+  },
+  "clock9": {
+    "text": "Nine o'clock.",
+    "at": 128.52449,
+    "seconds": 0.69683
+  },
+  "clock10": {
+    "text": "Ten o'clock.",
+    "at": 129.33016,
+    "seconds": 0.68091
+  },
+  "clock11": {
+    "text": "Eleven o'clock.",
+    "at": 130.11991,
+    "seconds": 0.77084
+  },
+  "clock12": {
+    "text": "Twelve o'clock.",
+    "at": 130.99959,
+    "seconds": 0.81324
   },
   "digit0": {
     "text": "zero",
-    "at": 94.56785,
-    "seconds": 0.52023
+    "at": 131.92168,
+    "seconds": 0.54399
   },
   "digit1": {
     "text": "one",
-    "at": 95.19692,
-    "seconds": 0.33465
+    "at": 132.57451,
+    "seconds": 0.32272
   },
   "digit2": {
     "text": "two",
-    "at": 95.64041,
-    "seconds": 0.30408
+    "at": 133.00608,
+    "seconds": 0.47601
   },
   "digit3": {
     "text": "three",
-    "at": 96.05333,
-    "seconds": 0.42889
+    "at": 133.59093,
+    "seconds": 0.42893
   },
   "digit4": {
     "text": "four",
-    "at": 96.59107,
-    "seconds": 0.37687
+    "at": 134.12871,
+    "seconds": 0.36259
   },
   "digit5": {
     "text": "five",
-    "at": 97.07678,
+    "at": 134.60014,
     "seconds": 0.47048
   },
   "digit6": {
     "text": "six",
-    "at": 97.6561,
-    "seconds": 0.5283
+    "at": 135.17946,
+    "seconds": 0.50798
   },
   "digit7": {
     "text": "seven",
-    "at": 98.29324,
-    "seconds": 0.43705
+    "at": 135.79628,
+    "seconds": 0.43025
   },
   "digit8": {
     "text": "eight",
-    "at": 98.83914,
-    "seconds": 0.36413
+    "at": 136.33537,
+    "seconds": 0.3859
   },
   "digit9": {
     "text": "nine",
-    "at": 99.31211,
-    "seconds": 0.58444
+    "at": 136.83011,
+    "seconds": 0.62984
   },
   "point": {
     "text": "point",
-    "at": 100.0054,
-    "seconds": 0.44644
+    "at": 137.5688,
+    "seconds": 0.43542
   }
 }

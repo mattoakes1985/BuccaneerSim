@@ -96,12 +96,38 @@ export function createCrewPanel(
     button.onclick = () => {
       if (holding) return;
       if (command === "voice") audio.toggle();
-      else deliver(radio.ask(command, flight, stores));
+      else {
+        deliver(radio.ask(command, flight, stores));
+        if (["target", "ark", "kinloss", "lossiemouth"].includes(command)) {
+          follow(label);
+          return;
+        }
+      }
       showMenu(false);
     };
     menu.append(button);
     return button;
   });
+  const questions = (["turn", "eta", "clock", "repeat", "back", "done"] as const).map((command, i) => {
+    const button = document.createElement("button");
+    button.dataset.follow = command;
+    button.hidden = true;
+    button.innerHTML = `<kbd>${i + 1}</kbd><span>${["On course?", "How long?", "Which way?", "Say again", "‹ NAV", "Done"][i]}</span>`;
+    button.onclick = () => {
+      if (holding) return;
+      if (command === "back") follow();
+      else if (command === "done") showMenu(false);
+      else deliver(radio.ask(command, flight, stores));
+    };
+    menu.append(button);
+    return button;
+  });
+  function follow(name?: string) {
+    header.querySelector("strong")!.textContent = name?.toUpperCase() ?? "NAVIGATOR";
+    for (const b of buttons) b.hidden = !!name;
+    for (const b of questions) b.hidden = !name;
+    menu.classList.toggle("follow", !!name);
+  }
   const labels = buttons.map((b) => b.querySelector("span")!);
   let priorObjective: Objective | undefined,
     priorHit = false;
@@ -132,6 +158,7 @@ export function createCrewPanel(
   function showMenu(open: boolean) {
     const controls = document.querySelector<HTMLElement>(".t-menu");
     if (open && controls) controls.hidden = true;
+    follow();
     tasks.hidden = true;
     route.setAttribute("aria-expanded", "false");
     menu.hidden = !open;
@@ -165,7 +192,8 @@ export function createCrewPanel(
       event.preventDefault();
       showMenu(false);
     } else if (!tasks.hidden && /^Digit[1-4]$/.test(event.code)) options[Number(event.code.slice(-1)) - 1].click();
-    else if (!menu.hidden && /^Digit[1-9]$/.test(event.code)) buttons[Number(event.code.slice(-1)) - 1].click();
+    else if (!menu.hidden && /^Digit[1-9]$/.test(event.code))
+      (menu.classList.contains("follow") ? questions : buttons)[Number(event.code.slice(-1)) - 1]?.click();
     else if (event.code === "KeyY") buttons[7].click();
     else if (event.code === "KeyM") mode?.click();
     else if (event.code === "KeyN") route?.click();

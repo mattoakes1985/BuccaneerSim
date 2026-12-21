@@ -324,3 +324,14 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   display: flex;
   gap: 10px;
 }
+#nav-menu button[hidden] {
+  display: none;
+}
+#nav-menu [data-follow="done"] {
+  color: #d5ee55;
+}
+.is-touch #nav-menu.follow header {
+  display: flex;
+  grid-column: 1/-1;
+  padding: 3px 5px;
+}

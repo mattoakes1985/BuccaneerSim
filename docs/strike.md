@@ -21,7 +21,7 @@ In deck practice the navigator watches the same line and slope as the carrier re
 
 ## Asking the navigator
 
-Tap **NAV** or press **Q** during a Moray flight. Tap an instruction or press its number. The menu closes on selection. Tap outside it, press Q again or press Escape to dismiss it. The flight continues while the menu is open.
+Tap **NAV** or press **Q** during a Moray flight. Tap an instruction or press its number. After a position report, ask **On course?**, **How long?** or **Which way?** for a fresh course check, estimated time at the current closing speed or a clock direction with bearing. **Say again** repeats the last answer. **Back** returns to the full menu and **Done** closes it. Routine vectors include a bearing and alternate clock references. Tap outside it, press Q again or press Escape to dismiss it. The flight continues while the menu is open.
 
 | Key | Instruction | Response |
 |---|---|---|

@@ -104,3 +104,49 @@ test("guided run-in calls the range, while quiet mode still answers the next req
   assert.equal(nav.update(flight, stores, { ...guide, onTarget: true }), null);
   assert.equal(nav.ask("status", flight, stores).keys[1], "four");
 });
+
+test("routine directions speak three digits, then add a relative clock cue and keep the bearing", () => {
+  const nav = radio(),
+    f = start(),
+    stores = createStores("lossiemouth");
+  f.headingRadians = 0;
+  const ask = () => nav.update(f, stores, strikeGuide(stores, f, flat));
+  const first = ask()!;
+  assert.deepEqual(first.keys, ["lossiemouthLeft", "bearing", "digit2", "digit3", "digit3"]);
+  assert.match(first.caption, /233°/);
+  f.simulationTime += 19;
+  const next = ask()!;
+  assert.deepEqual(next.keys.slice(1), ["clock8", "bearing", "digit2", "digit3", "digit3"]);
+  assert.match(next.caption, /8 o’clock/);
+  f.simulationTime += 19;
+  assert.deepEqual(ask()!.keys, first.keys);
+});
+test("follow-ups use fresh heading and closing speed for the requested place, without changing the objective", () => {
+  const nav = radio(),
+    f = start(),
+    stores = createStores("free");
+  nav.ask("lossiemouth", f, stores);
+  f.headingRadians = (173 * Math.PI) / 180;
+  assert.deepEqual(nav.ask("clock", f, stores).keys, ["clock2", "bearing", "digit2", "digit3", "digit3"]);
+  assert.equal(nav.ask("turn", f, stores).keys[0], "comeRight");
+  f.headingRadians = (233 * Math.PI) / 180;
+  assert.equal(nav.ask("turn", f, stores).keys[0], "onCourse");
+  assert.equal(nav.ask("eta", f, stores).keys[0], "closing");
+  f.velocityNed.y = 200;
+  assert.equal(nav.ask("eta", f, stores).keys[0], "opening");
+  assert.equal(stores.objective, "free");
+});
+test("guided conversation confirms rolling out on course and respects an intervening request", () => {
+  const nav = radio(),
+    f = start(),
+    stores = createStores("lossiemouth");
+  const update = () => nav.update(f, stores, strikeGuide(stores, f, flat));
+  nav.ask("guide", f, stores);
+  f.simulationTime = 5;
+  assert.ok(update()?.keys.includes("bearing"));
+  f.headingRadians = (233 * Math.PI) / 180;
+  f.simulationTime = 6;
+  assert.equal(update(), null);
+  f.simulationTime = 10;
+  assert.equal(update()?.keys[0], "steady");
+});

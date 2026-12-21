@@ -1,12 +1,13 @@
-import { baseVector, type Airfield } from "./airfieldGeometry.ts";
+import type { Airfield } from "./airfieldGeometry.ts";
 import { carrierPose, overDeck } from "./carrier.ts";
 import clips from "./intercom.json" with { type: "json" };
-import { createNavigator, headingText, type Call } from "./navigator.ts";
+import { createNavigator, headingText, relativeDirection, type Destination, type Call } from "./navigator.ts";
 import { STRIKE_TARGET } from "./strikeMission.ts";
 import type { FlightState } from "./simulation.ts";
 import type { Stores, StrikeGuide } from "./stores.ts";
 
-export type NavCommand = "target" | "ark" | "lossiemouth" | "kinloss" | "status" | "repeat" | "guide" | "quiet";
+export type FollowUp = "turn" | "eta" | "clock";
+export type NavCommand = Destination | FollowUp | "status" | "repeat" | "guide" | "quiet";
 type NavMode = "normal" | "guided" | "quiet";
 export interface Reply {
   keys: Call[];
@@ -39,6 +40,46 @@ function vector(name: string, intro: Call, bearing: number, nm: number): Reply {
   };
 }
 
+function followUp(
+  question: FollowUp,
+  name: string,
+  bearing: number,
+  nm: number,
+  state: FlightState,
+  northMps: number,
+  eastMps: number,
+): Reply {
+  if (nm < 0.05) return phrase("overhead");
+  const { turn, clock } = relativeDirection(bearing, state.headingRadians);
+  const course = headingText(bearing);
+  if (question === "clock")
+    return {
+      keys: [`clock${clock}` as Call, "bearing", ...readNumber(course)],
+      caption: `${name} · ${clock} o’clock · ${course}°`,
+    };
+  if (question === "turn") {
+    if (Math.abs(turn) < 0.09) return { ...phrase("onCourse"), caption: `${name} · On course · ${course}°` };
+    const side = turn > 0 ? "Right" : "Left";
+    return {
+      keys: [turn > 0 ? "comeRight" : "comeLeft", ...readNumber(course)],
+      caption: `${name} · ${side} onto ${course}°`,
+    };
+  }
+  if (state.onGround || Math.hypot(state.velocityNed.x, state.velocityNed.y) < 1) return phrase("stationary");
+  const closing =
+    (state.velocityNed.x - northMps) * Math.cos(bearing) + (state.velocityNed.y - eastMps) * Math.sin(bearing);
+  if (closing <= 1) return phrase("opening");
+  const seconds = (nm * 1852) / closing;
+  if (seconds < 10) return phrase("closeBy");
+  if (seconds >= 58 && seconds < 90) return phrase("minute");
+  const mins = seconds >= 90;
+  const value = String(mins ? Math.round(seconds / 60) : Math.round(seconds / 5) * 5);
+  return {
+    keys: ["closing", ...readNumber(value), mins ? "minutes" : "seconds"],
+    caption: `${name} · About ${value} ${mins ? "min" : "sec"} at this rate`,
+  };
+}
+
 function status(state: FlightState, stores: Stores): Reply {
   const gear = state.gearPosition;
   const keys: Call[] = [gear >= 0.98 ? "gearDown" : gear <= 0.02 ? "gearUp" : "moving"];
@@ -59,6 +100,11 @@ export const replyDuration = (reply: Reply) => reply.keys.reduce((s, key) => s +
 
 export function createNavRadio(fields: readonly Airfield[], base?: Airfield, initialMode: NavMode = "normal") {
   const automatic = createNavigator();
+  let automaticUntil = -1,
+    lastObjective: Stores["objective"] | undefined;
+  let subject: Destination | undefined,
+    previousFix: Destination | undefined,
+    useClock = false;
   let last: Reply | undefined,
     mode: NavMode = initialMode,
     busyUntil = -1;
@@ -73,12 +119,22 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
     },
     ask(command: NavCommand, state: FlightState, stores: Stores): Reply {
       const now = state.simulationTime;
-      const fix = (name: string, key: Call, north: number, east: number) => {
+      const question = command === "eta" || command === "turn" || command === "clock" ? command : undefined;
+      if (question && !subject) return acknowledge(phrase("nothing"), now, false);
+      if (command === "ark" || command === "target" || command === "lossiemouth" || command === "kinloss")
+        subject = command;
+      const fix = (name: string, key: Call, north: number, east: number, northMps = 0, eastMps = 0) => {
         const n = north - state.positionNed.x,
-          e = east - state.positionNed.y;
-        return acknowledge(vector(name, key, Math.atan2(e, n), Math.hypot(n, e) / 1852), now);
+          e = east - state.positionNed.y,
+          bearing = Math.atan2(e, n),
+          nm = Math.hypot(n, e) / 1852;
+        return acknowledge(
+          question ? followUp(question, name, bearing, nm, state, northMps, eastMps) : vector(name, key, bearing, nm),
+          now,
+        );
       };
-      switch (command) {
+      const request = command === "turn" || command === "eta" || command === "clock" ? subject! : command;
+      switch (request) {
         case "repeat":
           return acknowledge(last ?? phrase("nothing"), now, false);
         case "quiet":
@@ -106,35 +162,56 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           const carrier = carrierPose(now);
           if (state.onGround && overDeck(carrier, state.positionNed.x, state.positionNed.y))
             return acknowledge(phrase("aboard"), now);
-          return fix("Ark Royal", "toArk", carrier.north, carrier.east);
+          return fix("Ark Royal", "toArk", carrier.north, carrier.east, carrier.northMps, carrier.eastMps);
         }
         case "target":
           if (stores.hit) return acknowledge(phrase(stores.hit ? "hit" : "nothing"), now, false);
-          return fix("Target", "toTarget", STRIKE_TARGET.northMetres, STRIKE_TARGET.eastMetres);
+          return fix(
+            "Target",
+            "toTarget",
+            STRIKE_TARGET.northMetres,
+            STRIKE_TARGET.eastMetres,
+            STRIKE_TARGET.northMps,
+            STRIKE_TARGET.eastMps,
+          );
         case "lossiemouth":
         case "kinloss": {
-          const field = fields.find((f) => f.id === command);
+          const field = fields.find((f) => f.id === request);
           if (!field) return acknowledge(phrase("nothing"), now, false);
-          const { bearing, nauticalMiles } = baseVector(field, state.positionNed.x, state.positionNed.y);
-          const kinloss = command === "kinloss";
-          return acknowledge(
-            vector(kinloss ? "Kinloss" : "Lossiemouth", kinloss ? "toKinloss" : "toLossie", bearing, nauticalMiles),
-            now,
-          );
+          const [east, north] = field.runways[0].centre;
+          return request === "kinloss"
+            ? fix("Kinloss", "toKinloss", north, east)
+            : fix("Lossiemouth", "toLossie", north, east);
         }
       }
     },
     update(state: FlightState, stores: Stores, guide: StrikeGuide | null): Reply | null {
       // Continue tracking releases and impacts even during silence, so a
       // later request never causes a previous event to be announced.
-      const message = automatic(state, stores, guide, base, mode === "guided", busyUntil);
+      if (lastObjective !== stores.objective) {
+        automaticUntil = -1;
+        lastObjective = stores.objective;
+        previousFix = undefined;
+      }
+      const message = automatic(state, stores, guide, base, mode === "guided", Math.max(busyUntil, automaticUntil));
       if (!message || mode === "quiet") return null;
       last = { keys: [message.key], caption: message.caption };
+      if (message.fix) {
+        const { destination, bearing, clock } = message.fix;
+        useClock = destination === previousFix && !useClock;
+        previousFix = destination;
+        if (useClock) {
+          last.keys.push(`clock${clock}` as Call);
+          last.caption += ` · ${clock} o’clock`;
+        }
+        last.keys.push("bearing", ...readNumber(headingText(bearing)));
+        automaticUntil = state.simulationTime + replyDuration(last);
+      }
       if (mode === "guided" && guide && (message.key === "run" || message.key === "runAlt")) {
         const miles = (guide.range / 1852).toFixed(1);
         last.keys.push(...readNumber(miles), "miles");
         last.caption += "  " + miles + " NM";
-        busyUntil = state.simulationTime + replyDuration(last);
+        automaticUntil = state.simulationTime + replyDuration(last);
       }
       return last;
     },

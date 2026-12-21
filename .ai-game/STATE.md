@@ -291,3 +291,11 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 | Previous stands | New allocation | At wheel level |
 |---|---|---|
 | ![Before](evidence/RAF1-before.jpg) | ![After](evidence/RAF1-row.jpg) | ![Jaguar and Hercules](evidence/RAF1-close.jpg) |
+
+### NAV2 · 2026-12-21 · codex/offshore-patrol
+
+| Before | After | Evidence |
+| --- | --- | --- |
+| Short “two”, directional calls without numbers, one-shot requests | Longer “two”, spoken bearings and alternate clock positions, live follow-up questions | [Old then new intercom](evidence/NAV2-bearings.mp3) · [voice credit](../public/sound/README.md) |
+
+132 tests, typecheck and build passed. WebKit touch at 844×390 returned a changing fix, course, ETA, relative clock and Ark fix. Pending pilot listening verdict and physical iPhone.
