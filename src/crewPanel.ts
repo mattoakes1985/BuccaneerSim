@@ -1,3 +1,4 @@
+import { contacts, contactIds } from "./fleet";
 import type { FlightState } from "./simulation";
 import { canRelease, type Stores, type StrikeGuide } from "./stores";
 import type { Airfield } from "./airfieldGeometry";
@@ -25,7 +26,7 @@ export function createCrewPanel(
   tasks.id = "objectives";
   tasks.hidden = true;
   tasks.setAttribute("aria-label", "Choose objective");
-  tasks.innerHTML = "<strong>NEXT OBJECTIVE</strong>";
+
   const hook = panel.querySelector<HTMLButtonElement>("[data-hook]")!;
   hook.onclick = () => {
     if (holding) return;
@@ -48,6 +49,21 @@ export function createCrewPanel(
     tasks.append(button);
     return button;
   });
+  const shipButtons = contactIds.map((id, index) => {
+    const button = document.createElement("button");
+    button.dataset.ship = id;
+    button.title = String(index + 5) + " · " + contacts[id].kind;
+    button.onclick = () => {
+      if (holding) return;
+      stores.selected = id;
+      options.find((b) => b.dataset.objective === "target")!.click();
+    };
+    return button;
+  });
+  const row = document.createElement("div");
+  row.className = "ships";
+  row.append(...shipButtons);
+  tasks.prepend(row);
   document.body.append(tasks);
   const menu = document.createElement("section");
   menu.id = "nav-menu";
@@ -108,32 +124,38 @@ export function createCrewPanel(
     menu.append(button);
     return button;
   });
-  const questions = (["turn", "eta", "clock", "repeat", "back", "done"] as const).map((command, i) => {
-    const button = document.createElement("button");
-    button.dataset.follow = command;
-    button.hidden = true;
-    button.innerHTML = `<kbd>${i + 1}</kbd><span>${["On course?", "How long?", "Which way?", "Say again", "‹ NAV", "Done"][i]}</span>`;
-    button.onclick = () => {
-      if (holding) return;
-      if (command === "back") follow();
-      else if (command === "done") showMenu(false);
-      else deliver(radio.ask(command, flight, stores));
-    };
-    menu.append(button);
-    return button;
-  });
+  const questions = (["turn", "eta", "clock", "repeat", "back", "done", "damage", "nextShip"] as const).map(
+    (command, i) => {
+      const button = document.createElement("button");
+      button.dataset.follow = command;
+      button.hidden = true;
+      button.innerHTML = `<kbd>${i + 1}</kbd><span>${["On course?", "How long?", "Which way?", "Say again", "‹ NAV", "Done", "Damage?", "Next ship"][i]}</span>`;
+      button.onclick = () => {
+        if (holding) return;
+        if (command === "back") follow();
+        else if (command === "done") showMenu(false);
+        else {
+          deliver(radio.ask(command, flight, stores));
+          if (command === "nextShip") follow("Target");
+        }
+      };
+      menu.append(button);
+      return button;
+    },
+  );
   function follow(name?: string) {
-    header.querySelector("strong")!.textContent = name?.toUpperCase() ?? "NAVIGATOR";
+    header.querySelector("strong")!.textContent =
+      (name === "Target" ? contacts[stores.selected].name : name)?.toUpperCase() ?? "NAVIGATOR";
     for (const b of buttons) b.hidden = !!name;
-    for (const b of questions) b.hidden = !name;
+    for (const b of questions)
+      b.hidden = !name || (name !== "Target" && (b.dataset.follow === "damage" || b.dataset.follow === "nextShip"));
     menu.classList.toggle("follow", !!name);
   }
   const labels = buttons.map((b) => b.querySelector("span")!);
-  let priorObjective: Objective | undefined,
-    priorHit = false;
+  let priorObjective: Objective | undefined;
   const refresh = () => {
     priorObjective = stores.objective;
-    priorHit = stores.hit;
+
     const guided = radio.mode === "guided",
       quiet = radio.mode === "quiet";
     currentMode.textContent = quiet ? "ON REQUEST" : guided ? "GUIDING" : "NORMAL";
@@ -153,7 +175,6 @@ export function createCrewPanel(
     labels[6].textContent = quiet ? "Resume calls" : "Quiet";
     labels[7].textContent = !audio.available ? "Text only" : audio.muted ? "Unmute voice" : "Mute voice";
     buttons[7].disabled = !audio.available;
-    buttons[0].disabled = stores.hit;
   };
   function showMenu(open: boolean) {
     const controls = document.querySelector<HTMLElement>(".t-menu");
@@ -191,9 +212,12 @@ export function createCrewPanel(
     else if ((!menu.hidden || !tasks.hidden) && event.code === "Escape") {
       event.preventDefault();
       showMenu(false);
-    } else if (!tasks.hidden && /^Digit[1-4]$/.test(event.code)) options[Number(event.code.slice(-1)) - 1].click();
+    } else if (!tasks.hidden && /^Digit[1-7]$/.test(event.code))
+      [...options, ...shipButtons][Number(event.code.slice(-1)) - 1].click();
     else if (!menu.hidden && /^Digit[1-9]$/.test(event.code))
-      (menu.classList.contains("follow") ? questions : buttons)[Number(event.code.slice(-1)) - 1]?.click();
+      (menu.classList.contains("follow") ? questions : buttons)
+        .filter((b) => !b.hidden)
+        [Number(event.code.slice(-1)) - 1]?.click();
     else if (event.code === "KeyY") buttons[7].click();
     else if (event.code === "KeyM") mode?.click();
     else if (event.code === "KeyN") route?.click();
@@ -210,22 +234,29 @@ export function createCrewPanel(
       showMenu(false);
     },
     update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean) {
-      const changed = !stores || priorObjective !== current.objective || priorHit !== current.hit;
+      const changed = !stores || priorObjective !== current.objective;
       flight = state;
       stores = current;
       holding = paused;
       if (changed) refresh();
       const label = (stores.ripple ? "RIPPLE" : "SINGLE") + " · " + stores.remaining;
       if (mode.textContent !== label) mode.textContent = label;
-      mode.disabled = !!stores.next || !stores.remaining || stores.hit;
-      const complete = stores.hit || (!stores.remaining && !guide?.falling);
+      mode.disabled = !!stores.next || !stores.remaining;
+      const complete = guide?.complete;
       const dest = (complete && stores.objective === "target" ? "NEXT" : short[stores.objective]) + " ▾";
       if (route.textContent !== dest) route.textContent = dest;
-      if (!tasks.hidden)
+      if (!tasks.hidden) {
+        for (const [i, button] of shipButtons.entries()) {
+          const ship = stores.ships[i];
+          const text =
+            contacts[ship.id].name + (isFinite(ship.disabledAt) ? " · OUT" : isFinite(ship.hitAt) ? " · HIT" : "");
+          if (button.textContent !== text) button.textContent = text;
+          button.setAttribute("aria-pressed", String(ship.id === stores.selected && stores.objective === "target"));
+        }
         for (const option of options) {
-          option.disabled = option.dataset.objective === "target" && complete;
           option.setAttribute("aria-pressed", String(option.dataset.objective === stores.objective));
         }
+      }
       const ready = state.carrier?.phase === "ready";
       const action = ready ? "LAUNCH" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
       if (hook.textContent !== action) hook.textContent = action;

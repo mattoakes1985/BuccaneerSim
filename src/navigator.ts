@@ -2,7 +2,8 @@ import { baseVector, type Airfield } from "./airfieldGeometry.ts";
 import { runwayApproach } from "./sortie.ts";
 import { deckApproach } from "./carrierUi.ts";
 import type { FlightState } from "./simulation.ts";
-import { stations, type Stores, type StrikeGuide } from "./stores.ts";
+import { contacts, type Contact } from "./fleet.ts";
+import { shipsHit, stations, type Stores, type StrikeGuide } from "./stores.ts";
 import clips from "./intercom.json" with { type: "json" };
 
 export function headingText(angle: number) {
@@ -20,6 +21,7 @@ export function relativeDirection(bearing: number, heading: number) {
 
 type Message = {
   key: Call;
+  ship?: Contact;
   caption: string;
   fix?: { destination: Destination; bearing: number; nm: number; clock: number };
 };
@@ -29,6 +31,8 @@ export function createNavigator() {
   let lastTime = -Infinity,
     remaining = stations.length,
     impacts = 0,
+    reported = 0,
+    selected: Contact | undefined,
     objective: Stores["objective"] | undefined,
     turning = false;
   const alternate = new Set<Call>();
@@ -78,7 +82,8 @@ export function createNavigator() {
       }
       return message;
     };
-    const changed = objective !== undefined && objective !== stores.objective;
+    const changed = objective !== undefined && (objective !== stores.objective || selected !== stores.selected);
+    selected = stores.selected;
     if (changed) {
       said.clear();
       turning = false;
@@ -102,14 +107,22 @@ export function createNavigator() {
       const result = landed > impacts;
       impacts = landed;
 
-      if (stores.hit && result && !said.has("hit")) return call("hit", Infinity, true);
+      // Wait for the whole salvo so a trailing miss can't contradict a hit.
+      const ship =
+        result && !guide.falling ? stores.rounds.slice(reported, landed).find((r) => r.hitId)?.hitId : undefined;
+      if (result && !guide.falling) reported = landed;
+      if (ship) {
+        const disabled = isFinite(stores.ships.find((s) => s.id === ship)!.disabledAt);
+        const hit = call(shipsHit(stores) === stores.ships.length ? "allHit" : disabled ? "disabled" : "hit", 0, true)!;
+        return { ...hit, ship, caption: contacts[ship].name + " · " + hit.caption };
+      }
       if (away && !stores.next)
         return call(
           remaining === 3 ? "away3" : remaining === 2 ? "away2" : remaining === 1 ? "away1" : "away0",
           Infinity,
           true,
         );
-      if (result && !guide.falling && !stores.hit) return call(remaining ? "miss" : "empty", 0, true);
+      if (result && !guide.falling) return call(remaining ? "miss" : "empty", 0, true);
     }
     if (objective === "free") return null;
     if (c && objective === "ark") {
@@ -152,11 +165,11 @@ export function createNavigator() {
         return call("fieldGear", 20);
       return vector(base.id === "kinloss" ? "kinloss" : "lossiemouth", home.bearing, home.nauticalMiles, changed);
     }
-    if (!guide || objective !== "target" || guide.falling || stores.hit || !remaining) return null;
+    if (!guide || objective !== "target" || guide.falling || guide.complete) return null;
     if (guide.onTarget) return call("release", 5, true);
     const { range, along, across } = guide;
     if (along < 0 && range < 1200) return call("past", 15);
-    const bearing = state.headingRadians + Math.atan2(across, along);
+    const bearing = guide.bearing;
     if (range > 3200 || along < 0 || (range > 1200 && Math.abs(across) > 250))
       return vector("target", bearing, range / 1852, changed);
     if (Math.abs(across) > 50) return call(across > 0 ? "easeRight" : "easeLeft", 7);

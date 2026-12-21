@@ -1,19 +1,25 @@
 # Coastal strike and crew
 
-Choose **Moray**. Select a start point and a separate objective. The moving carrier, local airfields, strike ship, stores and navigator share a single world. Start at 1,000 ft over the firth, on runway 05 at Lossiemouth, on Ark Royal’s catapult or on final at either destination.
+Choose **Moray**. Select a start point and a separate objective. The moving carrier, local airfields, three offshore targets, stores and navigator share a single world. Start at 1,000 ft over the firth, on runway 05 at Lossiemouth, on Ark Royal’s catapult or on final at either destination.
 
 Try **Ark Royal · catapult** with **Strike a ship**. Launch, fly the strike, then tap **Strike ▾** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
 
- Selecting a mission enables audio. On direct links, use **Tap for Sound** or touch a flight control. On the carrier, Space launches and O toggles the hook in flight.
+Selecting a mission enables audio. On direct links, use **Tap for Sound** or touch a flight control. On the carrier, Space launches and O toggles the hook in flight.
 
 | Control | Action |
 |---|---|
 | Single / Ripple · M | Switch between releasing one store and all remaining stores in sequence. The number shows how many are attached. |
 | Release · Space | Release when airborne. The strike objective adds aiming guidance. |
-| Objective ▾ · N | Choose Strike, Ark Royal, Lossiemouth or Free flight (1–4). After the strike, choose the next objective. |
+| Objective ▾ · N | Choose Strike, Ark Royal, Lossiemouth or Free flight (1–4). Select Alpha, Bravo or Charlie directly with 5–7. |
 | Mute voice · Y | Mute or restore the intercom. Captions continue. |
 | Pause · P | Set aircraft and intercom volumes independently and check the intercom. |
-| Pause → Restart flight | Restart the current flight with four stores. |
+| Pause → Restart flight | Restore the original briefing, four stores and undamaged ships. |
+
+## Offshore patrols
+
+Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the Moray chart. Selecting a ship sets the strike objective. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
+
+The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. Damage stays with the ship across objective changes until restart or a new flight. **HIT** and **OUT** in the objective menu show those two states. You can choose your next ship there, or ask **NAV → Target → Next ship** to switch to an undamaged one. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
 
 Each store uses the existing game impact model. The aiming mark follows the next station. The four positions, 0.2 s ripple spacing and navigator timing are game choices. The simulator does not change mass or handling on release. The crew call includes a bearing and nautical miles in the caption when giving a course. Lossiemouth guidance includes line and slope on runway 05 final.
 
@@ -25,7 +31,7 @@ Tap **NAV** or press **Q** during a Moray flight. Tap an instruction or press it
 
 | Key | Instruction | Response |
 |---|---|---|
-| 1 | Target | Bearing and distance to the target ship. |
+| 1 | Target | Bearing and distance to the selected ship. Follow up with **7** for damage or **8** for the next ship. |
 | 2 | Status | Gear, hook and stores. The caption includes flap setting and, for strikes, release mode. |
 | 3 / 4 | Lossiemouth / Kinloss | Bearing and range to the airfield. Asking leaves the selected destination unchanged. |
 | 5 | Talk me in / Talk me down / Guide home | More frequent guidance on the current leg. Includes range on a steady run or distance calls on a stable final. Choose **End guidance** to return to normal. |

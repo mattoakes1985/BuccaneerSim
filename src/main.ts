@@ -7,7 +7,6 @@ import {
   FreeCamera,
   GlowLayer,
   HemisphericLight,
-  Mesh,
   Quaternion,
   Scene,
   TransformNode,
@@ -29,8 +28,7 @@ import {
   type FlightState,
 } from "./simulation";
 import { keyboardAxisTargets } from "./controlMap";
-import { setStrikeTarget } from "./strikeMission";
-import { createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
+import { selectedShip, shipsHit, createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
 import { createStoreView } from "./storeView";
@@ -53,7 +51,7 @@ import { ZERO_POSE, type TrackedPose } from "./headTracking";
 import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
-import { FLEET, shipMotion } from "./fleet";
+import { contacts, strikeHeading } from "./fleet";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
@@ -237,7 +235,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; target: Mesh; updateWorld: (x: number, z: number, seconds: number) => void; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -296,7 +294,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, target: world.target, updateWorld: world.update, updateShadow, updateVisitors };
+  return { scene, camera, aircraft, updateWorld: world.update, updateShadow, updateVisitors };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -361,20 +359,24 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
       "LOSSIE · "+course+"° · "+home.nauticalMiles.toFixed(1)+" NM";
     return a.final ? "05 "+line+" "+slope : "EGQS "+course;
   }
-  if(stores.hit || (!stores.remaining && !guide.falling)){
-    const result = stores.hit ? "TARGET HIT" : "MISS " + Math.round(stores.bestMiss) + " M";
-    missionElement.textContent = result + " · SELECT OBJECTIVE";
+  const ship = selectedShip(stores);
+  const name = contacts[ship.id].name.toUpperCase();
+  if (guide.complete) {
+    const count = shipsHit(stores);
+    const result = !count ? "MISS " + Math.round(stores.bestMiss) + " M" : count + "/" + stores.ships.length + " HIT";
+    missionElement.textContent = (isFinite(ship.disabledAt) ? name + " OUT · " : !stores.remaining ? "CLEAN · " : "") + result + " · SELECT OBJECTIVE";
     return result;
   }
+  const label = name + (isFinite(ship.hitAt) ? " HIT" : "");
   const { range, falling, onTarget, along, across } = guide;
   if (!falling && (range > 3200 || along < 0 && range > 1200)) {
-    const bearing = headingText(state.headingRadians + Math.atan2(across,along));
-    missionElement.textContent = "SHIP · " + bearing + "° · " + (range / 1852).toFixed(1) + " NM";
+    const bearing = headingText(guide.bearing);
+    missionElement.textContent = label + " · " + bearing + "° · " + (range / 1852).toFixed(1) + " NM";
     return "TGT " + bearing;
   }
   const advice = onTarget ? "RELEASE" : falling ? falling + " AWAY" : state.onGround ? "ON GROUND"
     : along < 0 ? "GO AROUND" : Math.abs(across) > 50 ? (across > 0 ? "RIGHT" : "LEFT") : "ON LINE";
-  missionElement.textContent = "TARGET VESSEL " + Math.round(range) + " M · " + advice;
+  missionElement.textContent = label + " " + Math.round(range) + " M · " + advice;
   return onTarget || falling ? advice : "TGT " + (range / 1852).toFixed(1);
 }
 
@@ -512,7 +514,7 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, target, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
+  const { scene, camera, aircraft, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
   const updateAirframe = bindAirframe(aircraft.getChildTransformNodes());
   const updateExhaust = createExhaust(camera, aircraft);
   const pilotCockpit = createPilotCockpit(scene);
@@ -534,7 +536,8 @@ async function start(): Promise<void> {
   const startFlight = (start: Start): FlightState => {
     if (!moray || !lossie) return createFlightState("airborne", 0, AIR_START);
     const field = start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie;
-    return startMoray(start,field,AIR_START);
+    const air = plan.objective === "target" ? { ...AIR_START, headingRadians: strikeHeading(plan.target ?? "alpha", AIR_START) } : AIR_START;
+    return startMoray(start,field,air);
   };
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
@@ -564,7 +567,7 @@ async function start(): Promise<void> {
   let remainingSimulationSeconds = 0;
   document.body.classList.toggle("strike", moray);
   const updateStores = moray ? createStoreView(scene, aircraft) : undefined;
-  let stores = createStores(plan.objective);
+  let stores = createStores(plan.objective, plan.target);
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   if (moray) {
@@ -637,7 +640,7 @@ async function start(): Promise<void> {
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);
-      }, {...plan,objective:stores.objective},region.id);
+      }, {...plan,objective:stores.objective,target:stores.selected},region.id);
     };
     const actions = document.createElement("div");
     actions.className = "flight-actions";
@@ -653,8 +656,6 @@ async function start(): Promise<void> {
   const stepWorld = (state: FlightState) => {
     worldSeconds += SIMULATION_STEP_SECONDS;
     if (!moray) return;
-    const ship = shipMotion(FLEET[0], worldSeconds);
-    setStrikeTarget(ship.north, ship.east, ship.northMps, ship.eastMps);
     stepStores(stores, state, groundHeight);
   };
   engine.runRenderLoop(() => {
@@ -671,15 +672,12 @@ async function start(): Promise<void> {
       remainingSimulationSeconds = 0;
       flightState = startFlight(requestedStart);
       worldSeconds = 0;
-      const ship = shipMotion(FLEET[0], 0);
-      setStrikeTarget(ship.north, ship.east, ship.northMps, ship.eastMps);
       if (requestedStart !== plan.start && (requestedStart === "deck" || requestedStart === "approach")) {
         plan.start = requestedStart;
         plan.objective = "ark";
       }
-      stores = createStores(plan.objective);
+      stores = createStores(plan.objective, plan.target);
       panel?.reset();
-      target.setEnabled(true);
       chase.state = undefined;
       head.state = createHead();
       look.reset();
@@ -711,8 +709,7 @@ async function start(): Promise<void> {
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     updateStores?.(stores);
-    if (stores.hit) target.setEnabled(false);
-    updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds);
+    updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds, moray ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);
     const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,

@@ -6,7 +6,8 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import type { Scene } from "@babylonjs/core/scene";
-import type { ShipKind } from "./fleet";
+import { createShipFire } from "./shipFire";
+import type { ShipKind, PatrolShip } from "./fleet";
 
 const paint = (scene: Scene, name: string, colour: Color3, emissive = 0): StandardMaterial => {
   const material = new StandardMaterial(name, scene);
@@ -270,7 +271,7 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
 export interface Vessel {
   root: Mesh;
   /** Places the ship: north/east in metres, heading from north, and the time for the sea motion. */
-  place: (north: number, east: number, heading: number, seconds: number) => void;
+  place: (north: number, east: number, heading: number, seconds: number, ship?: PatrolShip) => void;
 }
 
 /** Overall size multipliers: a Buccaneer is about 19 m, so these ships read as 135 m, 250 m and 36 m. */
@@ -287,18 +288,26 @@ export function createShip(scene: Scene, kind: ShipKind, name: string): Vessel {
   root.scaling.setAll(SIZE[kind]);
   // The sea motion is a slow roll and pitch, bigger for a small ship.
   const lively = Math.min(1, 60 / spec.length);
+  let fire: ReturnType<typeof createShipFire> | undefined;
   const phase = name.length * 1.7;
   return {
     root,
-    place: (north, east, heading, seconds) => {
+    place: (north, east, heading, seconds, ship) => {
+      const damage = Math.min(1,Math.max(0,(seconds - (ship?.hitAt ?? Infinity))/3));
+      const stopped = Math.min(1,Math.max(0,(seconds - (ship?.disabledAt ?? Infinity))/6));
+      if(ship && isFinite(ship.hitAt)) fire ??= createShipFire(scene);
+      fire?.(ship,seconds,spec.beam*SIZE[kind]/16);
       root.position.copyFromFloats(east, 0.25 * lively * Math.sin(seconds * 0.7 + phase), north);
       root.rotation.y = heading;
       // The wake stays on the sea surface while the hull rolls, so it counter-rotates.
       root.rotation.z = 0.035 * lively * Math.sin(seconds * 0.55 + phase);
       root.rotation.x = 0.02 * lively * Math.sin(seconds * 0.42 + phase * 0.7);
+      root.rotation.z += damage * 0.08 + stopped * 0.16;
+      root.position.y -= (damage * 0.4 + stopped * 1.5) * SIZE[kind];
+      wake.visibility = (1 - damage * 0.65) * (1 - stopped);
       wake.rotation.z = -root.rotation.z;
       wake.rotation.x = -root.rotation.x;
-      wake.position.y = 0.35 - root.position.y;
+      wake.position.y = 0.35 - root.position.y / SIZE[kind];
     },
   };
 }

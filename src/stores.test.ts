@@ -42,16 +42,20 @@ test("station count and order follow single, then ripple on the simulation clock
 test("earlier misses leave another pass, a hit is retained and unreleased stores stay mounted", () => {
   const stores = createStores();
   let flight = start();
+  // Short pass alongside Alpha, allowing for her northward travel.
+  flight.positionNed.x = 21140;
+  flight.positionNed.y = -8000;
   releaseStores(stores, flight, flat);
-  for (let i = 0; i < 7200 && !stores.hit; i++) {
+  for (let i = 0; i < 7200 && !isFinite(stores.ships[0].hitAt); i++) {
     flight = stepFlight(flight, neutralControls);
     stepStores(stores, flight, flat);
     if (stores.remaining === 3 && strikeGuide(stores, flight, flat).onTarget) releaseStores(stores, flight, flat);
   }
   assert.equal(stores.rounds[0].phase, "miss");
-  assert.ok(stores.hit && stores.objective === "target");
-  releaseStores(stores, flight, flat);
+  assert.ok(isFinite(stores.ships[0].hitAt) && stores.objective === "target");
   assert.equal(stores.remaining, 2);
+  releaseStores(stores, flight, flat);
+  assert.equal(stores.remaining, 1);
 });
 
 test("navigator corrects relative to the aircraft, suppresses chatter and switches to the selected base", () => {
@@ -106,4 +110,57 @@ test("routine intercom calls alternate takes without losing captions", () => {
   assert.equal(first.key, "stable");
   assert.equal(second.key, "stableAlt");
   assert.notEqual(second.caption, first.caption);
+});
+
+test("changing ships during a fall preserves the impact, the slowdown, and the disabled hull", () => {
+  const stores = createStores();
+  const flight = start();
+  const nav = createNavigator();
+  const [alpha, bravo] = stores.ships;
+  const report = () => nav(flight, stores, strikeGuide(stores, flight, flat));
+  const drop = () => {
+    const { north, east } = alpha.motion;
+    flight.positionNed = { x: north, y: east, z: -12 };
+    flight.velocityNed = { x: 0, y: 0, z: 0 };
+    releaseStores(stores, flight, flat);
+    report();
+    stores.selected = "bravo";
+    for (let i = 0; i < 300; i++) stepStores(stores, flight, flat);
+    return report();
+  };
+  assert.equal(drop()?.key, "hit");
+  assert.equal(stores.rounds[0].hitId, "alpha");
+  assert.ok(isFinite(alpha.hitAt) && !isFinite(bravo.hitAt));
+  assert.ok(Math.abs(Math.hypot(alpha.motion.northMps, alpha.motion.eastMps) - 2.1) < 1e-6);
+  assert.equal(drop()?.key, "disabled");
+  const stopped = { ...alpha.motion };
+  stores.objective = "ark";
+  for (let i = 0; i < 100; i++) stepStores(stores, flight, flat);
+  assert.deepEqual(alpha.motion, stopped);
+  assert.equal(stopped.northMps, 0);
+  assert.equal(stores.remaining, 2);
+  assert.ok(createStores().ships.every((s) => s.hitAt === Infinity));
+});
+
+test("a ripple with one hit and a later miss gets a single correct report", () => {
+  const stores = createStores(),
+    flight = start(),
+    nav = createNavigator();
+  const report = () => nav(flight, stores, strikeGuide(stores, flight, flat));
+  stores.ripple = true;
+  flight.positionNed = { x: 21000, y: -13000, z: -12 };
+  flight.velocityNed = { x: 0, y: 0, z: 0 };
+  releaseStores(stores, flight, flat);
+  flight.positionNed.y += 500;
+  const reports = [];
+  for (let i = 0; i < 400; i++) {
+    stepStores(stores, flight, flat);
+    const call = report();
+    if (call) reports.push(call.key);
+  }
+  assert.deepEqual(
+    stores.rounds.map((r) => r.phase),
+    ["hit", "miss", "miss", "miss"],
+  );
+  assert.deepEqual(reports, ["away0", "hit"]);
 });

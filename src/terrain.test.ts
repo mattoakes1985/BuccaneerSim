@@ -1,3 +1,4 @@
+import { contacts, shipMotion } from "./fleet.ts";
 // SOURCED checks compare against published places; the rest are CHARACTERISATION.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -41,5 +42,18 @@ test("detail chunks join without steps", () => {
   const edge = manifest.westMetres + 8 * manifest.chunkCells * manifest.cellMetres;
   for (let z = -60_000; z <= 40_000; z += 1_700) {
     assert.ok(Math.abs(store.terrainHeight(edge - 0.01, z) - store.terrainHeight(edge + 0.01, z)) < 0.1);
+  }
+});
+
+// Characterisation of the game routes, sampled at one-degree intervals.
+test("all three patrols stay offshore and clear of the carrier circuit", () => {
+  const store = withDetail();
+  for (const ship of Object.values(contacts)) {
+    for (let i=0;i<360;i++){
+      const {east,north}=shipMotion(ship, i*Math.PI/180*ship.radiusMetres/ship.speedMps);
+      assert.equal(store.groundHeight(east,north),0);
+      assert.ok(Math.hypot(east,north)>20000);
+      assert.ok(Math.abs(Math.hypot(east-13000,north-23000)-12000)>5000);
+    }
   }
 });

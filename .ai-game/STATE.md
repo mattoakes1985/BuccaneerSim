@@ -299,3 +299,15 @@ Gamepad API: standard-layout pads (DualSense, Xbox) have a default profile; HOTA
 | Short “two”, directional calls without numbers, one-shot requests | Longer “two”, spoken bearings and alternate clock positions, live follow-up questions | [Old then new intercom](evidence/NAV2-bearings.mp3) · [voice credit](../public/sound/README.md) |
 
 132 tests, typecheck and build passed. WebKit touch at 844×390 returned a changing fix, course, ETA, relative clock and Ark fix. Pending pilot listening verdict and physical iPhone.
+
+## SEA1 · 2026-12-21 · offshore patrols
+
+The previous single target disappeared on impact. Three named ships now share a persistent damage model with the chart, navigator and renderer. Reused the existing procedural vessels and terrain. Original batched fire and smoke use the simulation clock. Speed reduction to 35%, two hits to disable, patrols and visual timing are game choices. Flight dynamics and the existing 55 m game hit radius are unchanged.
+
+| Undamaged | First hit | Second hit |
+| --- | --- | --- |
+| ![Coaster](evidence/SEA1-clean.jpg) | ![Fire and reduced wake](evidence/SEA1-hit.jpg) | ![Listed and stopped](evidence/SEA1-out.jpg) |
+
+[Briefing](evidence/SEA1-chart.jpg) · [Target conversation](evidence/SEA1-nav.jpg) · [Old and new 233° then new calls](evidence/NAV2-bearings.mp3)
+
+Typecheck, 137 tests and build passed with the existing chunk warning. Sampled the three circuits against detail terrain. A close camera and controlled impacts in local browser testing showed Alpha taking damage while Charlie was selected. Restart cleared effects and replenished stores. WebKit touch on the production build at 844×390 confirmed ship selection, damage query, cycling, single release, audio scheduling and a live clock reply. Physical iPhone, pilot listening and visual verdict pending.

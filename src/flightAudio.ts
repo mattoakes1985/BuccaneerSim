@@ -153,6 +153,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     // Schedule the complete readback on the audio clock. A low frame rate
     // must not stretch the spaces between digits.
     let at = ctx.currentTime + 0.01;
+    const courseEnd = keys[0]?.startsWith("to") ? 3 : keys[1] === "bearing" ? 4 : -1;
     for (const [index, key] of keys.entries()) {
       const clip = clips[key];
       const player = ctx.createBufferSource();
@@ -162,7 +163,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       players.add(player);
       player.start(at, clip.at, clip.seconds);
       at += clip.seconds;
-      if (index === 3 && keys[0].startsWith("to")) at += 0.28;
+      if (keys.at(-1) === "miles" && index === courseEnd) at += 0.28;
     }
   };
   const enable = document.createElement("button");

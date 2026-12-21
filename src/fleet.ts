@@ -15,12 +15,17 @@ export interface FleetShip {
 
 export interface ShipMotion { north: number; east: number; heading: number; northMps: number; eastMps: number }
 
+export const contacts = {
+  alpha: { name: "Alpha", kind: "coaster", north0: 21_000, east0: -13_000, heading0: 0, speedMps: 6, radiusMetres: 2500 },
+  bravo: { name: "Bravo", kind: "frigate", north0: 25_000, east0: 10_000, heading0: 0, speedMps: 8.5, radiusMetres: 3000 },
+  charlie: { name: "Charlie", kind: "tanker", north0: 29_000, east0: 30_000, heading0: 0, speedMps: 4.5, radiusMetres: 3000 },
+} as const;
+export type Contact = keyof typeof contacts;
+export const contactIds = Object.keys(contacts) as Contact[];
 export const FLEET: readonly FleetShip[] = [
-  { id: "target", kind: "coaster", north0: 4_500, east0: 1_000, heading0: -1.2, speedMps: 6, radiusMetres: 2_500 },
+  ...contactIds.map(id => ({id, ...contacts[id]})),
   { id: "coaster-east", kind: "coaster", north0: 6_200, east0: 9_500, heading0: -1.7, speedMps: 5, radiusMetres: 4_000 },
   { id: "coaster-west", kind: "coaster", north0: 7_000, east0: -8_000, heading0: -1.4, speedMps: 5, radiusMetres: 3_000 },
-  { id: "frigate", kind: "frigate", north0: 7_500, east0: 4_000, heading0: 3.1, speedMps: 8.5, radiusMetres: 4_500 },
-  { id: "tanker", kind: "tanker", north0: 9_000, east0: -2_500, heading0: -1.0, speedMps: 4.5, radiusMetres: 2_500 },
   { id: "trawler-a", kind: "trawler", north0: 5_200, east0: -1_500, heading0: 2.2, speedMps: 2.5, radiusMetres: 1_200 },
   { id: "trawler-b", kind: "trawler", north0: 5_600, east0: 6_500, heading0: -0.4, speedMps: 2.2, radiusMetres: 1_500 },
 ];
@@ -37,4 +42,27 @@ export function shipMotion(ship: Pick<FleetShip, "north0" | "east0" | "heading0"
     eastMps: ship.speedMps * Math.sin(heading),
     northMps: ship.speedMps * Math.cos(heading),
   };
+}
+
+// Integrate time along each track independently so speed changes never teleport a hull.
+export function createPatrol() {
+  return contactIds.map(id => ({
+    id, trackTime: 0, motion: shipMotion(contacts[id], 0),
+    hitAt: Infinity, disabledAt: Infinity,
+  }));
+}
+export type PatrolShip = ReturnType<typeof createPatrol>[number];
+export const speedFactor = (ship: PatrolShip) => isFinite(ship.disabledAt) ? 0 : isFinite(ship.hitAt) ? 0.35 : 1;
+export function advancePatrol(ships: PatrolShip[], dt: number) {
+  for (const ship of ships) {
+    const speed = speedFactor(ship);
+    ship.trackTime += dt * speed;
+    ship.motion = shipMotion(contacts[ship.id], ship.trackTime);
+    ship.motion.northMps *= speed;
+    ship.motion.eastMps *= speed;
+  }
+}
+export function strikeHeading(id: Contact, start: { northMetres: number; eastMetres: number }) {
+  const ship = contacts[id];
+  return Math.atan2(ship.east0 - start.eastMetres, ship.north0 - start.northMetres);
 }

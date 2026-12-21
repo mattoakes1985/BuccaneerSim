@@ -256,3 +256,23 @@
     flex: 1;
   }
 }
+
+.chart .targets {
+  display: flex;
+  position: absolute;
+  inset: auto 3% 16px;
+  gap: 5px;
+}
+.chart .targets button {
+  flex: 1;
+  text-align: center;
+  padding: 3px 0;
+  font-weight: 650;
+  min-height: clamp(34px, 8dvh, 48px);
+}
+.targets small { display: block; opacity: .8; font-weight: 450; text-transform: capitalize; }
+.glens .targets { display: none; }
+@media (max-height: 420px), (orientation: portrait) {
+  .chart:has(.moray-plot) :is(canvas,svg) { height: calc(100% - 31px); }
+  .glens .chart canvas { height: 100%; }
+}

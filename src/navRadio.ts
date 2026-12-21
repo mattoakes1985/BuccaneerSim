@@ -2,12 +2,12 @@ import type { Airfield } from "./airfieldGeometry.ts";
 import { carrierPose, overDeck } from "./carrier.ts";
 import clips from "./intercom.json" with { type: "json" };
 import { createNavigator, headingText, relativeDirection, type Destination, type Call } from "./navigator.ts";
-import { STRIKE_TARGET } from "./strikeMission.ts";
+import { contacts, type Contact } from "./fleet.ts";
 import type { FlightState } from "./simulation.ts";
-import type { Stores, StrikeGuide } from "./stores.ts";
+import { selectedShip, type Stores, type StrikeGuide } from "./stores.ts";
 
 export type FollowUp = "turn" | "eta" | "clock";
-export type NavCommand = Destination | FollowUp | "status" | "repeat" | "guide" | "quiet";
+export type NavCommand = Destination | FollowUp | "damage" | "nextShip" | "status" | "repeat" | "guide" | "quiet";
 type NavMode = "normal" | "guided" | "quiet";
 export interface Reply {
   keys: Call[];
@@ -35,7 +35,13 @@ function vector(name: string, intro: Call, bearing: number, nm: number): Reply {
   const course = headingText(bearing),
     distance = nm.toFixed(1);
   return {
-    keys: [intro, ...readNumber(course), ...readNumber(distance), "miles"],
+    keys: [
+      intro,
+      ...(intro in contacts ? ["bearing" as const] : []),
+      ...readNumber(course),
+      ...readNumber(distance),
+      "miles",
+    ],
     caption: `${name} · ${course}° · ${distance} NM`,
   };
 }
@@ -101,6 +107,7 @@ export const replyDuration = (reply: Reply) => reply.keys.reduce((s, key) => s +
 export function createNavRadio(fields: readonly Airfield[], base?: Airfield, initialMode: NavMode = "normal") {
   const automatic = createNavigator();
   let automaticUntil = -1,
+    lastShip: Contact | undefined,
     lastObjective: Stores["objective"] | undefined;
   let subject: Destination | undefined,
     previousFix: Destination | undefined,
@@ -133,6 +140,10 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           now,
         );
       };
+      const shipFix = () => {
+        const { id, motion } = selectedShip(stores);
+        return fix(contacts[id].name, id, motion.north, motion.east, motion.northMps, motion.eastMps);
+      };
       const request = command === "turn" || command === "eta" || command === "clock" ? subject! : command;
       switch (request) {
         case "repeat":
@@ -164,16 +175,25 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
             return acknowledge(phrase("aboard"), now);
           return fix("Ark Royal", "toArk", carrier.north, carrier.east, carrier.northMps, carrier.eastMps);
         }
-        case "target":
-          if (stores.hit) return acknowledge(phrase(stores.hit ? "hit" : "nothing"), now, false);
-          return fix(
-            "Target",
-            "toTarget",
-            STRIKE_TARGET.northMetres,
-            STRIKE_TARGET.eastMetres,
-            STRIKE_TARGET.northMps,
-            STRIKE_TARGET.eastMps,
+        case "damage": {
+          const ship = selectedShip(stores);
+          const key = isFinite(ship.disabledAt) ? "disabled" : isFinite(ship.hitAt) ? "smoke" : "afloat";
+          return acknowledge({ keys: [ship.id, key], caption: contacts[ship.id].name + " · " + clips[key].text }, now);
+        }
+        case "nextShip": {
+          if (stores.ships.every((ship) => isFinite(ship.hitAt))) return acknowledge(phrase("allHit"), now);
+          if (!stores.remaining) return acknowledge(phrase("noStores"), now);
+          const index = stores.ships.indexOf(selectedShip(stores));
+          const next = [...stores.ships.slice(index + 1), ...stores.ships.slice(0, index)].find(
+            (ship) => !isFinite(ship.hitAt),
           );
+          if (next) stores.selected = next.id;
+          stores.objective = "target";
+          subject = "target";
+          return shipFix();
+        }
+        case "target":
+          return shipFix();
         case "lossiemouth":
         case "kinloss": {
           const field = fields.find((f) => f.id === request);
@@ -188,7 +208,8 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
     update(state: FlightState, stores: Stores, guide: StrikeGuide | null): Reply | null {
       // Continue tracking releases and impacts even during silence, so a
       // later request never causes a previous event to be announced.
-      if (lastObjective !== stores.objective) {
+      if (lastObjective !== stores.objective || lastShip !== stores.selected) {
+        lastShip = stores.selected;
         automaticUntil = -1;
         lastObjective = stores.objective;
         previousFix = undefined;
@@ -196,8 +217,22 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       const message = automatic(state, stores, guide, base, mode === "guided", Math.max(busyUntil, automaticUntil));
       if (!message || mode === "quiet") return null;
       last = { keys: [message.key], caption: message.caption };
+      if (message.ship) {
+        last.keys.unshift(message.ship);
+        if (
+          message.ship === stores.selected &&
+          stores.objective === "target" &&
+          message.key !== "allHit" &&
+          stores.remaining
+        ) {
+          last.keys.push("nextShip");
+          last.caption += " " + clips.nextShip.text;
+        }
+        automaticUntil = state.simulationTime + replyDuration(last);
+      }
       if (message.fix) {
         const { destination, bearing, clock } = message.fix;
+        if (destination === "target") last.caption = contacts[stores.selected].name + " · " + last.caption;
         useClock = destination === previousFix && !useClock;
         previousFix = destination;
         if (useClock) {

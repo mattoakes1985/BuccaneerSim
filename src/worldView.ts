@@ -23,7 +23,7 @@ import { createAirfield } from "./airfield";
 import { region } from "./scenario";
 import { createRoadIndex, forEachMapRing, WOOD, WATER, STREAM, MINOR, MAIN, PRIMARY, RAIL, ROAD_WIDTH } from "./mapFeatures";
 import { createShip, type Vessel } from "./vessels";
-import { FLEET, shipMotion } from "./fleet";
+import { FLEET, shipMotion, type PatrolShip } from "./fleet";
 import { SHADOW_REACH, SUN_TOWARD, sunlight } from "./sun";
 import { OUTER_REACH_METRES, OUTER_STYLES } from "./outerTerrain";
 
@@ -938,7 +938,7 @@ function createOuterRing(scene: Scene, store: TerrainStore, material: StandardMa
   return mesh;
 }
 
-export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number) => void; target: Mesh } {
+export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number, patrol?: PatrolShip[]) => void } {
   // Ground grain repeating every GRAIN_METRES: clumps from 16 m down to 1 m, the scales the
   // 10 m imagery cannot show. Their rush past is what tells height and speed near the ground.
   const grainTexture = rawTexture(scene, 512, (u, v) => {
@@ -974,11 +974,11 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
   const lochs = new Map<number, Mesh>();
   const airfields = region.airfields.map(field => createAirfield(scene, field, store.groundHeight));
   const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
-  const target = ships[0].vessel.root;
-  const placeShips = (seconds: number): void => {
+  const placeShips = (seconds: number, patrol?: PatrolShip[]): void => {
     for (const { vessel, ship } of ships) {
-      const at = shipMotion(ship, seconds);
-      vessel.place(at.north, at.east, at.heading, seconds);
+      const contact = patrol?.find(s => s.id === ship.id);
+      const at = contact?.motion ?? shipMotion(ship, seconds);
+      vessel.place(at.north, at.east, at.heading, seconds, contact);
     }
   };
   placeShips(0);
@@ -987,9 +987,8 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
   let first = true;
 
   return {
-    target,
-    update: (x, z, seconds) => {
-      placeShips(seconds);
+    update: (x, z, seconds, patrol) => {
+      placeShips(seconds, patrol);
       // One rebuild per frame after the first, nearest first, to avoid hitches.
       const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; pixels: number; distance: number }> = [];
       for (const chunk of chunks) {

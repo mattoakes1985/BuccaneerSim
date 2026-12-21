@@ -1,3 +1,4 @@
+import { contacts, type Contact } from "./fleet.ts";
 export const starts = {
   airborne: "Over the firth · 1,000 ft",
   runway: "Lossiemouth · runway 05",
@@ -16,6 +17,7 @@ export type Objective = keyof typeof objectives;
 export interface Plan {
   start: Start;
   objective: Objective;
+  target?: Contact;
 }
 
 export function readPlan(params: URLSearchParams): Plan {
@@ -31,11 +33,14 @@ export function readPlan(params: URLSearchParams): Plan {
         : start === "lossie-final"
           ? "lossiemouth"
           : "target";
-  return { start, objective };
+  const id = params.get("target");
+  return id && Object.hasOwn(contacts, id) ? { start, objective, target: id as Contact } : { start, objective };
 }
 
 export function setPlan(url: URL, plan: Plan) {
   url.searchParams.delete("carrier");
+  if (plan.target) url.searchParams.set("target", plan.target);
+  else url.searchParams.delete("target");
   url.searchParams.set("start", plan.start);
   url.searchParams.set("objective", plan.objective);
 }

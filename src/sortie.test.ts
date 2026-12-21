@@ -88,3 +88,12 @@ test("navigator follows the pilot's new task without repeating the previous leg"
   stores.objective = "free";
   assert.equal(update(), null);
 });
+
+test("briefed ship survives a reload and unrecognised contacts fall back to Alpha", () => {
+  const url = new URL("https://example.test/?region=moray");
+  setPlan(url, { objective: "target", start: "deck", target: "bravo" });
+  const plan = readPlan(url.searchParams);
+  assert.equal(createStores(plan.objective, plan.target).selected, "bravo");
+  url.searchParams.set("target", "constructor");
+  assert.equal(readPlan(url.searchParams).target, undefined);
+});

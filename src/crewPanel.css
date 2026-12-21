@@ -335,3 +335,21 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   grid-column: 1/-1;
   padding: 3px 5px;
 }
+
+#objectives .ships {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 4px;
+}
+#objectives .ships button {
+  justify-content: center;
+  padding: 0 2px;
+  color: #ffbf7b;
+}
+#objectives .ships button[aria-pressed="true"] {
+  color: #d5ee55;
+}
+@media (orientation: landscape) {
+  .is-touch #nav-menu.follow:has([data-follow="damage"]:not([hidden])) header { display: none; }
+}

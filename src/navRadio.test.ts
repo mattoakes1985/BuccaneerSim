@@ -5,7 +5,6 @@ import { createCarrierFlight, createFlightState, neutralControls, stepFlight } f
 import { createStores, strikeGuide } from "./stores.ts";
 import { AIR_START, BASE, region } from "./scenario.ts";
 import { carrierPose } from "./carrier.ts";
-import { setStrikeTarget } from "./strikeMission.ts";
 
 const start = () => createFlightState("airborne", 0, AIR_START);
 const radio = () => createNavRadio(region.airfields, BASE);
@@ -16,10 +15,21 @@ test("spoken heading and miles describe the same target fix and preserve the cho
     stores = createStores(),
     flight = start();
   stores.objective = "lossiemouth";
+  Object.assign(stores.ships[0].motion, { north: 4500, east: 1000 });
   const original = structuredClone(stores);
   const response = nav.ask("target", flight, stores);
-  assert.equal(response.caption, "Target · 270° · 2.7 NM");
-  assert.deepEqual(response.keys, ["toTarget", "digit2", "digit7", "digit0", "digit2", "point", "digit7", "miles"]);
+  assert.equal(response.caption, "Alpha · 270° · 2.7 NM");
+  assert.deepEqual(response.keys, [
+    "alpha",
+    "bearing",
+    "digit2",
+    "digit7",
+    "digit0",
+    "digit2",
+    "point",
+    "digit7",
+    "miles",
+  ]);
   assert.match(nav.ask("lossiemouth", flight, stores).caption, /Lossiemouth · 233° · 4.0 NM/);
   assert.match(nav.ask("kinloss", flight, stores).caption, /Kinloss · \d{3}° · \d+\.\d NM/);
   assert.deepEqual(stores, original);
@@ -29,13 +39,9 @@ test("say again repeats the previous fix while a fresh request follows the movin
     stores = createStores(),
     flight = start();
   const original = nav.ask("target", flight, stores);
-  try {
-    setStrikeTarget(6352, 6000, 0, 0);
-    assert.deepEqual(nav.ask("repeat", flight, stores), original);
-    assert.equal(nav.ask("target", flight, stores).caption, "Target · 000° · 1.0 NM");
-  } finally {
-    setStrikeTarget(4500, 1000, 0, 0);
-  }
+  Object.assign(stores.ships[0].motion, { north: 6352, east: 6000 });
+  assert.deepEqual(nav.ask("repeat", flight, stores), original);
+  assert.equal(nav.ask("target", flight, stores).caption, "Alpha · 000° · 1.0 NM");
 });
 test("Ark Royal answers use the moving ship, including when secured aboard", () => {
   const nav = radio(),
@@ -66,7 +72,7 @@ test("quiet suppresses unsolicited calls, leaves commands available and resumes 
   nav.ask("quiet", flight, stores);
   assert.equal(nav.mode, "normal");
   flight.simulationTime = 44;
-  assert.equal(update()?.keys[0], "targetAhead");
+  assert.equal(update()?.keys[0], "targetRight");
 });
 test("guided final gives distance calls with no flight changes and no talk over a fix", () => {
   const nav = radio(),
@@ -149,4 +155,26 @@ test("guided conversation confirms rolling out on course and respects an interve
   assert.equal(update(), null);
   f.simulationTime = 10;
   assert.equal(update()?.keys[0], "steady");
+});
+
+test("target dialogue reports damage and cycles past damaged contacts without spending stores", () => {
+  const nav = radio(),
+    flight = start(),
+    stores = createStores("free");
+  const ask = (key: "nextShip" | "damage" | "target") => nav.ask(key, flight, stores);
+  assert.equal(ask("target").keys[0], "alpha");
+  assert.deepEqual(ask("damage").keys, ["alpha", "afloat"]);
+  stores.ships[0].hitAt = 1;
+  assert.deepEqual(ask("damage").keys, ["alpha", "smoke"]);
+  stores.ships[0].disabledAt = 2;
+  stores.ships[1].hitAt = 3;
+  assert.deepEqual(ask("damage").keys, ["alpha", "disabled"]);
+  assert.equal(ask("nextShip").keys[0], "charlie");
+  assert.equal(stores.objective, "target");
+  assert.equal(stores.selected, "charlie");
+  assert.equal(stores.remaining, 4);
+  stores.remaining = 0;
+  assert.deepEqual(ask("nextShip").keys, ["noStores"]);
+  stores.ships[2].hitAt = 4;
+  assert.deepEqual(ask("nextShip").keys, ["allHit"]);
 });
