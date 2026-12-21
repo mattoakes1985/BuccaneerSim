@@ -143,6 +143,15 @@ lines.update({
     "roundOut": "Ease her back now.",
     "touchdown": "We're down. Throttles back.",
     "rollout": "Steady on the brakes.",
+    "five": "Five left.",
+    "six": "Six left.",
+    "seven": "Seven left.",
+    "eight": "Eight on board.",
+    "away4": "Away. Four left.",
+    "away5": "Away. Five left.",
+    "away6": "Away. Six left.",
+    "away7": "Away. Seven left.",
+    "allOut": "All three stopped. Let's head back.",
     "around": "Go round. Let's try that again.",
 })
 rate = 22050

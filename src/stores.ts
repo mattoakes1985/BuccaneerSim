@@ -1,5 +1,5 @@
 import { advancePatrol, contacts, createPatrol, shipMotion, speedFactor, type Contact } from "./fleet.ts";
-import type { Objective } from "./missions.ts";
+import { defaultLoadout, type Loadout, type Objective } from "./missions.ts";
 import { rotate, SIMULATION_STEP_SECONDS, type FlightState } from "./simulation.ts";
 import {
   createStrikeMission,
@@ -9,11 +9,24 @@ import {
   hitRadius,
 } from "./strikeMission.ts";
 
-// Game fit to the existing wing mesh, in body coordinates (forward, right, down).
-export const stations = [4.48, -4.48, 3.18, -3.18].map((y) => ({ x: Math.abs(y) > 4 ? -1.94 : -1.02, y, z: 0.89 }));
-export const createStores = (objective: Objective = "target", selected: Contact = "alpha") => ({
-  rounds: stations.map(createStrikeMission),
-  remaining: stations.length,
+// Game offsets on the existing model (forward, right, down). The last
+// four positions represent the internal bay, hidden until release.
+const wing = [4.48, -4.48, 3.18, -3.18].map((y) => ({
+  x: Math.abs(y) > 4 ? -1.94 : -1.02,
+  y,
+  z: 0.89,
+  internal: false,
+}));
+const bay = [-1.2, 0.8].flatMap((x) => [0.36, -0.36].map((y) => ({ x, y, z: 1.2, internal: true })));
+export const stations = [...wing, ...bay];
+export const createStores = (
+  objective: Objective = "target",
+  selected: Contact = "alpha",
+  loadout: Loadout = defaultLoadout,
+) => ({
+  stations: stations.slice(-loadout),
+  rounds: Array.from({ length: loadout }, createStrikeMission),
+  remaining: loadout as number,
   ripple: false,
   next: 0,
   ships: createPatrol(),
@@ -27,8 +40,8 @@ export const selectedShip = (stores: Stores) => stores.ships.find((ship) => ship
 export const shipsHit = (stores: Stores) => stores.ships.filter((ship) => isFinite(ship.hitAt)).length;
 type Ground = (north: number, east: number) => number;
 
-function atStation(flight: FlightState, index: number) {
-  const d = rotate(flight.orientation, stations[index]);
+function atStation(flight: FlightState, stores: Stores) {
+  const d = rotate(flight.orientation, stores.stations[stores.rounds.length - stores.remaining]);
   const p = flight.positionNed;
   return { x: p.x + d.x, y: p.y + d.y, z: p.z + d.z };
 }
@@ -42,8 +55,8 @@ export function canRelease(stores: Stores, flight: FlightState) {
 
 export function releaseStores(stores: Stores, flight: FlightState, ground: Ground) {
   if (!canRelease(stores, flight)) return;
-  const index = stations.length - stores.remaining;
-  const shot = releaseBomb(stores.rounds[index], flight, ground, atStation(flight, index));
+  const index = stores.rounds.length - stores.remaining;
+  const shot = releaseBomb(stores.rounds[index], flight, ground, atStation(flight, stores));
   if (!shot.bomb) return;
   stores.rounds[index] = shot;
   stores.remaining--;
@@ -54,7 +67,7 @@ export function releaseStores(stores: Stores, flight: FlightState, ground: Groun
 export function stepStores(stores: Stores, flight: FlightState, ground: Ground) {
   stores.seconds += SIMULATION_STEP_SECONDS;
   advancePatrol(stores.ships, SIMULATION_STEP_SECONDS);
-  for (let i = 0; i < stations.length - stores.remaining; i++) {
+  for (let i = 0; i < stores.rounds.length - stores.remaining; i++) {
     if (!stores.rounds[i].bomb) continue;
     const round = stepStrikeMission(stores.rounds[i], ground, SIMULATION_STEP_SECONDS, stores.ships);
     stores.rounds[i] = round;
@@ -74,7 +87,7 @@ export function strikeGuide(stores: Stores, flight: FlightState, ground: Ground)
   const ship = selectedShip(stores);
   const impact =
     stores.objective === "target" && speedFactor(ship) > 0 && canRelease(stores, flight)
-      ? predictedBombImpact(flight, ground, atStation(flight, stations.length - stores.remaining))
+      ? predictedBombImpact(flight, ground, atStation(flight, stores))
       : null;
   const aim = shipMotion(contacts[ship.id], ship.trackTime + (impact?.time ?? 0) * speedFactor(ship));
   const origin = impact ?? flight.positionNed;
@@ -84,7 +97,7 @@ export function strikeGuide(stores: Stores, flight: FlightState, ground: Ground)
   const range = Math.hypot(flight.positionNed.x - ship.motion.north, flight.positionNed.y - ship.motion.east);
   return {
     falling,
-    complete: !falling && (!stores.remaining || isFinite(ship.disabledAt) || shipsHit(stores) === stores.ships.length),
+    complete: !falling && (!stores.remaining || isFinite(ship.disabledAt)),
     impact,
     range,
     bearing: Math.atan2(ship.motion.east - flight.positionNed.y, ship.motion.north - flight.positionNed.x),

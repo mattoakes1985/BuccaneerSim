@@ -1,4 +1,4 @@
-import { objectives, starts, type Plan } from "./missions";
+import { defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
 import "./areaSelect.css";
 import { contacts, contactIds, strikeHeading } from "./fleet";
 import { REGION_LIST } from "./regions";
@@ -46,7 +46,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
     try {
       if (localStorage.getItem("buccaneer-area") === "glens") area = "glens";
     } catch {}
-  const plan: Plan = current ?? { start: "airborne", objective: "target" };
+  const plan: Plan = { start: "airborne", objective: "target", loadout: defaultLoadout, ...current };
   const overlay = document.createElement("dialog");
   overlay.className = "area-select";
   overlay.setAttribute("aria-label", "Plan flight");
@@ -84,6 +84,9 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       <div class="choices">
         <section><h3>Start point</h3><div data-list="start"></div></section>
         <section><h3>Objective</h3><div data-list="objective"></div></section>
+        <section><h3 id="loadout-label">Loadout · 1,000 lb bombs</h3>
+          <div class="loadouts" role="group" aria-labelledby="loadout-label"></div>
+        </section>
       </div>
       <div class="glens-info"><h2>Highland glens</h2><p>Free flight over the lochs and valleys of Perthshire and the Trossachs. Begin in flight with no airfield.</p></div>
     </div>
@@ -102,7 +105,19 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
     };
     get(".targets").append(button);
   }
+  for (const count of loadouts) {
+    const button = document.createElement("button");
+    button.dataset.loadout = String(count);
+    button.innerHTML = `<b>${count} bombs</b><span>${count === 4 ? "Bay only" : "4 bay · " + (count - 4) + " wing"}</span>`;
+    button.onclick = () => {
+      plan.loadout = count;
+      paint();
+    };
+    get(".loadouts").append(button);
+  }
   function paint() {
+    for (const b of overlay.querySelectorAll<HTMLButtonElement>("button[data-loadout]"))
+      b.setAttribute("aria-pressed", String(b.dataset.loadout === String(plan.loadout)));
     overlay.classList.toggle("glens", area === "glens");
     get("[data-fly]").textContent = (area === "moray" ? "Fly Moray" : "Fly Glens") + "   →";
     if (canvas.dataset.area !== area) {

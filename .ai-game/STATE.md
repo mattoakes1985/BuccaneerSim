@@ -321,3 +321,14 @@ The landing objective now guides a join onto runway 05, then calls corrections, 
 | ![Previous readout](evidence/LDG1-before.jpg) | ![Course, speed and path](evidence/LDG1-final.jpg) | ![Gear reminder](evidence/LDG1-gear.jpg) |
 
 Neutral approach over the shipped terrain touched down on the runway after 48.5 simulation seconds. Tests cover both joins, left and right turns, high and low, speed, configuration and missed approach. Tested touch controls in WebKit at 844×390 including the cockpit gear warning and audio scheduling. Typecheck, 141 tests and build passed with the existing bundle size warning. Pilot verdict and physical iPhone review pending.
+
+## LOAD1 · 2026-12-21 · selectable Moray loads
+
+Local branch `codex/buccaneer-loadouts`. [Historical references and game choices](../docs/strike.md#choosing-a-load). Four bay positions plus zero, two or four visible wing stores reuse the existing models and release simulation. Eight is the default for the three-ship scenario. NAV prioritises undamaged ships then finds damaged ones until all are stopped or the stores run out. Regenerated [intercom](../public/sound/README.md) includes counts through eight. No new assets from the historical sources. Bay door animation, load-dependent handling and carrier limits are outside this simulation.
+
+| Previously fixed at four | Selectable four, six or eight |
+| --- | --- |
+| ![Old briefing](evidence/LOAD1-before.jpg) | ![Load choices](evidence/LOAD1-briefing.jpg) |
+| ![Four internal](evidence/LOAD1-bay.jpg) | ![Four internal and four wing](evidence/LOAD1-heavy.jpg) |
+
+Typecheck, 149 tests and production build passed with the existing bundle-size warning. A simulated six-hit sequence left two stores and stopped all three ships. Inspected the WebKit briefing at 568×320 and 844×390. Touch test selected six, released to five, restarted with six, switched to four and eight, and emptied eight in ripple mode. Confirmed NAV captions, audio scheduling and visible wing stores. Physical iPhone and pilot review pending.

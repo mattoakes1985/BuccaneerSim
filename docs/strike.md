@@ -13,15 +13,31 @@ Selecting a mission enables audio. On direct links, use **Tap for Sound** or tou
 | Objective ▾ · N | Choose Strike, Ark Royal, Lossiemouth or Free flight (1–4). Select Alpha, Bravo or Charlie directly with 5–7. |
 | Mute voice · Y | Mute or restore the intercom. Captions continue. |
 | Pause · P | Set aircraft and intercom volumes independently and check the intercom. |
-| Pause → Restart flight | Restore the original briefing, four stores and undamaged ships. |
+| Pause → Restart flight | Restore the original briefing, selected load and undamaged ships. |
+
+## Choosing a load
+
+In the Moray briefing, select the number of 1,000 lb bombs. All five start points use the same options. **Restart flight** restores your chosen load. Use **New flight** to change it. **NAV → Status** reads back the remaining total, including stores concealed in the bay.
+
+| Bombs | Internal | Underwing | In the three-ship game |
+|---|---|---|---|
+| 4 | 4 | 0 | Enough for one hit on each ship with one spare. |
+| 6 | 4 | 2 | Six hits disable all three ships. |
+| 8 (default) | 4 | 4 | Two spare if six hit. |
+
+The simulator releases the visible wing stores first. The bay stores appear when released. The rotating bay door is not animated. **Ripple** releases everything left, including the bay stores. Use **Single** to keep some for later.
+
+### Historical basis
+
+Buccaneer navigator Graham Pitchfork describes the Mk 2's four internal bombs and four wing stations, and an RAF maritime load of four to six bombs in [RAF Historical Society Journal 33, pp. 105 and 110](https://www.rafmuseum.org.uk/documents/Research/RAF-Historical-Society-Journals/Journal-33-Seminar-Maritime-Operations.pdf#page=105). His [Fleet Air Arm recollection in Airfix Model World, September 2022, pp. 72–73](https://scalemodels.ru/images/2022/08/1659605570_stranicy-iz-Airfix_Model_World_2022-09.pdf#page=17) records an eight-bomb trial on an earlier S.1. Eight is a heavier gameplay option. The three presets simplify the aircraft's equipment and make no claim about typical embarkation loads or carrier limits.
 
 ## Offshore patrols
 
 Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the Moray chart. Selecting a ship sets the strike objective. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
 
-The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. Damage stays with the ship across objective changes until restart or a new flight. **HIT** and **OUT** in the objective menu show those two states. You can choose your next ship there, or ask **NAV → Target → Next ship** to switch to an undamaged one. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
+The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. Damage stays with the ship across objective changes until restart or a new flight. **HIT** and **OUT** in the objective menu show those two states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
 
-Each store uses the existing game impact model. The aiming mark follows the next station. The four positions, 0.2 s ripple spacing and navigator timing are game choices. The simulator does not change mass or handling on release. The crew call includes a bearing and nautical miles in the caption when giving a course. Lossiemouth guidance includes line and slope on runway 05 final.
+Each store uses the existing game impact model. The aiming mark follows the next station. The station positions, 0.2 s ripple spacing and navigator timing are game choices. The simulator does not change mass or handling on release. The crew call includes a bearing and nautical miles in the caption when giving a course. Lossiemouth guidance includes line and slope on runway 05 final.
 
 In deck practice the navigator watches the same line and slope as the carrier readout, warns about the gear and hook and calls the wire or go-around. Audio uses [locally generated intercom clips](../public/sound/README.md) and a twin jet recording and airflow mix that follows the camera, throttle response and speed.
 

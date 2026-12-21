@@ -3,7 +3,7 @@ import { runwayApproach } from "./sortie.ts";
 import { deckApproach } from "./carrierUi.ts";
 import type { FlightState } from "./simulation.ts";
 import { contacts, type Contact } from "./fleet.ts";
-import { shipsHit, stations, type Stores, type StrikeGuide } from "./stores.ts";
+import { shipsHit, type Stores, type StrikeGuide } from "./stores.ts";
 import clips from "./intercom.json" with { type: "json" };
 
 export function headingText(angle: number) {
@@ -11,6 +11,7 @@ export function headingText(angle: number) {
 }
 
 export type Call = keyof typeof clips;
+const awayReports: Call[] = ["away0", "away1", "away2", "away3", "away4", "away5", "away6", "away7"];
 export type Destination = "ark" | "target" | "lossiemouth" | "kinloss";
 
 export function relativeDirection(bearing: number, heading: number) {
@@ -30,7 +31,7 @@ type Message = {
 // Timing and deadbands are game tuning. Re-evaluate the situation instead of queueing old calls.
 export function createNavigator() {
   let lastTime = -Infinity,
-    remaining = stations.length,
+    remaining: number | undefined,
     impacts = 0,
     reported = 0,
     selected: Contact | undefined,
@@ -105,7 +106,7 @@ export function createNavigator() {
       if (c.phase !== "flying") return null;
     }
     if (guide) {
-      const away = stores.remaining < remaining;
+      const away = stores.remaining < (remaining ?? stores.rounds.length);
       remaining = stores.remaining;
       const landed = stores.rounds.length - remaining - guide.falling;
       const result = landed > impacts;
@@ -117,15 +118,12 @@ export function createNavigator() {
       if (result && !guide.falling) reported = landed;
       if (ship) {
         const disabled = isFinite(stores.ships.find((s) => s.id === ship)!.disabledAt);
-        const hit = call(shipsHit(stores) === stores.ships.length ? "allHit" : disabled ? "disabled" : "hit", 0, true)!;
+        const allStopped = stores.ships.every((s) => isFinite(s.disabledAt));
+        const finished = !remaining && shipsHit(stores) === stores.ships.length;
+        const hit = call(allStopped ? "allOut" : finished ? "allHit" : disabled ? "disabled" : "hit", 0, true)!;
         return { ...hit, ship, caption: contacts[ship].name + " · " + hit.caption };
       }
-      if (away && !stores.next)
-        return call(
-          remaining === 3 ? "away3" : remaining === 2 ? "away2" : remaining === 1 ? "away1" : "away0",
-          Infinity,
-          true,
-        );
+      if (away && !stores.next) return call(awayReports[remaining], Infinity, true);
       if (result && !guide.falling) return call(remaining ? "miss" : "empty", 0, true);
     }
     if (objective === "free") return null;

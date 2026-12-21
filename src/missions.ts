@@ -14,7 +14,12 @@ export const objectives = {
 };
 export type Start = keyof typeof starts;
 export type Objective = keyof typeof objectives;
+export const loadouts = [4, 6, 8] as const;
+export type Loadout = (typeof loadouts)[number];
+export const defaultLoadout: Loadout = 8;
+
 export interface Plan {
+  loadout?: Loadout;
   start: Start;
   objective: Objective;
   target?: Contact;
@@ -34,11 +39,17 @@ export function readPlan(params: URLSearchParams): Plan {
           ? "lossiemouth"
           : "target";
   const id = params.get("target");
-  return id && Object.hasOwn(contacts, id) ? { start, objective, target: id as Contact } : { start, objective };
+  const plan: Plan = { start, objective };
+  if (id && Object.hasOwn(contacts, id)) plan.target = id as Contact;
+  const loadout = loadouts.find((n) => String(n) === params.get("loadout"));
+  if (loadout) plan.loadout = loadout;
+  return plan;
 }
 
 export function setPlan(url: URL, plan: Plan) {
   url.searchParams.delete("carrier");
+  if (plan.loadout) url.searchParams.set("loadout", String(plan.loadout));
+  else url.searchParams.delete("loadout");
   if (plan.target) url.searchParams.set("target", plan.target);
   else url.searchParams.delete("target");
   url.searchParams.set("start", plan.start);

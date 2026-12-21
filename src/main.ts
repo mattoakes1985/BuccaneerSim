@@ -356,6 +356,10 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
   const ship = selectedShip(stores);
   const name = contacts[ship.id].name.toUpperCase();
   if (guide.complete) {
+    if (stores.ships.every(s => isFinite(s.disabledAt))) {
+      missionElement.textContent = "3/3 DISABLED · SELECT OBJECTIVE";
+      return "3/3 OUT";
+    }
     const count = shipsHit(stores);
     const result = !count ? "MISS " + Math.round(stores.bestMiss) + " M" : count + "/" + stores.ships.length + " HIT";
     missionElement.textContent = (isFinite(ship.disabledAt) ? name + " OUT · " : !stores.remaining ? "CLEAN · " : "") + result + " · SELECT OBJECTIVE";
@@ -561,7 +565,7 @@ async function start(): Promise<void> {
   let remainingSimulationSeconds = 0;
   document.body.classList.toggle("strike", moray);
   const updateStores = moray ? createStoreView(scene, aircraft) : undefined;
-  let stores = createStores(plan.objective, plan.target);
+  let stores = createStores(plan.objective, plan.target, plan.loadout);
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   if (moray) {
@@ -670,7 +674,7 @@ async function start(): Promise<void> {
         plan.start = requestedStart;
         plan.objective = "ark";
       }
-      stores = createStores(plan.objective, plan.target);
+      stores = createStores(plan.objective, plan.target, plan.loadout);
       panel?.reset();
       chase.state = undefined;
       head.state = createHead();

@@ -26,7 +26,7 @@ test("all 20 briefing combinations keep the carrier, stores and all navigator fi
       assert.ok(flight.carrier);
       const nav = createNavRadio(region.airfields, field);
       const stores = createStores(objective);
-      assert.equal(stores.remaining, 4);
+      assert.equal(stores.remaining, 8);
       for (const destination of ["ark", "lossiemouth", "target", "kinloss"] as const) {
         assert.notEqual(nav.ask(destination, flight, stores).keys[0], "nothing");
       }
@@ -40,24 +40,24 @@ test("catapult launch, airborne release and hook remain independent across objec
   let f = spawn("deck");
   const stores = createStores();
   releaseStores(stores, f, sea);
-  assert.equal(stores.remaining, 4);
+  assert.equal(stores.remaining, 8);
   f = carrierAction(f);
   for (let i = 0; i < 2400 && f.carrier!.phase !== "flying"; i++) {
     releaseStores(stores, f, sea);
     f = stepFlight(f, neutralControls);
   }
-  assert.equal(stores.remaining, 4);
+  assert.equal(stores.remaining, 8);
   for (let i = 0; i < 100; i++) f = stepFlight(f, neutralControls);
   assert.equal(f.carrier?.phase, "flying");
   releaseStores(stores, f, sea);
-  assert.equal(stores.remaining, 3);
+  assert.equal(stores.remaining, 7);
   assert.equal(f.carrier?.hook, false);
   stores.objective = "ark";
   f = carrierAction(f);
   assert.equal(f.carrier?.hook, true);
   stores.objective = "free";
   for (let i = 0; i < 600; i++) stepStores(stores, f, sea);
-  assert.equal(stores.remaining, 3);
+  assert.equal(stores.remaining, 7);
   assert.equal(stores.objective, "free");
   assert.equal(stores.rounds[0].phase, "miss");
 });

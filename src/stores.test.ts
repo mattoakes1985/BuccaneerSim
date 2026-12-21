@@ -16,7 +16,7 @@ const flat = () => 0;
 const start = () => createFlightState("airborne", 0, AIR_START);
 
 test("station count and order follow single, then ripple on the simulation clock", () => {
-  const stores = createStores(),
+  const stores = createStores("target", "alpha", 4),
     flight = start();
   releaseStores(stores, createFlightState("runway"), flat);
   releaseStores(stores, createCarrierFlight("deck"), flat);
@@ -36,11 +36,11 @@ test("station count and order follow single, then ripple on the simulation clock
   for (let i = 0; i < 1200; i++) stepStores(stores, flight, flat);
   assert.ok(stores.rounds.every((r) => r.phase === "miss"));
   assert.equal(stores.objective, "target");
-  assert.equal(createStores().remaining, 4);
+  assert.equal(createStores("target", "alpha", 4).remaining, 4);
 });
 
 test("earlier misses leave another pass, a hit is retained and unreleased stores stay mounted", () => {
-  const stores = createStores();
+  const stores = createStores("target", "alpha", 4);
   let flight = start();
   // Short pass alongside Alpha, allowing for her northward travel.
   flight.positionNed.x = 21140;
@@ -59,7 +59,7 @@ test("earlier misses leave another pass, a hit is retained and unreleased stores
 });
 
 test("navigator corrects relative to the aircraft, suppresses chatter and switches to the selected base", () => {
-  const stores = createStores(),
+  const stores = createStores("target", "alpha", 4),
     flight = start(),
     nav = createNavigator();
   flight.positionNed.x -= 300;
@@ -87,7 +87,7 @@ test("deck navigator gives immediate hook warning and corrects a high approach",
 });
 test("a rapid ripple call replaces the previous single count and does not replay", () => {
   const flight = start(),
-    stores = createStores(),
+    stores = createStores("target", "alpha", 4),
     nav = createNavigator();
   const prompt = () => nav(flight, stores, strikeGuide(stores, flight, flat), BASE);
   releaseStores(stores, flight, flat);
@@ -113,7 +113,7 @@ test("routine intercom calls alternate takes without losing captions", () => {
 });
 
 test("changing ships during a fall preserves the impact, the slowdown, and the disabled hull", () => {
-  const stores = createStores();
+  const stores = createStores("target", "alpha", 4);
   const flight = start();
   const nav = createNavigator();
   const [alpha, bravo] = stores.ships;
@@ -139,11 +139,11 @@ test("changing ships during a fall preserves the impact, the slowdown, and the d
   assert.deepEqual(alpha.motion, stopped);
   assert.equal(stopped.northMps, 0);
   assert.equal(stores.remaining, 2);
-  assert.ok(createStores().ships.every((s) => s.hitAt === Infinity));
+  assert.ok(createStores("target", "alpha", 4).ships.every((s) => s.hitAt === Infinity));
 });
 
 test("a ripple with one hit and a later miss gets a single correct report", () => {
-  const stores = createStores(),
+  const stores = createStores("target", "alpha", 4),
     flight = start(),
     nav = createNavigator();
   const report = () => nav(flight, stores, strikeGuide(stores, flight, flat));

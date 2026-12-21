@@ -53,7 +53,7 @@ test("Ark Royal answers use the moving ship, including when secured aboard", () 
   flight.positionNed = { x: ship.north, y: ship.east - 18520, z: -100 };
   assert.equal(nav.ask("ark", flight, stores).caption, "Ark Royal · 090° · 10.0 NM");
   flight.carrier!.hookPosition = 0.5;
-  assert.deepEqual(nav.ask("status", flight, stores).keys, ["gearDown", "hookMoving", "four"]);
+  assert.deepEqual(nav.ask("status", flight, stores).keys, ["gearDown", "hookMoving", "eight"]);
 });
 test("quiet suppresses unsolicited calls, leaves commands available and resumes without stale events", () => {
   const nav = radio(),
@@ -108,7 +108,7 @@ test("guided run-in calls the range, while quiet mode still answers the next req
   assert.deepEqual(call.keys.slice(-4), ["digit1", "point", "digit5", "miles"]);
   nav.ask("quiet", flight, stores);
   assert.equal(nav.update(flight, stores, { ...guide, onTarget: true }), null);
-  assert.equal(nav.ask("status", flight, stores).keys[1], "four");
+  assert.equal(nav.ask("status", flight, stores).keys[1], "eight");
 });
 
 test("routine directions speak three digits, then add a relative clock cue and keep the bearing", () => {
@@ -172,7 +172,7 @@ test("target dialogue reports damage and cycles past damaged contacts without sp
   assert.equal(ask("nextShip").keys[0], "charlie");
   assert.equal(stores.objective, "target");
   assert.equal(stores.selected, "charlie");
-  assert.equal(stores.remaining, 4);
+  assert.equal(stores.remaining, 8);
   stores.remaining = 0;
   assert.deepEqual(ask("nextShip").keys, ["noStores"]);
   stores.ships[2].hitAt = 4;

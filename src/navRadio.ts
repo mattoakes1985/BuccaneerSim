@@ -94,7 +94,7 @@ function status(state: FlightState, stores: Stores): Reply {
   if (carrier) {
     keys.push(carrier.hookPosition >= 0.98 ? "hookDown" : carrier.hookPosition <= 0.02 ? "hookUp" : "hookMoving");
   }
-  const counts: Call[] = ["clean", "one", "two", "three", "four"];
+  const counts: Call[] = ["clean", "one", "two", "three", "four", "five", "six", "seven", "eight"];
   keys.push(counts[stores.remaining]);
   const detail = ` · ${stores.ripple ? "Ripple" : "Single"}`;
   return {
@@ -182,12 +182,13 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           return acknowledge({ keys: [ship.id, key], caption: contacts[ship.id].name + " · " + clips[key].text }, now);
         }
         case "nextShip": {
-          if (stores.ships.every((ship) => isFinite(ship.hitAt))) return acknowledge(phrase("allHit"), now);
-          if (!stores.remaining) return acknowledge(phrase("noStores"), now);
+          if (stores.ships.every((ship) => isFinite(ship.disabledAt))) return acknowledge(phrase("allOut"), now);
+          if (!stores.remaining)
+            return acknowledge(phrase(stores.ships.every((ship) => isFinite(ship.hitAt)) ? "allHit" : "noStores"), now);
           const index = stores.ships.indexOf(selectedShip(stores));
-          const next = [...stores.ships.slice(index + 1), ...stores.ships.slice(0, index)].find(
-            (ship) => !isFinite(ship.hitAt),
-          );
+          const others = [...stores.ships.slice(index + 1), ...stores.ships.slice(0, index)];
+          const next =
+            others.find((ship) => !isFinite(ship.hitAt)) ?? others.find((ship) => !isFinite(ship.disabledAt));
           if (next) stores.selected = next.id;
           stores.objective = "target";
           subject = "target";
@@ -238,7 +239,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         if (
           message.ship === stores.selected &&
           stores.objective === "target" &&
-          message.key !== "allHit" &&
+          stores.ships.some((ship) => ship.id !== message.ship && !isFinite(ship.disabledAt)) &&
           stores.remaining
         ) {
           last.keys.push("nextShip");
