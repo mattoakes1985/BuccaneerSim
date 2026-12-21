@@ -1,3 +1,4 @@
+import { bayStations, createBay, stepBay, travelTicks } from "./bombBay.ts";
 import { advancePatrol, contacts, createPatrol, shipMotion, speedFactor, type Contact } from "./fleet.ts";
 import { defaultLoadout, type Loadout, type Objective } from "./missions.ts";
 import { rotate, SIMULATION_STEP_SECONDS, type FlightState } from "./simulation.ts";
@@ -9,16 +10,14 @@ import {
   hitRadius,
 } from "./strikeMission.ts";
 
-// Game offsets on the existing model (forward, right, down). The last
-// four positions represent the internal bay, hidden until release.
+// Game offsets on the existing model (forward, right, down).
 const wing = [4.48, -4.48, 3.18, -3.18].map((y) => ({
   x: Math.abs(y) > 4 ? -1.94 : -1.02,
   y,
   z: 0.89,
-  internal: false,
+  internal: false as const,
 }));
-const bay = [-1.2, 0.8].flatMap((x) => [0.36, -0.36].map((y) => ({ x, y, z: 1.2, internal: true })));
-export const stations = [...wing, ...bay];
+export const stations = [...wing, ...bayStations];
 export const createStores = (
   objective: Objective = "target",
   selected: Contact = "alpha",
@@ -27,6 +26,7 @@ export const createStores = (
   stations: stations.slice(-loadout),
   rounds: Array.from({ length: loadout }, createStrikeMission),
   remaining: loadout as number,
+  bay: createBay(),
   ripple: false,
   next: 0,
   ships: createPatrol(),
@@ -46,20 +46,33 @@ function atStation(flight: FlightState, stores: Stores) {
   return { x: p.x + d.x, y: p.y + d.y, z: p.z + d.z };
 }
 
-export function canRelease(stores: Stores, flight: FlightState) {
+function airborne(flight: FlightState) {
   const phase = flight.carrier?.phase;
-  return (
-    !stores.next && stores.remaining > 0 && !flight.onGround && (!phase || phase === "flying" || phase === "bolter")
-  );
+  return !flight.onGround && (!phase || phase === "flying" || phase === "bolter");
+}
+
+export function canRelease(stores: Stores, flight: FlightState) {
+  return !stores.next && !stores.bay.queued && stores.remaining > 0 && airborne(flight);
 }
 
 export function releaseStores(stores: Stores, flight: FlightState, ground: Ground) {
   if (!canRelease(stores, flight)) return;
   const index = stores.rounds.length - stores.remaining;
+  const internal = stores.stations[index].internal;
+  if (internal && stores.bay.ticks < travelTicks) {
+    stores.bay.queued = true;
+    stores.bay.manual = null;
+    return;
+  }
   const shot = releaseBomb(stores.rounds[index], flight, ground, atStation(flight, stores));
   if (!shot.bomb) return;
   stores.rounds[index] = shot;
   stores.remaining--;
+  if (internal) {
+    if (!stores.remaining) stores.bay.manual = null;
+    stores.bay.clearAt = stores.seconds + 1;
+    stores.bay.holdUntil = stores.seconds + (stores.remaining ? 4 : 1);
+  }
   // Game timing. One press releases all remaining stations in ripple mode.
   if (stores.ripple && stores.remaining) stores.next = Math.round(0.2 / SIMULATION_STEP_SECONDS);
 }
@@ -78,8 +91,26 @@ export function stepStores(stores: Stores, flight: FlightState, ground: Ground) 
     }
     if (round.missDistanceMetres !== null) stores.bestMiss = Math.min(stores.bestMiss, round.missDistanceMetres);
   }
-  if (flight.onGround) stores.next = 0;
-  if (stores.next && --stores.next === 0) releaseStores(stores, flight, ground);
+  const bay = stores.bay;
+  const flying = airborne(flight);
+  if (!flying) {
+    stores.next = 0;
+    bay.queued = false;
+    bay.manual = null;
+    bay.clearAt = bay.holdUntil = 0;
+  }
+  const ship = selectedShip(stores);
+  const nearTarget =
+    flying &&
+    stores.objective === "target" &&
+    stores.remaining > 0 &&
+    !isFinite(ship.disabledAt) &&
+    Math.hypot(ship.motion.north - flight.positionNed.x, ship.motion.east - flight.positionNed.y) < 5000;
+  stepBay(bay, stores.seconds, nearTarget, bay.queued || !!stores.next);
+  if (bay.queued && bay.ticks === travelTicks) {
+    bay.queued = false;
+    releaseStores(stores, flight, ground);
+  } else if (stores.next && --stores.next === 0) releaseStores(stores, flight, ground);
 }
 
 export function strikeGuide(stores: Stores, flight: FlightState, ground: Ground) {

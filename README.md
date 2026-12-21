@@ -39,7 +39,8 @@ npm run build
 The air start is clean at 18,000 kg; the runway start is 20,865 kg (46,000 lb) with 15-10-10 set.
 `npm run flight:card` compares the model with four S.2 Aircrew Notes speeds. The lift increments were
 calibrated to those speeds, so this checks calibration rather than proving the model.
-* `C` — cycle chase, pilot, profile, plan and front views
+* `C` — cycle chase, pilot, profile, plan and front views, followed by the underside in Moray
+* `I` — rotate the bomb bay in flight over Moray
 * `P` — pause to adjust sound, restart or plan another flight
 * `N` — change objective in flight
 * `Q` — ask the navigator for help

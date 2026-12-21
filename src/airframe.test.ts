@@ -1,3 +1,4 @@
+import { AIRFRAME_SHIFT, AIRFRAME_YAW, bayStations } from "./bombBay.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -5,7 +6,7 @@ import { Ray } from "@babylonjs/core/Culling/ray.js";
 import { NullEngine } from "@babylonjs/core/Engines/nullEngine.js";
 import { Scene } from "@babylonjs/core/scene.js";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader.js";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import "@babylonjs/loaders/glTF/2.0/index.js";
 import { bindAirframe } from "./airframe.ts";
 import { createFlightState, neutralControls, selectConfiguration, stepFlight } from "./simulation.ts";
@@ -174,4 +175,28 @@ test("the actual parked meshes use metre scale and meet the apron at wheel heigh
       model.dispose();
     }
   }
+});
+
+test("painted bay turns through 180 degrees and the exposed mounts match all four release origins", () => {
+  pose(clean, 0);
+  const shut = vertices("bombBay");
+  const pivot = point("bombBay");
+  assert.ok(shut.some(v => v.y < -1.3));
+  pose(clean, .5);
+  assert.ok(Math.abs(joint("bombBay").rotationQuaternion!.z + Math.SQRT1_2) < 1e-6);
+  pose(clean, 1);
+  const open = vertices("bombBay");
+  for (let i = 0; i < open.length; i++) {
+    assert.ok(Math.abs(open[i].y + shut[i].y - 2 * pivot.y) < 1e-6);
+    assert.ok(Math.abs(open[i].x + shut[i].x - 2 * pivot.x) < 1e-6);
+    assert.equal(open[i].z, shut[i].z);
+  }
+  for (const { mount, x, y, z } of bayStations) {
+    const v = point("bombBay", -mount.x, mount.y, mount.z);
+    v.x += AIRFRAME_SHIFT;
+    const released = Vector3.TransformCoordinates(v, Matrix.RotationY(AIRFRAME_YAW));
+    assert.ok(Vector3.Distance(released, new Vector3(y, -z, x)) < 1e-6);
+  }
+  pose(clean);
+  assert.deepEqual(vertices("bombBay"), shut);
 });

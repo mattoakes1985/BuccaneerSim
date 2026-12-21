@@ -1,3 +1,4 @@
+import { travelTicks } from "./bombBay.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -15,8 +16,16 @@ import { carrierAction } from "./carrier.ts";
 const flat = () => 0;
 const start = () => createFlightState("airborne", 0, AIR_START);
 
+// These timing and impact scenarios begin with the internal stations exposed.
+function withBayOpen() {
+  const stores = createStores("target", "alpha", 4);
+  stores.bay.ticks = travelTicks;
+  stores.bay.manual = true;
+  return stores;
+}
+
 test("station count and order follow single, then ripple on the simulation clock", () => {
-  const stores = createStores("target", "alpha", 4),
+  const stores = withBayOpen(),
     flight = start();
   releaseStores(stores, createFlightState("runway"), flat);
   releaseStores(stores, createCarrierFlight("deck"), flat);
@@ -40,7 +49,7 @@ test("station count and order follow single, then ripple on the simulation clock
 });
 
 test("earlier misses leave another pass, a hit is retained and unreleased stores stay mounted", () => {
-  const stores = createStores("target", "alpha", 4);
+  const stores = withBayOpen();
   let flight = start();
   // Short pass alongside Alpha, allowing for her northward travel.
   flight.positionNed.x = 21140;
@@ -87,7 +96,7 @@ test("deck navigator gives immediate hook warning and corrects a high approach",
 });
 test("a rapid ripple call replaces the previous single count and does not replay", () => {
   const flight = start(),
-    stores = createStores("target", "alpha", 4),
+    stores = withBayOpen(),
     nav = createNavigator();
   const prompt = () => nav(flight, stores, strikeGuide(stores, flight, flat), BASE);
   releaseStores(stores, flight, flat);
@@ -113,7 +122,7 @@ test("routine intercom calls alternate takes without losing captions", () => {
 });
 
 test("changing ships during a fall preserves the impact, the slowdown, and the disabled hull", () => {
-  const stores = createStores("target", "alpha", 4);
+  const stores = withBayOpen();
   const flight = start();
   const nav = createNavigator();
   const [alpha, bravo] = stores.ships;
@@ -143,7 +152,7 @@ test("changing ships during a fall preserves the impact, the slowdown, and the d
 });
 
 test("a ripple with one hit and a later miss gets a single correct report", () => {
-  const stores = createStores("target", "alpha", 4),
+  const stores = withBayOpen(),
     flight = start(),
     nav = createNavigator();
   const report = () => nav(flight, stores, strikeGuide(stores, flight, flat));

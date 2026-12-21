@@ -9,6 +9,8 @@ Selecting a mission enables audio. On direct links, use **Tap for Sound** or tou
 | Control | Action |
 |---|---|
 | Single / Ripple · M | Switch between releasing one store and all remaining stores in sequence. The number shows how many are attached. |
+| Bay · I | Rotate the door in flight. The button shows its position and any waiting release. |
+| View · C | Cycle past the front view to look up at the bay. |
 | Release · Space | Release when airborne. The strike objective adds aiming guidance. |
 | Objective ▾ · N | Choose Strike, Ark Royal, Lossiemouth or Free flight (1–4). Select Alpha, Bravo or Charlie directly with 5–7. |
 | Mute voice · Y | Mute or restore the intercom. Captions continue. |
@@ -25,7 +27,15 @@ In the Moray briefing, select the number of 1,000 lb bombs. All five start point
 | 6 | 4 | 2 | Six hits disable all three ships. |
 | 8 (default) | 4 | 4 | Two spare if six hit. |
 
-The simulator releases the visible wing stores first. The bay stores appear when released. The rotating bay door is not animated. **Ripple** releases everything left, including the bay stores. Use **Single** to keep some for later.
+The wing stores release first. **Ripple** releases everything left, including the bay stores. Use **Single** to keep some for later.
+
+### Rotating bomb bay
+
+For a close look, start over the firth in **Free flight** with four stores. Cycle **View** past the front view, then tap **Bay** or press **I**. The painted underside rolls inwards and brings two pairs of stores into view. Tap again to reverse the movement.
+
+On **Strike a ship**, the bay opens automatically within 5 km of the selected active ship. A manual selection overrides automatic operation. If the next store is inside and the door is shut, press **Release** once. **WAIT** shows progress until the door is fully open and the store leaves. The counter and navigator then report the new load. A ripple already in progress waits at the first internal station. The door closes automatically after the last store clears. Touchdown cancels pending releases and stows the door.
+
+The [Buccaneer S Mk.2B aircrew manual, introduction, paragraph 2](https://scottbouch.com/rtfm/codified/ap/101/b/12/02/15a/al7/ap101b-1202-15a-p0.pdf#page=7) describes the door carrying the stores through a 180° turn. The 1.5-second travel time, automatic operation and clearance delays are game choices. The fittings are approximate and opening the bay has no effect on handling.
 
 ### Historical basis
 

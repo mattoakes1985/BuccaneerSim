@@ -7,7 +7,10 @@ export function createStoreView(scene: Scene, aircraft: TransformNode) {
   paint.diffuseColor = new Color3(0.21, 0.24, 0.25);
   paint.specularColor.setAll(0.12);
   const first = createBomb(scene);
-  const models = stations.map(({ x, y, z, internal }, i) => {
+  const inside = createBomb(scene, true);
+  const door = aircraft.getChildTransformNodes().find((n) => n.name === "bombBay")!;
+  const models = stations.map((station, i) => {
+    const { x, y, z, internal } = station;
     const rack = internal
       ? null
       : MeshBuilder.CreateBox("rack-" + i, { width: 0.14, height: 0.49, depth: 1.12 }, scene);
@@ -16,18 +19,21 @@ export function createStoreView(scene: Scene, aircraft: TransformNode) {
       rack.parent = aircraft;
       rack.position.set(y, -0.49, x - 0.12);
     }
-    const model = i ? first.clone("store-" + i, null) : first;
-    model.scaling.setAll(0.64);
-    return { model, rack, location: new Vector3(y, -z, x) };
+    const template = internal ? inside : first;
+    const model = i && stations[i - 1].internal === internal ? template.clone("store-" + i, null) : template;
+    model.scaling.setAll(internal ? 0.56 : 0.64);
+    const location = internal ? new Vector3(station.mount.x, station.mount.y, station.mount.z) : new Vector3(y, -z, x);
+    return { model, rack, location };
   });
   return (stores: Stores) => {
     models.forEach(({ model, rack, location }, i) => {
       const round = stores.rounds[i - (models.length - stores.rounds.length)];
       rack?.setEnabled(!!round);
-      const mounted = !!rack && round?.phase === "ready";
-      model.setEnabled(mounted || !!round?.bomb);
+      const mounted = round?.phase === "ready";
+      // Skip the fully occluded meshes on mobile while the skin is shut.
+      model.setEnabled((mounted && (!!rack || stores.bay.ticks > 0)) || !!round?.bomb);
       if (mounted) {
-        model.parent = aircraft;
+        model.parent = rack ? aircraft : door;
         model.position.copyFrom(location);
         model.rotation.setAll(0);
       } else if (round?.bomb) {

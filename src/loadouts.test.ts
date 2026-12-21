@@ -1,3 +1,4 @@
+import { travelTicks } from "./bombBay.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadouts, readPlan, setPlan } from "./missions.ts";
@@ -21,10 +22,11 @@ test("the briefing keeps the chosen load across reloads and rejects unknown coun
   }
 });
 for (const count of loadouts) {
-  test(count + " stores keep the bay hidden, wing pairs balanced and the intercom count in sync", () => {
+  test(count + " stores with the bay open keep the wings balanced and the intercom count in sync", () => {
     const stores = createStores("target", "alpha", count),
       f = start(),
       radio = createNavRadio(region.airfields, BASE);
+    stores.bay.ticks = travelTicks;
     const names = ["clean", "one", "two", "three", "four", "five", "six", "seven", "eight"];
     const wing = stores.stations.filter((s) => !s.internal);
     assert.equal(wing.length, count - 4);
@@ -49,6 +51,7 @@ for (const count of loadouts) {
   test(count + " ripple empties the selected load exactly once and leaves the next flight fresh", () => {
     const stores = createStores("target", "bravo", count),
       f = start();
+    stores.bay.ticks = travelTicks;
     stores.ripple = true;
     releaseStores(stores, f, sea);
     stores.objective = "ark";

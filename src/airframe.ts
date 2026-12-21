@@ -21,7 +21,7 @@ function travel(t: number): number {
 }
 
 /** Bind only the live hierarchy, after the parked aircraft have been cloned. */
-export function bindAirframe(nodes: TransformNode[]): (state: FlightState) => void {
+export function bindAirframe(nodes: TransformNode[]): (state: FlightState, bayPosition?: number) => void {
   const byName = new Map(nodes.map(node => [node.name, node]));
   function part(name: string) {
     const node = byName.get(name);
@@ -41,6 +41,7 @@ export function bindAirframe(nodes: TransformNode[]): (state: FlightState) => vo
     };
   }
 
+  const bay = hinge("bombBay", 0, 0, 1);
   const pitch = hinge("tailplane", 1, 0, 0);
   const rudder = hinge("rudder", 0, 1, -.39);
   const jack = part("crosshead");
@@ -71,7 +72,8 @@ export function bindAirframe(nodes: TransformNode[]): (state: FlightState) => vo
     };
   });
 
-  return state => {
+  return (state, bayPosition = 0) => {
+    bay(180 * travel(bayPosition));
     // Integrate a visual alias of shaft speed. Idle is still running.
     const dt = state.simulationTime - lastTime;
     fanDegrees = dt < 0 ? 0 : (fanDegrees + dt * (48 + 225 * state.engineSpool)) % 360;

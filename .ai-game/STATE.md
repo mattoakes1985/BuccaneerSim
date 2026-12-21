@@ -332,3 +332,13 @@ Local branch `codex/buccaneer-loadouts`. [Historical references and game choices
 | ![Four internal](evidence/LOAD1-bay.jpg) | ![Four internal and four wing](evidence/LOAD1-heavy.jpg) |
 
 Typecheck, 149 tests and production build passed with the existing bundle-size warning. A simulated six-hit sequence left two stores and stopped all three ships. Inspected the WebKit briefing at 568×320 and 844×390. Touch test selected six, released to five, restarted with six, switched to four and eight, and emptied eight in ripple mode. Confirmed NAV captions, audio scheduling and visible wing stores. Physical iPhone and pilot review pending.
+
+## BAY1 · 2026-12-21 · rotating store carrier
+
+On `codex/buccaneer-loadouts`. The [S Mk.2B manual, introduction ¶2](https://scottbouch.com/rtfm/codified/ap/101/b/12/02/15a/al7/ap101b-1202-15a-p0.pdf#page=7) specifies that the door carries the stores through a half-turn. The closed reference is the previous uncut [manilov.ap model](../public/models/CREDITS.md), viewed with the same new camera and HUD. The new joint carries the original painted skin and four reverse-side mounts. No changes to parked aircraft poses or flight dynamics. The fittings, 1.5 s travel, automatic opening within 5 km and short hold after release are game choices. [Controls and limitations](../docs/strike.md#rotating-bomb-bay).
+
+| Original skin | Closed | Turning | Open |
+| --- | --- | --- | --- |
+| ![Prior mesh](evidence/BAY1-before.jpg) | ![Shut](evidence/BAY1-closed.jpg) | ![Turning](evidence/BAY1-turn.jpg) | ![Open](evidence/BAY1-open.jpg) |
+
+Typecheck, all 156 tests and production build passed with the existing bundle-size warning. Rig checks compare full travel, reset and all four exposed centres with their simulated release positions. Tested closed-door ripples with 4, 6 and 8 and cancellation on touchdown. Chrome preserved a pending single and all four stores on pause, then released one on resume. [WebKit touch at 844×390](evidence/BAY1-touch.jpg) exercised view selection, opening, single then ripple and automatic closure. Pilot assessment and a physical iPhone check remain open.

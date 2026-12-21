@@ -27,6 +27,11 @@
   touch-action: manipulation;
   letter-spacing: 0.04em;
 }
+.crew-panel [data-bay] {
+  width: 8.7em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .crew-panel [data-mode] {
   color: #d5ee55;
 }

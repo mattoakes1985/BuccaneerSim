@@ -310,6 +310,54 @@ def fan(side, index):
     skin(name, rings, colours, material=duct)
 
 
+def rotary_bay(body):
+    # Keep the ventral paint and UVs intact. The longitudinal axis lies
+    # between the two wheel wells, with the rack on the reverse of the skin.
+    door = "bombBay"
+    joint(door, (.003, -.905, -.175))
+    left, right, aft, fore = -.687, .693, -2.49, 2.14
+    planes = [[1, 0, 0, -left], [-1, 0, 0, right], [0, 0, 1, -aft], [0, 0, -1, fore]]
+    shell, rest = cut(body, [0, -1, 0, -.745], *planes)
+    batches[door, materials[67]].append(shell)
+    deck = -.805
+    for plane in planes:
+        normal = np.array(plane[:3])
+        for tri in shell[:, :, :3]:
+            edge = tri[abs(tri @ normal + plane[3]) < 1e-6]
+            if len(edge) != 2:
+                continue
+            a, b = edge
+            # Separate the turning edge from the stationary dark liner.
+            for node, height, colour, direction in [(door, deck, steel, -normal),
+                                                     ("fixed", 0, recess, normal)]:
+                c, d = b.copy(), a.copy()
+                c[1] = d[1] = height
+                panel(node, [a, b, c - direction*.003, d - direction*.003], colour, direction)
+
+    panel("fixed", [[left, 0, aft], [right, 0, aft], [right, 0, fore], [left, 0, fore]],
+          recess, [0, -1, 0])
+
+    def plate(x, z, width, length, height, colour):
+        panel(door, [[x+i*width/2, deck+height, z+j*length/2]
+                     for i, j in [(-1,-1), (1,-1), (1,1), (-1,1)]], colour, [0, 1, 0])
+
+    plate(.003, -.175, 1.376, 4.626, 0, primer)
+    for z in [-2.39, -.175, 2.04]:
+        plate(.003, z, 1.34, .115, .004, steel)
+        plate(.003, z, 1.32, .028, .008, recess)
+    for side in (-1, 1):
+        x = .003 + side*.30
+        rail = .003 + side*.608
+        cylinder(door, [rail, -.776, -2.36], [rail, -.776, 2.01], .028, steel)
+        for z in (-1.28, .93):
+            plate(x, z, .43, 1.87, .005, steel)
+            plate(x, z, .34, 1.72, .009, recess)
+            for dz in (-.4, .4):
+                cylinder(door, [x, deck, z+dz], [x, -.733, z+dz], .104, primer)
+                plate(rail, z+dz, .112, .092, .06, [.76, .45, .075])
+    return rest
+
+
 joint("fixed", (0, 0, 0), None)
 aircrew(0, np.array([.01, .695, 3.29]))
 # The front seat's wide head box extended through the helmet. Taper
@@ -433,6 +481,7 @@ cylinder("noseFork", [-.10, -1.73, 5.15], [.124, -1.73, 5.15], .045, steel)
 joint("noseWheel", (.018, -2.154, 4.953), "noseFork")
 attach("noseWheel", 391, 2)
 attach("fixed", 391, 0, 1)  # Cockpit components also use the tyre material.
+body = rotary_bay(body)
 batches["fixed", materials[67]].append(body)
 for index, group in list(parts):
     attach("fixed", index, group)

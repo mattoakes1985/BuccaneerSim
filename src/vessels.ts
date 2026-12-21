@@ -313,28 +313,39 @@ export function createShip(scene: Scene, kind: ShipKind, name: string): Vessel {
 }
 
 /** A 1000 lb store, about 3 m long and drawn a little oversize so it reads from the chase view. */
-export function createBomb(scene: Scene): Mesh {
+export function createBomb(scene: Scene, internal = false): Mesh {
   const root = new Mesh("released-store", scene);
   const olive = new Color3(0.2, 0.24, 0.15), yellow = new Color3(0.75, 0.62, 0.1);
   const part = (mesh: Mesh, z: number, colour: Color3): Mesh => {
     mesh.parent = root;
     mesh.position.z = z;
     mesh.rotation.x = Math.PI / 2;
-    mesh.material = paint(scene, `${mesh.name}-paint`, colour);
+    mesh.material = paint(scene, `${mesh.name}-paint`, colour, internal ? .27 : 0);
     return mesh;
   };
-  part(MeshBuilder.CreateCylinder("store-body", { diameter: 0.62, height: 1.9, tessellation: 14 }, scene), 0, olive);
-  part(MeshBuilder.CreateCylinder("store-nose", { diameterTop: 0.08, diameterBottom: 0.62, height: 0.9, tessellation: 14 }, scene), 1.4, olive);
-  part(MeshBuilder.CreateCylinder("store-tail", { diameterTop: 0.62, diameterBottom: 0.3, height: 0.8, tessellation: 14 }, scene), -1.3, olive);
-  part(MeshBuilder.CreateCylinder("store-band", { diameter: 0.64, height: 0.12, tessellation: 14 }, scene), 0.5, yellow);
+  if (internal) {
+    // The close-up bay view needs a rounded nose and a compact tail.
+    const shape = [[0, -1.7], [.15, -1.7], [.16, -1.15], [.31, -.84], [.31, .92],
+      [.302, 1.2], [.27, 1.42], [.21, 1.61], [.13, 1.76], [.055, 1.83], [0, 1.83]]
+      .map(([r, y]) => new Vector3(r, y, 0));
+    part(MeshBuilder.CreateLathe("store-body", { shape, tessellation: 24 }, scene), 0, olive);
+    part(MeshBuilder.CreateCylinder("store-collar", { diameter: .327, height: .1 }, scene), -1.15, C.grey);
+    part(MeshBuilder.CreateCylinder("store-band", { diameter: .626, height: .085 }, scene), .87, yellow);
+  } else {
+    part(MeshBuilder.CreateCylinder("store-body", { diameter: 0.62, height: 1.9, tessellation: 14 }, scene), 0, olive);
+    part(MeshBuilder.CreateCylinder("store-nose", { diameterTop: 0.08, diameterBottom: 0.62, height: 0.9, tessellation: 14 }, scene), 1.4, olive);
+    part(MeshBuilder.CreateCylinder("store-tail", { diameterTop: 0.62, diameterBottom: 0.3, height: 0.8, tessellation: 14 }, scene), -1.3, olive);
+    part(MeshBuilder.CreateCylinder("store-band", { diameter: 0.64, height: 0.12, tessellation: 14 }, scene), 0.5, yellow);
+  }
   for (let n = 0; n < 4; n += 1) {
-    const fin = MeshBuilder.CreateBox("store-fin", { width: 0.04, height: 0.55, depth: 0.7 }, scene);
+    const fin = MeshBuilder.CreateBox("store-fin", { width: 0.04, height: internal ? 0.32 : 0.55, depth: 0.7 }, scene);
     fin.parent = root;
     fin.position.z = -1.55;
-    fin.rotation.z = n * Math.PI / 2;
-    fin.position.x = Math.sin(fin.rotation.z) * -0.4;
-    fin.position.y = Math.cos(fin.rotation.z) * 0.4;
-    fin.material = paint(scene, "store-fin-paint", olive);
+    fin.rotation.z = n * Math.PI / 2 + (internal ? Math.PI / 4 : 0);
+    const offset = internal ? 0.27 : 0.4;
+    fin.position.x = Math.sin(fin.rotation.z) * -offset;
+    fin.position.y = Math.cos(fin.rotation.z) * offset;
+    fin.material = paint(scene, "store-fin-paint", olive, internal ? .2 : 0);
   }
   root.setEnabled(false);
   return root;

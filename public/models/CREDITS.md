@@ -7,7 +7,8 @@ The original is preserved in `assets/buccaneer-manilov.glb`. The derived model r
 We realigned and grouped the mesh, split and capped the controls and airbrake, deepened the bays,
 and added hinges, brake hardware and sliding gear supports. The two seated figures have new
 helmets, visors, oxygen masks and hoses, with changes to clothing and headrest clearance.
-The intakes have tinted blades and rotating blur geometry. These additions were built for the
+The intakes have tinted blades and rotating blur geometry. The centre fuselage skin has been
+split to form a rotating door with a new inner face, rails, mountings and a recessed bay liner. These additions were built for the
 simulator without additional third-party assets. See `scripts/build-buccaneer.py` for the conversion.
 
 ## `sea-king-har3.glb`

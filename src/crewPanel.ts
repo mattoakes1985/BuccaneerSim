@@ -1,3 +1,4 @@
+import { toggleBay, travelTicks } from "./bombBay";
 import { contacts, contactIds } from "./fleet";
 import type { FlightState } from "./simulation";
 import { canRelease, type Stores, type StrikeGuide } from "./stores";
@@ -21,12 +22,17 @@ export function createCrewPanel(
   panel.className = "crew-panel";
   panel.innerHTML =
     '<button data-nav aria-expanded="false" aria-controls="nav-menu" aria-label="Navigator commands" title="Navigator commands (Q)">NAV ▾</button>' +
-    '<button data-route title="Choose objective (N)" aria-haspopup="true" aria-expanded="false"></button><button data-mode title="Single or ripple (M)"></button><button data-hook title="Toggle hook (O)"></button>';
+    '<button data-route title="Choose objective (N)" aria-haspopup="true" aria-expanded="false"></button><button data-mode title="Single or ripple (M)"></button><button data-hook title="Toggle hook (O)"></button><button data-bay title="Rotate bomb bay (I)"></button>';
   const tasks = document.createElement("section");
   tasks.id = "objectives";
   tasks.hidden = true;
   tasks.setAttribute("aria-label", "Choose objective");
 
+  const bay = panel.querySelector<HTMLButtonElement>("[data-bay]")!;
+  bay.onclick = () => {
+    if (holding || bay.disabled) return;
+    toggleBay(stores.bay);
+  };
   const hook = panel.querySelector<HTMLButtonElement>("[data-hook]")!;
   hook.onclick = () => {
     if (holding) return;
@@ -217,6 +223,7 @@ export function createCrewPanel(
         .filter((b) => !b.hidden)
         [Number(event.code.slice(-1)) - 1]?.click();
     else if (event.code === "KeyY") buttons[7].click();
+    else if (event.code === "KeyI") bay.click();
     else if (event.code === "KeyM") mode?.click();
     else if (event.code === "KeyN") route?.click();
   });
@@ -239,7 +246,19 @@ export function createCrewPanel(
       if (changed) refresh();
       const label = (stores.ripple ? "RIPPLE" : "SINGLE") + " · " + stores.remaining;
       if (mode.textContent !== label) mode.textContent = label;
-      mode.disabled = !!stores.next || !stores.remaining;
+      const busy = !!stores.next || stores.bay.queued;
+      mode.disabled = busy || !stores.remaining;
+      const { ticks, opening } = stores.bay;
+      const status =
+        ticks === travelTicks
+          ? "OPEN"
+          : !ticks
+            ? "SHUT"
+            : (opening ? "↗ " : "↘ ") + Math.round((100 * ticks) / travelTicks) + "%";
+      const bayLabel = stores.bay.queued ? "WAIT " + Math.round((100 * ticks) / travelTicks) + "%" : "BAY " + status;
+      if (bay.textContent !== bayLabel) bay.textContent = bayLabel;
+      bay.classList.toggle("lit", ticks > 0);
+      bay.disabled = busy || state.onGround || stores.seconds < stores.bay.clearAt;
       const complete = guide?.complete;
       const dest = (complete && stores.objective === "target" ? "NEXT" : short[stores.objective]) + " ▾";
       if (route.textContent !== dest) route.textContent = dest;

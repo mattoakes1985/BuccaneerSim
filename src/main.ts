@@ -31,6 +31,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
+import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
 import { headingText } from "./navigator";
 import { createWorld, loadTerrain } from "./worldView";
@@ -219,8 +220,7 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
 // Licensed model: "Buccaneer" by manilov.ap, CC BY 4.0. See public/models/CREDITS.md.
 const AIRFRAME_URL = "/models/buccaneer-rigged.glb";
 // Undo the builder's centreline alignment, preserving the original nozzles and shadow.
-const AIRFRAME_YAW = 2 * Math.PI / 180;
-const AIRFRAME_OFFSET = new Vector3(-0.13 * Math.cos(AIRFRAME_YAW), 0, 0.13 * Math.sin(AIRFRAME_YAW));
+const AIRFRAME_OFFSET = new Vector3(AIRFRAME_SHIFT * Math.cos(AIRFRAME_YAW), 0, -AIRFRAME_SHIFT * Math.sin(AIRFRAME_YAW));
 
 async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   const aircraft = new TransformNode("buccaneer-exterior", scene);
@@ -378,7 +378,7 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
   return onTarget || falling ? advice : "TGT " + (range / 1852).toFixed(1);
 }
 
-const CHASE = 0, PILOT = 1, PROFILE = 2;
+const CHASE = 0, PILOT = 1, PROFILE = 2, BAY = 5;
 const standPositions = region.airfields.flatMap(field => field.stands.map(stand => stand.position));
 
 /** Mouse or trackpad drag to look around; double click to look ahead again. */
@@ -494,6 +494,15 @@ function updateFlightPresentation(
     aim(camera, focus.subtract(camera.position).normalize(), v(view.up), 0, 0);
     return;
   }
+  if (cameraMode === BAY) {
+    const focus = aircraft.position.add(up.scale(-1)).subtract(forward.scale(.175));
+    const distance = Math.max(0, Math.min(1, (6 - state.heightAboveGroundMeters) / 4));
+    camera.position.copyFrom(focus.add(right.scale(1.7 + distance * 4)).subtract(up.scale(4.05)).subtract(forward.scale(.4)));
+    camera.position.y = Math.max(camera.position.y, ground + .45);
+    camera.fov = .84;
+    aim(camera, focus.subtract(camera.position).normalize(), up, 0, 0);
+    return;
+  }
   const ship = state.carrier && carrierPose(state.simulationTime);
   const nearShip = ship && Math.hypot(ship.north - state.positionNed.x, ship.east - state.positionNed.y) < 1000;
   const view = exteriorView(cameraMode, target, stepped.state, ground, nearShip ? -1 : 1);
@@ -571,7 +580,7 @@ async function start(): Promise<void> {
   if (moray) {
     title.textContent = "MORAY FIRTH";
     const hint = document.querySelector(".hud__hint")!;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY").replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -682,7 +691,7 @@ async function start(): Promise<void> {
       touch?.reset();
     }
     if (input.consumeViewToggle()) {
-      cameraMode = (cameraMode + 1) % 5;
+      cameraMode = (cameraMode + 1) % (moray ? 6 : 5);
       look.reset();
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
@@ -712,7 +721,7 @@ async function start(): Promise<void> {
     const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       flightState.altitudeMeters - flightState.heightAboveGroundMeters);
-    updateAirframe(flightState);
+    updateAirframe(flightState, stores.bay.ticks / travelTicks);
     updateShadow(flightState);
     updateExhaust(worldSeconds, flightState.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
