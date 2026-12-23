@@ -74,3 +74,5 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 .pad-panel h3 { margin: 0 0 4px; } .pad-panel p { margin: 0 0 8px; opacity: .6; font-size: 11px; }
 .pad-panel .r { display: flex; gap: 8px; align-items: center; padding: 3px 0; } .pad-panel .r span { flex: 1; } .pad-panel .r i { opacity: .7; min-width: 110px; font-style: normal; }
 .pad-panel button { padding: 3px 9px; border-radius: 6px; border: 1px solid #4a5a66; background: #1c2831; color: inherit; cursor: pointer; }
+
+.pad-panel .live { margin: 4px 0 8px; padding: 6px 8px; background: rgba(255,255,255,0.07); border-radius: 6px; font: 11px ui-monospace, monospace; white-space: pre-wrap; }

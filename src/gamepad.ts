@@ -45,7 +45,11 @@ export function createGamepadControls(): GamepadControls {
 
   const axisLabel = (b: AxisBinding | null): string => (b ? `axis ${b.index}${b.invert ? " (inverted)" : ""}` : "not set");
   const render = (): void => {
-    const rows: string[] = [`<h3>Controller setup</h3><p>${deviceId.slice(0, 60)}</p>`];
+    if (active === undefined) {
+      panel.innerHTML = `<h3>Controller setup</h3><p>No controller detected yet. Browsers only show a controller after you press a button or move a stick on it. Try that now, with the device plugged in (HOTAS: PC mode).</p><div class="r"><button data-close>Close</button></div>`;
+      return;
+    }
+    const rows: string[] = [`<h3>Controller setup</h3><p>${deviceId.slice(0, 60)}${standard ? " (standard layout)" : " (not a standard layout: bind each control)"}</p><pre class="live" id="pad-live"></pre>`];
     const learningRow = (target: string): string => (learning?.target === target ? "Move it…" : "Bind");
     for (const [id, label] of AXES) {
       const b = profile[id];
@@ -82,7 +86,7 @@ export function createGamepadControls(): GamepadControls {
   });
   // K opens or closes setup. While it is open the pad does not fly or fire actions, so binding is safe.
   window.addEventListener("keydown", (event) => {
-    if (event.code === "KeyK" && !event.repeat && active !== undefined) { panelOpen ? close() : open(); }
+    if (event.code === "KeyK" && !event.repeat) { panelOpen ? close() : open(); }
   });
 
   window.addEventListener("gamepadconnected", (event) => {
@@ -93,6 +97,7 @@ export function createGamepadControls(): GamepadControls {
     const saved = parseProfile((() => { try { return localStorage.getItem(storageKey(p.id)); } catch { return null; } })());
     profile = saved ?? (standard ? standardProfile() : emptyProfile());
     document.body.classList.add("has-gamepad");
+    if (panelOpen) render();
     previous = [];
     throttleEngaged = false; lastGap = undefined; warnedLever = false;
     if (standard) say("Controller connected — press K to remap");
@@ -134,7 +139,13 @@ export function createGamepadControls(): GamepadControls {
       const p = pad();
       if (!p) return {};
       const down = p.buttons.map(b => b.pressed);
-      if (panelOpen) { learn(p, down); previous = down; return {}; }
+      if (panelOpen) {
+        learn(p, down);
+        previous = down;
+        const live = document.getElementById("pad-live");
+        if (live) live.textContent = `axes   ${Array.from(p.axes, (v, i) => `${i}:${v.toFixed(2)}`).join("  ")}\nbuttons ${p.buttons.map((b, i) => (b.pressed ? String(i) : "")).filter(Boolean).join(" ") || "none pressed"}`;
+        return {};
+      }
       const byIndex = new Map<number, (typeof PAD_ACTIONS)[number]>();
       for (const a of PAD_ACTIONS) { const i = profile.buttons[a.id]; if (i !== null && i !== undefined) byIndex.set(i, a); }
       for (const index of pressedEdges(previous, down)) {
