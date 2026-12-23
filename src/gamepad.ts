@@ -25,6 +25,8 @@ export function createGamepadControls(): GamepadControls {
   let learning: { target: string; baseline: number[] } | undefined;
   let panelOpen = false;
   let throttleEngaged = false;
+  let lastGap: number | undefined;
+  let warnedLever = false;
 
   const notice = document.createElement("div");
   notice.className = "pad-notice is-hidden";
@@ -88,11 +90,13 @@ export function createGamepadControls(): GamepadControls {
     active = p.index;
     deviceId = p.id;
     standard = p.mapping === "standard";
-    profile = parseProfile((() => { try { return localStorage.getItem(storageKey(p.id)); } catch { return null; } })()) ?? (standard ? standardProfile() : emptyProfile());
+    const saved = parseProfile((() => { try { return localStorage.getItem(storageKey(p.id)); } catch { return null; } })());
+    profile = saved ?? (standard ? standardProfile() : emptyProfile());
     document.body.classList.add("has-gamepad");
     previous = [];
+    throttleEngaged = false; lastGap = undefined; warnedLever = false;
     if (standard) say("Controller connected — press K to remap");
-    else { say("Controller found — press K to bind its axes and buttons"); if (!parseProfile(localStorage.getItem(storageKey(p.id)))) open(); }
+    else { say("Controller found — press K to bind its axes and buttons"); if (!saved) open(); }
   });
   window.addEventListener("gamepaddisconnected", (event) => {
     if (event.gamepad.index !== active) return;
@@ -118,6 +122,7 @@ export function createGamepadControls(): GamepadControls {
       else profile = { ...profile, [target]: binding };
     }
     learning = undefined;
+    throttleEngaged = false; lastGap = undefined; warnedLever = false;
     save();
     render();
   };
@@ -153,7 +158,11 @@ export function createGamepadControls(): GamepadControls {
       if (d.throttleRate) out.throttle = d.throttleRate;
       if (d.throttleTarget !== undefined) {
         // An absolute lever only takes over once it has been moved, so plugging in does not slam the engine to idle.
-        if (!throttleEngaged && Math.abs(d.throttleTarget - throttle) < 0.05) throttleEngaged = true;
+        // It engages when it matches the engine setting or sweeps across it, so a quick move cannot skip the match.
+        const gap = d.throttleTarget - throttle;
+        if (!throttleEngaged && (Math.abs(gap) < 0.05 || (lastGap !== undefined && Math.sign(gap) !== Math.sign(lastGap)))) throttleEngaged = true;
+        lastGap = gap;
+        if (!throttleEngaged && !warnedLever && Math.abs(gap) > 0.15) { warnedLever = true; say("Move the throttle lever through the engine setting to take control"); }
         if (throttleEngaged) out.throttle = throttleRate(d.throttleTarget, throttle);
       }
       return out;
