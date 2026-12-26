@@ -5,7 +5,8 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import { AerialPerspective, type Atmosphere } from "./atmosphere";
-import { CLOUD_HEIGHT, probeColour } from "./airLight";
+import { conditions, layerDepth } from "./cloudField";
+import { probeColour } from "./airLight";
 import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -14,19 +15,28 @@ import type { Material } from "@babylonjs/core/Materials/material";
 /** Distant sky and ground illumination shared by water and exterior paint. */
 export function skyReflection(scene: Scene, air: Atmosphere): RawCubeTexture {
   const size = 128;
-  const faces = Array.from({ length: 6 }, (_, face) => {
-    const data = new Uint8Array(size * size * 4);
-    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-      const a = (i + .5) * 2 / size - 1, b = (j + .5) * 2 / size - 1;
-      const [x,y,z] = [[1,-b,-a],[-1,-b,a],[a,1,b],[a,-1,-b],[a,-b,1],[-a,-b,-1]][face];
-      const length = Math.hypot(x, y, z);
-      const cloud = y > 0 ? air.density(x * CLOUD_HEIGHT / y, z * CLOUD_HEIGHT / y) : 0;
-      data.set([...probeColour(x / length, y / length, z / length, cloud), 255], (j * size + i) * 4);
-    }
-    return data;
-  });
-  const cube = new RawCubeTexture(scene, faces, size, Engine.TEXTUREFORMAT_RGBA, Engine.TEXTURETYPE_UNSIGNED_BYTE, true);
+  const makeFaces = () => {
+    const cloudHeight = conditions[air.weather].base + .42 * layerDepth;
+    return Array.from({ length: 6 }, (_, face) => {
+      const data = new Uint8Array(size * size * 4);
+      for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+        const a = (i + .5) * 2 / size - 1, b = (j + .5) * 2 / size - 1;
+        const [x,y,z] = [[1,-b,-a],[-1,-b,a],[a,1,b],[a,-1,-b],[a,-b,1],[-a,-b,-1]][face];
+        const length = Math.hypot(x, y, z);
+        const cloud = y > 0 ? air.density(x * cloudHeight / y, z * cloudHeight / y) : 0;
+        data.set([...probeColour(x / length, y / length, z / length, cloud), 255], (j * size + i) * 4);
+      }
+      return data;
+    });
+  };
+  let weather = air.weather;
+  const cube = new RawCubeTexture(scene, makeFaces(), size, Engine.TEXTUREFORMAT_RGBA, Engine.TEXTURETYPE_UNSIGNED_BYTE, true);
   cube.gammaSpace = true;
+  scene.onBeforeRenderObservable.add(() => {
+    if (weather === air.weather) return;
+    weather = air.weather;
+    cube.update(makeFaces(), Engine.TEXTUREFORMAT_RGBA, Engine.TEXTURETYPE_UNSIGNED_BYTE, false);
+  });
   return cube;
 }
 

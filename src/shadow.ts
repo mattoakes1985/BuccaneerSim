@@ -6,17 +6,19 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { Atmosphere } from "./atmosphere";
+import { Swell } from "./swell";
 import { OUTLINE, shadowAlpha } from "./shadowShape";
 
 const PAD = 2;
 const PIXELS_PER_METRE = 6;
 
 /**
- * The aircraft's shadow: a soft, blurred silhouette on a quad, cast along the sun onto a plane fitted to the ground
+ * The aircraft's shadow: a soft, blurred silhouette on a patch, cast along the sun onto a plane fitted to the ground
  * where the shadow falls. The hit point and plane are smoothed over time, so the shadow glides over the terrain
  * instead of jittering, and a plane cannot be torn by small bumps the way a per-vertex drape was.
  */
-export function createAircraftShadow(scene: Scene, ground: (x: number, z: number) => number, sunDirection: Vector3): (aircraft: TransformNode) => void {
+export function createAircraftShadow(scene: Scene, ground: (x: number, z: number) => number, sunDirection: Vector3, ocean?: Atmosphere): (aircraft: TransformNode) => void {
   const sun = sunDirection.normalizeToNew();
   const xs = OUTLINE.map(p => p[0]), zs = OUTLINE.map(p => p[1]);
   const minX = Math.min(...xs) - PAD, maxX = Math.max(...xs) + PAD, minZ = Math.min(...zs) - PAD, maxZ = Math.max(...zs) + PAD;
@@ -41,12 +43,21 @@ export function createAircraftShadow(scene: Scene, ground: (x: number, z: number
   texture.hasAlpha = true;
 
   const mesh = new Mesh("aircraft-shadow", scene);
-  const corners = [new Vector3(minX, 0, minZ), new Vector3(maxX, 0, minZ), new Vector3(maxX, 0, maxZ), new Vector3(minX, 0, maxZ)];
-  const positions = new Float32Array(12);
+  // Project one plane over land. Offshore, subdivide the flying aircraft's
+  // patch so its silhouette can follow crests without being cut off by them.
+  const divisions = ocean ? 16 : 1, row = divisions + 1;
+  const corners: Vector3[] = [];
   const data = new VertexData();
+  data.uvs = [];
+  data.indices = [];
+  for (let j = 0; j <= divisions; j++) for (let i = 0; i <= divisions; i++) {
+    const u = i / divisions, v = j / divisions, n = j * row + i;
+    corners.push(new Vector3(minX + (maxX - minX) * u, 0, minZ + (maxZ - minZ) * v));
+    data.uvs.push(u, v);
+    if (i < divisions && j < divisions) data.indices.push(n, n+1, n+row, n+row, n+1, n+row+1);
+  }
+  const positions = new Float32Array(3 * corners.length);
   data.positions = positions;
-  data.uvs = [0, 0, 1, 0, 1, 1, 0, 1];
-  data.indices = [0, 1, 2, 0, 2, 3];
   data.applyToMesh(mesh, true);
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
@@ -58,6 +69,7 @@ export function createAircraftShadow(scene: Scene, ground: (x: number, z: number
   material.opacityTexture = texture;
   material.backFaceCulling = false;
   material.zOffset = -6;
+  const swell = ocean && new Swell(material, ocean, "shadow");
   mesh.material = material;
 
   const world = new Vector3();
@@ -78,6 +90,7 @@ export function createAircraftShadow(scene: Scene, ground: (x: number, z: number
     // Plane through the hit point, sloped like the ground over the shadow's size, smoothed so it does not jump.
     const e = 8;
     const gy = ground(hx, hz);
+    if (swell) swell.overWater = gy === 0;
     const sx = (ground(hx + e, hz) - ground(hx - e, hz)) / (2 * e), sz = (ground(hx, hz + e) - ground(hx, hz - e)) / (2 * e);
     if (Number.isNaN(planeY) || Math.abs(gy - planeY) > 40) { planeY = gy; slopeX = sx; slopeZ = sz; }
     planeY += (gy - planeY) * blend; slopeX += (sx - slopeX) * blend; slopeZ += (sz - slopeZ) * blend;

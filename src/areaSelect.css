@@ -301,3 +301,36 @@
   .choices [data-list] { gap: 3px; }
   .area-select h3 { margin-bottom: 3px; }
 }
+
+.sky-choice { margin-left: auto; }
+:is(.sky-choice, .sea-choice) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b2c8d2;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+:is(.sky-choice, .sea-choice) select {
+  color-scheme: dark;
+  background: #1a2c37;
+  color: #dfebed;
+  border: 1px solid #526d7d;
+  border-radius: 8px;
+  font: 500 14px system-ui;
+  padding: 0 8px;
+  height: 42px;
+  cursor: pointer;
+}
+.glens .sea-choice { display: none; }
+@media (orientation: landscape) and (max-height: 500px), (max-width: 680px) {
+  .area-select footer { display: grid; grid-template-columns: auto 1fr; gap: 5px; }
+  .area-select footer span { grid-area: 2 / 1; }
+  .area-select [data-fly] { grid-area: 2 / 2; min-width: 0; }
+  .area-select footer:not(:has([data-back])) [data-fly],
+  .glens .sky-choice { grid-column: 1 / -1; }
+  :is(.sky-choice, .sea-choice) { gap: 4px; font-size: 10px; margin: 0; }
+  :is(.sky-choice, .sea-choice) select { flex: 1; min-width: 0; font-size: 12px; padding: 0 2px; height: 34px; }
+}

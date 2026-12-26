@@ -1,4 +1,4 @@
-import { setPlan } from "./missions";
+import { setPlan, setWeather } from "./missions";
 import "./style.css";
 import { needsAreaChoice, showAreaSelect } from "./areaSelect.ts";
 import { enableFlightSound } from "./flightAudio";
@@ -17,6 +17,7 @@ if (needsAreaChoice()) {
     const url = new URL(location.href);
     url.searchParams.set("region", area);
     if (area === "moray") setPlan(url, plan);
+    else setWeather(url, plan);
     history.pushState(null, "", url);
     window.addEventListener("popstate", () => location.reload(), { once: true });
     enableFlightSound();

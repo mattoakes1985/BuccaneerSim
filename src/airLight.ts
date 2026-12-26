@@ -1,7 +1,6 @@
 import { SUN_TOWARD } from "./sun.ts";
 
-export const CLOUD_HEIGHT = 2100;
-export const CLOUD_SPAN = 24576;
+export const CLOUD_SPAN = 12288;
 export const WIND = [12, 4] as const;
 export const HORIZON_COLOUR: [number, number, number] = [0.73, 0.79, 0.85];
 

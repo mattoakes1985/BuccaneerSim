@@ -46,7 +46,7 @@ import type { TerrainStore } from "./terrain";
 import { baseVector } from "./airfieldGeometry";
 import { AIR_START, BASE, RUNWAY_START, region } from "./scenario";
 import { createSky, skyReflection, lightAirframe } from "./sky";
-import { createAtmosphere } from "./atmosphere";
+import { createAtmosphere, shadeScenery } from "./atmosphere";
 import { HORIZON_COLOUR } from "./airLight";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
@@ -63,7 +63,7 @@ import { carrierAction, carrierPose, DECK, overDeck } from "./carrier";
 import { createCarrierView } from "./carrierView";
 import { carrierCue, guidance } from "./carrierUi";
 
-import { readPlan, objectives, setPlan, type Start } from "./missions";
+import { defaultSea, defaultWeather, readPlan, objectives, setPlan, setWeather, type Start } from "./missions";
 import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 
@@ -262,7 +262,9 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   skyFill.groundColor = new Color3(0.24, 0.26, 0.22);
   skyFill.intensity = 0.8;
 
-  const air = createAtmosphere(scene);
+  const scenario = readPlan(params);
+  const air = createAtmosphere(scene, scenario.weather);
+  air.sea = scenario.sea ?? defaultSea;
   createSky(scene, air);
   const environment = skyReflection(scene, air);
   const world = createWorld(scene, terrain, air, environment);
@@ -270,8 +272,8 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   lightAirframe(aircraft.metadata.container.materials, environment);
   let ship = carrierPose(0);
   const shadow = createAircraftShadow(scene, moray ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
-    : terrain.groundHeight, sun.direction);
-  const carrier = moray ? createCarrierView(scene, aircraft) : undefined;
+    : terrain.groundHeight, sun.direction, region.id === "moray" ? air : undefined);
+  const carrier = moray ? createCarrierView(scene, aircraft, air) : undefined;
   const updateShadow = (state: FlightState) => {
     if (carrier) {
       ship = carrierPose(state.simulationTime);
@@ -284,7 +286,8 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
     for (const body of parked) createAircraftShadow(scene, terrain.groundHeight, sun.direction)(body);
   }
 
-  const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight);
+  shadeScenery(scene.materials, air);
+  const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight, air);
 
   const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
   glow.intensity = 0.32;
@@ -643,14 +646,18 @@ async function start(): Promise<void> {
           const url = new URL(location.origin + location.pathname);
           url.searchParams.set("region", area);
           if (area === "moray") setPlan(url, next);
+          else setWeather(url, next);
           location.assign(url);
           return;
         }
         Object.assign(plan,next);
+        air.sea = plan.sea ?? defaultSea;
+        air.weather = plan.weather ?? defaultWeather;
         params.delete("base");
         const url = new URL(location.href);
         url.searchParams.delete("base");
-        if(moray) setPlan(url,plan);
+        if (moray) setPlan(url, plan);
+        else setWeather(url, plan);
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);

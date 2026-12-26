@@ -6,12 +6,13 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { CreateGround } from "@babylonjs/core/Meshes/Builders/groundBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { shadeScenery, type Atmosphere } from "./atmosphere";
 import type { Scene } from "@babylonjs/core/scene";
 import type { Airfield } from "./airfieldGeometry";
 import { VISITOR_LOAD_RADIUS_METRES, VISITOR_MODELS, standType } from "./visitorTypes";
 import type { VisitorType } from "./visitorTypes";
 
-export function createVisitors(scene: Scene, fields: readonly Airfield[], ground: (x: number, z: number) => number): (eye: Vector3) => void {
+export function createVisitors(scene: Scene, fields: readonly Airfield[], ground: (x: number, z: number) => number, air: Atmosphere): (eye: Vector3) => void {
   const started = new Set<string>();
   const place = async (type: VisitorType, field: Airfield, indexes: number[]): Promise<void> => {
     const container = await LoadAssetContainerAsync(VISITOR_MODELS[type].url, scene);
@@ -25,6 +26,7 @@ export function createVisitors(scene: Scene, fields: readonly Airfield[], ground
     shade.opacityTexture = new Texture("/models/" + name + ".png", scene);
     shade.alpha = .72;
     shade.zOffset = -6;
+    shadeScenery([...container.materials, shade], air);
     for (const index of indexes) {
       const { position: [x, z], heading } = field.stands[index];
       const body = new TransformNode(`parked-${field.id}-${type}-${index}`, scene);
