@@ -39,12 +39,15 @@ import { createAircraftShadow } from "./shadow";
 import { bindAirframe } from "./airframe";
 import { createParkedBuccaneers } from "./parked";
 import { createVisitors } from "./visitors";
+import { createWingVapour } from "./wingVapour";
 import { createExhaust } from "./exhaust";
 import { SUN_TOWARD } from "./sun";
 import type { TerrainStore } from "./terrain";
 import { baseVector } from "./airfieldGeometry";
 import { AIR_START, BASE, RUNWAY_START, region } from "./scenario";
-import { createSky, HORIZON_COLOUR } from "./sky";
+import { createSky, skyReflection, lightAirframe } from "./sky";
+import { createAtmosphere } from "./atmosphere";
+import { HORIZON_COLOUR } from "./airLight";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
@@ -235,7 +238,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -259,9 +262,12 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   skyFill.groundColor = new Color3(0.24, 0.26, 0.22);
   skyFill.intensity = 0.8;
 
-  createSky(scene);
-  const world = createWorld(scene, terrain);
+  const air = createAtmosphere(scene);
+  createSky(scene, air);
+  const environment = skyReflection(scene, air);
+  const world = createWorld(scene, terrain, air, environment);
   const aircraft = await loadBuccaneerAirframe(scene);
+  lightAirframe(aircraft.metadata.container.materials, environment);
   let ship = carrierPose(0);
   const shadow = createAircraftShadow(scene, moray ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
     : terrain.groundHeight, sun.direction);
@@ -294,7 +300,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, updateWorld: world.update, updateShadow, updateVisitors };
+  return { scene, camera, aircraft, updateWorld: world.update, updateShadow, updateVisitors, air };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -521,8 +527,9 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, updateWorld, updateShadow, updateVisitors } = await buildScene(engine, terrain);
+  const { scene, camera, aircraft, updateWorld, updateShadow, updateVisitors, air } = await buildScene(engine, terrain);
   const updateAirframe = bindAirframe(aircraft.getChildTransformNodes());
+  const vapour = createWingVapour(camera, air);
   const updateExhaust = createExhaust(camera, aircraft);
   const pilotCockpit = createPilotCockpit(scene);
   const sight = createSight();
@@ -662,6 +669,7 @@ async function start(): Promise<void> {
 
   const stepWorld = (state: FlightState) => {
     worldSeconds += SIMULATION_STEP_SECONDS;
+    vapour.step(state, worldSeconds);
     if (!moray) return;
     stepStores(stores, state, groundHeight);
   };
@@ -679,6 +687,7 @@ async function start(): Promise<void> {
       remainingSimulationSeconds = 0;
       flightState = startFlight(requestedStart);
       worldSeconds = 0;
+      vapour.reset();
       if (requestedStart !== plan.start && (requestedStart === "deck" || requestedStart === "approach")) {
         plan.start = requestedStart;
         plan.objective = "ark";
@@ -723,6 +732,7 @@ async function start(): Promise<void> {
       flightState.altitudeMeters - flightState.heightAboveGroundMeters);
     updateAirframe(flightState, stores.bay.ticks / travelTicks);
     updateShadow(flightState);
+    vapour.draw(cameraMode !== PILOT);
     updateExhaust(worldSeconds, flightState.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(flightState, frameSeconds);
     headTrackingUi?.update();
