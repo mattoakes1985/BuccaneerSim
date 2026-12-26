@@ -406,3 +406,24 @@ The median frame took slightly longer in both cases. The free flight still had h
 There is a cost below the layer where few surface rays needed the original integration. With Broken cloud, two 12-second Glens checks in opposite order gave 153.7 and 152.6 FPS on the merged build, 146.7 during development and 147.0 on the final trial. The final pair had p95 of 10.2 and 10.3 ms respectively. Clear skips recurring grid updates.
 
 All 170 tests, typecheck and production build passed with the existing bundle warning. Checked the final production build in headless Chrome on WebGPU and emulated touch WebGL2, including the cockpit and orientation changes. No browser or shader errors reported on those checks. The comparison shots hold the simulation at the same positions. The user requested the merge. Physical phone performance and the user's flight verdict remain open.
+
+## K1 / PERF3 · 2026-12-26 · Frame pacing in cloud
+
+The user asked for better performance and a merge, with Render kept read-only. The public game was still on PERF1 (`033f444`). PERF2 was already on GitHub main at `69e2243`. Used PERF2 as the local reference. Pass condition for this trial was fewer long frames in the Glens, including sustained flight in cloud, while preserving visibility of terrain and legibility of the cockpit. [Matched views](evidence/PERF3-comparison.jpg) show PERF2 on the left and this change on the right.
+
+**Decision.** Keep the current atmosphere and real terrain. In a separate 16 s instrumented Low mist profile, 40 of the 51 frames over 40 ms had no terrain rebuild. Terrain still contributed large stalls, up to 131 ms inside one world update. Replacing the mesh system alone would miss the majority of slow frames. Replace the policy of rendering the whole 3D view at full desktop pixel density regardless of weather. A prototype that lowered resolution during flight had a 471 ms stall shortly after the first change, so the shipped policy fixes the budget before flying and recalculates on a window resize or new flight.
+
+Use Babylon's existing scaling support. Low mist has a 2880 × 1620 pixel budget and Broken has 3200 × 1800, with the original aspect ratio. Phones use at most 1.25 pixels per CSS pixel in cloud, down from 1.5. Clear keeps previous settings. Fine 3D details can look softer above the cap. No effect on an ordinary 1920 × 1080 desktop at 1×. The HTML HUD, sight and controls remain at browser resolution, and the fixed-step solver, terrain data, aircraft, weather and assets are unchanged. No new dependencies.
+
+Characterisation on this Mac, local production builds in uncapped Chrome WebGPU with a 1920 × 1080 viewport at 2×. One 16 s run per build on Glens Low mist after startup. For sustained flight inside cloud, the last six seconds of a 16 s Glens Low mist run with bench=1600, which bypasses startup warm-up. A local test run overlapped part of the new free flight.
+
+| Flight | Build | Mean FPS | Median ms | p95 ms | p99 ms | Worst ms | Over 40 ms | Over 100 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Low mist | PERF2 | 142.7 | 5.2 | 10.7 | 67.1 | 189.7 | 35 | 11 |
+| Low mist | PERF3 | 159.9 | 5.6 | 9.2 | 17.7 | 68.6 | 9 | 0 |
+| In cloud | PERF2 | 159.6 | 4.9 | 7.3 | 56.1 | 68.7 | 23 | 0 |
+| In cloud | PERF3 | 183.1 | 5.3 | 6.2 | 6.8 | 59.2 | 2 | 0 |
+
+Median time rose slightly. The full in-cloud runs including terrain loading still had roughly 645 ms worst frames on both builds. This work does not fix initial streaming. Physical phone measurements and the user's flight verdict remain open.
+
+Typecheck, all 173 tests and the production build passed with the existing bundle-size warning. Checked the same Glens positions in WebGPU chase and pilot views and emulated touch WebGL2 including carrier final and portrait rotation. No browser errors in these checks.

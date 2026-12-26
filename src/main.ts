@@ -14,6 +14,7 @@ import {
 } from "@babylonjs/core";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import "@babylonjs/loaders/glTF/2.0";
+import { renderDensity } from "./framePacing";
 import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import {
@@ -208,7 +209,7 @@ function createInputCapture(): { queueStart: (start: Start) => void; controls: (
 async function createEngine(target: HTMLCanvasElement): Promise<{ engine: AbstractEngine; backend: string }> {
   if ("gpu" in navigator) {
     try {
-      const engine = new WebGPUEngine(target, { adaptToDeviceRatio: true, antialias: true });
+      const engine = new WebGPUEngine(target, { antialias: true });
       await engine.initAsync();
       return { engine, backend: "WEBGPU" };
     } catch (error) {
@@ -525,6 +526,15 @@ async function start(): Promise<void> {
   if (sceneName) sceneName.textContent = moray ? "MORAY FIRTH" : (BASE?.id ?? region.id).toUpperCase();
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
+  const touchDevice = isTouchDevice();
+  const plan = readPlan(params);
+  const refit = (): void => {
+    const density = renderDensity(renderCanvas.clientWidth, renderCanvas.clientHeight,
+      window.devicePixelRatio, touchDevice, backend === "WEBGPU", plan.weather ?? defaultWeather);
+    if (engine.getHardwareScalingLevel() !== 1 / density) engine.setHardwareScalingLevel(1 / density);
+    else engine.resize();
+  };
+  refit();
   const terrain = await loadTerrain([
     ...(moray ? [{ x: carrierPose(0).east, z: carrierPose(0).north }] : []),
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
@@ -542,13 +552,11 @@ async function start(): Promise<void> {
   const head: { state: HeadState } = { state: createHead() };
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
-  const touch = isTouchDevice() ? createTouchControls() : undefined;
+  const touch = touchDevice ? createTouchControls() : undefined;
 
   const pad = createGamepadControls();
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
-  // A phone's full pixel density costs far more than it shows.
-  if (touch) engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio, 1.5));
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
   const startFlight = (start: Start): FlightState => {
     if (!moray || !lossie) return createFlightState("airborne", 0, AIR_START);
@@ -577,7 +585,6 @@ async function start(): Promise<void> {
   const benchGround = bench && region.id !== "moray" ? Math.max(...Array.from({ length: 40 }, (_, step) => terrain.groundHeight(
     BENCH_START.eastMetres + Math.sin(BENCH_START.headingRadians) * 118 * step * 0.8,
     BENCH_START.northMetres + Math.cos(BENCH_START.headingRadians) * 118 * step * 0.8))) : 0;
-  const plan = readPlan(params);
   let flightState = bench
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
     : startFlight(plan.start);
@@ -653,6 +660,7 @@ async function start(): Promise<void> {
         Object.assign(plan,next);
         air.sea = plan.sea ?? defaultSea;
         air.weather = plan.weather ?? defaultWeather;
+        refit();
         params.delete("base");
         const url = new URL(location.href);
         url.searchParams.delete("base");
@@ -771,7 +779,6 @@ async function start(): Promise<void> {
   });
 
   // iOS reports the rotated window size late, so resize on every signal and again shortly after rotation.
-  const refit = (): void => engine.resize();
   window.addEventListener("resize", refit);
   window.visualViewport?.addEventListener("resize", refit);
   window.addEventListener("orientationchange", () => { for (const wait of [0, 150, 400, 900]) setTimeout(refit, wait); });
