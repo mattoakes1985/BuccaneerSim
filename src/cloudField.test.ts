@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCloudField, cloudWidth, cloudLayers, conditions } from "./cloudField.ts";
+import { buildCloudField, cloudWidth, cloudLayers, conditions, skyBufferSize } from "./cloudField.ts";
 import { landscapeTexel } from "./airLight.ts";
 import { defaultWeather, readPlan, setPlan, setWeather } from "./missions.ts";
 
@@ -44,4 +44,15 @@ test("missing and unknown weather resolve to the broken cloud preset", () => {
   }
   assert.equal(conditions.clear.cover, 0);
   assert.ok(conditions.mist.base < conditions.broken.base);
+});
+
+test("the sky target stays below full resolution and keeps the camera aspect on resize", () => {
+  for (const [width, height] of [[1266, 585], [585, 1266], [1280, 720], [3840, 2160], [5120, 1440]]) {
+    const sky = skyBufferSize(width, height);
+    assert.ok(sky.width <= 1080 && sky.height <= 640);
+    assert.ok(sky.width * sky.height < width * height * .4);
+    // Each dimension may round by half a pixel.
+    assert.ok(Math.abs(sky.width * height - sky.height * width) <= (width + height) / 2);
+  }
+  assert.deepEqual(skyBufferSize(0, 0), { width: 1, height: 1 });
 });

@@ -5,8 +5,11 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import { AerialPerspective, type Atmosphere } from "./atmosphere";
-import { conditions, layerDepth } from "./cloudField";
+import { conditions, layerDepth, skyBufferSize } from "./cloudField";
 import { probeColour } from "./airLight";
+import { Layer } from "@babylonjs/core/Layers/layer";
+import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
+import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
@@ -90,6 +93,31 @@ export function createSky(scene: Scene, air: Atmosphere): Mesh {
   material.specularColor = Color3.Black();
   new AerialPerspective(material, air, "sky");
   sky.material = material;
+
+  // Only the distant sky is soft. Keep the terrain, jet, instruments and
+  // surface-clipped cloud rays in the main pass at the display resolution.
+  const engine = scene.getEngine();
+  const size = () => skyBufferSize(engine.getRenderWidth(true), engine.getRenderHeight(true));
+  const target = new RenderTargetTexture("sky-view", size(), scene, {
+    generateDepthBuffer: false,
+    samplingMode: Texture.BILINEAR_SAMPLINGMODE,
+    gammaSpace: false,
+    type: engine.getCaps().textureHalfFloatRender && engine.getCaps().textureHalfFloatLinearFiltering
+      ? Engine.TEXTURETYPE_HALF_FLOAT : Engine.TEXTURETYPE_UNSIGNED_BYTE,
+  });
+  // Bilinear expansion must not blend the opposite horizon into an edge.
+  target.wrapU = target.wrapV = Texture.CLAMP_ADDRESSMODE;
+  sky.layerMask = 0; // Only visible to the explicit render list below.
+  target.renderList = [sky];
+  scene.customRenderTargets.push(target);
+  const background = new Layer("sky-background", null, scene, true);
+  background.texture = target;
+  background.convertToLinearSpace = true;
+  const resize = engine.onResizeObservable.add(() => {
+    const next = size();
+    if (next.width !== target.getRenderWidth() || next.height !== target.getRenderHeight()) target.resize(next);
+  });
+  scene.onDisposeObservable.add(() => engine.onResizeObservable.remove(resize));
   return sky;
 }
 

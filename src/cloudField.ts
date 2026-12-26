@@ -11,6 +11,13 @@ export const conditions = {
   mist:   { base: 560, cover: 2, mist: 1 },
 } satisfies Record<Weather, object>;
 
+// Keep the sun several texels wide on small screens. Bound the cost of
+// integrating the cloud volume on high pixel density and ultrawide displays.
+export function skyBufferSize(width: number, height: number) {
+  const scale = Math.min(.625, 1080 / width, 640 / height);
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
 const unit = (x: number) => Math.min(1, Math.max(0, x));
 const ease = (x: number) => unit(x) ** 2 * (3 - 2 * unit(x));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
