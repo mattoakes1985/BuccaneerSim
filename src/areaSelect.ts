@@ -1,4 +1,4 @@
-import { defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
+import { defaultSea, seaStates, defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
 import "./areaSelect.css";
 import { contacts, contactIds, strikeHeading } from "./fleet";
 import { REGION_LIST } from "./regions";
@@ -90,9 +90,16 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       </div>
       <div class="glens-info"><h2>Highland glens</h2><p>Free flight over the lochs and valleys of Perthshire and the Trossachs. Begin in flight with no airfield.</p></div>
     </div>
-    <footer><span>${current ? "<button data-back>Cancel</button>" : "Change objective in flight with <b>N</b> or the objective menu."}</span><button data-fly>Fly Moray &nbsp; →</button></footer>`;
+    <footer><span>${current ? "<button data-back>Cancel</button>" : "Change objective in flight with <b>N</b> or the objective menu."}</span>
+      <label class="sea-choice">Sea
+        <select aria-label="Sea state">${seaStates.map(state => `<option value="${state}">${state === "breeze" ? "Breezy" : state === "rough" ? "Rough" : "Calm"}</option>`).join("")}</select>
+      </label>
+      <button data-fly>Fly Moray &nbsp; →</button></footer>`;
   document.body.append(overlay);
   const get = <T extends HTMLElement = HTMLElement>(s: string) => overlay.querySelector<T>(s)!;
+  const sea = get<HTMLSelectElement>(".sea-choice select");
+  sea.value = plan.sea ?? defaultSea;
+  sea.onchange = () => { plan.sea = seaStates[sea.selectedIndex]; };
   const canvas = get<HTMLCanvasElement>("canvas");
   for (const id of contactIds) {
     const button = document.createElement("button");

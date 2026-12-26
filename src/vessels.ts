@@ -6,6 +6,9 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import type { Scene } from "@babylonjs/core/scene";
+import type { Atmosphere } from "./atmosphere";
+import { createBowSpray } from "./bowSpray";
+import { Swell } from "./swell";
 import { createShipFire } from "./shipFire";
 import type { ShipKind, PatrolShip } from "./fleet";
 
@@ -207,9 +210,9 @@ const scatter = (seed: number): (() => number) => {
 
 /**
  * A wake lying on the sea: foam along the hull, a bow wave, a turbulent trail and the two spreading arms.
- * One flat plane, painted once, that moves with the ship.
+ * The foam pattern moves with the ship while the surface follows the swell.
  */
-export function createWake(scene: Scene, name: string, length: number, beam: number): Mesh {
+export function createWake(scene: Scene, name: string, length: number, beam: number, air: Atmosphere): Mesh {
   const tail = length * 2.8, bowReach = length / 2 + 8, total = bowReach + tail;
   const spread = Math.tan(19.5 * Math.PI / 180);
   const width = beam * 2.4 + 2 * tail * spread * 0.9;
@@ -243,7 +246,7 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
     // Bow wave: bright foam that peels away from the stem and runs back along the hull.
     for (let i = 0; i < 700; i += 1) {
       const back = random() * length * 0.55;
-      const across = side * (beam * 0.46 + back * 0.08 + random() * 1.6);
+      const across = side * (Math.min(beam * 0.46, back * .67) + back * 0.08 + random() * 1.6);
       dot(across, length / 2 + 3 - back, 0.9 + random() * 1.6, 0.75 * (1 - back / (length * 0.55)) ** 0.6);
     }
     for (let i = 0; i < 500; i += 1) {   // foam along the waterline
@@ -252,7 +255,7 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
     }
   }
   texture.update(true);
-  const plane = MeshBuilder.CreateGround(`${name}-wake`, { width, height: total }, scene);
+  const plane = MeshBuilder.CreateGround(`${name}-wake`, { width, height: total, subdivisionsX: Math.ceil(width / 6), subdivisionsY: Math.ceil(total / 6) }, scene);
   plane.position.z = bowReach - total / 2;
   plane.position.y = 0.35;
   const material = new StandardMaterial(`${name}-wake-paint`, scene);
@@ -263,6 +266,7 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
   material.zOffset = -4;
+  new Swell(material, air, "wake");
   plane.material = material;
   plane.isPickable = false;
   return plane;
@@ -277,16 +281,17 @@ export interface Vessel {
 /** Overall size multipliers: a Buccaneer is about 19 m, so these ships read as 135 m, 250 m and 36 m. */
 const SIZE: Record<ShipKind, number> = { coaster: 1, frigate: 1.2, tanker: 1.4, trawler: 1.2 };
 
-export function createShip(scene: Scene, kind: ShipKind, name: string): Vessel {
+export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmosphere, speed: number): Vessel {
   const spec = SPECS[kind];
   const k = new Kit(scene, name);
   k.hull(spec);
   spec.build(k);
   const root = k.finish();
-  const wake = createWake(scene, name, spec.length, spec.beam);
+  const wake = createWake(scene, name, spec.length, spec.beam, air);
   wake.parent = root;
   root.scaling.setAll(SIZE[kind]);
   // The sea motion is a slow roll and pitch, bigger for a small ship.
+  const spray = createBowSpray(scene, air, spec.length * SIZE[kind], spec.beam * SIZE[kind]);
   const lively = Math.min(1, 60 / spec.length);
   let fire: ReturnType<typeof createShipFire> | undefined;
   const phase = name.length * 1.7;
@@ -305,6 +310,7 @@ export function createShip(scene: Scene, kind: ShipKind, name: string): Vessel {
       root.rotation.z += damage * 0.08 + stopped * 0.16;
       root.position.y -= (damage * 0.4 + stopped * 1.5) * SIZE[kind];
       wake.visibility = (1 - damage * 0.65) * (1 - stopped);
+      spray(east, north, heading, speed * wake.visibility);
       wake.rotation.z = -root.rotation.z;
       wake.rotation.x = -root.rotation.x;
       wake.position.y = 0.35 - root.position.y / SIZE[kind];

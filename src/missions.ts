@@ -18,7 +18,12 @@ export const loadouts = [4, 6, 8] as const;
 export type Loadout = (typeof loadouts)[number];
 export const defaultLoadout: Loadout = 8;
 
+export const seaStates = ["calm", "breeze", "rough"] as const;
+export type SeaState = (typeof seaStates)[number];
+export const defaultSea: SeaState = "breeze";
+
 export interface Plan {
+  sea?: SeaState;
   loadout?: Loadout;
   start: Start;
   objective: Objective;
@@ -43,11 +48,15 @@ export function readPlan(params: URLSearchParams): Plan {
   if (id && Object.hasOwn(contacts, id)) plan.target = id as Contact;
   const loadout = loadouts.find((n) => String(n) === params.get("loadout"));
   if (loadout) plan.loadout = loadout;
+  const sea = seaStates.find(s => s === params.get("sea"));
+  if (sea) plan.sea = sea;
   return plan;
 }
 
 export function setPlan(url: URL, plan: Plan) {
   url.searchParams.delete("carrier");
+  if (plan.sea) url.searchParams.set("sea", plan.sea);
+  else url.searchParams.delete("sea");
   if (plan.loadout) url.searchParams.set("loadout", String(plan.loadout));
   else url.searchParams.delete("loadout");
   if (plan.target) url.searchParams.set("target", plan.target);

@@ -63,7 +63,7 @@ import { carrierAction, carrierPose, DECK, overDeck } from "./carrier";
 import { createCarrierView } from "./carrierView";
 import { carrierCue, guidance } from "./carrierUi";
 
-import { readPlan, objectives, setPlan, type Start } from "./missions";
+import { defaultSea, readPlan, objectives, setPlan, type Start } from "./missions";
 import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 
@@ -263,6 +263,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   skyFill.intensity = 0.8;
 
   const air = createAtmosphere(scene);
+  air.sea = readPlan(params).sea ?? defaultSea;
   createSky(scene, air);
   const environment = skyReflection(scene, air);
   const world = createWorld(scene, terrain, air, environment);
@@ -270,8 +271,8 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   lightAirframe(aircraft.metadata.container.materials, environment);
   let ship = carrierPose(0);
   const shadow = createAircraftShadow(scene, moray ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
-    : terrain.groundHeight, sun.direction);
-  const carrier = moray ? createCarrierView(scene, aircraft) : undefined;
+    : terrain.groundHeight, sun.direction, region.id === "moray" ? air : undefined);
+  const carrier = moray ? createCarrierView(scene, aircraft, air) : undefined;
   const updateShadow = (state: FlightState) => {
     if (carrier) {
       ship = carrierPose(state.simulationTime);
@@ -647,6 +648,7 @@ async function start(): Promise<void> {
           return;
         }
         Object.assign(plan,next);
+        air.sea = plan.sea ?? defaultSea;
         params.delete("base");
         const url = new URL(location.href);
         url.searchParams.delete("base");

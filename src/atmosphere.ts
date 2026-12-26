@@ -6,6 +6,7 @@ import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Scene } from "@babylonjs/core/scene";
 import { CLOUD_HEIGHT, CLOUD_SPAN, WIND, HORIZON_COLOUR, landscapeTexel } from "./airLight";
+import { defaultSea } from "./missions";
 import { SUN_TOWARD } from "./sun";
 
 export function createAtmosphere(scene: Scene) {
@@ -21,10 +22,10 @@ export function createAtmosphere(scene: Scene) {
     const cell = (v: number) => Math.floor((v / CLOUD_SPAN - Math.floor(v / CLOUD_SPAN)) * size);
     return data[(cell(z) * size + cell(x)) * 4] / 255;
   };
-  return { texture, density, seconds: 0 };
+  return { texture, density, seconds: 0, sea: defaultSea };
 }
 export type Atmosphere = ReturnType<typeof createAtmosphere>;
-type Surface = "sky" | "ground" | "water" | "scenery";
+type Surface = "sky" | "ground" | "water" | "ocean" | "scenery";
 
 // Use the existing opaque passes so the cockpit, HUD and exterior never get
 // a fullscreen veil. One extra sampler irrespective of terrain chunk count.
@@ -59,7 +60,7 @@ export class AerialPerspective extends MaterialPluginBase {
   getCustomCode(stage: string, language: ShaderLanguage) {
     if (stage !== "fragment") return null;
     const gpu = language === ShaderLanguage.WGSL;
-    const sky = this.surface === "sky", water = this.surface === "water";
+    const sky = this.surface === "sky", water = this.surface === "water" || this.surface === "ocean";
     const color = water ? "finalColor" : "color";
     const sample = (uv: string) => gpu ? `textureSample(weatherMap, weatherMapSampler, ${uv})` : `texture2D(weatherMap, ${uv})`;
     const cloud = (uv: string) => gpu ? `textureSampleLevel(weatherMap, weatherMapSampler, ${uv}, 1.0).r` : `textureLod(weatherMap, ${uv}, 1.0).r`;
@@ -111,6 +112,22 @@ export class AerialPerspective extends MaterialPluginBase {
       vec3 skyLight = mix(clearSky,silver + vec3(0.22,0.12,0.04) * forwardGlow,veil);
       color = vec4(skyLight + shafts + vec3(1.0,0.83,0.56) * disc * (1.0 - veil * 0.85),color.a);
     `;
+    // Broken patches on high crests. Both noise scales use the existing
+    // mipmapped weather tile so the white flecks merge away at grazing angles.
+    const foam = this.surface === "ocean" ? `
+      vec2 foamPoint = worldMetres.xz - windMetres * 0.29;
+      vec4 streak = ${sample("foamPoint / vec2(83.0,167.0)")};
+      vec4 spindrift = ${sample("(foamPoint + windMetres * 0.16) / 48.0")};
+      float broken = (streak.a - 0.5) * 0.75 + (spindrift.g - 0.5) * 0.56 + (streak.r - 0.5) * 0.45;
+      float lace = smoothstep(0.42,0.85,streak.g + spindrift.a * 0.50 - 0.24);
+      float crest = smoothstep(0.73,1.16,worldMetres.y + broken);
+      float froth = crest * (0.14 + 0.86 * lace) * (1.0 - smoothstep(260.0,920.0,pathLength));
+      float peak = max(surfaceLight.r, max(surfaceLight.g, surfaceLight.b));
+      float excess = max(0.0,peak - 0.64);
+      float rolloff = (min(peak,0.64) + 0.46 * (1.0 - exp(-excess / 0.46))) / max(peak,0.001);
+      vec3 deep = surfaceLight * rolloff * (0.91 + 0.14 * clamp(worldMetres.y,-1.0,1.0)) + vec3(0.0,0.026,0.024);
+      vec3 oceanLight = mix(deep,vec3(0.80,0.89,0.89) * (1.0 - shade * 0.24),froth);
+    ` : "";
     // A two-scale-height approximation. More aerosol at sea level, stronger
     // blue scattering through distant air. Retain nearby contrast on final.
     const air = `
@@ -125,7 +142,8 @@ export class AerialPerspective extends MaterialPluginBase {
       vec2 shadowUV = originUV + (sightLine.xz - sightLine.y * projectedSun) / spanMetres;
       float shade = smoothstep(0.42,0.79,${cloud("shadowUV")}) * (1.0 - smoothstep(0.0,18000.0,pathLength));
       vec3 surfaceLight = ${water ? "toGammaSpace(finalColor.rgb)" : "color.rgb"} * (vec3(1.0) - vec3(0.24,0.205,0.15) * shade);
-      vec3 composite = mix(surfaceLight,inLight,scatter) + shafts;
+      ${foam}
+      vec3 composite = mix(${foam ? "oceanLight" : "surfaceLight"},inLight,scatter) + shafts;
       ${color} = vec4(${water ? "toLinearSpace(composite)" : "composite"},${color}.a);
     `;
     const code: Record<string,string> = {

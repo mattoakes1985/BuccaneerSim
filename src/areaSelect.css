@@ -301,3 +301,35 @@
   .choices [data-list] { gap: 3px; }
   .area-select h3 { margin-bottom: 3px; }
 }
+
+.sea-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: #b2c8d2;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.sea-choice select {
+  color-scheme: dark;
+  background: #1a2c37;
+  color: #dfebed;
+  border: 1px solid #526d7d;
+  border-radius: 8px;
+  font: 500 14px system-ui;
+  padding: 0 8px;
+  height: 42px;
+  cursor: pointer;
+}
+.glens .sea-choice { display: none; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sea-choice { gap: 4px; font-size: 10px; }
+  .sea-choice select { font-size: 12px; padding: 0 2px; height: 34px; }
+  .area-select footer { gap: 5px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 660px) {
+  .area-select footer:has([data-back]) .sea-choice { font-size: 0; gap: 0; }
+}

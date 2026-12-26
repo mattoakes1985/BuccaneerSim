@@ -1,4 +1,6 @@
 /** Renders the Moray terrain, sea, runway, woodland and vessels. Observes only; never alters flight. */
+import { oceanGrid, seas, seaSize as SEA_SIZE } from "./sea";
+import { Swell } from "./swell";
 import { type Atmosphere, AerialPerspective } from "./atmosphere";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -552,17 +554,21 @@ function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, leve
 
 const SWELL_TILE = 220;
 const CHOP_TILE = 37;
-const SEA_SIZE = 160_000;
 
 function createSea(scene: Scene, air: Atmosphere, environment: RawCubeTexture): { update: (x: number, z: number, seconds: number) => void; material: PBRMaterial; swell: RawTexture; chop: RawTexture } {
-  const sea = MeshBuilder.CreateGround("sea", { width: SEA_SIZE, height: SEA_SIZE, subdivisions: 64 }, scene);
+  const offshore = region.id === "moray";
+  const sea = new Mesh("sea", scene);
+  const grid = offshore ? Object.assign(new VertexData(), oceanGrid())
+    : VertexData.CreateGround({ width: SEA_SIZE, height: SEA_SIZE, subdivisions: 64 });
+  grid.applyToMesh(sea);
   const material = new PBRMaterial("sea-material", scene);
   material.albedoColor = new Color3(0.012, 0.055, 0.075);
   material.metallic = 0;
   material.roughness = 0.2;
   material.environmentIntensity = 0.9;
   material.reflectionTexture = environment;
-  new AerialPerspective(material, air, "water");
+  if (offshore) new Swell(material, air, "sea");
+  new AerialPerspective(material, air, offshore ? "ocean" : "water");
   const swellSlopes = waveSlopes(11, 18);
   const swell = rawTexture(scene, 512, (u, v) => {
     const [du, dv] = swellSlopes(u, v);
@@ -586,8 +592,15 @@ function createSea(scene: Scene, air: Atmosphere, environment: RawCubeTexture): 
   sea.isPickable = false;
   const fraction = (value: number): number => value - Math.floor(value);
   const update = (x: number, z: number, seconds: number): void => {
-    const centreX = Math.round(x / 1_000) * 1_000;
-    const centreZ = Math.round(z / 1_000) * 1_000;
+    const centreX = offshore ? x : Math.round(x / 1_000) * 1_000;
+    const centreZ = offshore ? z : Math.round(z / 1_000) * 1_000;
+    if (offshore) {
+      const state = seas[air.sea];
+      swell.level = state.chop;
+      material.detailMap.bumpLevel = .79 * state.chop;
+      material.roughness = state.roughness;
+      seconds *= state.drift;
+    }
     sea.position.copyFromFloats(centreX, 0, centreZ);
     // Anchor the wave pattern to the world, then let it travel, so it streams past correctly.
     swell.uOffset = fraction((centreX - SEA_SIZE / 2 - seconds * 6) / SWELL_TILE);
@@ -935,7 +948,7 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
   const lochWater = createLochWater(scene, air, sea);
   const lochs = new Map<number, Mesh>();
   const airfields = region.airfields.map(field => createAirfield(scene, field, store.groundHeight));
-  const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
+  const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id, air, ship.speedMps), ship }));
   const placeShips = (seconds: number, patrol?: PatrolShip[]): void => {
     for (const { vessel, ship } of ships) {
       const contact = patrol?.find(s => s.id === ship.id);

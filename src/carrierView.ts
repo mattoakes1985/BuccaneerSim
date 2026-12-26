@@ -12,6 +12,8 @@ import {
 import earcut from "earcut";
 import { createDeckCrew } from "./deckCrew";
 import { createParkShadows, parkAircraft, parkEquipment, paintContactShadows } from "./deckPark";
+import type { Atmosphere } from "./atmosphere";
+import { createBowSpray } from "./bowSpray";
 import { Kit, createWake } from "./vessels";
 import {
   AIM,
@@ -317,7 +319,7 @@ function structure(k: Kit) {
   k.box(5, 2.4, 1, -23, h + 0.8, -87, shade);
 }
 
-export function createCarrierView(scene: Scene, aircraft: TransformNode) {
+export function createCarrierView(scene: Scene, aircraft: TransformNode, air: Atmosphere) {
   const kit = new Kit(scene, "HMS Ark Royal");
   structure(kit);
   parkEquipment(kit);
@@ -327,7 +329,8 @@ export function createCarrierView(scene: Scene, aircraft: TransformNode) {
   const shade = createParkShadows(scene, deck);
   const crew = createDeckCrew(scene, root);
   void parkAircraft(scene, root).catch((error) => console.warn("Could not load deck aircraft", error));
-  const wake = createWake(scene, "Ark Royal", 294, 39);
+  const wake = createWake(scene, "Ark Royal", 294, 39, air);
+  const spray = createBowSpray(scene, air, 294, 39);
   wake.parent = root;
   wake.material!.alpha = 0.49;
   const steel = new StandardMaterial("wire", scene);
@@ -357,6 +360,7 @@ export function createCarrierView(scene: Scene, aircraft: TransformNode) {
     const ship = carrierPose(state.simulationTime);
     root.position.set(ship.east, 0, ship.north);
     root.rotation.y = ship.heading;
+    spray(ship.east, ship.north, ship.heading, Math.hypot(ship.eastMps, ship.northMps));
     crew(state, ship.heading);
     shade(ship.heading);
     hook.rotation.x = -0.7 * c.hookPosition;
