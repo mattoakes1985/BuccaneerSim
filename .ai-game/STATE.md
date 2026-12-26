@@ -370,3 +370,18 @@ Reused the sim clock, winter sun, existing noise tile, credited aircraft and ter
 Typecheck, 167 tests and production build passed with the existing bundle-size warning. Matched Chrome WebGPU 1280 × 720 sea run at `?region=moray&bench=55&east=-7000&north=16000&heading=0.26&seconds=16`, seconds 1–16. Median / p95 / p99 in ms were 16.8 / 64.2 / 119.7 for the sea trial (681 frames) and 16.9 / 68.7 / 128.0 for Broken (674 frames). Single runs for characterisation. Long frames remain. The production Glens briefing launched into mist and restarted under clear skies. Production WebGL2 touch emulation covered mist on carrier final, switching to pilot view, clear restart and cancellation. Briefing checked at 568×320, 844×390, 390×844 and 1280×800. Physical iPhone untested.
 
 The separate 10 s WebGPU review clip uses a scripted initial climb at 235 m/s from 3,740 ft and an orbiting inspection camera. The existing solver advanced in 1/30 s increments to 2,017 m above sea level. The capture setup is outside the shipped sim.
+
+## PERF1 · 2026-12-26 · Low-level cloud rendering
+
+On `codex/low-level-performance` from live `0f46202`. The user reported a frame-rate regression after the weather release. The earlier 55 ft benchmark excluded the full Moray mission, and capped Chrome runs masked the extra load. Goal for this trial is higher sustained throughput and shorter stalls while keeping the horizon, water, aircraft and cockpit legible. [Matched views](evidence/PERF1-comparison.jpg) put the live build on the left and the trial on the right. Rows show 400 ft over the firth, the Glens in mist, carrier final in the cockpit and cloud tops at 6,800 ft. The user approved the merge on 2026-12-26.
+
+The existing Babylon.js dome now renders into a bilinearly filtered background each frame at five eighths of each screen dimension, bounded by 1080 × 640. Only the distant sky can look softer. Lighting, shadows, waves and cloud visibility on scenery remain in the original passes. The existing 3D volume, scene clock, assets, flight solver, mission logic, controls and HUD are unchanged. No new third-party assets.
+
+Local production builds, Chrome WebGPU with the frame limit and GPU vsync disabled, 1920 × 1080 viewport at 2×, default Moray airborne mission in chase, broken cloud and breezy sea. Measured requestAnimationFrame intervals after the startup cover lifted at about ten seconds. Single 18 s runs for characterisation, without the in-game bench flag. Results are uncapped browser throughput on this Mac, not displayed frames or a phone prediction.
+
+| Build | Frames | Mean FPS | Median ms | p95 ms | p99 ms | Worst ms | Over 40 ms | Over 100 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Live | 1955 | 109.1 | 4.5 | 17.6 | 224.2 | 289.4 | 51 | 28 |
+| Trial | 2767 | 154.1 | 4.9 | 9.9 | 59.9 | 84.3 | 61 | 0 |
+
+Severe stalls fell, though the median tick was slightly longer and there were more frames over 40 ms in absolute terms. Before clamping texture edges, two 12 s trials in reverse order also showed higher mean throughput (153.5 and 155.2 FPS versus 108.6 and 78.9). Both builds reached the 60 FPS cap in a separate 5K check. All 168 tests, typecheck and production build passed with the existing bundle warning. Compared Chrome WebGPU and emulated touch WebGL2 including cockpit switch and portrait to landscape resize. Physical iPhone and the user's actual slow route remain unverified.
