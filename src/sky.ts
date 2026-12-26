@@ -3,85 +3,62 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
-import { Engine } from "@babylonjs/core/Engines/engine";
 import type { Scene } from "@babylonjs/core/scene";
-import { SUN_TOWARD } from "./sun";
+import { AerialPerspective, type Atmosphere } from "./atmosphere";
+import { CLOUD_HEIGHT, probeColour } from "./airLight";
+import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import type { Material } from "@babylonjs/core/Materials/material";
 
-export const HORIZON_COLOUR: [number, number, number] = [0.66, 0.73, 0.8];
-const ZENITH = [0.22, 0.42, 0.68];
-const CLOUD = [0.9, 0.91, 0.93];
-const WIDTH = 2048;
-const HEIGHT = 1024;
-
-const hash = (x: number, y: number, z: number): number => {
-  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-};
-const smooth = (t: number): number => t * t * (3 - 2 * t);
-function noise(x: number, y: number, z: number): number {
-  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
-  const u = smooth(x - i), v = smooth(y - j), w = smooth(z - k);
-  const at = (a: number, b: number, c: number): number => hash(i + a, j + b, k + c);
-  const row = (b: number, c: number): number => at(0, b, c) + (at(1, b, c) - at(0, b, c)) * u;
-  const near = row(0, 0) + (row(1, 0) - row(0, 0)) * v;
-  const far = row(0, 1) + (row(1, 1) - row(0, 1)) * v;
-  return near + (far - near) * w;
+/** Distant sky and ground illumination shared by water and exterior paint. */
+export function skyReflection(scene: Scene, air: Atmosphere): RawCubeTexture {
+  const size = 128;
+  const faces = Array.from({ length: 6 }, (_, face) => {
+    const data = new Uint8Array(size * size * 4);
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      const a = (i + .5) * 2 / size - 1, b = (j + .5) * 2 / size - 1;
+      const [x,y,z] = [[1,-b,-a],[-1,-b,a],[a,1,b],[a,-1,-b],[a,-b,1],[-a,-b,-1]][face];
+      const length = Math.hypot(x, y, z);
+      const cloud = y > 0 ? air.density(x * CLOUD_HEIGHT / y, z * CLOUD_HEIGHT / y) : 0;
+      data.set([...probeColour(x / length, y / length, z / length, cloud), 255], (j * size + i) * 4);
+    }
+    return data;
+  });
+  const cube = new RawCubeTexture(scene, faces, size, Engine.TEXTUREFORMAT_RGBA, Engine.TEXTURETYPE_UNSIGNED_BYTE, true);
+  cube.gammaSpace = true;
+  return cube;
 }
 
-/** Colour in a view direction (unit vector, y up). */
-export function skyColour(x: number, y: number, z: number): [number, number, number] {
-  const up = Math.max(0, y);
-  const blend = Math.pow(up, 0.55);
-  // Project onto a flat cloud deck so clouds foreshorten towards the horizon.
-  const reach = 1 / (up + 0.09);
-  let density = 0;
-  let weight = 0.5;
-  let frequency = 1.3;
-  for (let octave = 0; octave < 5; octave += 1) {
-    density += weight * noise(x * reach * frequency + 17, octave * 7.3, z * reach * frequency + 31);
-    weight *= 0.5;
-    frequency *= 2.07;
-  }
-  // Clouds fade into haze at the horizon.
-  const cover = smooth(Math.max(0, Math.min(1, (density - 0.47) / 0.25))) * Math.min(1, up * 9);
-  // Warm haze around the low sun, strongest near the horizon; clouds near it are lit from behind.
-  const toward = Math.max(0, x * SUN_TOWARD[0] + y * SUN_TOWARD[1] + z * SUN_TOWARD[2]);
-  const glow = 0.32 * Math.pow(toward, 10) + 0.14 * Math.pow(toward, 3) * (1 - blend)
-    // The sun: a disc about 0.6 degrees across in a tight bright halo.
-    + (toward > 0.99995 ? 2 : 0) + 0.9 * Math.pow(toward, 3000) + 0.35 * Math.pow(toward, 300);
-  return [0, 1, 2].map(c => {
-    const clear = HORIZON_COLOUR[c] + (ZENITH[c] - HORIZON_COLOUR[c]) * blend;
-    const sky = clear + (CLOUD[c] - clear) * cover * 0.85;
-    return Math.min(1, sky + glow * [1, 0.82, 0.58][c] * (1 - cover * 0.4));
-  }) as [number, number, number];
-}
-
-export function createSky(scene: Scene): Mesh {
-  const data = new Uint8Array(WIDTH * HEIGHT * 4);
-  for (let j = 0; j < HEIGHT; j += 1) {
-    const elevation = (j + 0.5) / HEIGHT * Math.PI - Math.PI / 2;
-    for (let i = 0; i < WIDTH; i += 1) {
-      const azimuth = (i + 0.5) / WIDTH * 2 * Math.PI;
-      const colour = skyColour(Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation), Math.cos(elevation) * Math.cos(azimuth));
-      data.set([colour[0] * 255, colour[1] * 255, colour[2] * 255, 255], (j * WIDTH + i) * 4);
+export function lightAirframe(materials: Material[], environment: RawCubeTexture) {
+  for (const m of materials) {
+    if (!(m instanceof PBRMaterial) || m.name === "Intake shadow") continue;
+    m.reflectionTexture = environment;
+    m.environmentIntensity = 0.76;
+    m.directIntensity = 0.92;
+    if (m.name === "BUCCCRIS-FACES") {
+      m.roughness = 0.11;
+      m.environmentIntensity = 1.1;
+    } else if (m.name === "BUCCGOMA-FACES") {
+      m.roughness = 0.92;
+    } else if (m.name === "Hardware") {
+      m.metallic = 0.62;
+      m.roughness = 0.38;
+    } else if (m.albedoTexture) {
+      m.roughness = 0.56;
     }
   }
-  const texture = RawTexture.CreateRGBATexture(data, WIDTH, HEIGHT, scene, false, false, Texture.BILINEAR_SAMPLINGMODE, Engine.TEXTURETYPE_UNSIGNED_BYTE);
-  texture.wrapU = Texture.WRAP_ADDRESSMODE;
-  texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+}
 
-  // An explicit grid whose first and last columns share positions, so the texture wraps cleanly.
+export function createSky(scene: Scene, air: Atmosphere): Mesh {
+  // Camera-centred dome. The material derives its sky direction from world position.
   const columns = 96, rows = 48, radius = 95_000;
-  const positions: number[] = [], uvs: number[] = [], indices: number[] = [];
+  const positions: number[] = [], indices: number[] = [];
   for (let j = 0; j <= rows; j += 1) {
     const elevation = j / rows * Math.PI - Math.PI / 2;
     for (let i = 0; i <= columns; i += 1) {
       const azimuth = i / columns * 2 * Math.PI;
       positions.push(radius * Math.cos(elevation) * Math.sin(azimuth), radius * Math.sin(elevation), radius * Math.cos(elevation) * Math.cos(azimuth));
-      uvs.push(i / columns, j / rows);
     }
   }
   for (let j = 0; j < rows; j += 1) for (let i = 0; i < columns; i += 1) {
@@ -91,7 +68,6 @@ export function createSky(scene: Scene): Mesh {
   const sky = new Mesh("sky", scene);
   const data3d = new VertexData();
   data3d.positions = positions;
-  data3d.uvs = uvs;
   data3d.indices = indices;
   data3d.applyToMesh(sky);
   sky.infiniteDistance = true;
@@ -102,7 +78,7 @@ export function createSky(scene: Scene): Mesh {
   material.backFaceCulling = false;
   material.diffuseColor = Color3.Black();
   material.specularColor = Color3.Black();
-  material.emissiveTexture = texture;
+  new AerialPerspective(material, air, "sky");
   sky.material = material;
   return sky;
 }

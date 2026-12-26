@@ -1,4 +1,5 @@
 /** Renders the Moray terrain, sea, runway, woodland and vessels. Observes only; never alters flight. */
+import { type Atmosphere, AerialPerspective } from "./atmosphere";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -9,7 +10,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import "@babylonjs/core/Engines/Extensions/engine.dynamicTexture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
-import { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
+import type { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { SubMesh } from "@babylonjs/core/Meshes/subMesh";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -149,7 +150,6 @@ function groundColour(x: number, z: number, height: number, slope: number, water
 // Moray imagery is native 10 m, but lanes disappear at one texel. Restore the
 // 5 m map only next to the aircraft (at most four 10 km tiles).
 const texturePixels = (metresPerPixel: number): number => 2 ** Math.round(Math.log2(chunkMetres / metresPerPixel));
-const GRAIN_METRES = 128;
 const morayImagery = region.id === "moray" && region.imagery;
 const TEXTURE_PIXELS = [texturePixels(morayImagery ? 9.8 : 4.9), texturePixels(19.5)] as const;
 
@@ -371,7 +371,6 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   const positions: number[] = [];
   const colours: number[] = [];
   const uvs: number[] = [];
-  const grain: number[] = [];
   const indices: number[] = [];
   const normals: number[] = [];
   // Hill shadows, marched towards the sun once per chunk build and kept in the vertex colour.
@@ -404,7 +403,6 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     if (level === 2) colours.push(...groundColour(x, z, height, Math.hypot(dx, dz), sampleIsWater(valueAt(i, j)), sampleIsWood(valueAt(i, j))).map(c => c * shade), 1);
     else colours.push(shade, shade, shade, 1);
     uvs.push(i / cells, j / cells);
-    grain.push(x / GRAIN_METRES, z / GRAIN_METRES);
   }
   for (let j = 0; j < cells; j += 1) for (let i = 0; i < cells; i += 1) {
     const a = j * side + i;
@@ -426,7 +424,6 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
       normals.push(normals[index * 3], normals[index * 3 + 1], normals[index * 3 + 2]);
       colours.push(...colours.slice(index * 4, index * 4 + 4));
       uvs.push(uvs[index * 2], uvs[index * 2 + 1]);
-      grain.push(grain[index * 2], grain[index * 2 + 1]);
     }
     for (let n = 0; n < edge.length - 1; n += 1) if (positions[edge[n] * 3 + 1] !== SEABED_METRES || positions[edge[n + 1] * 3 + 1] !== SEABED_METRES) indices.push(edge[n], edge[n + 1], base + n, edge[n + 1], base + n + 1, base + n);
   }
@@ -435,7 +432,6 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   data.normals = new Float32Array(normals);
   data.colors = new Float32Array(colours);
   data.uvs = new Float32Array(uvs);
-  data.uvs2 = new Float32Array(grain);
   data.indices = new Uint32Array(indices);
   mesh.setEnabled(indices.length > 0);
   data.applyToMesh(mesh);
@@ -471,33 +467,6 @@ function waveSlopes(seed: number, waves: number): (u: number, v: number) => [num
   };
 }
 const channel = (value: number): number => Math.max(0, Math.min(255, Math.round(128 + value * 127)));
-
-/** A small gradient sky for the sea to reflect: pale at the horizon, deeper overhead. */
-function skyReflection(scene: Scene): RawCubeTexture {
-  const size = 64;
-  const horizon = [168, 188, 204];
-  const zenith = [62, 108, 168];
-  const below = [30, 48, 62];
-  // Upload order +X, -X, +Y, -Y, +Z, -Z.
-  const faces = Array.from({ length: 6 }, (_, face) => {
-    const data = new Uint8Array(size * size * 4);
-    for (let j = 0; j < size; j += 1) for (let i = 0; i < size; i += 1) {
-      const a = (i + 0.5) / size * 2 - 1;
-      const b = (j + 0.5) / size * 2 - 1;
-      const length = Math.hypot(a, b, 1);
-      const up = face === 2 ? 1 / length : face === 3 ? -1 / length : -b / length;
-      const from = up >= 0 ? horizon : below;
-      const to = up >= 0 ? zenith : below;
-      const t = up >= 0 ? Math.sqrt(up) : Math.min(1, -up * 6);
-      const source = up >= 0 ? from : horizon;
-      data.set([0, 1, 2].map(c => Math.round(source[c] + (to[c] - source[c]) * t)).concat(255), (j * size + i) * 4);
-    }
-    return data;
-  });
-  const cube = new RawCubeTexture(scene, faces, size, Engine.TEXTUREFORMAT_RGBA, Engine.TEXTURETYPE_UNSIGNED_BYTE, true);
-  cube.gammaSpace = true;
-  return cube;
-}
 
 /**
  * Inland water for one chunk as one smooth surface over the water posts, padded one post into the banks.
@@ -585,14 +554,15 @@ const SWELL_TILE = 220;
 const CHOP_TILE = 37;
 const SEA_SIZE = 160_000;
 
-function createSea(scene: Scene): { update: (x: number, z: number, seconds: number) => void; material: PBRMaterial; swell: RawTexture; chop: RawTexture } {
+function createSea(scene: Scene, air: Atmosphere, environment: RawCubeTexture): { update: (x: number, z: number, seconds: number) => void; material: PBRMaterial; swell: RawTexture; chop: RawTexture } {
   const sea = MeshBuilder.CreateGround("sea", { width: SEA_SIZE, height: SEA_SIZE, subdivisions: 64 }, scene);
   const material = new PBRMaterial("sea-material", scene);
   material.albedoColor = new Color3(0.012, 0.055, 0.075);
   material.metallic = 0;
   material.roughness = 0.2;
   material.environmentIntensity = 0.9;
-  material.reflectionTexture = skyReflection(scene);
+  material.reflectionTexture = environment;
+  new AerialPerspective(material, air, "water");
   const swellSlopes = waveSlopes(11, 18);
   const swell = rawTexture(scene, 512, (u, v) => {
     const [du, dv] = swellSlopes(u, v);
@@ -629,7 +599,7 @@ function createSea(scene: Scene): { update: (x: number, z: number, seconds: numb
 }
 
 /** Inland water: the sea's look, calmer, with world-metre UVs so waves stay anchored as chunks rebuild. */
-function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { material: MultiMaterial; update: (seconds: number) => void } {
+function createLochWater(scene: Scene, air: Atmosphere, sea: ReturnType<typeof createSea>): { material: MultiMaterial; update: (seconds: number) => void } {
   // Wavelets you can read distance from: small, high-contrast, and lighter or darker as they face the sky,
   // so the surface has a visible grain that rushes past at low level instead of a mirror finish.
   const waveletSlopes = waveSlopes(91, 32);
@@ -648,6 +618,7 @@ function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { mat
     // At a low grazing angle Fresnel turns water into a uniform sky mirror that hides everything; keep it weak.
     material.environmentIntensity = 0.85;
     material.reflectionTexture = sea.material.reflectionTexture;
+    new AerialPerspective(material, air, "water");
     const swell = rawTexture(scene, 512, (u, v) => {
       const [du, dv] = swellSlopesInland(u, v);
       return [channel(du), channel(dv), 255, 255];
@@ -689,8 +660,9 @@ function createLochWater(scene: Scene, sea: ReturnType<typeof createSea>): { mat
   };
 }
 
-function flatMaterial(scene: Scene, name: string, colour: Color3): StandardMaterial {
+function flatMaterial(scene: Scene, air: Atmosphere, name: string, colour: Color3): StandardMaterial {
   const material = new StandardMaterial(name, scene);
+  new AerialPerspective(material, air, "scenery");
   material.diffuseColor = colour;
   material.specularColor = Color3.Black();
   return material;
@@ -731,10 +703,10 @@ function createCastShadows(scene: Scene, store: TerrainStore, name: string): { m
 }
 
 /** Mapped building footprints near the aircraft. Heights and colours are estimated from footprint size. */
-function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: number) => void {
+function createBuildings(scene: Scene, store: TerrainStore, air: Atmosphere): (x: number, z: number) => void {
   const unit = (name: string, colour: Color3, shape: Mesh): Mesh => {
     shape.name = name;
-    shape.material = flatMaterial(scene, `${name}-material`, colour);
+    shape.material = flatMaterial(scene, air, `${name}-material`, colour);
     shape.alwaysSelectAsActiveMesh = true;
     shape.setEnabled(false);
     return shape;
@@ -805,12 +777,12 @@ function createBuildings(scene: Scene, store: TerrainStore): (x: number, z: numb
 }
 
 /** Woodland trees on mapped wood cells: clumped, mixed conifer and broadleaf, ragged edges. Species mix is illustrative. */
-function createWoodland(scene: Scene, store: TerrainStore): (x: number, z: number) => void {
+function createWoodland(scene: Scene, store: TerrainStore, air: Atmosphere): (x: number, z: number) => void {
   // Two illustrative species (OS woodland carries no species): conifer cones and rounder broadleaf crowns.
   const conifer = MeshBuilder.CreateCylinder("conifer", { height: 14, diameterTop: 0, diameterBottom: 7, tessellation: 6 }, scene);
   const broadleaf = MeshBuilder.CreateSphere("broadleaf", { diameter: 9, segments: 4 }, scene);
   for (const mesh of [conifer, broadleaf]) {
-    mesh.material = flatMaterial(scene, `${mesh.name}-material`, Color3.White());
+    mesh.material = flatMaterial(scene, air, `${mesh.name}-material`, Color3.White());
     mesh.alwaysSelectAsActiveMesh = true;
   }
   const castShadows = createCastShadows(scene, store, "tree-shadows");
@@ -938,18 +910,7 @@ function createOuterRing(scene: Scene, store: TerrainStore, material: StandardMa
   return mesh;
 }
 
-export function createWorld(scene: Scene, store: TerrainStore): { update: (x: number, z: number, seconds: number, patrol?: PatrolShip[]) => void } {
-  // Ground grain repeating every GRAIN_METRES: clumps from 16 m down to 1 m, the scales the
-  // 10 m imagery cannot show. Their rush past is what tells height and speed near the ground.
-  const grainTexture = rawTexture(scene, 512, (u, v) => {
-    const smooth = (period: number): number => { const n = noiseTile(u, v, period); return n * n * (3 - 2 * n); };
-    const clumps = smooth(8) * 0.3 + smooth(16) * 0.25 + smooth(32) * 0.2 + smooth(64) * 0.15 + smooth(128) * 0.1;
-    const tufts = Math.max(0, smooth(96) - 0.62) * 2.2;
-    const value = Math.round(Math.min(255, Math.max(0, 128 + 120 * (clumps - 0.5) - 60 * tufts)));
-    // Detail map layout: R albedo; the other channels are neutral.
-    return [value, 128, 128, 128];
-  });
-  grainTexture.coordinatesIndex = 1;
+export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, environment: RawCubeTexture): { update: (x: number, z: number, seconds: number, patrol?: PatrolShip[]) => void } {
   const groundMaterial = (name: string): StandardMaterial => {
     const material = new StandardMaterial(name, scene);
     material.specularColor = Color3.Black();
@@ -958,6 +919,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     return material;
   };
   const farGround = groundMaterial("terrain-far");
+  new AerialPerspective(farGround, air, "scenery");
   createOuterRing(scene, store, farGround);
   const nearGround = new Map<number, StandardMaterial>();
 
@@ -968,9 +930,9 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     mesh.isPickable = false;
     return { key, cx: key % side, cz: Math.floor(key / side), mesh, level: -1, pixels: 0 };
   });
-  const sea = createSea(scene);
+  const sea = createSea(scene, air, environment);
   const updateSea = sea.update;
-  const lochWater = createLochWater(scene, sea);
+  const lochWater = createLochWater(scene, air, sea);
   const lochs = new Map<number, Mesh>();
   const airfields = region.airfields.map(field => createAirfield(scene, field, store.groundHeight));
   const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id), ship }));
@@ -982,12 +944,13 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
     }
   };
   placeShips(0);
-  const updateWoodland = createWoodland(scene, store);
-  const updateBuildings = createBuildings(scene, store);
+  const updateWoodland = createWoodland(scene, store, air);
+  const updateBuildings = createBuildings(scene, store, air);
   let first = true;
 
   return {
     update: (x, z, seconds, patrol) => {
+      air.seconds = seconds;
       placeShips(seconds, patrol);
       // One rebuild per frame after the first, nearest first, to avoid hitches.
       const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; pixels: number; distance: number }> = [];
@@ -1043,9 +1006,7 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
         let material = nearGround.get(chunk.key);
         if (!material) {
           material = groundMaterial(`terrain-near-${chunk.key}`);
-          material.detailMap.texture = grainTexture;
-          material.detailMap.isEnabled = true;
-          material.detailMap.diffuseBlendLevel = 0.6;
+          new AerialPerspective(material, air, "ground");
           nearGround.set(chunk.key, material);
         }
         chunk.mesh.material = material;
@@ -1059,16 +1020,4 @@ export function createWorld(scene: Scene, store: TerrainStore): { update: (x: nu
       if (scene.activeCamera) for (const airfield of airfields) airfield.update(scene.activeCamera.globalPosition);
     },
   };
-}
-
-/** Value noise that repeats across the unit square. */
-function noiseTile(u: number, v: number, period: number): number {
-  const x = u * period;
-  const z = v * period;
-  const i = Math.floor(x);
-  const j = Math.floor(z);
-  const fx = x - i;
-  const fz = z - j;
-  const at = (a: number, b: number): number => hash(a % period, b % period);
-  return (at(i, j) * (1 - fx) + at(i + 1, j) * fx) * (1 - fz) + (at(i, j + 1) * (1 - fx) + at(i + 1, j + 1) * fx) * fz;
 }
