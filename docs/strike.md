@@ -17,6 +17,18 @@ Selecting a mission enables audio. On direct links, use **Tap for Sound** or tou
 | Pause · P | Set aircraft and intercom volumes independently and check the intercom. |
 | Pause → Restart flight | Restore the original briefing, selected load and undamaged ships. |
 
+## Sky and visibility
+
+Choose **Sky** in either briefing, or use **Pause → New Flight** to change it. The weather and sea controls are independent.
+
+| Sky | What to expect | Link option |
+|---|---|---|
+| Clear | Distance haze with unobstructed sunlight | `weather=clear` |
+| Broken (default) | Banks with gaps, starting around 3,000 ft above sea level | `weather=broken` |
+| Low mist | Haze in the valleys, with thicker banks starting around 1,840 ft above sea level | `weather=mist` |
+
+The heights describe the lower edge of the simulated layer. Individual banks vary. Try `?region=glens&weather=mist` over the loch or `?region=moray&start=approach&weather=mist` on final to the carrier. The banks drift with the scene clock and stop when paused. These visual presets leave flight dynamics, wind forces and navigation unchanged.
+
 ## Sea state
 
 In the Moray briefing, choose **Calm**, **Breezy** (default) or **Rough** beside the Fly button. Use **Pause → New flight** to change conditions. Shared links can include `&sea=calm`, `&sea=breeze` or `&sea=rough`.

@@ -22,7 +22,12 @@ export const seaStates = ["calm", "breeze", "rough"] as const;
 export type SeaState = (typeof seaStates)[number];
 export const defaultSea: SeaState = "breeze";
 
+export const skies = { clear: "Clear", broken: "Broken", mist: "Low mist" };
+export type Weather = keyof typeof skies;
+export const defaultWeather: Weather = "broken";
+
 export interface Plan {
+  weather?: Weather;
   sea?: SeaState;
   loadout?: Loadout;
   start: Start;
@@ -50,10 +55,18 @@ export function readPlan(params: URLSearchParams): Plan {
   if (loadout) plan.loadout = loadout;
   const sea = seaStates.find(s => s === params.get("sea"));
   if (sea) plan.sea = sea;
+  const weather = params.get("weather");
+  if (weather && Object.hasOwn(skies, weather)) plan.weather = weather as Weather;
   return plan;
 }
 
+export function setWeather(url: URL, plan: Plan) {
+  if (plan.weather) url.searchParams.set("weather", plan.weather);
+  else url.searchParams.delete("weather");
+}
+
 export function setPlan(url: URL, plan: Plan) {
+  setWeather(url, plan);
   url.searchParams.delete("carrier");
   if (plan.sea) url.searchParams.set("sea", plan.sea);
   else url.searchParams.delete("sea");
