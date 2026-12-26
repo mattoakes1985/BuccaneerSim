@@ -5,7 +5,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import { AerialPerspective, type Atmosphere } from "./atmosphere";
-import { conditions, layerDepth, skyBufferSize } from "./cloudField";
+import { conditions, layerDepth, skyBufferSize, cloudAtlasSize } from "./cloudField";
 import { probeColour } from "./airLight";
 import { Layer } from "@babylonjs/core/Layers/layer";
 import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
@@ -94,8 +94,26 @@ export function createSky(scene: Scene, air: Atmosphere): Mesh {
   new AerialPerspective(material, air, "sky");
   sky.material = material;
 
-  // Only the distant sky is soft. Keep the terrain, jet, instruments and
-  // surface-clipped cloud rays in the main pass at the display resolution.
+  // Reuse the camera-centred dome for the depth slices. The atlas is
+  // independent of the terrain, so nearby ridges never occlude distant rays.
+  const paths = new StandardMaterial("cloud-paths", scene);
+  paths.disableLighting = true;
+  paths.backFaceCulling = false;
+  new AerialPerspective(paths, air, "paths");
+  const pathDome = new Mesh("cloud-path-dome", scene);
+  sky.geometry!.applyToMesh(pathDome);
+  pathDome.material = paths;
+  pathDome.infiniteDistance = true;
+  pathDome.isPickable = false;
+  pathDome.layerMask = 0;
+  air.atlas.renderList = [pathDome];
+  scene.customRenderTargets.push(air.atlas);
+  scene.onBeforeRenderObservable.add(() => {
+    const rate = air.weather === "clear" ? RenderTargetTexture.REFRESHRATE_RENDER_ONCE : RenderTargetTexture.REFRESHRATE_RENDER_ONEVERYFRAME;
+    if (air.atlas.refreshRate !== rate) air.atlas.refreshRate = rate;
+  });
+
+  // The distant sky keeps its own, higher angular resolution.
   const engine = scene.getEngine();
   const size = () => skyBufferSize(engine.getRenderWidth(true), engine.getRenderHeight(true));
   const target = new RenderTargetTexture("sky-view", size(), scene, {
@@ -114,6 +132,8 @@ export function createSky(scene: Scene, air: Atmosphere): Mesh {
   background.texture = target;
   background.convertToLinearSpace = true;
   const resize = engine.onResizeObservable.add(() => {
+    const atlas = cloudAtlasSize(engine.getRenderWidth(true), engine.getRenderHeight(true));
+    if (atlas.width !== air.atlas.getRenderWidth() || atlas.height !== air.atlas.getRenderHeight()) air.atlas.resize(atlas);
     const next = size();
     if (next.width !== target.getRenderWidth() || next.height !== target.getRenderHeight()) target.resize(next);
   });

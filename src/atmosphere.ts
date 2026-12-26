@@ -4,12 +4,13 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { Material } from "@babylonjs/core/Materials/material";
 import type { UniformBuffer } from "@babylonjs/core/Materials/uniformBuffer";
+import { RenderTargetTexture } from "@babylonjs/core/Materials/Textures/renderTargetTexture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { Scene } from "@babylonjs/core/scene";
 import { RawTexture3D } from "@babylonjs/core/Materials/Textures/rawTexture3D";
 import { Constants } from "@babylonjs/core/Engines/constants";
-import { buildCloudField, cloudWidth, cloudLayers, conditions, layerDepth } from "./cloudField";
+import { buildCloudField, cloudWidth, cloudLayers, conditions, layerDepth, cloudAtlas, cloudAtlasSize, cloudStep } from "./cloudField";
 import { CLOUD_SPAN, WIND, HORIZON_COLOUR, landscapeTexel } from "./airLight";
 import { defaultSea, defaultWeather, type Weather } from "./missions";
 import { SUN_TOWARD } from "./sun";
@@ -28,7 +29,16 @@ export function createAtmosphere(scene: Scene, weather: Weather = defaultWeather
     scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
   volume.wrapU = volume.wrapV = Texture.WRAP_ADDRESSMODE;
   volume.wrapR = Texture.CLAMP_ADDRESSMODE;
-  const air = { texture, volume, seconds: 0, sea: defaultSea, weather, density };
+  const engine = scene.getEngine();
+  const caps = engine.getCaps();
+  const sizeOfAtlas = cloudAtlasSize(engine.getRenderWidth(true), engine.getRenderHeight(true));
+  const atlas = new RenderTargetTexture("cloud-paths", sizeOfAtlas, scene, {
+    generateDepthBuffer: false, samplingMode: Texture.BILINEAR_SAMPLINGMODE, gammaSpace: false,
+    type: caps.textureHalfFloatRender && caps.textureHalfFloatLinearFiltering
+      ? Constants.TEXTURETYPE_HALF_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE,
+  });
+  atlas.wrapU = atlas.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const air = { texture, volume, atlas, seconds: 0, sea: defaultSea, weather, density };
   function density(x: number, z: number): number {
     const cell = (v: number) => Math.floor((v / CLOUD_SPAN - Math.floor(v / CLOUD_SPAN)) * size);
     const cover = data[(cell(z) * size + cell(x)) * 4] / 255;
@@ -37,7 +47,7 @@ export function createAtmosphere(scene: Scene, weather: Weather = defaultWeather
   return air;
 }
 export type Atmosphere = ReturnType<typeof createAtmosphere>;
-type Surface = "sky" | "ground" | "water" | "pbr" | "ocean" | "scenery";
+type Surface = "paths" | "sky" | "ground" | "water" | "pbr" | "ocean" | "scenery";
 
 // Airfields, ships and parked aircraft must disappear with the surrounding
 // terrain. Apply this before the cockpit and instruments are added to the scene.
@@ -55,7 +65,9 @@ export class AerialPerspective extends MaterialPluginBase {
   private surface: Surface;
 
   constructor(material: Material, air: Atmosphere, surface: Surface) {
-    super(material, "AerialPerspective", 220, {}, false);
+    // Both dome passes have identical Babylon material settings. Keep their
+    // programs distinct in the effect cache, including the different samplers.
+    super(material, "AerialPerspective", 220, { ["BUC_AIR_" + surface.toUpperCase()]: true }, false);
     this.air = air;
     this.surface = surface;
     material.fogEnabled = false;
@@ -66,19 +78,47 @@ export class AerialPerspective extends MaterialPluginBase {
 
   getClassName() { return "AerialPerspective"; }
   isCompatible() { return true; }
-  getSamplers(names: string[]) { names.push("weatherMap", "cloudVolume"); }
+  private get usesAtlas() { return this.surface !== "sky" && this.surface !== "paths"; }
+  getSamplers(names: string[]) {
+    names.push("weatherMap", "cloudVolume");
+    if (this.usesAtlas) names.push("cloudPaths");
+  }
   getUniforms(language: ShaderLanguage) {
+    const ubo = [{ name: "windOffset", size: 2, type: "vec2" }, { name: "weatherBand", size: 4, type: "vec4" }];
+    if (this.surface !== "sky") ubo.push({ name: "pathTile", size: 2, type: "vec2" });
+    if (this.usesAtlas) ubo.push({ name: "inverseViewSize", size: 2, type: "vec2" });
+    if (this.surface === "paths") {
+      for (const name of ["rayRight", "rayUp", "rayForward"]) ubo.push({ name, size: 3, type: "vec3" });
+    }
     return {
-      ubo: [{ name: "windOffset", size: 2, type: "vec2" }, { name: "weatherBand", size: 4, type: "vec4" }],
-      fragment: language === ShaderLanguage.GLSL ? "uniform vec2 windOffset; uniform vec4 weatherBand;" : "",
+      ubo,
+      fragment: language === ShaderLanguage.GLSL ? ubo.map(u => `uniform ${u.type} ${u.name};`).join("\n") : "",
     };
   }
   bindForSubMesh(ubo: UniformBuffer) {
+    const scene = this._material.getScene();
+    if (this.surface !== "sky") {
+      const atlas = this.air.atlas;
+      ubo.updateFloat2("pathTile", atlas.getRenderWidth() / cloudAtlas.columns, atlas.getRenderHeight() / cloudAtlas.rows);
+    }
+    if (this.surface === "paths") {
+      // FreeCamera uses a symmetric perspective frustum. Unproject each
+      // tile's NDC using the same camera basis, including head look and roll.
+      const m = scene.getViewMatrix().m, p = scene.getProjectionMatrix().m;
+      ubo.updateFloat3("rayRight", m[0]/p[0], m[4]/p[0], m[8]/p[0]);
+      ubo.updateFloat3("rayUp", m[1]/p[5], m[5]/p[5], m[9]/p[5]);
+      ubo.updateFloat3("rayForward", m[2], m[6], m[10]);
+    }
+    if (this.usesAtlas) {
+      const engine = scene.getEngine();
+      ubo.updateFloat2("inverseViewSize", 1 / engine.getRenderWidth(), 1 / engine.getRenderHeight());
+    }
     ubo.updateFloat2("windOffset", WIND[0] * this.air.seconds, WIND[1] * this.air.seconds);
     const preset = conditions[this.air.weather];
     ubo.updateFloat4("weatherBand", preset.base, layerDepth, preset.cover, preset.mist);
     ubo.setTexture("weatherMap", this.air.texture);
     ubo.setTexture("cloudVolume", this.air.volume);
+    if (this.usesAtlas) ubo.setTexture("cloudPaths", this.air.atlas);
   }
 
   getCustomCode(stage: string, language: ShaderLanguage) {
@@ -96,12 +136,29 @@ export class AerialPerspective extends MaterialPluginBase {
       .replace(/\b(toGammaSpace|toLinearSpace)\(/g, "$1Vec3(")
       .replace(/\b(vec[234])\(/g, "$1f(") : source;
 
-    const common = `
-      vec3 eyeMetres = ${gpu ? "scene." : ""}vEyePosition.xyz;
+    const { columns, rows, near, reach } = cloudAtlas;
+    const uniform = gpu ? "uniforms." : "";
+    const pixel = gpu ? "fragmentInputs.position.xy" : "gl_FragCoord.xy";
+    const grid = `vec2(${columns}.0,${rows}.0)`;
+    const tile = `${uniform}pathTile`;
+    // The atlas uses the same camera projection as the scene. Each tile covers
+    // the entire viewport, with a different far limit measured from cloud entry.
+    const pathRay = `
+      vec2 atlasPoint = ${pixel} / ${tile};
+      vec2 tileIndex = floor(atlasPoint);
+      float sliceIndex = tileIndex.y * ${columns}.0 + tileIndex.x;
+      vec2 ndc = fract(atlasPoint) * 2.0 - vec2(1.0);
+      vec3 rayDir = normalize(${uniform}rayForward + ndc.x * ${uniform}rayRight + ndc.y * ${uniform}rayUp);
+    `;
+    const surfaceRay = `
       vec3 worldMetres = ${gpu ? "fragmentInputs." : ""}vPositionW;
       vec3 sightLine = worldMetres - eyeMetres;
       float pathLength = max(length(sightLine), 0.01);
       vec3 rayDir = sightLine / pathLength;
+    `;
+    const common = `
+      vec3 eyeMetres = ${gpu ? "scene." : ""}vEyePosition.xyz;
+      ${this.surface === "paths" ? pathRay : surfaceRay}
       vec3 towardSun = vec3(${SUN_TOWARD.join(",")});
       float mu = max(0.0, dot(rayDir, towardSun));
       float forwardGlow = pow(mu, 12.0);
@@ -109,9 +166,11 @@ export class AerialPerspective extends MaterialPluginBase {
       vec2 windMetres = ${gpu ? "uniforms." : ""}windOffset;
       vec4 band = ${gpu ? "uniforms." : ""}weatherBand;
       vec2 bankChoice = vec2(1.0 - step(1.5,band.z), step(1.5,band.z));
-      float covered = step(0.5,band.z);
-      float ceiling = band.x;
       float spanMetres = ${CLOUD_SPAN}.0;
+      float covered = step(0.5,band.z);
+    `;
+    const sunPath = `
+      float ceiling = band.x;
       vec2 projectedSun = towardSun.xz / towardSun.y;
       vec2 originUV = (eyeMetres.xz - windMetres + projectedSun * (ceiling - eyeMetres.y)) / spanMetres;
       float depthMetres = min(pathLength, min(9500.0, max(0.0, ceiling - eyeMetres.y) / max(0.01, rayDir.y)));
@@ -137,19 +196,21 @@ export class AerialPerspective extends MaterialPluginBase {
     // Clip the ray to the cloud layer and the visible surface. Shorter steps
     // near the eye retain detail when entering cloud. Jitter breaks up bands
     // at grazing angles without varying between paused frames.
-    const march = `
+    const clip = `
       float verticalRay = (step(0.0, rayDir.y) * 2.0 - 1.0) * max(0.00001,abs(rayDir.y));
       float baseT = (band.x - eyeMetres.y) / verticalRay;
       float topT = (band.x + band.y - eyeMetres.y) / verticalRay;
       float enterT = max(0.0,min(baseT, topT));
-      float exitT = min(min(pathLength, 21500.0),max(baseT, topT));
+      float limitT = min(${reach}.0,max(baseT, topT));
+    `;
+    const march = `
+      float exitT = min(limitT, ${sky ? "pathLength" : `enterT + ${near}.0 * (exp2(sliceIndex * ${cloudStep}) - 1.0)`});
       ${gpu ? "var" : "vec3"} cloudLight = vec3(0.0);
       ${gpu ? "var" : "float"} through = 1.0;
       if (exitT > enterT && covered > 0.0) {
         float span = exitT - enterT;
         float count = clamp(ceil(span / 86.0), 8.0, ${gpu ? "48.0" : "30.0"});
-        vec2 pixel = ${gpu ? "fragmentInputs.position.xy" : "gl_FragCoord.xy"};
-        float jitter = 0.22 + 0.56 * fract(52.982 * fract(dot(pixel, vec2(0.06711,0.00584))));
+        float jitter = ${sky ? `0.22 + 0.56 * fract(52.982 * fract(dot(${pixel}, vec2(0.06711,0.00584))))` : "0.5"};
         for (${gpu ? "var" : "float"} iCloud = 0.0; iCloud < count; iCloud += 1.0) {
           float f = (iCloud + jitter) / count;
           float dist = enterT + span * f * (0.22 + 0.78 * f);
@@ -169,13 +230,37 @@ export class AerialPerspective extends MaterialPluginBase {
             vec3 ambient = mix(vec3(0.42,0.50,0.60),vec3(0.75,0.79,0.86),h);
             vec3 sunlit = ambient + vec3(1.0,0.88,0.69) * beam * (0.32 + phaseGlow + 0.09 * ruffle);
             vec3 aerial = mix(sunlit,horizon,1.0-exp(-dist*0.000077));
-            float opacity = extinction * (1.0 - smoothstep(12500.0,21500.0,dist));
+            float opacity = extinction * (1.0 - smoothstep(12500.0,${reach}.0,dist));
             cloudLight += through * opacity * aerial;
             through *= 1.0 - opacity;
             if (through < 0.015) { break; }
           }
         }
       }
+    `;
+    // Sample at the actual visible distance. Interpolate within a tile first,
+    // clamping to texel centres so the next tile cannot bleed into a screen edge.
+    const pathSample = (index: string) => {
+      const row = `floor(${index} / ${columns}.0)`;
+      const offset = `vec2(${index} - ${row} * ${columns}.0, ${row})`;
+      const uv = `((${offset} + screenUV) / ${grid})`;
+      return gpu ? `textureSampleLevel(cloudPaths, cloudPathsSampler, ${uv}, 0.0)` : `textureLod(cloudPaths, ${uv}, 0.0)`;
+    };
+    const lookup = `
+      ${gpu ? "var" : "vec4"} pathFog = vec4(0.0,0.0,0.0,1.0);
+      float lengthInCloud = min(pathLength,limitT) - enterT;
+      if (lengthInCloud > 0.0 && covered > 0.0) {
+        vec2 border = vec2(0.5) / ${tile};
+        vec2 screenUV = clamp(${pixel} * ${uniform}inverseViewSize, border, vec2(1.0) - border);
+        float depthSlice = log2(1.0 + lengthInCloud / ${near}.0) / ${cloudStep};
+        float lower = min(floor(depthSlice), ${columns * rows - 2}.0);
+        float upper = lower + 1.0;
+        pathFog = mix(${pathSample("lower")}, ${pathSample("upper")}, depthSlice - lower);
+      }
+      vec3 cloudLight = pathFog.rgb;
+      float through = pathFog.a;
+    `;
+    const haze = `
       vec3 behindMist = cloudLight + through * backdrop;
       float fogPath = min(pathLength, 12500.0);
       vec3 halfWay = eyeMetres + rayDir * fogPath * 0.5;
@@ -223,8 +308,15 @@ export class AerialPerspective extends MaterialPluginBase {
     `;
     const code: Record<string,string> = {
       CUSTOM_FRAGMENT_DEFINITIONS: gpu ? "var weatherMapSampler: sampler;\nvar weatherMap: texture_2d<f32>;\nvar cloudVolumeSampler: sampler;\nvar cloudVolume: texture_3d<f32>;" : "uniform sampler2D weatherMap; uniform highp sampler3D cloudVolume;",
-      [linear ? "CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR" : "CUSTOM_FRAGMENT_BEFORE_FOG"]: shader(common + shafts + (sky ? dome : air) + march),
     };
+    if (this.surface === "paths") {
+      code.CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR = shader(common + clip + march + "color = vec4(cloudLight, through);");
+      return code;
+    }
+    if (this.usesAtlas) code.CUSTOM_FRAGMENT_DEFINITIONS += gpu
+      ? "\nvar cloudPathsSampler: sampler;\nvar cloudPaths: texture_2d<f32>;" : "\nuniform sampler2D cloudPaths;";
+    code[linear ? "CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR" : "CUSTOM_FRAGMENT_BEFORE_FOG"] =
+      shader(common + sunPath + shafts + (sky ? dome : air) + clip + (sky ? march : lookup) + haze);
     if (this.surface === "ground") code.CUSTOM_FRAGMENT_UPDATE_DIFFUSE = shader(`
       vec3 groundPoint = ${gpu ? "fragmentInputs." : ""}vPositionW;
       vec3 fine = ${sample("groundPoint.xz / 114.0")}.gba - vec3(0.5);

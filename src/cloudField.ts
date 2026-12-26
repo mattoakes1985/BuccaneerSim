@@ -18,6 +18,21 @@ export function skyBufferSize(width: number, height: number) {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+// Successive tiles hold accumulated cloud light and transmission along the
+// camera rays. Spend more depth samples on the first few hundred metres.
+export const cloudAtlas = { columns: 6, rows: 4, near: 120, reach: 21500 };
+export const cloudStep = Math.log2(1 + cloudAtlas.reach / cloudAtlas.near) / (cloudAtlas.columns * cloudAtlas.rows - 1);
+
+// Limit the cost on phones as well as large displays. Round each tile
+// separately so every depth starts on a whole texel, even after a resize.
+export function cloudAtlasSize(width: number, height: number) {
+  const scale = Math.min(1 / 12, 160 / Math.max(width, height), 90 / Math.min(width, height));
+  return {
+    width: cloudAtlas.columns * Math.max(1, Math.round(width * scale)),
+    height: cloudAtlas.rows * Math.max(1, Math.round(height * scale)),
+  };
+}
+
 const unit = (x: number) => Math.min(1, Math.max(0, x));
 const ease = (x: number) => unit(x) ** 2 * (3 - 2 * unit(x));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;

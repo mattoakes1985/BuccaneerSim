@@ -385,3 +385,24 @@ Local production builds, Chrome WebGPU with the frame limit and GPU vsync disabl
 | Trial | 2767 | 154.1 | 4.9 | 9.9 | 59.9 | 84.3 | 61 | 0 |
 
 Severe stalls fell, though the median tick was slightly longer and there were more frames over 40 ms in absolute terms. Before clamping texture edges, two 12 s trials in reverse order also showed higher mean throughput (153.5 and 155.2 FPS versus 108.6 and 78.9). Both builds reached the 60 FPS cap in a separate 5K check. All 168 tests, typecheck and production build passed with the existing bundle warning. Compared Chrome WebGPU and emulated touch WebGL2 including cockpit switch and portrait to landscape resize. Physical iPhone and the user's actual slow route remain unverified.
+
+## PERF2 · 2026-12-26 · Glens flight in cloud
+
+On `codex/glens-cloud-performance` from `033f444`. The user still found flight in cloud slow, especially low in the Glens. The pass condition was improved throughput and fewer severe stalls against the merged build on the same Low mist route while preserving the distinction between nearby slopes and obscured ridges. [Matched views](evidence/PERF2-comparison.jpg) show the merged version on the left and this branch on the right. From the top, the Glens start, inside the layer and crossing a ridge.
+
+The previous change bounded sky cost. Terrain, water and scenery could still each integrate up to 48 samples per fragment in WebGPU and 30 in WebGL2. With the camera in cloud many of those fragments cover similar paths. A separate Babylon.js render target now stores accumulated light and transmission for 24 distances from cloud entry. Each surface samples two adjacent distances using its own depth. The grid updates with camera motion, scales down on smaller displays and stops refreshing in Clear. The angular detail of cloud in front of scenery can soften. The sky, shadow model, mist density, terrain, cockpit, flight simulation and HUD are unchanged. No new assets or dependencies.
+
+Local Chrome WebGPU production builds, 1920 × 1080 at 2×, frame limit and GPU vsync disabled. These are characterisation measurements of browser animation callbacks on this Mac. The Glens free flight ran in chase for 16 seconds after startup with `?region=glens&weather=mist`. For sustained flight inside cloud, `&bench=1600` starts without the normal warm-up and streams terrain. Compare the final six seconds of each 16-second run there.
+
+| Flight | Build | Frames | Mean FPS | Median ms | p95 ms | p99 ms | Worst ms | Over 40 ms | Over 100 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Low mist | Merged | 1669 | 104.5 | 4.7 | 16.6 | 199.7 | 332.0 | 42 | 29 |
+| Low mist | Trial | 2295 | 143.4 | 5.1 | 10.2 | 74.3 | 206.1 | 48 | 9 |
+| In cloud | Merged | 537 | 89.4 | 4.3 | 9.1 | 266.3 | 324.6 | 17 | 14 |
+| In cloud | Trial | 966 | 161.0 | 4.9 | 8.6 | 58.6 | 87.5 | 12 | 0 |
+
+The median frame took slightly longer in both cases. The free flight still had hitches, with more frames above 40 ms in absolute terms and fewer above 100 ms. The full in-cloud runs including startup averaged 52.3 and 74.7 FPS respectively, with a worst frame above 600 ms in both. No change to terrain streaming here.
+
+There is a cost below the layer where few surface rays needed the original integration. With Broken cloud, two 12-second Glens checks in opposite order gave 153.7 and 152.6 FPS on the merged build, 146.7 during development and 147.0 on the final trial. The final pair had p95 of 10.2 and 10.3 ms respectively. Clear skips recurring grid updates.
+
+All 170 tests, typecheck and production build passed with the existing bundle warning. Checked the final production build in headless Chrome on WebGPU and emulated touch WebGL2, including the cockpit and orientation changes. No browser or shader errors reported on those checks. The comparison shots hold the simulation at the same positions. The user requested the merge. Physical phone performance and the user's flight verdict remain open.

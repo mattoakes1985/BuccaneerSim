@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCloudField, cloudWidth, cloudLayers, conditions, skyBufferSize } from "./cloudField.ts";
+import { buildCloudField, cloudWidth, cloudLayers, conditions, skyBufferSize, cloudAtlas, cloudAtlasSize, cloudStep } from "./cloudField.ts";
 import { landscapeTexel } from "./airLight.ts";
 import { defaultWeather, readPlan, setPlan, setWeather } from "./missions.ts";
 
@@ -55,4 +55,27 @@ test("the sky target stays below full resolution and keeps the camera aspect on 
     assert.ok(Math.abs(sky.width * height - sky.height * width) <= (width + height) / 2);
   }
   assert.deepEqual(skyBufferSize(0, 0), { width: 1, height: 1 });
+});
+
+test("cloud slices cover the full ray with finer spacing on nearby slopes", () => {
+  const { columns, rows, near, reach } = cloudAtlas;
+  const samples = Array.from({ length: columns * rows }, (_, i) => near * (2 ** (i * cloudStep) - 1));
+  assert.equal(samples[0], 0);
+  assert.ok(Math.abs(samples.at(-1)! - reach) < 1e-6);
+  assert.ok(samples[1] < 40); // Characterise near-field spacing in metres.
+  for (let i = 2; i < samples.length; i++) {
+    assert.ok(samples[i] - samples[i-1] > samples[i-1] - samples[i-2]);
+  }
+});
+
+test("cloud tiles stay aligned through orientation changes and bound the ray count", () => {
+  for (const [w, h] of [[1266, 585], [585, 1266], [1280, 720], [3840, 2160], [5120, 1440]]) {
+    const { width, height } = cloudAtlasSize(w, h);
+    const x = width / cloudAtlas.columns, y = height / cloudAtlas.rows;
+    assert.ok(Number.isInteger(x) && Number.isInteger(y));
+    assert.ok(Math.abs(x * h - y * w) <= (w + h) / 2);
+    // Characterisation of the GPU work budget, independent of terrain overdraw.
+    assert.ok(width * height <= 345600 && width * height < w * h * .18);
+  }
+  assert.deepEqual(cloudAtlasSize(0, 0), { width: cloudAtlas.columns, height: cloudAtlas.rows });
 });
