@@ -948,7 +948,9 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
   const lochWater = createLochWater(scene, air, sea);
   const lochs = new Map<number, Mesh>();
   const airfields = region.airfields.map(field => createAirfield(scene, field, store.groundHeight));
-  const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id, air, ship.speedMps), ship }));
+  const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = region.id === "moray"
+    ? FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id, air, ship.speedMps), ship }))
+    : [];
   const placeShips = (seconds: number, patrol?: PatrolShip[]): void => {
     for (const { vessel, ship } of ships) {
       const contact = patrol?.find(s => s.id === ship.id);

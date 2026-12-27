@@ -32,7 +32,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
-import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
+import { AIRFRAME_SHIFT, AIRFRAME_YAW, stepBay, toggleBay, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
 import { headingText } from "./navigator";
 import { createWorld, loadTerrain } from "./worldView";
@@ -70,6 +70,7 @@ import { showAreaSelect } from "./areaSelect";
 
 const params = new URLSearchParams(location.search);
 const moray = region.id === "moray" && !params.has("bench");
+const glensStores = region.id === "glens" && !params.has("bench");
 const lossie = region.airfields.find((field) => field.id === "lossiemouth");
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -134,7 +135,7 @@ function createInputCapture(): { queueStart: (start: Start) => void; controls: (
   let releaseQueued = false, hookQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "KeyO", "Space", ...CONFIGURATION_KEYS]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "KeyO", "Space", ...(glensStores ? ["KeyI"] : []), ...CONFIGURATION_KEYS]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code) || event.target instanceof HTMLInputElement || document.querySelector(".area-select")) return;
@@ -144,7 +145,7 @@ function createInputCapture(): { queueStart: (start: Start) => void; controls: (
     else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
     else if (event.code === "KeyO" && !event.repeat) hookQueued = true;
     else if (event.code === "Space" && !event.repeat) releaseQueued = true;
-    else if (CONFIGURATION_KEYS.includes(event.code)) { if (!event.repeat) selectionQueue.push(event.code); }
+    else if (CONFIGURATION_KEYS.includes(event.code) || event.code === "KeyI") { if (!event.repeat) selectionQueue.push(event.code); }
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
@@ -590,19 +591,25 @@ async function start(): Promise<void> {
     : startFlight(plan.start);
   let remainingSimulationSeconds = 0;
   document.body.classList.toggle("strike", moray);
-  const updateStores = moray ? createStoreView(scene, aircraft) : undefined;
+  const updateStores = moray || glensStores ? createStoreView(scene, aircraft) : undefined;
   let stores = createStores(plan.objective, plan.target, plan.loadout);
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
+  const hint = document.querySelector(".hud__hint")!;
+  if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (moray) {
     title.textContent = "MORAY FIRTH";
-    const hint = document.querySelector(".hud__hint")!;
-    hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY").replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
     missionElement.hidden = true;
-    document.querySelector<HTMLElement>(".t-release")?.setAttribute("hidden", "");
+    hint.innerHTML = hint.innerHTML.replace(" · SPACE RELEASE", "");
+    const action = document.querySelector<HTMLButtonElement>(".t-release");
+    if (action && glensStores) {
+      action.dataset.tap = "KeyI";
+      action.textContent = "BAY";
+    } else if (action) action.hidden = true;
   }
   let cameraMode = bench && benchParams.get("view") === "pilot" ? PILOT : 0;
   const startedAt = performance.now();
@@ -685,8 +692,11 @@ async function start(): Promise<void> {
   const stepWorld = (state: FlightState) => {
     worldSeconds += SIMULATION_STEP_SECONDS;
     vapour.step(state, worldSeconds);
-    if (!moray) return;
-    stepStores(stores, state, groundHeight);
+    if (moray) stepStores(stores, state, groundHeight);
+    else if (glensStores) {
+      if (state.onGround) stores.bay.manual = null;
+      stepBay(stores.bay, worldSeconds, false, false);
+    }
   };
   engine.runRenderLoop(() => {
     if (warming) {
@@ -715,11 +725,15 @@ async function start(): Promise<void> {
       touch?.reset();
     }
     if (input.consumeViewToggle()) {
-      cameraMode = (cameraMode + 1) % (moray ? 6 : 5);
+      cameraMode = (cameraMode + 1) % (updateStores ? 6 : 5);
       look.reset();
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     for (const code of input.consumeSelections()) {
+      if (code === "KeyI") {
+        if (!holding && !flightState.onGround) toggleBay(stores.bay);
+        continue;
+      }
       const phase = flightState.carrier?.phase;
       if (!phase || phase === "flying" || phase === "bolter") flightState = applySelection(flightState, code);
     }
@@ -743,6 +757,7 @@ async function start(): Promise<void> {
     updateStores?.(stores);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds, moray ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);
+    if (glensStores) camera.minZ = cameraMode === BAY ? 1 : 6;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       flightState.altitudeMeters - flightState.heightAboveGroundMeters);
     updateAirframe(flightState, stores.bay.ticks / travelTicks);
