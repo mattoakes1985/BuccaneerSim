@@ -460,3 +460,11 @@ Frame times are local characterisation measurements. Two 12-second uncapped Chro
 With browser frame limiting restored, the same 12-second desktop comparison at 60 Hz averaged 60 FPS in both builds, with 99th percentile frame times of 18.5 ms on main and 18.2 ms on SV1. Neither had a frame exceeding 40 ms. Performance on a physical phone remains unmeasured.
 
 Glens free flight uses the same loaded store model and rotating bay as Moray. The BAY camera keeps the near plane at 1 m for clearance, while other Glens views retain 6 m for terrain depth precision. The BAY touch button leaves room for trim in both orientations. Moray's fleet is created only on its coastal map. Chrome verified both regions, including mounted and falling store positions in Moray. WebKit touch emulation verified the Glens bay and trim hit targets in portrait and landscape and opened the bay with the touch button. See [Glens bay in flight](evidence/SV1-glens-bay.jpg).
+
+## SV2 · Shared mission options · 2026-12-27
+
+Moray and Glens now use the same briefing, stores, carrier, flight starts, objectives, navigator, weather and sea settings. Glens joins the mapped Highlands to a fictional training coast. The two existing airfield layouts and fleet routes sit on that coast and retain their game names. Airborne strikes start offshore. Airborne free flight in Glens starts over the original Highland terrain. The Glens benchmark still accepts source-grid coordinates.
+
+See the [Glens briefing](evidence/SV2-glens-briefing.jpg). Chrome checked that both regions expose identical selections. Both launched the selected offshore mission, loaded and released wing and bay stores, and switched to the carrier deck and final. Glens also loaded the runway and runway final and restarted over the Highlands. The terrain regression test samples the full fleet patrols for water and checks both runway elevations. Typecheck, production build and 179 tests passed.
+
+WebKit touch emulation also checked the Glens briefing, releases and carrier starts. A 10-second desktop Chrome WebGPU check at 2880 × 1620 in Glens low mist averaged 58.9 FPS on main and 58.3 FPS on the shared mission build, with six frames above 40 ms in each. This sample measured Highland free flight. Physical iPhone performance remains unverified.

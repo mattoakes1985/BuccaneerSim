@@ -1,6 +1,6 @@
 # Coastal strike and crew
 
-Choose **Moray**. Select a start point and a separate objective. The moving carrier, local airfields, three offshore targets, stores and navigator share a single world. Start at 1,000 ft over the firth, on runway 05 at Lossiemouth, on Ark Royal’s catapult or on final at either destination.
+Choose **Moray** or **Glens**. Select a start point and a separate objective. The moving carrier, local airfields, three offshore targets, stores and navigator share a single world. Start airborne, on runway 05 at Lossiemouth, on Ark Royal’s catapult or on final at either destination. The airborne strike begins at 1,000 ft offshore in both regions. Glens uses a fictional training coast for the airfields and fleet. Choose **Airborne** with **Free flight** to begin over the Highlands.
 
 Try **Ark Royal · catapult** with **Strike a ship**. Launch, fly the strike, then tap **Strike ▾** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
 
@@ -31,13 +31,13 @@ The heights describe the lower edge of the simulated layer. Individual banks var
 
 ## Sea state
 
-In the Moray briefing, choose **Calm**, **Breezy** (default) or **Rough** beside the Fly button. Use **Pause → New flight** to change conditions. Shared links can include `&sea=calm`, `&sea=breeze` or `&sea=rough`.
+In the briefing, choose **Calm**, **Breezy** (default) or **Rough** beside the Fly button. Use **Pause → New flight** to change conditions. Shared links can include `&sea=calm`, `&sea=breeze` or `&sea=rough`.
 
 These visual presets change swell, ripples, reflections, whitecaps and bow spray. The flight model still uses still air and mean sea level. Wave crests do not affect the altimeter, collisions, ship motion or the carrier deck. Inland water keeps its existing settings.
 
 ## Choosing a load
 
-In the Moray briefing, select the number of 1,000 lb bombs. All five start points use the same options. **Restart flight** restores your chosen load. Use **New flight** to change it. **NAV → Status** reads back the remaining total, including stores concealed in the bay.
+In the briefing, select the number of 1,000 lb bombs. All five start points use the same options. **Restart flight** restores your chosen load. Use **New flight** to change it. **NAV → Status** reads back the remaining total, including stores concealed in the bay.
 
 | Bombs | Internal | Underwing | In the three-ship game |
 |---|---|---|---|
@@ -61,7 +61,7 @@ Buccaneer navigator Graham Pitchfork describes the Mk 2's four internal bombs an
 
 ## Offshore patrols
 
-Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the Moray chart. Selecting a ship sets the strike objective. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
+Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the briefing chart. Selecting a ship sets the strike objective. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
 
 The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. Damage stays with the ship across objective changes until restart or a new flight. **HIT** and **OUT** in the objective menu show those two states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
 
@@ -79,7 +79,7 @@ Select **NAV → Talk me down** for extra distance calls at 2 km and 500 m and a
 
 ## Asking the navigator
 
-Tap **NAV** or press **Q** during a Moray flight. Tap an instruction or press its number. After a position report, ask **On course?**, **How long?** or **Which way?** for a fresh course check, estimated time at the current closing speed or a clock direction with bearing. **Say again** repeats the last answer. **Back** returns to the full menu and **Done** closes it. Routine vectors include a bearing and alternate clock references. Tap outside it, press Q again or press Escape to dismiss it. The flight continues while the menu is open.
+Tap **NAV** or press **Q** during a flight. Tap an instruction or press its number. After a position report, ask **On course?**, **How long?** or **Which way?** for a fresh course check, estimated time at the current closing speed or a clock direction with bearing. **Say again** repeats the last answer. **Back** returns to the full menu and **Done** closes it. Routine vectors include a bearing and alternate clock references. Tap outside it, press Q again or press Escape to dismiss it. The flight continues while the menu is open.
 
 | Key | Instruction | Response |
 |---|---|---|

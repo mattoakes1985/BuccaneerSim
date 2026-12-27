@@ -10,6 +10,7 @@ export function startMoray(
   start: Start,
   field: Airfield,
   air: { northMetres: number; eastMetres: number; headingRadians: number },
+  airborneAltitude = 304.8,
 ): FlightState {
   if (start === "deck" || start === "approach") return createCarrierFlight(start);
   const runway = field.runways[0];
@@ -36,7 +37,7 @@ export function startMoray(
     flight =
       start === "runway"
         ? createFlightState("runway", field.elevation, runwayStart(runway))
-        : createFlightState("airborne", 0, { ...air, altitudeMetres: 304.8 });
+        : createFlightState("airborne", 0, { ...air, altitudeMetres: airborneAltitude });
   // All Moray starts share the moving deck contact, hook and wire solver.
   return { ...flight, carrier: { phase: "flying", hook: false, hookPosition: 0, elapsed: 0 } };
 }

@@ -58,7 +58,7 @@ export function createTerrainStore(manifest: TerrainManifest, overview: Int16Arr
     const u = (x - westMetres) / cellMetres;
     const v = (z - southMetres) / cellMetres;
     const extent = chunksPerSide * chunkCells;
-    if (u < 0 || v < 0 || u >= extent || v >= extent) return outer ? outerHeight(x, z, box, outer, edgeHeight) : 0;
+    if (u < 0 || v < 0 || u >= extent || v >= extent) return outer ? outerHeight(x, z, box, outer, edgeHeight, fields) : 0;
     const cx = Math.floor(u / chunkCells);
     const cz = Math.floor(v / chunkCells);
     const key = cz * chunksPerSide + cx;
@@ -81,7 +81,7 @@ export function createTerrainStore(manifest: TerrainManifest, overview: Int16Arr
 
   return {
     manifest, overview, overviewSide, detail, land, terrainHeight, isWood, box, airfields,
-    groundHeight: terrainHeight,
+    groundHeight: (x: number, z: number) => Math.max(0, terrainHeight(x, z)),
   };
 }
 

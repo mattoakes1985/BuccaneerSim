@@ -1,7 +1,8 @@
 import { defaultSea, seaStates, skies, defaultWeather, readPlan, type Weather, defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
 import "./areaSelect.css";
 import { contacts, contactIds, strikeHeading } from "./fleet";
-import { REGION_LIST } from "./regions";
+import { regionFor } from "./regions";
+import { trainingShore } from "./outerTerrain";
 type Area = "moray" | "glens";
 
 export const needsAreaChoice = () => {
@@ -22,15 +23,24 @@ async function terrain(canvas: HTMLCanvasElement, area: Area) {
   const side = Math.round(Math.sqrt(samples.length));
   const c = canvas.getContext("2d")!;
   c.clearRect(0, 0, 440, 360);
-  const { manifest } = REGION_LIST.find((r) => r.id === area)!;
+  const { manifest } = regionFor(area);
   const glens = area === "glens",
-    size = glens
-      ? 440 / side
-      : ((manifest.cellMetres * manifest.chunkCells * manifest.chunksPerSide) / (side - 1)) * px;
+    size = Math.max(1, ((manifest.cellMetres * manifest.chunkCells * manifest.chunksPerSide) / (side - 1)) * px);
+  const mappedNorth = manifest.southMetres + manifest.cellMetres * manifest.chunkCells * manifest.chunksPerSide;
   for (let x = 0; x < 440; x += size)
     for (let y = 0; y < 360; y += size) {
-      const col = glens ? Math.floor(x / size) : Math.round((x - plot(manifest.westMetres, 0)[0]) / size);
-      const row = glens ? side - 1 - Math.floor(y / size) : Math.round((plot(0, manifest.southMetres)[1] - y) / size);
+      const east = (x - 205) / px, north = (247 - y) / px;
+      if (glens && north >= mappedNorth) {
+        if (north < trainingShore(east)) {
+          c.fillStyle = "#374c3a";
+          c.fillRect(x, y, size + 0.2, size + 0.2);
+        }
+        continue;
+      }
+      const spacing = manifest.cellMetres * manifest.chunkCells * manifest.chunksPerSide / (side - 1);
+      const col = Math.round((east - manifest.westMetres) / spacing);
+      const row = Math.round((north - manifest.southMetres) / spacing);
+      if (col < 0 || col >= side || row < 0 || row >= side) continue;
       const raw = samples[row * side + col];
       if (raw & 1 || raw <= 0) continue;
       const h = (raw >> 2) / 5;
@@ -59,7 +69,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
         <svg viewBox="0 0 440 360" aria-hidden="true">
           <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="44" height="44"><path d="M0 44V0H44" stroke="#a5deef" stroke-opacity=".23" fill="none"/></pattern></defs>
           <path fill="url(#grid)" d="M0 0H440V360H0Z"/>
-          <g class="moray-plot">
+          <g class="mission-plot">
             <text x="36" y="202" class="sea-name">MORAY FIRTH</text>
             <circle cx="283" cy="109" r="72" stroke="#86aeba" opacity=".46" fill="none" stroke-dasharray="3 5"/>
             <path d="M199 253l12 -12m-9 5l12 2M118 285l13 -4" stroke="#deebea" stroke-width="3"/>
@@ -79,7 +89,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
           <g fill="#bfd3d3" transform="translate(25 27)"><path d="M0 4l5 16 -5 -4 -5 4Z"/><text text-anchor="middle">N</text></g>
         </svg>
         <div class="targets" aria-label="Strike target"></div>
-        <span>Contains OS data © Crown copyright and database right 2026</span>
+        <span><b class="training-note"></b>Contains OS data © Crown copyright and database right 2026</span>
       </div>
       <div class="choices">
         <section><h3>Start point</h3><div data-list="start"></div></section>
@@ -88,7 +98,6 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
           <div class="loadouts" role="group" aria-labelledby="loadout-label"></div>
         </section>
       </div>
-      <div class="glens-info"><h2>Highland glens</h2><p>Free flight over the lochs and valleys of Perthshire and the Trossachs. Begin in flight with no airfield.</p></div>
     </div>
     <footer><span>${current ? "<button data-back>Cancel</button>" : "Change objective in flight with <b>N</b> or the objective menu."}</span>
       <label class="sky-choice">Sky
@@ -131,7 +140,6 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
   function paint() {
     for (const b of overlay.querySelectorAll<HTMLButtonElement>("button[data-loadout]"))
       b.setAttribute("aria-pressed", String(b.dataset.loadout === String(plan.loadout)));
-    overlay.classList.toggle("glens", area === "glens");
     get("[data-fly]").textContent = (area === "moray" ? "Fly Moray" : "Fly Glens") + "   →";
     if (canvas.dataset.area !== area) {
       canvas.dataset.area = area;
@@ -147,11 +155,14 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
     const id = plan.target ?? "alpha";
     for (const b of overlay.querySelectorAll("button[data-target]"))
       b.setAttribute("aria-pressed", String(plan.objective === "target" && b.getAttribute("data-target") === id));
-    const air = REGION_LIST.find((r) => r.id === "moray")!.airStart;
+    get(".sea-name").textContent = area === "moray" ? "MORAY FIRTH" : "TRAINING COAST";
+    get(".training-note").textContent = area === "glens" ? "Fictional training coast · " : "";
+    const region = regionFor(area);
+    const air = plan.objective === "target" ? region.strikeStart : region.airStart;
     const [x, y, angle] = {
       airborne: [
         ...plot(air.eastMetres, air.northMetres),
-        plan.objective === "target" ? (strikeHeading(id, air) * 180) / Math.PI : -90,
+        (plan.objective === "target" ? strikeHeading(id, air) : air.headingRadians) * 180 / Math.PI,
       ],
       deck: [211, 109, 0],
       approach: [213, 123, -8],
@@ -159,9 +170,11 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       "lossie-final": [187, 265, 45],
     }[plan.start];
     const goal = { ark: [211, 109], lossiemouth: plot(0, 0), target: point(id), free: null }[plan.objective];
-    get(".jet").setAttribute("transform", `translate(${x} ${y})rotate(${angle})`);
+    const beyondChart = y > 360;
+    get(".jet").setAttribute("transform", beyondChart ? "scale(0)" : `translate(${x} ${y})rotate(${angle})`);
+    if (beyondChart) get(".training-note").textContent = "Highland start south of chart · ";
     get(".goal").setAttribute("transform", goal ? `translate(${goal.join(" ")})` : "scale(0)");
-    get(".leg").setAttribute("d", goal ? `M${x} ${y}L${goal.join(" ")}` : "");
+    get(".leg").setAttribute("d", goal && !beyondChart ? `M${x} ${y}L${goal.join(" ")}` : "");
   }
   for (const field of ["start", "objective"] as const) {
     for (const [id, label] of Object.entries(field === "start" ? starts : objectives)) {

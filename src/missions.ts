@@ -1,6 +1,6 @@
 import { contacts, type Contact } from "./fleet.ts";
 export const starts = {
-  airborne: "Over the firth · 1,000 ft",
+  airborne: "Airborne",
   runway: "Lossiemouth · runway 05",
   "lossie-final": "Lossiemouth · final",
   deck: "Ark Royal · catapult",

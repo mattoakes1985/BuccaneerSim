@@ -31,7 +31,7 @@
    target outside the stick's pointer capture area. */
 .t-trim { right: calc(var(--right) + 150px); bottom: calc(var(--bottom) + 12px);
   display: grid; justify-items: stretch; width: 66px; }
-.strike .t-trim, .t-trim:has(~ .t-release[data-tap="KeyI"]) { bottom: calc(var(--bottom) + 50px); }
+.strike .t-trim { bottom: calc(var(--bottom) + 50px); }
 .t-trim button { min-height: 44px; padding: 0 4px; }
 .t-trim span { text-align: center; font: 700 12px/22px ui-monospace, Menlo, monospace;
   text-shadow: 0 1px 4px #000; color: #fff; }
@@ -48,7 +48,7 @@
 @media (orientation: portrait) {
   .t-turn { display: block; }
   .t-strip { top: calc(var(--top) + 48px); }
-  .t-trim, .strike .t-trim, .t-trim:has(~ .t-release[data-tap="KeyI"]) { bottom: calc(var(--bottom) + 140px); right: calc(var(--right) + 14px);
+  .t-trim, .strike .t-trim { bottom: calc(var(--bottom) + 140px); right: calc(var(--right) + 14px);
     width: 120px; grid-template-columns: 1fr 1fr; gap: 0 4px; }
   .t-trim span { grid-column: 1 / -1; grid-row: 1; }
   .t-trim [data-trim="up"] { grid-column: 2; grid-row: 2; }

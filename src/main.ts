@@ -32,7 +32,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
-import { AIRFRAME_SHIFT, AIRFRAME_YAW, stepBay, toggleBay, travelTicks } from "./bombBay";
+import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
 import { headingText } from "./navigator";
 import { createWorld, loadTerrain } from "./worldView";
@@ -64,13 +64,12 @@ import { carrierAction, carrierPose, DECK, overDeck } from "./carrier";
 import { createCarrierView } from "./carrierView";
 import { carrierCue, guidance } from "./carrierUi";
 
-import { defaultSea, defaultWeather, readPlan, objectives, setPlan, setWeather, type Start } from "./missions";
+import { defaultSea, defaultWeather, readPlan, objectives, setPlan, type Start } from "./missions";
 import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 
 const params = new URLSearchParams(location.search);
-const moray = region.id === "moray" && !params.has("bench");
-const glensStores = region.id === "glens" && !params.has("bench");
+const missionsEnabled = !params.has("bench");
 const lossie = region.airfields.find((field) => field.id === "lossiemouth");
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -135,17 +134,17 @@ function createInputCapture(): { queueStart: (start: Start) => void; controls: (
   let releaseQueued = false, hookQueued = false;
   let lastSampleSeconds = performance.now() / 1000;
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
-  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "KeyO", "Space", ...(glensStores ? ["KeyI"] : []), ...CONFIGURATION_KEYS]);
+  const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "KeyO", "Space", ...CONFIGURATION_KEYS]);
 
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code) || event.target instanceof HTMLInputElement || document.querySelector(".area-select")) return;
     event.preventDefault();
-    if (moray && event.code === "KeyU" && !event.repeat) startQueued = "deck";
-    else if (moray && event.code === "KeyL" && !event.repeat) startQueued = "approach";
+    if (missionsEnabled && event.code === "KeyU" && !event.repeat) startQueued = "deck";
+    else if (missionsEnabled && event.code === "KeyL" && !event.repeat) startQueued = "approach";
     else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
     else if (event.code === "KeyO" && !event.repeat) hookQueued = true;
     else if (event.code === "Space" && !event.repeat) releaseQueued = true;
-    else if (CONFIGURATION_KEYS.includes(event.code) || event.code === "KeyI") { if (!event.repeat) selectionQueue.push(event.code); }
+    else if (CONFIGURATION_KEYS.includes(event.code)) { if (!event.repeat) selectionQueue.push(event.code); }
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
@@ -250,7 +249,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   camera.fov = 0.88;
   // Depth precision at range is proportional to the near distance. Nothing is drawn closer than this:
   // the chase camera stays well back and the cockpit is enlarged to match.
-  camera.minZ = moray ? 1 : 6;
+  camera.minZ = missionsEnabled ? 1 : 6;
   camera.maxZ = 100_000;
 
   const sun = new DirectionalLight("sun", new Vector3(-SUN_TOWARD[0], -SUN_TOWARD[1], -SUN_TOWARD[2]), scene);
@@ -273,9 +272,9 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const aircraft = await loadBuccaneerAirframe(scene);
   lightAirframe(aircraft.metadata.container.materials, environment);
   let ship = carrierPose(0);
-  const shadow = createAircraftShadow(scene, moray ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
-    : terrain.groundHeight, sun.direction, region.id === "moray" ? air : undefined);
-  const carrier = moray ? createCarrierView(scene, aircraft, air) : undefined;
+  const shadow = createAircraftShadow(scene, missionsEnabled ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
+    : terrain.groundHeight, sun.direction, missionsEnabled ? air : undefined);
+  const carrier = missionsEnabled ? createCarrierView(scene, aircraft, air) : undefined;
   const updateShadow = (state: FlightState) => {
     if (carrier) {
       ship = carrierPose(state.simulationTime);
@@ -524,7 +523,7 @@ function updateFlightPresentation(
 
 async function start(): Promise<void> {
   const sceneName = document.getElementById("scene-name");
-  if (sceneName) sceneName.textContent = moray ? "MORAY FIRTH" : (BASE?.id ?? region.id).toUpperCase();
+  if (sceneName) sceneName.textContent = region.label;
   const { engine, backend } = await createEngine(renderCanvas);
   backendElement.textContent = backend;
   const touchDevice = isTouchDevice();
@@ -537,7 +536,7 @@ async function start(): Promise<void> {
   };
   refit();
   const terrain = await loadTerrain([
-    ...(moray ? [{ x: carrierPose(0).east, z: carrierPose(0).north }] : []),
+    ...(missionsEnabled ? [{ x: carrierPose(0).east, z: carrierPose(0).north }] : []),
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
@@ -560,10 +559,12 @@ async function start(): Promise<void> {
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
   const startFlight = (start: Start): FlightState => {
-    if (!moray || !lossie) return createFlightState("airborne", 0, AIR_START);
+    if (!missionsEnabled || !lossie) return createFlightState("airborne", 0, AIR_START);
     const field = start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie;
-    const air = plan.objective === "target" ? { ...AIR_START, headingRadians: strikeHeading(plan.target ?? "alpha", AIR_START) } : AIR_START;
-    return startMoray(start,field,air);
+    const air = plan.objective === "target"
+      ? { ...region.strikeStart, headingRadians: strikeHeading(plan.target ?? "alpha", region.strikeStart) }
+      : AIR_START;
+    return startMoray(start, field, air, air.altitudeMetres);
   };
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
@@ -575,11 +576,11 @@ async function start(): Promise<void> {
   const bench = benchFeet > 0 ? { frames: [] as number[], simSeconds: 0, loadMs: performance.now(), done: false, heapMb: [] as number[], resources: [] as number[][] } : undefined;
   const benchSeconds = Number(benchParams.get("seconds")) || 31;
   (window as unknown as { __bench?: unknown }).__bench = bench;
-  // Optional &east=&north=&heading= (metres, metres, radians) move the bench start for checking a particular spot.
+  // Optional &east=&north=&heading= use the source terrain grid (metres, metres, radians).
   const BENCH_START = Object.freeze({
     ...region.benchStart,
     ...(benchParams.has("east") ? { eastMetres: Number(benchParams.get("east")) } : {}),
-    ...(benchParams.has("north") ? { northMetres: Number(benchParams.get("north")) } : {}),
+    ...(benchParams.has("north") ? { northMetres: Number(benchParams.get("north")) + region.northOffsetMetres } : {}),
     ...(benchParams.has("heading") ? { headingRadians: Number(benchParams.get("heading")) } : {}),
   });
   // Glens: altitude above the highest ground along the 31 s path, so the requested height is the minimum clearance. Moray keeps the BL1 baseline (feet above sea level).
@@ -590,26 +591,22 @@ async function start(): Promise<void> {
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
     : startFlight(plan.start);
   let remainingSimulationSeconds = 0;
-  document.body.classList.toggle("strike", moray);
-  const updateStores = moray || glensStores ? createStoreView(scene, aircraft) : undefined;
+  document.body.classList.toggle("strike", missionsEnabled);
+  const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
   let stores = createStores(plan.objective, plan.target, plan.loadout);
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   const hint = document.querySelector(".hud__hint")!;
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
-  if (moray) {
-    title.textContent = "MORAY FIRTH";
+  if (missionsEnabled) {
+    title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
     hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
     missionElement.hidden = true;
     hint.innerHTML = hint.innerHTML.replace(" · SPACE RELEASE", "");
-    const action = document.querySelector<HTMLButtonElement>(".t-release");
-    if (action && glensStores) {
-      action.dataset.tap = "KeyI";
-      action.textContent = "BAY";
-    } else if (action) action.hidden = true;
+    document.querySelector<HTMLButtonElement>(".t-release")?.setAttribute("hidden", "");
   }
   let cameraMode = bench && benchParams.get("view") === "pilot" ? PILOT : 0;
   const startedAt = performance.now();
@@ -621,8 +618,8 @@ async function start(): Promise<void> {
   document.body.appendChild(cover);
   const pauseText = document.createElement("div");
   cover.append(pauseText);
-  const sound = bench ? undefined : createFlightAudio(moray, cover);
-  const panel = sound && moray ? createCrewPanel(sound, region.airfields, lossie) : undefined;
+  const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
+  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, lossie) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
@@ -659,8 +656,7 @@ async function start(): Promise<void> {
         if (area !== region.id) {
           const url = new URL(location.origin + location.pathname);
           url.searchParams.set("region", area);
-          if (area === "moray") setPlan(url, next);
-          else setWeather(url, next);
+          setPlan(url, next);
           location.assign(url);
           return;
         }
@@ -671,8 +667,7 @@ async function start(): Promise<void> {
         params.delete("base");
         const url = new URL(location.href);
         url.searchParams.delete("base");
-        if (moray) setPlan(url, plan);
-        else setWeather(url, plan);
+        setPlan(url, plan);
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);
@@ -692,11 +687,7 @@ async function start(): Promise<void> {
   const stepWorld = (state: FlightState) => {
     worldSeconds += SIMULATION_STEP_SECONDS;
     vapour.step(state, worldSeconds);
-    if (moray) stepStores(stores, state, groundHeight);
-    else if (glensStores) {
-      if (state.onGround) stores.bay.manual = null;
-      stepBay(stores.bay, worldSeconds, false, false);
-    }
+    if (missionsEnabled) stepStores(stores, state, groundHeight);
   };
   engine.runRenderLoop(() => {
     if (warming) {
@@ -730,10 +721,6 @@ async function start(): Promise<void> {
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     for (const code of input.consumeSelections()) {
-      if (code === "KeyI") {
-        if (!holding && !flightState.onGround) toggleBay(stores.bay);
-        continue;
-      }
       const phase = flightState.carrier?.phase;
       if (!phase || phase === "flying" || phase === "bolter") flightState = applySelection(flightState, code);
     }
@@ -749,15 +736,14 @@ async function start(): Promise<void> {
     if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
-    if (release && !launch && moray) releaseStores(stores, flightState, groundHeight);
+    if (release && !launch && missionsEnabled) releaseStores(stores, flightState, groundHeight);
     const frameSeconds = engine.getDeltaTime() / 1000;
     const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle, frameSeconds), ...padControls }, remainingSimulationSeconds, holding ? 0 : frameSeconds, terrainEnvironment, stepWorld);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     updateStores?.(stores);
-    updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds, moray ? stores.ships : undefined);
+    updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds, missionsEnabled ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);
-    if (glensStores) camera.minZ = cameraMode === BAY ? 1 : 6;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       flightState.altitudeMeters - flightState.heightAboveGroundMeters);
     updateAirframe(flightState, stores.bay.ticks / travelTicks);
@@ -768,7 +754,7 @@ async function start(): Promise<void> {
     headTrackingUi?.update();
     updateFlightReadout(flightState);
     touch?.update(flightState);
-    const guide = moray ? strikeGuide(stores, flightState, groundHeight) : null;
+    const guide = missionsEnabled ? strikeGuide(stores, flightState, groundHeight) : null;
     const cue = guide ? updateMissionReadout(flightState, stores, guide) : "";
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(flightState, cameraMode, holding);

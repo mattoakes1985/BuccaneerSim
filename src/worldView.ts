@@ -556,7 +556,7 @@ const SWELL_TILE = 220;
 const CHOP_TILE = 37;
 
 function createSea(scene: Scene, air: Atmosphere, environment: RawCubeTexture): { update: (x: number, z: number, seconds: number) => void; material: PBRMaterial; swell: RawTexture; chop: RawTexture } {
-  const offshore = region.id === "moray";
+  const offshore = region.id === "moray" || !new URLSearchParams(location.search).has("bench");
   const sea = new Mesh("sea", scene);
   const grid = offshore ? Object.assign(new VertexData(), oceanGrid())
     : VertexData.CreateGround({ width: SEA_SIZE, height: SEA_SIZE, subdivisions: 64 });
@@ -948,9 +948,9 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
   const lochWater = createLochWater(scene, air, sea);
   const lochs = new Map<number, Mesh>();
   const airfields = region.airfields.map(field => createAirfield(scene, field, store.groundHeight));
-  const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = region.id === "moray"
-    ? FLEET.map(ship => ({ vessel: createShip(scene, ship.kind, ship.id, air, ship.speedMps), ship }))
-    : [];
+  const ships: Array<{ vessel: Vessel; ship: typeof FLEET[number] }> = FLEET.map(ship => ({
+    vessel: createShip(scene, ship.kind, ship.id, air, ship.speedMps), ship,
+  }));
   const placeShips = (seconds: number, patrol?: PatrolShip[]): void => {
     for (const { vessel, ship } of ships) {
       const contact = patrol?.find(s => s.id === ship.id);
