@@ -1,6 +1,6 @@
-/** Close-range ship models, their wakes, and the released store. Built from code; no outside assets. */
+/** Close-range ship models, their wakes, and their deck fittings. Built from code; no outside assets. */
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Vector2, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -8,6 +8,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import type { Scene } from "@babylonjs/core/scene";
 import type { Atmosphere } from "./atmosphere";
 import { createBowSpray } from "./bowSpray";
+import { hullPaint } from "./hullPaint";
 import { Swell } from "./swell";
 import { createShipFire } from "./shipFire";
 import type { ShipKind, PatrolShip } from "./fleet";
@@ -32,6 +33,11 @@ const C = {
 /** Hull stations from stern to bow: [z, half beam, deck height]. */
 type Stations = number[][];
 
+// The foam and spray should start at the waterline, aft of the flared bow.
+function stemRake(z: number, length: number, depth: number) {
+  return Math.max(0, (z / length - .29) / .21) * depth * .52;
+}
+
 interface Spec {
   length: number; beam: number; keel: number; stations: Stations;
   topside: Color3; bottom: Color3; deck: Color3;
@@ -43,7 +49,7 @@ export class Kit {
   readonly root: Mesh;
   private readonly materials = new Map<string, StandardMaterial>();
   private readonly parts: Mesh[] = [];
-  constructor(readonly scene: Scene, readonly name: string) { this.root = new Mesh(name, scene); }
+  constructor(readonly scene: Scene, readonly name: string, private readonly kind?: ShipKind) { this.root = new Mesh(name, scene); }
 
   private material(colour: Color3, glow = 0): StandardMaterial {
     const key = `${colour.r.toFixed(3)}${colour.g.toFixed(3)}${colour.b.toFixed(3)}${glow}`;
@@ -51,7 +57,30 @@ export class Kit {
     if (!found) { found = paint(this.scene, `${this.name}-${key}`, colour, glow); this.materials.set(key, found); }
     return found;
   }
-  private take(mesh: Mesh, colour: Color3, glow = 0): Mesh { mesh.material = this.material(colour, glow); this.parts.push(mesh); return mesh; }
+  private take(mesh: Mesh, colour: Color3, glow = 0): Mesh {
+    if (this.kind) {
+      // Batch all deck fittings together. The carrier retains its separate emissive lights.
+      const colors = new Float32Array(mesh.getTotalVertices() * 4);
+      for (let i = 0; i < colors.length; i += 4) {
+        colour.toArray(colors, i);
+        colors[i + 3] = 1;
+      }
+      mesh.setVerticesData("color", colors);
+      mesh.material = this.material(Color3.White(), .055);
+    } else mesh.material = this.material(colour, glow);
+    this.parts.push(mesh);
+    return mesh;
+  }
+  spar(a: number[], b: number[], width: number, colour: Color3) {
+    const [x, y, z] = a, dx = b[0] - x, dy = b[1] - y, dz = b[2] - z;
+    const bar = this.box(width, width, Math.hypot(dx, dy, dz), x + dx/2, y + dy/2, z + dz/2, colour);
+    bar.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0);
+  }
+  dome(diameter: number, x: number, y: number, z: number, colour: Color3) {
+    const mesh = MeshBuilder.CreateSphere("dome", { diameter, segments: 6 }, this.scene);
+    mesh.position.set(x, y, z);
+    return this.take(mesh, colour);
+  }
   box(w: number, h: number, d: number, x: number, y: number, z: number, colour: Color3, glow = 0): Mesh {
     const mesh = MeshBuilder.CreateBox(`${this.name}-box`, { width: w, height: h, depth: d }, this.scene);
     mesh.position.copyFromFloats(x, y, z);
@@ -73,23 +102,47 @@ export class Kit {
   }
   hull(spec: Spec): void {
     const row = (side: number, across: number, height: (deck: number) => number): Vector3[] =>
-      spec.stations.map(([at, beam, deck]) => new Vector3(side * beam * across, height(deck), at));
+      spec.stations.map(([at, beam, deck]) => {
+        const y = height(deck);
+        // Rake the stem back below the bow and flare the sides above the water.
+        const rake = this.kind ? stemRake(at, spec.length, Math.min(deck - y, deck)) : 0;
+        return new Vector3(side * beam * across, y, at - rake);
+      });
     const k = spec.keel;
+    const plating: Mesh[] = [];
+    const water = this.kind ? -.35 : .6;
+    const width = this.kind ? .94 : 1;
     for (const side of [-1, 1]) {
-      this.loft([row(side, 1, d => d), row(side, 1, () => 0.6)], spec.topside);
-      this.loft([row(side, 1, () => 0.6), row(side, 0.93, () => -0.32 * k), row(side, 0.7, () => -0.84 * k), row(side, 0.2, () => -k)], spec.bottom);
+      const rows = [row(side, 1, d => d), row(side, width, () => water)];
+      if (this.kind) {
+        const uvs = rows.flatMap((path, i) => path.map((_, j) =>
+          new Vector2(.5 + side * spec.stations[j][0] / spec.length, (side > 0 ? 1 : .5) - i * .5)));
+        const shell = MeshBuilder.CreateRibbon("plating", { pathArray: rows, uvs }, this.scene);
+        shell.material = hullPaint(this.scene, this.kind);
+        plating.push(shell);
+      } else this.loft(rows, spec.topside);
+      this.loft([rows[1], row(side, .93, () => -.32*k), row(side, .7, () => -.84*k), row(side, .2, () => -k)], spec.bottom);
     }
-    this.loft([row(-1, 0.98, d => d), row(1, 0.98, d => d)], spec.deck);
+    if (plating.length) {
+      const sides = Mesh.MergeMeshes(plating)!;
+      sides.isPickable = false;
+      sides.parent = this.root;
+    }
+    const edge = this.kind ? 1 : .98;
+    this.loft([row(-1, edge, d => d), row(1, edge, d => d)], spec.deck);
     // The flat transom closes the stern.
     const [z, beam, deck] = spec.stations[0];
     const across = (width: number, height: number): Vector3[] => [new Vector3(-beam * width, height, z), new Vector3(beam * width, height, z)];
-    this.loft([across(1, deck), across(1, 0.6)], spec.topside);
-    this.loft([across(1, 0.6), across(0.93, -0.32 * k), across(0.7, -0.84 * k), across(0.2, -k)], spec.bottom);
+    this.loft([across(1, deck), across(width, water)], spec.topside);
+    this.loft([across(width, water), across(0.93, -0.32 * k), across(0.7, -0.84 * k), across(0.2, -k)], spec.bottom);
   }
   /** Merge everything of one material into one mesh. */
   finish(): Mesh {
     const byMaterial = new Map<unknown, Mesh[]>();
-    for (const part of this.parts) byMaterial.set(part.material, [...(byMaterial.get(part.material) ?? []), part]);
+    for (const part of this.parts) {
+      if (!byMaterial.has(part.material)) byMaterial.set(part.material, []);
+      byMaterial.get(part.material)!.push(part);
+    }
     for (const group of byMaterial.values()) {
       const merged = Mesh.MergeMeshes(group, true, true, undefined, false, false);
       if (merged) { merged.parent = this.root; merged.isPickable = false; }
@@ -101,103 +154,219 @@ export class Kit {
 /** Stations are chosen for each class; widths and decks in metres. */
 const COASTER: Stations = [
   [-44, 6.2, 6.0], [-40, 7.4, 6.0], [-30, 8.0, 6.0], [-10, 8.0, 6.1], [10, 8.0, 6.3], [26, 7.4, 6.8],
-  [36, 5.6, 7.7], [41, 3.4, 8.6], [44, 0.4, 9.4],
+  [36, 5.6, 7.7], [41, 3.4, 8.6], [44, 0, 9.4],
 ];
 const FRIGATE: Stations = [
-  [-56, 5.2, 4.5], [-48, 6.4, 4.5], [-30, 7.2, 4.6], [-5, 7.4, 4.8], [20, 7.0, 5.2], [36, 6.0, 6.6], [46, 4.2, 7.2], [52, 2.0, 7.4], [56, 0.3, 7.6],
+  [-56, 5.2, 4.5], [-48, 6.4, 4.5], [-30, 7.2, 4.6], [-5, 7.4, 4.8], [20, 7.0, 5.2], [36, 6.0, 6.6], [46, 4.2, 7.2], [52, 2.0, 7.4], [56, 0, 7.6],
 ];
 const TANKER: Stations = [
-  [-90, 11, 8.5], [-82, 14.5, 8.5], [-50, 15.5, 7.2], [0, 15.5, 7.0], [50, 15.5, 7.2], [72, 14, 7.6], [84, 9, 9.0], [90, 1, 10.0],
+  [-90, 11, 8.5], [-82, 14.5, 8.5], [-50, 15.5, 7.2], [0, 15.5, 7.0], [50, 15.5, 7.2], [72, 14, 7.6], [84, 9, 9.0], [90, 0, 10.0],
 ];
 const TRAWLER: Stations = [
-  [-15, 3.5, 3.4], [-11, 4.0, 3.4], [0, 4.2, 3.4], [8, 3.6, 4.2], [13, 2.0, 4.8], [15, 0.3, 5.0],
+  [-15, 3.5, 3.4], [-11, 4.0, 3.4], [0, 4.2, 3.4], [8, 3.6, 4.2], [13, 2.0, 4.8], [15, 0, 5.0],
 ];
+
+const ochre = rgb(.84, .53, .16), glass = rgb(.055, .14, .18), oxide = rgb(.56, .21, .11);
+const sides = [-1, 1];
+
+function railings(k: Kit, stations: Stations) {
+  for (const side of sides) {
+    for (let i = 1; i < stations.length; i++) {
+      const [z, w, y] = stations[i-1], [end, beam, deck] = stations[i];
+      const x = side * w * .975, dx = side * beam * .975 - x;
+      k.spar([x, y + .88, z], [x + dx, deck + .88, end], .095, C.rail);
+      const posts = Math.ceil((end - z) / 4);
+      for (let j = 0; j < posts; j++) {
+        const t = j / posts;
+        k.box(.09, .9, .09, x + dx*t, y + .44 + (deck-y)*t, z + (end-z)*t, C.rail);
+      }
+    }
+  }
+  k.box(.09, .9, .09, 0, stations.at(-1)![2]+.44, stations.at(-1)![0], C.rail);
+}
+
+function bridge(k: Kit, w: number, d: number, y: number, z: number, paint: Color3) {
+  k.box(w, 2.9, d, 0, y, z, paint);
+  k.box(w + .16, 1.08, d + .16, 0, y + .36, z, glass);
+  k.box(w + .52, .17, d + .56, 0, y + 1.12, z, C.navyDark);
+  k.box(w + .8, .24, d + .76, 0, y + 1.42, z, paint);
+  const panes = Math.ceil(w / 1.5);
+  for (let i = 0; i <= panes; i++) {
+    k.box(.14, 1.25, d + .2, w * (i / panes - .5), y + .39, z, paint);
+  }
+  for (let at = -d/2 + 1.5; at < d/2; at += 1.5) k.box(w + .2, 1.23, .14, 0, y + .39, z + at, paint);
+  for (const side of sides) {
+    k.box(.28, .32, .32, side * w/2, y + 1.7, z + d/2, side < 0 ? C.red : rgb(.1,.5,.3));
+  }
+}
+
+// Recessed rows of cabin windows and projecting walkways.
+function cabins(k: Kit, w: number, d: number, base: number, z: number, levels: number, colour = C.white) {
+  k.box(w, levels * 3.1, d, 0, base + levels * 1.55, z, colour);
+  for (let i = 0; i < levels; i++) {
+    const y = base + i * 3.1;
+    for (let at = -d/2 + 1.3; at < d/2 - .4; at += 2.05) k.box(w + .26, .88, .91, 0, y + 1.72, z + at, glass);
+    for (let x = 1 - w/2; x < w/2; x += 2) k.box(.9, .88, d + .26, x, y + 1.72, z, glass);
+    k.box(w + .17, .36, d + .17, 0, y + 2.76, z, C.grey);
+    k.box(w + 1.3, .22, d + 1.2, 0, y + 3.02, z, colour);
+  }
+}
+
+function funnel(k: Kit, diameter: number, y: number, z: number, colour: Color3) {
+  for (const [offset, height, paint] of [[.5, 1, colour], [.73, .12, C.rail], [.94, .26, C.black]] as const)
+    k.tube(diameter * (offset === .5 ? 1 : 1.03), diameter * height, 0, y + diameter * offset, z, paint, 16).scaling.z = 1.32;
+  for (const side of sides) k.tube(diameter * .31, diameter * .2, side * diameter * .23, y + diameter * 1.05, z, C.dark);
+}
+
+function mast(k: Kit, y: number, z: number, scale: number) {
+  k.tube(.42*scale, 10*scale, 0, y + 5*scale, z, C.grey);
+  for (const side of sides) {
+    k.spar([side * 2*scale, y, z - scale], [0, y + 6*scale, z], .22*scale, C.rail);
+    k.spar([side * 3*scale, y + 6*scale, z], [0, y + 4*scale, z], .13*scale, C.grey);
+  }
+  k.box(7*scale, .22*scale, .3*scale, 0, y + 6*scale, z, C.rail);
+  k.box(4*scale, .5*scale, .55*scale, 0, y + 9*scale, z, C.dark).rotation.y = .4;
+  k.dome(.72*scale, 0, y + 10*scale, z, C.white);
+}
+
+function derrick(k: Kit, x: number, y: number, z: number, reach: number) {
+  k.tube(1.7, 1.7, x, y + .7, z, C.navyDark);
+  k.tube(.86, 9, x, y + 4.5, z, ochre);
+  const tip = [x, y + 6, z + reach];
+  k.spar([x, y + 2, z], tip, .48, ochre);
+  k.spar([x, y + 9, z], tip, .11, C.dark);
+  k.spar(tip, [x, y + 4.4, z + reach], .1, C.dark);
+  k.tube(.44, .55, x, y + 4.4, z + reach, C.navyDark);
+}
+
+function boats(k: Kit, x: number, y: number, z: number) {
+  for (const side of sides) {
+    for (const at of [z - 1.65, z + 1.65]) {
+      k.spar([side * (x-1), y - 1.6, at], [side * x, y + 1.1, at], .2, C.grey);
+    }
+    k.dome(2, side * x, y, z, oxide).scaling.set(1, .68, 2.85);
+    k.dome(1.7, side * x, y + .36, z, C.rail).scaling.set(1, .67, 2.6);
+  }
+}
 
 const SPECS: Record<ShipKind, Spec> = {
   coaster: {
-    length: 88, beam: 16, keel: 3.8, stations: COASTER, topside: C.grey, bottom: C.red, deck: C.deck,
-    build: (k) => {
-      // Accommodation block aft, in tiers, with a bridge that overhangs at each side.
-      k.box(12.5, 4, 17, 0, 8.1, -30, C.white);
-      k.box(10.5, 3.4, 12, 0, 11.8, -31.5, C.white);
-      k.box(13.5, 3, 5.5, 0, 14.9, -27.5, C.white);
-      k.box(13.6, 1, 5.7, 0, 15.2, -27.45, C.dark);
-      k.box(11, 0.4, 6, 0, 16.6, -27.5, C.grey);
-      for (const side of [-1, 1]) k.box(0.1, 1.1, 14, side * 6.3, 8.9, -30, C.dark);
-      k.tube(4.6, 8, 0, 15.6, -36, C.red).scaling.z = 1.5;
-      k.tube(4.7, 1.8, 0, 17.4, -36, C.dark).scaling.z = 1.5;
-      k.tube(0.5, 10, 0, 21.5, -26.5, C.grey);
-      k.box(7, 0.25, 0.25, 0, 24.4, -26.5, C.grey);
-      k.box(4.2, 0.35, 0.6, 0, 26, -26.5, C.dark);
-      for (const at of [-12, 0, 12]) k.box(9, 0.9, 8, 0, 6.7 + (at > 6 ? 0.2 : 0), at, C.grey);
-      for (const at of [-6, 6]) {
-        k.tube(0.7, 7, 0, 10, at, C.grey);
-        k.box(0.35, 0.35, 12, 0, 13.4, at + 5.5, C.grey).rotation.x = 0.35;
+    length: 88, beam: 16, keel: 3.8, stations: COASTER, topside: C.navyDark, bottom: C.red, deck: C.deck,
+    build: k => {
+      cabins(k, 11, 16, 5.95, -30, 2);
+      bridge(k, 13.5, 5.5, 13.55, -26.5, C.white);
+      boats(k, 6.55, 10, -33);
+      funnel(k, 4.8, 12, -35, oxide);
+      mast(k, 15, -26, 1);
+      for (const z of [-13, 1, 15]) {
+        const y = z > 5 ? 6.55 : 6.17;
+        k.box(11.1, 1.5, 10, 0, y + .39, z, C.navyDark);
+        k.box(11.4, .44, 10.4, 0, y + 1.3, z, oxide);
+        for (let i = -4; i <= 4; i += 2) k.box(11.3, .16, .18, 0, y + 1.56, z + i, C.rust);
       }
-      k.box(3.5, 1.4, 2.5, 0, 9.4, 33, C.grey);
-      for (const side of [-1, 1]) k.box(0.12, 1, 76, side * 7.7, 7, 0, C.rail);
+      for (const z of [-6, 8, 22]) derrick(k, 0, z === 22 ? 6.6 : 6.1, z, -9);
+      k.tube(2.8, 1.8, 0, 8, 34, C.grey);
+      k.tube(2, .45, 0, 9, 34, C.black);
     },
   },
   frigate: {
     length: 112, beam: 14.8, keel: 3.6, stations: FRIGATE, topside: C.navy, bottom: C.navyDark, deck: C.navyDark,
-    build: (k) => {
-      k.box(9.4, 4.2, 26, 0, 7.0, -1, C.navy);                // main superstructure
-      k.box(8.4, 3.4, 11, 0, 10.3, 7, C.navy);                // bridge
-      k.box(8.5, 0.9, 11.2, 0, 10.6, 7.1, C.dark);            // bridge windows
-      k.box(9.2, 0.3, 12, 0, 12.1, 7, C.navyDark);
-      for (const z of [-4, -12]) { const funnel = k.tube(4.4, 6, 0, 11.6, z, C.navy); funnel.scaling.z = 1.6; funnel.rotation.x = -0.12; k.tube(4.5, 0.9, 0, 14.4, z - 0.4, C.dark).scaling.z = 1.6; }
-      k.tube(0.45, 13, 0, 18.3, 9, C.navyDark);               // lattice mast
-      k.box(0.2, 8, 0.2, 0.8, 16, 8.4, C.navyDark);
-      k.box(5.6, 0.25, 1.1, 0, 21.5, 9, C.dark).rotation.y = 0.5;  // air search radar
-      k.box(2.6, 1.2, 2.6, 0, 13.6, 4, C.dark);                // fire control radome
-      k.tube(1.4, 0.8, 0, 9.0, 24, C.navyDark, 14);            // gun mounting
-      k.box(2.7, 1.9, 3.3, 0, 8.7, 37, C.navy);                // gun house
-      k.barrel(0.28, 5.6, 0, 8.9, 41, C.navyDark);
-      k.box(3, 1.4, 3, 0, 6.6, -22, C.navyDark);               // missile launcher
-      k.box(8, 4.4, 11, 0, 7.0, -31, C.navy);                  // hangar
-      k.box(10, 0.15, 14, 0, 4.7, -47, rgb(0.2, 0.22, 0.24));  // flight deck
-      k.box(1.2, 0.05, 4, 0, 4.85, -46, C.white);
-      for (const side of [-1, 1]) { k.box(0.1, 1.1, 90, side * 7.1, 5.4, -4, C.rail); k.box(1.4, 1.1, 4.6, side * 5.4, 7.3, 10, C.red); }
+    build: k => {
+      k.box(9.4, 4.8, 33, 0, 6.91, -3, C.navy);
+      cabins(k, 8.3, 10, 9.25, 7, 1, C.navy);
+      bridge(k, 9.8, 6, 13.77, 9, C.navy);
+      boats(k, 5.8, 7.3, -6);
+      // Break up the long deckhouse sides with a gallery and paired vents.
+      k.box(10.6, .27, 33.5, 0, 9.32, -3, C.rail);
+      for (const z of [-17, -14, -11, 1, 4, 7, 10]) {
+        k.box(9.64, .72, 1.4, 0, 7.76, z, glass);
+        k.box(9.71, .11, 1.56, 0, 7.78, z, C.grey);
+      }
+      for (const side of sides) {
+        k.box(.32, 1.22, 13, side*4.58, 7.85, -27, C.navyDark);
+        for (let z = -32; z < -20; z += 2) k.box(.45, 1.37, .29, side*4.55, 7.85, z, C.navy);
+        k.box(.72, .42, 13.8, side*4.55, 7.16, -27, C.grey);
+      }
+      for (const z of [-5, -14]) funnel(k, 4.7, 9.1, z, C.navy);
+      // Tapered lattice tower, radar screen, yardarms and aft radome.
+      for (const side of sides) {
+        for (const end of sides) {
+          k.spar([side*2.35, 12.2, 4+end*1.9], [side*.83, 23, 4+end*.74], .38, C.navyDark);
+          for (let i = 0; i < 3; i++) {
+            k.spar([side*(2.35-i*.5), 12.2+i*3.6, 4+end*(1.9-i*.39)],
+              [-side*(1.85-i*.5), 15.8+i*3.6, 4+end*(1.51-i*.39)], .18, C.navy);
+          }
+        }
+        k.dome(1.85, side * 3.2, 16, 8.5, C.white);
+      }
+      k.box(10, .32, 1.55, 0, 19.55, 4, C.grey);
+      k.box(4, .6, 3.2, 0, 22.95, 4, C.navy);
+      k.tube(.7, 2.3, 0, 24.25, 4, C.dark);
+      for (let y = 24; y <= 26; y += .5) k.box(7.1, .27, .65, 0, y, 4, C.navyDark).rotation.y = .12;
+      k.box(9, 5.4, 15, 0, 7.1, -27, C.navy);
+      k.box(9.3, .35, 15.4, 0, 9.86, -27, C.navyDark);
+      k.box(7, 4.2, .25, 0, 6.7, -34.6, C.navyDark);
+      k.tube(3, 3, 0, 11.5, -24, C.navy);
+      k.dome(4.1, 0, 13.65, -24, C.rail);
+      // Foredeck mounting and twin barrels.
+      k.tube(5, 1.6, 0, 6.55, 32, C.navyDark, 16);
+      k.dome(5.4, 0, 7.54, 32, C.navy).scaling.set(1, .76, 1.24);
+      k.box(2.25, 1.28, 1.9, 0, 8, 34.27, C.navyDark);
+      for (const side of sides) k.spar([side*.53, 8, 33], [side*.53, 9.3, 41], .29, C.navyDark);
+      k.box(10.4, .24, 19, 0, 4.63, -45, rgb(.2,.24,.25));
+      for (const side of sides) {
+        k.box(.19, .05, 18, side*4.7, 4.84, -45, C.white);
+        k.box(.31, .05, 3.1, side*.94, 4.84, -45, C.white);
+      }
+      k.box(2.1, .05, .31, 0, 4.84, -45, C.white);
+      k.tube(7.4, .04, 0, 4.77, -45, C.white, 32);
+      k.tube(6.85, .04, 0, 4.8, -45, rgb(.2,.24,.25), 32);
     },
   },
   tanker: {
     length: 180, beam: 31, keel: 10.5, stations: TANKER, topside: C.black, bottom: C.red, deck: C.rust,
-    build: (k) => {
-      k.box(22, 6, 18, 0, 11, -74, C.white);                    // accommodation
-      k.box(20, 5, 15, 0, 16.5, -75, C.white);
-      k.box(20, 4, 12, 0, 21, -75, C.white);
-      k.box(21, 1.4, 13, 0, 21.2, -74, C.dark);
-      k.box(23, 1.0, 7, 0, 23.8, -73, C.white);
-      k.tube(7, 11, 0, 21, -82, C.red, 14).scaling.z = 1.5;
-      k.tube(7.1, 2.2, 0, 25.5, -82, C.dark, 14).scaling.z = 1.5;
-      k.tube(0.6, 12, 0, 30, -72, C.grey);
-      k.box(8, 0.3, 0.3, 0, 34, -72, C.grey);
-      k.barrel(1.1, 140, 0, 8.2, -2, rgb(0.45, 0.45, 0.42));    // main deck pipeline
-      for (let z = -50; z <= 60; z += 22) k.box(20, 0.7, 0.7, 0, 8, z, rgb(0.45, 0.45, 0.42));
-      for (let z = -44; z <= 60; z += 22) k.box(1.6, 1.6, 1.6, 0, 8.1, z + 11, C.grey);
-      k.box(1.4, 1.5, 150, 0, 8.4, 0, C.rail);                  // catwalk
-      for (const z of [-20, 20]) { k.tube(0.8, 6, 6, 10, z, C.grey); k.box(0.4, 0.4, 14, 6, 13.5, z + 5, C.grey).rotation.x = 0.4; }
-      k.box(6, 2.4, 6, 0, 10, 76, C.grey);                      // forecastle winch house
-      for (const side of [-1, 1]) k.box(0.12, 1.2, 168, side * 15.4, 8.2, -2, C.rail);
+    build: k => {
+      cabins(k, 21, 18, 7.9, -74, 2);
+      cabins(k, 17, 12, 14.1, -74, 2);
+      bridge(k, 24, 6, 21.7, -70, C.white);
+      funnel(k, 6.9, 17.9, -80.5, C.red);
+      mast(k, 23.2, -70, 1.4);
+      boats(k, 12, 11.8, -74);
+      for (const side of sides) {
+        for (const x of [2, 3.5, 5]) k.barrel(1.05, 128, side * x, 8.55, 0, C.rail);
+        for (let z = -54; z <= 56; z += 18) {
+          k.tube(5, 1.05, side*10, 7.55, z, oxide, 16);
+          k.tube(4.3, .34, side*10, 8.13, z, C.grey, 16);
+          k.box(13, .8, .65, side*6.5, 7.72, z+6, C.navyDark);
+          k.barrel(.69, 11, side*6, 8.45, z+6, ochre).rotation.y = Math.PI/2;
+        }
+        derrick(k, side*8, 7.2, -11, 14);
+        k.box(5.6, 2.8, 6, side*8, 8.46, 66, C.grey);
+      }
+      k.box(2, .57, 140, 0, 9.17, 5, C.rail);
+      for (let z = -60; z <= 65; z += 8) k.box(1.5, 2, .54, 0, 8, z, C.navyDark);
+      k.box(7, 2, 7, 0, 9.1, 77, C.grey);
+      mast(k, 10.1, 77, .93);
     },
   },
   trawler: {
     length: 30, beam: 8.4, keel: 2.6, stations: TRAWLER, topside: C.blue, bottom: C.red, deck: C.deck,
-    build: (k) => {
-      k.box(4.6, 3, 5, 0, 5.1, 6, C.white);                     // wheelhouse
-      k.box(4.7, 1, 5.1, 0, 5.5, 6.1, C.dark);
-      k.box(5, 0.3, 5.4, 0, 6.8, 6, C.grey);
-      k.tube(0.3, 8, 0, 10.5, 4, C.grey);
-      k.box(2.2, 0.2, 0.2, 0, 13.5, 4, C.grey);
-      k.tube(1.5, 2.2, 0, 4.8, -1.2, C.rust);                   // funnel
-      for (const side of [-1, 1]) {
-        const post = k.tube(0.3, 6, side * 2.4, 6.2, -11, C.grey);
-        post.rotation.x = -0.35;
+    build: k => {
+      k.box(5.7, 2, 7, 0, 4.4, 5, C.white);
+      for (const z of [2.55, 3.75, 4.95, 6.15]) k.box(5.83, .5, .55, 0, 4.61, z, glass);
+      bridge(k, 5, 4.2, 6.77, 5, C.white);
+      mast(k, 8.2, 4, .62);
+      funnel(k, 1.7, 3.35, -.5, C.rust);
+      for (const side of sides) {
+        const tip = [side*2.7, 9, -12.5];
+        k.spar([side*2.7, 3.4, -10], tip, .38, ochre);
+        k.spar([side*2.7, 3.4, -14.2], tip, .29, ochre);
+        k.spar([side*1.5, 4.6, -7], tip, .1, C.dark);
+        for (let z = -8; z <= -2; z++) k.dome(.73, side*3.53, 3.9, z, z % 2 ? ochre : oxide);
       }
-      k.box(5.4, 0.3, 0.3, 0, 8.6, -12.6, C.grey);              // gantry
-      k.box(3, 1.4, 2.2, 0, 4.3, -7, C.yellow);                 // winch
-      k.box(1.8, 1.0, 2.4, 0, 4.0, 1.5, C.rust);
-      for (const side of [-1, 1]) k.box(0.1, 0.9, 26, side * 3.9, 3.9, -1, C.rail);
+      k.box(5.8, .4, .4, 0, 9, -12.5, ochre);
+      k.barrel(2, 3, 0, 4.4, -7, C.navyDark).rotation.y = Math.PI/2;
+      for (const side of sides) k.barrel(2.3, .2, side*1.5, 4.45, -7, ochre).rotation.y = Math.PI/2;
     },
   },
 };
@@ -212,7 +381,7 @@ const scatter = (seed: number): (() => number) => {
  * A wake lying on the sea: foam along the hull, a bow wave, a turbulent trail and the two spreading arms.
  * The foam pattern moves with the ship while the surface follows the swell.
  */
-export function createWake(scene: Scene, name: string, length: number, beam: number, air: Atmosphere): Mesh {
+export function createWake(scene: Scene, name: string, length: number, beam: number, air: Atmosphere, stations?: Stations): Mesh {
   const tail = length * 2.8, bowReach = length / 2 + 8, total = bowReach + tail;
   const spread = Math.tan(19.5 * Math.PI / 180);
   const width = beam * 2.4 + 2 * tail * spread * 0.9;
@@ -230,6 +399,18 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
     ctx.beginPath(); ctx.arc(px(across), py(along), size, 0, 7); ctx.fill();
   };
   const sternAt = -length / 2;
+  const profile = stations?.map(([z, halfBeam, deck]) => [z - stemRake(z, length, deck), halfBeam * .94]);
+  const stem = profile?.at(-1)?.[0] ?? length / 2 + 3;
+  const widthAt = (z: number) => {
+    if (!profile) return beam * .5;
+    for (let i = 1; i < profile.length; i++) {
+      const [end, w] = profile[i];
+      if (z > end) continue;
+      const [start, prev] = profile[i-1];
+      return prev + (w - prev) * (z - start) / (end - start);
+    }
+    return 0;
+  };
   // Turbulent trail, widening and thinning with distance.
   for (let i = 0; i < 1_500; i += 1) {
     const back = random() ** 1.6 * tail;
@@ -246,12 +427,13 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
     // Bow wave: bright foam that peels away from the stem and runs back along the hull.
     for (let i = 0; i < 700; i += 1) {
       const back = random() * length * 0.55;
-      const across = side * (Math.min(beam * 0.46, back * .67) + back * 0.08 + random() * 1.6);
-      dot(across, length / 2 + 3 - back, 0.9 + random() * 1.6, 0.75 * (1 - back / (length * 0.55)) ** 0.6);
+      const edge = profile ? widthAt(stem - back) : Math.min(beam * .46, back * .67);
+      const across = side * (edge + back * .08 + random() * 1.6);
+      dot(across, stem - back, .9 + random() * 1.6, .75 * (1 - back / (length * .55)) ** .6);
     }
     for (let i = 0; i < 500; i += 1) {   // foam along the waterline
-      const along = (random() - 0.5) * length;
-      dot(side * (beam * 0.5 + random() * 1.2), along, 0.7 + random() * 1.2, 0.5);
+      const along = sternAt + random() * (profile ? stem - sternAt : length);
+      dot(side * (widthAt(along) + random() * 1.2), along, 0.7 + random() * 1.2, 0.5);
     }
   }
   texture.update(true);
@@ -262,6 +444,7 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
   material.diffuseTexture = texture;
   material.opacityTexture = texture;
   material.emissiveColor = new Color3(0.82, 0.88, 0.9);
+  if (profile) material.alpha = .72;
   material.disableLighting = true;
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
@@ -283,15 +466,17 @@ const SIZE: Record<ShipKind, number> = { coaster: 1, frigate: 1.2, tanker: 1.4, 
 
 export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmosphere, speed: number): Vessel {
   const spec = SPECS[kind];
-  const k = new Kit(scene, name);
+  const k = new Kit(scene, name, kind);
   k.hull(spec);
   spec.build(k);
+  railings(k, spec.stations);
   const root = k.finish();
-  const wake = createWake(scene, name, spec.length, spec.beam, air);
+  const wake = createWake(scene, name, spec.length, spec.beam, air, spec.stations);
   wake.parent = root;
   root.scaling.setAll(SIZE[kind]);
   // The sea motion is a slow roll and pitch, bigger for a small ship.
-  const spray = createBowSpray(scene, air, spec.length * SIZE[kind], spec.beam * SIZE[kind]);
+  const rake = stemRake(spec.length / 2, spec.length, spec.stations.at(-1)![2]);
+  const spray = createBowSpray(scene, air, (spec.length - 2 * rake) * SIZE[kind], spec.beam * SIZE[kind]);
   const lively = Math.min(1, 60 / spec.length);
   let fire: ReturnType<typeof createShipFire> | undefined;
   const phase = name.length * 1.7;
@@ -316,43 +501,4 @@ export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmo
       wake.position.y = 0.35 - root.position.y / SIZE[kind];
     },
   };
-}
-
-/** A 1000 lb store, about 3 m long and drawn a little oversize so it reads from the chase view. */
-export function createBomb(scene: Scene, internal = false): Mesh {
-  const root = new Mesh("released-store", scene);
-  const olive = new Color3(0.2, 0.24, 0.15), yellow = new Color3(0.75, 0.62, 0.1);
-  const part = (mesh: Mesh, z: number, colour: Color3): Mesh => {
-    mesh.parent = root;
-    mesh.position.z = z;
-    mesh.rotation.x = Math.PI / 2;
-    mesh.material = paint(scene, `${mesh.name}-paint`, colour, internal ? .27 : 0);
-    return mesh;
-  };
-  if (internal) {
-    // The close-up bay view needs a rounded nose and a compact tail.
-    const shape = [[0, -1.7], [.15, -1.7], [.16, -1.15], [.31, -.84], [.31, .92],
-      [.302, 1.2], [.27, 1.42], [.21, 1.61], [.13, 1.76], [.055, 1.83], [0, 1.83]]
-      .map(([r, y]) => new Vector3(r, y, 0));
-    part(MeshBuilder.CreateLathe("store-body", { shape, tessellation: 24 }, scene), 0, olive);
-    part(MeshBuilder.CreateCylinder("store-collar", { diameter: .327, height: .1 }, scene), -1.15, C.grey);
-    part(MeshBuilder.CreateCylinder("store-band", { diameter: .626, height: .085 }, scene), .87, yellow);
-  } else {
-    part(MeshBuilder.CreateCylinder("store-body", { diameter: 0.62, height: 1.9, tessellation: 14 }, scene), 0, olive);
-    part(MeshBuilder.CreateCylinder("store-nose", { diameterTop: 0.08, diameterBottom: 0.62, height: 0.9, tessellation: 14 }, scene), 1.4, olive);
-    part(MeshBuilder.CreateCylinder("store-tail", { diameterTop: 0.62, diameterBottom: 0.3, height: 0.8, tessellation: 14 }, scene), -1.3, olive);
-    part(MeshBuilder.CreateCylinder("store-band", { diameter: 0.64, height: 0.12, tessellation: 14 }, scene), 0.5, yellow);
-  }
-  for (let n = 0; n < 4; n += 1) {
-    const fin = MeshBuilder.CreateBox("store-fin", { width: 0.04, height: internal ? 0.32 : 0.55, depth: 0.7 }, scene);
-    fin.parent = root;
-    fin.position.z = -1.55;
-    fin.rotation.z = n * Math.PI / 2 + (internal ? Math.PI / 4 : 0);
-    const offset = internal ? 0.27 : 0.4;
-    fin.position.x = Math.sin(fin.rotation.z) * -offset;
-    fin.position.y = Math.cos(fin.rotation.z) * offset;
-    fin.material = paint(scene, "store-fin-paint", olive, internal ? .2 : 0);
-  }
-  root.setEnabled(false);
-  return root;
 }

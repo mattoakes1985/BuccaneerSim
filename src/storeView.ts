@@ -1,13 +1,12 @@
 import { MeshBuilder, StandardMaterial, Color3, Vector3, type Scene, type TransformNode } from "@babylonjs/core";
 import { stations, type Stores } from "./stores";
-import { createBomb } from "./vessels";
+import { createBomb } from "./storeModel";
 
 export function createStoreView(scene: Scene, aircraft: TransformNode) {
   const paint = new StandardMaterial("rack-paint", scene);
   paint.diffuseColor = new Color3(0.21, 0.24, 0.25);
   paint.specularColor.setAll(0.12);
   const first = createBomb(scene);
-  const inside = createBomb(scene, true);
   const door = aircraft.getChildTransformNodes().find((n) => n.name === "bombBay")!;
   const models = stations.map((station, i) => {
     const { x, y, z, internal } = station;
@@ -19,8 +18,9 @@ export function createStoreView(scene: Scene, aircraft: TransformNode) {
       rack.parent = aircraft;
       rack.position.set(y, -0.49, x - 0.12);
     }
-    const template = internal ? inside : first;
-    const model = i && stations[i - 1].internal === internal ? template.clone("store-" + i, null) : template;
+    const model = i ? first.clone("store-" + i, null) : first;
+    // Ambient fill on the shaded underside should never bloom like a navigation light.
+    scene.getGlowLayerByName("glow")?.addExcludedMesh(model);
     model.scaling.setAll(internal ? 0.56 : 0.64);
     const location = internal ? new Vector3(station.mount.x, station.mount.y, station.mount.z) : new Vector3(y, -z, x);
     return { model, rack, location };
