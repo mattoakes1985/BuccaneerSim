@@ -18,3 +18,20 @@ export function stickDemand(dx: number, dy: number): { pitch: number; roll: numb
 export function throttleRate(target: number, current: number): number {
   return Math.max(-1, Math.min(1, (target - current) * 40));
 }
+
+// A quick tap can start and finish between renders. Queue a small trim
+// pulse, then use the normal trim rate for as long as the button stays down.
+export function trimSwitch() {
+  let held = false, remaining = 0;
+  return {
+    press() { held = true; remaining = .06; },
+    release() { held = false; },
+    cancel() { held = false; remaining = 0; },
+    read(seconds: number) {
+      if (seconds <= 0) return 0;
+      const demand = held ? 1 : Math.min(1, remaining / seconds);
+      remaining = Math.max(0, remaining - seconds);
+      return demand;
+    },
+  };
+}

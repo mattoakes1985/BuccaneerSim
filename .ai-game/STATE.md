@@ -427,3 +427,20 @@ Characterisation on this Mac, local production builds in uncapped Chrome WebGPU 
 Median time rose slightly. The full in-cloud runs including terrain loading still had roughly 645 ms worst frames on both builds. This work does not fix initial streaming. Physical phone measurements and the user's flight verdict remain open.
 
 Typecheck, all 173 tests and the production build passed with the existing bundle-size warning. Checked the same Glens positions in WebGPU chase and pilot views and emulated touch WebGL2 including carrier final and portrait rotation. No browser errors in these checks.
+
+## FH2 · 2026-12-27 · Low-level pitch control and ground effect
+
+On `codex/low-level-pitch-trim` from `cc8f411`. The pilot reported having to fight the nose after power changes and wanted trim beside the iPhone stick. The pass condition was a usable small push or pull after both power changes, trim independent of the stick, and a near-surface effect that preserves the departure and recovery checks. [Glens touch comparison](evidence/FH2-touch.jpg) shows main on the left and this trial on the right. Reused the current touch overlay, flight solver, aircraft model, and collision surfaces. No new assets or dependencies.
+
+Moving the stick past 5% travel or operating trim used to drop the existing speed correction and reset the reference, even for a very small input. The reference now stays with the air start or liftoff. Increased the estimated speed compensation from 0.70 to 0.94. The pilot still commands tailplane movement and retains manual trim. No attitude or height target. Starting clean at 216 m/s and 300 m, moving the lever to each stop for 15 seconds gave these results at 120 Hz. The final two columns measure the load after another half-second with a 6% correction.
+
+| Power | Previous vertical speed | Trial vertical speed | Previous load | Trial load |
+|---|---:|---:|---:|---:|
+| Idle, pull | −2.86 m/s | −0.56 m/s | 0.99 g | 1.09 g |
+| Full, push | +3.91 m/s | +0.56 m/s | 1.03 g | 0.87 g |
+
+Ground effect uses local height at the aircraft as a proxy for wing clearance, including sea, terrain and Ark Royal when over the deck. [FAA Airplane Flying Handbook chapter 6](https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/07_afh_ch6.pdf#page=10) gives generic induced-drag reductions at 0.1 and 0.25 span. The approximation fades by one span, about [44 ft for the S.2B](https://www.rafmuseum.org.uk/documents/LargePrintGuides/The%20RAF%20in%20an%20Age%20of%20Uncertainty.pdf#page=26). It reduces induced drag and changes effective incidence. This is an estimate with a single surface sample, no bank or slope correction, and no descent arrest. Modelled hands-off rise over flat water at 216 m/s after three seconds was 4.7 ft starting at 10 ft, 2.1 ft at 20 ft, and zero at 44 ft.
+
+Full incidence correction made D1 and D2 lift off too early. Calibrated the incidence gain to 0.45 and revised the 15-10-10 lift increment from 0.22 to 0.17. The existing [F0.2 reference card](research/F0.2-s2-flight-reference-card.md) provided the AP.4744B-AN cases. The original Part III URL returned 404 during this pass. Flight card D1, D2, A1 and A2 returned 142.9, 161.6, 130.1 and 145.3 KIAS. These are regression checks, not independent flight-test validation.
+
+Trim is directly beside the stick in landscape and above it in portrait. Tap for a small increment or hold for the ordinary trim rate. The control queues at least 60 ms for a tap and cancels on interruption. Chrome WebGPU multi-touch and WebKit WebGL2 touch emulation checked the readout, seven screen sizes, rotation and button hit targets. Chrome checked steering during trim and touch cancellation. All 178 tests, typecheck, flight card and production build passed with the previous bundle-size warning. Physical iPhone and pilot verdict pending.

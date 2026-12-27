@@ -81,7 +81,9 @@
 .is-touch .nav-caption {
   bottom: calc(env(safe-area-inset-bottom) + 59px);
   font-size: 0.82rem;
-  max-width: min(46vw, calc(100vw - 324px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  /* Keep the caption between the configuration and trim buttons. */
+  left: calc(50% - 40px + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+  max-width: min(44vw, calc(100vw - 392px - env(safe-area-inset-left) - env(safe-area-inset-right)));
 }
 body:has(.startup:not(.is-hidden)) .crew-panel {
   visibility: hidden;
@@ -91,6 +93,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
     top: calc(env(safe-area-inset-top) + 90px);
   }
   .is-touch .nav-caption {
+    left: 50%;
     bottom: auto;
     top: 34%;
     width: 80vw;

@@ -7,6 +7,7 @@ import {
   CRUISE_MASS_KG,
   TAKEOFF_MASS_KG,
   advanceFixedStep,
+  groundEffectRelief,
   levelTrim,
   selectConfiguration,
   createFlightState,
@@ -228,4 +229,60 @@ test("power mostly becomes speed, not climb (characterisation, PR handling)", ()
 test("the lever's top end adds the most thrust: 60% is well short of full speed", () => {
   const sixty = levelTrim(0.5144 * 400, 150, 18_000, { flapSetting: 0, blow: false, gearDown: false }).throttle;
   assert.ok(sixty > 0.55, "400 kt should need more than 55% lever");
+});
+
+test("a small pitch correction still works after accelerating or slowing down", () => {
+  // CHARACTERISATION of low-level handling, with no target pitch or altitude.
+  const start = createFlightState("airborne", 0, { altitudeMetres: 300 });
+  for (const power of [-1, 1]) {
+    const changed = tick(start, { ...neutral, throttle: power }, 15 * 120);
+    assert.ok((changed.airspeedKnots - start.airspeedKnots) * power > 30);
+    assert.ok(Math.abs(changed.verticalSpeedMps) < 1);
+    const push = tick(changed, { ...neutral, pitch: -.06 }, 60);
+    const pull = tick(changed, { ...neutral, pitch: .06 }, 60);
+    assert.ok(push.loadFactor < 1 && pull.loadFactor > 1);
+    const correction = tick(changed, { ...neutral, pitch: -power * .06 }, 30);
+    const after = tick(correction, neutral, 570);
+    closeTo(after.trimReferenceMps, start.trimReferenceMps);
+    closeTo(after.pitchTrim, start.pitchTrim);
+    assert.ok(Math.abs(after.verticalSpeedMps) < 2);
+    const trimmed = tick(changed, { ...neutral, pitchTrim: -power }, 12);
+    closeTo(trimmed.trimReferenceMps, start.trimReferenceMps);
+    assert.ok((trimmed.elevator - changed.elevator) * power < 0);
+  }
+});
+
+test("throttle cannot change the stick command at a given speed", () => {
+  const start = createFlightState();
+  for (const pitch of [-1, -.06, 0, .06, 1]) {
+    const low = stepFlight({ ...start, throttle: 0, engineSpool: 0 }, { ...neutral, pitch });
+    const high = stepFlight({ ...start, throttle: 1, engineSpool: 1 }, { ...neutral, pitch });
+    closeTo(low.elevator, high.elevator);
+    closeTo(low.angularVelocityBody.y, high.angularVelocityBody.y);
+  }
+});
+
+test("induced drag relief tapers to zero over one span", () => {
+  // SOURCED generic reference points, FAA Airplane Flying Handbook chapter 6.
+  const span = 13.41;
+  closeTo(groundEffectRelief(.1 * span), .5);
+  closeTo(groundEffectRelief(.25 * span), .25);
+  closeTo(groundEffectRelief(span), 0);
+  closeTo(groundEffectRelief(2 * span), 0);
+  for (let i = 1; i <= 100; i++) {
+    assert.ok(groundEffectRelief(i * span / 100) < groundEffectRelief((i-1) * span / 100));
+  }
+});
+
+test("nearby terrain reduces drag and increases lift without stopping a descent", () => {
+  // CHARACTERISATION. Same air density and initial state, different underlying terrain.
+  const initial = createFlightState("airborne", 0, { altitudeMetres: 500, speedMps: 90 });
+  const pass = (height: number) => stepFlight(initial, neutral, { groundHeightMetres: () => 500 - height });
+  const near = pass(3), higher = pass(8), free = pass(14);
+  assert.deepEqual(free, { ...pass(100), heightAboveGroundMeters: free.heightAboveGroundMeters });
+  assert.ok(near.loadFactor > higher.loadFactor && higher.loadFactor > free.loadFactor);
+  assert.ok(near.airspeedKnots > higher.airspeedKnots && higher.airspeedKnots > free.airspeedKnots);
+  closeTo(near.elevator, free.elevator);
+  const descending = { ...initial, velocityNed: { ...initial.velocityNed, z: 5 } };
+  assert.ok(stepFlight(descending, neutral, { groundHeightMetres: () => 497 }).verticalSpeedMps < 0);
 });

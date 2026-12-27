@@ -736,13 +736,13 @@ async function start(): Promise<void> {
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
     if (release && !launch && moray) releaseStores(stores, flightState, groundHeight);
-    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle), ...padControls }, remainingSimulationSeconds, holding ? 0 : engine.getDeltaTime() / 1000, terrainEnvironment, stepWorld);
+    const frameSeconds = engine.getDeltaTime() / 1000;
+    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle, frameSeconds), ...padControls }, remainingSimulationSeconds, holding ? 0 : frameSeconds, terrainEnvironment, stepWorld);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     updateStores?.(stores);
     updateWorld(flightState.positionNed.y, flightState.positionNed.x, worldSeconds, moray ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);
-    const frameSeconds = engine.getDeltaTime() / 1000;
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, flightState, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       flightState.altitudeMeters - flightState.heightAboveGroundMeters);
     updateAirframe(flightState, stores.bay.ticks / travelTicks);

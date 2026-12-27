@@ -32,7 +32,8 @@ export interface FlightControls {
 /** Flap / aileron droop / tailplane flap, in degrees, as the Aircrew Notes write them. */
 export const FLAP_SETTINGS = [
   { name: "UP", lift: 0, blowLift: 0, drag: 0, pitchMoment: 0 },
-  { name: "15-10-10", lift: 0.22, blowLift: 0.20, drag: 0.020, pitchMoment: -0.020 },
+  // D2 take-off calibration includes the separate near-surface lift increment.
+  { name: "15-10-10", lift: 0.17, blowLift: 0.20, drag: 0.020, pitchMoment: -0.020 },
   { name: "30-20-20", lift: 0.28, blowLift: 0.24, drag: 0.060, pitchMoment: -0.040 },
   { name: "45-10-10", lift: 0.30, blowLift: 0.24, drag: 0.090, pitchMoment: -0.060 },
   { name: "45-25-25", lift: 0.38, blowLift: 0.26, drag: 0.110, pitchMoment: -0.070 },
@@ -89,7 +90,7 @@ export interface FlightState extends Configuration {
   rudder: number;
   /** Persistent neutral-elevator offset, in normalised surface-command units. */
   pitchTrim: number;
-  /** Airspeed at which the pilot last set pitch (stick or trim); trim is scaled to hold load near this. */
+  /** Airspeed at spawn or lift-off. Moving the stick or trim must not shift this reference. */
   trimReferenceMps: number;
   /** Latched pilot lever position and lagged engine response. */
   throttle: number;
@@ -306,10 +307,26 @@ function aeroConfiguration(state: Pick<FlightState, "flapPosition" | "blow" | "g
 const soundSpeedAt = (altitudeMeters: number): number =>
   Math.sqrt(heatCapacityRatio * specificGasConstant * (seaLevelTemperatureKelvin - 0.0065 * clamp(altitudeMeters, 0, 11_000)));
 
-function liftAndDrag(alpha: number, qHat: number, configuration: AeroConfiguration, mach: number): { lift: number; drag: number } {
-  const lift = clamp(interpolateCurve(liftCurve, alpha * 180 / Math.PI) + configuration.liftIncrement + qHat * 1.2, -1.15, 2.0);
+// Approximate the FAA Airplane Flying Handbook ch. 6 induced-drag reductions
+// (50% at 0.1 span, 25% at 0.25 span, negligible at one span). The curve
+// between these points and the wing-height proxy are simulation estimates.
+export function groundEffectRelief(heightMetres: number): number {
+  const h = clamp(heightMetres / wingSpanMetres, 0, 1);
+  return (1 - h) / (1 + 8 * h);
+}
+
+function liftAndDrag(alpha: number, qHat: number, configuration: AeroConfiguration, mach: number, relief = 0): { lift: number; drag: number } {
+  const inducedFactor = 0.11;
+  const liftAt = (angle: number) => clamp(interpolateCurve(liftCurve, angle * 180 / Math.PI) + configuration.liftIncrement + qHat * 1.2, -1.15, 2.0);
+  const freeLift = liftAt(alpha);
+  // Less downwash increases effective incidence. Re-use the existing lift
+  // curve including its stall, and reduce only the induced part of drag.
+  // The existing flap lift already includes take-off calibration. Only part
+  // of the ideal downwash correction is added (estimated from D1 and D2).
+  const incidenceGain = 0.45;
+  const lift = relief > 0 ? liftAt(alpha + incidenceGain * relief * inducedFactor * freeLift) : freeLift;
   const waveDrag = 2 * Math.max(0, mach - 0.84) ** 2;
-  return { lift, drag: 0.023 + 0.11 * lift * lift + waveDrag + configuration.dragIncrement };
+  return { lift, drag: 0.023 + (1 - relief) * inducedFactor * lift * lift + waveDrag + configuration.dragIncrement };
 }
 
 /** Artificial feel: the same stick travel commands less tailplane as speed rises. */
@@ -326,6 +343,7 @@ function aerodynamicModel(
   rudder: number,
   altitudeMeters: number,
   configuration: AeroConfiguration,
+  heightAboveGround: number,
 ): { forceBody: Vec3; momentBody: Vec3; angleOfAttackRadians: number; sideslipRadians: number; liftNewtons: number } {
   const speed = Math.max(length(velocityBody), 0.5);
   const alpha = clamp(Math.atan2(velocityBody.z, Math.max(velocityBody.x, 0.25)), radians(-28), radians(42));
@@ -337,7 +355,7 @@ function aerodynamicModel(
   const rHat = angularVelocityBody.z * wingSpanMetres / (2 * Math.max(speed, 28));
 
   // The tailplane changes pitching moment only; lift follows the resulting angle of attack.
-  const coefficients = liftAndDrag(alpha, qHat, configuration, speed / soundSpeedAt(altitudeMeters));
+  const coefficients = liftAndDrag(alpha, qHat, configuration, speed / soundSpeedAt(altitudeMeters), groundEffectRelief(heightAboveGround));
   const dragCoefficient = coefficients.drag + 0.42 * beta * beta + 0.012 * Math.abs(elevator);
   const sideCoefficient = -0.56 * beta - 0.25 * rHat + 0.06 * rudder;
   const liftNewtons = qS * coefficients.lift;
@@ -374,7 +392,9 @@ function availableThrust(altitudeMeters: number, speedMps: number): number {
 const THRUST_EXPONENT = 1.8;
 /** Clean-wing angle of attack giving zero lift, from the lift curve. */
 const zeroLiftAlpha = (() => { let a = -10; while (a < 10 && interpolateCurve(liftCurve, a) < 0) a += 0.01; return radians(a); })();
-const POWER_PITCH_COMPENSATION = 0.7;
+// Estimated for playability. Compensate most of the speed-induced change
+// in trimmed lift without commanding pitch, altitude or vertical speed.
+const POWER_PITCH_COMPENSATION = 0.94;
 const thrustFraction = (lever: number): number => 0.035 + 0.965 * Math.max(0, lever) ** THRUST_EXPONENT;
 const engineThrust = (engineSpool: number, altitudeMeters: number, speedMps: number): number =>
   availableThrust(altitudeMeters, speedMps) * thrustFraction(engineSpool);
@@ -471,7 +491,7 @@ function groundReaction(
 }
 
 /** Backstop for impacts beyond the gear's travel; normal support comes from the springs. */
-function resolveGroundPenetration(state: FlightState, environment: FlightEnvironment): { positionNed: Vec3; velocityNed: Vec3; onGround: boolean } {
+function resolveGroundPenetration(state: Pick<FlightState, "positionNed" | "velocityNed" | "gearPosition" | "orientation" | "onGround">, environment: FlightEnvironment): { positionNed: Vec3; velocityNed: Vec3; onGround: boolean } {
   const groundHeight = environment.groundHeightMetres ?? flatFlightEnvironment.groundHeightMetres!;
   let deepestPenetration = 0;
   for (const contact of state.gearPosition > 0.95 ? gearContacts : bellyContacts) {
@@ -486,6 +506,10 @@ function resolveGroundPenetration(state: FlightState, environment: FlightEnviron
   };
 }
 
+function surfaceClearance(position: Vec3, environment: FlightEnvironment): number {
+  return Math.max(0, -position.z - (environment.groundHeightMetres?.(position.x, position.y) ?? 0));
+}
+
 function withTelemetry(
   state: Omit<FlightState, "airspeedKnots" | "indicatedAirspeedKnots" | "altitudeMeters" | "heightAboveGroundMeters" | "loadFactor" | "angleOfAttackRadians" | "sideslipRadians" | "pitchRadians" | "rollRadians" | "headingRadians" | "verticalSpeedMps">,
   aerodynamic?: ReturnType<typeof aerodynamicModel>,
@@ -497,13 +521,12 @@ function withTelemetry(
   const beta = aerodynamic?.sideslipRadians ?? Math.asin(clamp(bodyVelocity.y / Math.max(speed, 0.5), -0.95, 0.95));
   const liftNewtons = aerodynamic?.liftNewtons ?? 0;
   const altitudeMeters = -state.positionNed.z;
-  const groundHeight = (environment.groundHeightMetres ?? flatFlightEnvironment.groundHeightMetres!)(state.positionNed.x, state.positionNed.y);
   return {
     ...state,
     airspeedKnots: speed * 1.943844,
     indicatedAirspeedKnots: idealIndicatedSpeedKnots(speed, altitudeMeters),
     altitudeMeters,
-    heightAboveGroundMeters: Math.max(0, altitudeMeters - groundHeight),
+    heightAboveGroundMeters: surfaceClearance(state.positionNed, environment),
     loadFactor: liftNewtons / (state.massKg * gravity),
     angleOfAttackRadians: alpha,
     sideslipRadians: beta,
@@ -684,12 +707,11 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const flapPosition = travel(previous.flapPosition, previous.flapSetting, 0.35);
   const airbrakePosition = travel(previous.airbrakePosition, previous.airbrake ? 1 : 0, 0.7);
   const configuration = aeroConfiguration({ flapPosition, blow: previous.blow, gearPosition, airbrakePosition });
-  // Power and speed changes mostly go into speed, not climb: with the stick centred, the trimmed tailplane is
-  // scaled towards the load it gave at the speed the pilot last set it. 0 = raw aircraft, 1 = neutral speed
-  // stability. The real aircraft's value is unsourced; 0.7 keeps a small, real-feeling power-induced climb.
+  // Keep the power compensation continuous through stick and trim inputs.
+  // Resetting its reference when the pilot pulled or pushed could cancel
+  // a small correction, then leave the opposite bias after release.
   const speedNow = Math.max(length(velocityBody), 1);
-  const pilotPitching = Math.abs(input.pitch) > 0.05 || input.pitchTrim !== 0 || previous.onGround;
-  const trimReferenceMps = pilotPitching ? speedNow : previous.trimReferenceMps;
+  const trimReferenceMps = previous.onGround ? speedNow : previous.trimReferenceMps;
   const speedRatio = clamp((trimReferenceMps / speedNow) ** 2, 0.5, 1.6);
   // Hold (alpha - zero-lift alpha) * q roughly constant: adjust the tailplane by the alpha change that needs.
   const trimmedAlpha = (pitchTrim * elevatorPower + configuration.pitchMoment) / pitchStiffness;
@@ -700,9 +722,10 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   // With weight on the wheels the left and right keys steer instead of banking.
   const aileron = approach(previous.aileron, previous.onGround ? 0 : input.roll, 9.0, step);
   const rudder = approach(previous.rudder, input.yaw, 6.4, step);
-  const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration);
-  const ground = groundReaction(previous, input, carrier
-    ? deckEnvironment(previous.simulationTime, previous.altitudeMeters, environment) : environment);
+  const surface = carrier ? deckEnvironment(previous.simulationTime, previous.altitudeMeters, environment) : environment;
+  const clearance = surfaceClearance(previous.positionNed, surface);
+  const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration, clearance);
+  const ground = groundReaction(previous, input, surface);
   const thrust = engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody));
   const forceBody = add(add(aero.forceBody, { x: thrust, y: 0, z: 0 }), ground.forceBody);
   const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: previous.massKg * gravity });
@@ -747,9 +770,10 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
     onGround: ground.onGround,
   };
   if (carrier) environment = deckEnvironment(unresolved.simulationTime, -positionNed.z, environment);
-  const resolved = resolveGroundPenetration(withTelemetry(unresolved, aero, environment), environment);
+  const resolved = resolveGroundPenetration(unresolved, environment);
   const next = withTelemetry({ ...unresolved, ...resolved }, aerodynamicModel(
     rotateInverse(orientation, resolved.velocityNed), angularVelocityBody, elevator, aileron, rudder, -resolved.positionNed.z, configuration,
+    surfaceClearance(resolved.positionNed, environment),
   ), environment);
   if (carrier) next.carrier = recovery(previous, next, { ...carrier,
     hookPosition: travel(carrier.hookPosition, Number(carrier.hook), 0.85) });
