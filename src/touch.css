@@ -13,12 +13,12 @@
 .touch button { pointer-events: auto; touch-action: none; min-width: 58px; min-height: 40px; padding: 0 8px; color: inherit; font: inherit; letter-spacing: .04em;
   -webkit-tap-highlight-color: transparent; }
 .touch button:active { transform: scale(.96); border-color: var(--acid); }
-.touch button.is-on { border-color: var(--acid); color: var(--acid); }
+.touch button.is-on, .touch button.is-held { border-color: var(--acid); color: var(--acid); }
 
 .t-strip { top: var(--top); left: var(--left); display: flex; gap: 10px; padding: 7px 10px; font-size: .55rem; color: #9aa3ad; }
 .t-strip b { margin-right: 2px; font: 700 .85rem ui-monospace, Menlo, monospace; color: #fff; }
 .t-top { top: var(--top); right: var(--right); display: flex; gap: 6px; }
-.t-menu { top: calc(var(--top) + 48px); right: var(--right); display: grid; grid-template-columns: repeat(3, auto); gap: 6px; z-index: 1; }
+.t-menu { top: calc(var(--top) + 48px); right: var(--right); display: grid; z-index: 1; }
 
 .t-lever { left: var(--left); bottom: var(--bottom); width: 52px; height: min(190px, 48vh); pointer-events: auto; touch-action: none; }
 .t-fill { position: absolute; left: 23px; bottom: 18px; width: 4px; border-radius: 2px; background: var(--acid); height: calc((100% - 36px) * var(--level, 0)); }
@@ -27,6 +27,14 @@
 .t-lever span { position: absolute; top: -16px; width: 100%; text-align: center; text-shadow: 0 1px 4px #000; }
 .t-config { left: calc(var(--left) + 60px); bottom: var(--bottom); display: grid; gap: 6px; }
 
+/* Leave the bottom row for weapon release, and keep every trim hit
+   target outside the stick's pointer capture area. */
+.t-trim { right: calc(var(--right) + 150px); bottom: calc(var(--bottom) + 12px);
+  display: grid; justify-items: stretch; width: 66px; }
+.strike .t-trim { bottom: calc(var(--bottom) + 50px); }
+.t-trim button { min-height: 44px; padding: 0 4px; }
+.t-trim span { text-align: center; font: 700 12px/22px ui-monospace, Menlo, monospace;
+  text-shadow: 0 1px 4px #000; color: #fff; }
 .t-ring { right: calc(var(--right) + 14px); bottom: calc(var(--bottom) + 8px); width: 120px; height: 120px; border-radius: 50%;
   border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.06); opacity: .45; pointer-events: auto; touch-action: none; }
 .t-ring.is-held { opacity: .85; }
@@ -40,7 +48,11 @@
 @media (orientation: portrait) {
   .t-turn { display: block; }
   .t-strip { top: calc(var(--top) + 48px); }
-  .t-menu { top: calc(var(--top) + 48px); grid-template-columns: 1fr 1fr; }
-  .t-release { right: var(--right); bottom: calc(var(--bottom) + 160px); }
+  .t-trim, .strike .t-trim { bottom: calc(var(--bottom) + 140px); right: calc(var(--right) + 14px);
+    width: 120px; grid-template-columns: 1fr 1fr; gap: 0 4px; }
+  .t-trim span { grid-column: 1 / -1; grid-row: 1; }
+  .t-trim [data-trim="up"] { grid-column: 2; grid-row: 2; }
+  .t-trim [data-trim="down"] { grid-column: 1; grid-row: 2; }
+  .t-release { right: var(--right); bottom: calc(var(--bottom) + 214px); }
   .t-brake { bottom: calc(var(--bottom) + 210px); }
 }

@@ -1,14 +1,14 @@
 /**
  * Phone controls: a fixed stick under the right thumb, a throttle lever under the left, and a few
- * buttons at the edges. Buttons send the same key codes as the keyboard. Styled after Gremlin Hunter.
+ * buttons at the edges. Trim and stick contacts are independent. Styled after Gremlin Hunter.
  */
-import { STICK_RADIUS, stickDemand, throttleRate } from "./touchMap";
+import { STICK_RADIUS, stickDemand, throttleRate, trimSwitch } from "./touchMap";
 import type { FlightState } from "./simulation";
 import "./touch.css";
 
 export interface TouchControls {
   /** Analogue demands that replace the keyboard's while a thumb is using them. */
-  read: (throttle: number) => { pitch?: number; roll?: number; throttle?: number };
+  read: (throttle: number, seconds: number) => { pitch?: number; roll?: number; throttle?: number; pitchTrim?: number };
   update: (state: FlightState) => void;
   reset: () => void;
 }
@@ -26,7 +26,7 @@ export function createTouchControls(): TouchControls {
     <div class="t-strip"><span><b data-r="ias">0</b>KT</span><span><b data-r="alt">0</b>FT</span><span><b data-r="hdg">000</b>HDG</span><span><b data-r="g">1.0</b>G</span></div>
     <div class="t-top"><button data-tap="KeyC">VIEW</button><button data-menu>•••</button></div>
     <div class="t-menu" hidden>
-      <button data-tap="KeyB">BLOW</button><button data-hold="BracketLeft">TRIM −</button><button data-hold="BracketRight">TRIM +</button>
+      <button data-tap="KeyB">BLOW</button>
     </div>
     <div class="t-lever" aria-label="Throttle"><div class="t-fill"></div><div class="t-handle"></div><span data-r="thr">0%</span></div>
     <div class="t-config">
@@ -34,6 +34,11 @@ export function createTouchControls(): TouchControls {
       <button data-tap="KeyF" data-r="flap">FLAP ▼</button>
       <button data-tap="KeyV">FLAP ▲</button>
       <button data-tap="KeyX" data-r="airbrake">AIRBRAKE</button>
+    </div>
+    <div class="t-trim" role="group" aria-label="Pitch trim">
+      <button data-trim="up" aria-label="Trim nose up">TRIM +</button>
+      <span data-r="trim" aria-label="Pitch trim setting">0.0%</span>
+      <button data-trim="down" aria-label="Trim nose down">TRIM −</button>
     </div>
     <div class="t-ring"><div class="t-knob"></div></div>
     <button class="t-brake" data-hold="KeyW">BRAKE</button>
@@ -53,9 +58,32 @@ export function createTouchControls(): TouchControls {
       if (menu.contains(button)) menu.hidden = true;
     });
   }
-  for (const button of root.querySelectorAll<HTMLButtonElement>("[data-hold]")) {
-    button.addEventListener("pointerdown", (event) => { event.preventDefault(); button.setPointerCapture(event.pointerId); key("keydown", button.dataset.hold!); });
-    for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(end, () => key("keyup", button.dataset.hold!));
+  const trim = { up: trimSwitch(), down: trimSwitch() };
+  for (const button of root.querySelectorAll<HTMLButtonElement>("[data-hold], [data-trim]")) {
+    const control = trim[button.dataset.trim as keyof typeof trim];
+    let pointer: number | null = null;
+    const release = (cancel: boolean) => {
+      if (cancel) control?.cancel();
+      if (pointer === null) return;
+      pointer = null;
+      button.classList.remove("is-held");
+      if (control) control.release();
+      else key("keyup", button.dataset.hold!);
+    };
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      if (pointer !== null) return;
+      pointer = event.pointerId;
+      button.setPointerCapture(pointer);
+      button.classList.add("is-held");
+      if (control) control.press();
+      else key("keydown", button.dataset.hold!);
+    });
+    for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+      button.addEventListener(end, event => { if (pointer === event.pointerId) release(end !== "pointerup"); });
+    }
+    window.addEventListener("blur", () => release(true));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) release(true); });
   }
 
   // Start only on the visible ring. Use the initial touch as neutral so an
@@ -100,16 +128,22 @@ export function createTouchControls(): TouchControls {
 
   const text = (element: HTMLElement, value: string): void => { if (element.textContent !== value) element.textContent = value; };
   return {
-    read: (throttle) => ({
-      ...(stick ? { pitch: stick.pitch, roll: stick.roll } : {}),
-      ...(target === null ? {} : { throttle: throttleRate(target, throttle) }),
-    }),
-    reset: () => { target = null; releaseStick(); },
+    read: (throttle, seconds) => {
+      const pitchTrim = trim.up.read(seconds) - trim.down.read(seconds);
+      return {
+        ...(stick ? { pitch: stick.pitch, roll: stick.roll } : {}),
+        ...(target === null ? {} : { throttle: throttleRate(target, throttle) }),
+        ...(pitchTrim ? { pitchTrim } : {}),
+      };
+    },
+    reset: () => { target = null; releaseStick(); trim.up.cancel(); trim.down.cancel(); },
     update: (state) => {
       text(readout("ias"), String(Math.round(state.indicatedAirspeedKnots)));
       text(readout("alt"), String(Math.round(state.heightAboveGroundMeters * 3.28084 / 10) * 10));
       text(readout("hdg"), String(Math.round(state.headingRadians * 180 / Math.PI + 360) % 360).padStart(3, "0"));
       text(readout("g"), state.loadFactor.toFixed(1));
+      const trim = Math.round(state.pitchTrim * 1000) / 10;
+      text(readout("trim"), `${trim > 0 ? "+" : ""}${trim.toFixed(1)}%`);
       const shown = target ?? state.throttle;
       lever.style.setProperty("--level", String(shown));
       text(readout("thr"), `${Math.round(shown * 100)}%`);
