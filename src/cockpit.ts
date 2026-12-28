@@ -11,6 +11,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
+import { buildCockpitLayout, cockpitLayoutPreview } from "./cockpitLayout";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -214,17 +215,13 @@ function buildGaugeEars(scene: Scene, parent: TransformNode): Mesh[] {
   return out;
 }
 
-function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
-  const X0 = -0.7, X1 = 0.66, Y0 = 0.5, Y1 = 1.03, W = 1376, H = 848;
-  const arc: number[][] = [];
-  for (let x = SHROUD.ends.left; x <= SHROUD.ends.right + 1e-9; x += 0.04) arc.push([x, innerY(x)]);
-  const top = [[-0.66, 0.5], ...arc, [0.62, 0.5]];
-  // The panel's lower edge is raised across the middle, leaving the footwell open beneath it, as in the photographs.
-  const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const bottomY = (x: number): number => 0.5 + 0.145 * smooth(-0.42, -0.38, x) * (1 - smooth(0.4, 0.44, x));
+const PANEL_LEFT = -0.7, PANEL_RIGHT = 0.66, PANEL_BOTTOM = 0.5, PANEL_TOP = 1.03;
+
+function paintPanelPlate(scene: Scene): DynamicTexture {
+  const W = 1376, H = 848;
   const texture = new DynamicTexture("panel-plate", { width: W, height: H }, scene, true);
   const g = texture.getContext() as unknown as CanvasRenderingContext2D;
-  const px = (x: number): number => (x - X0) / (X1 - X0) * W, py = (y: number): number => (Y1 - y) / (Y1 - Y0) * H;
+  const px = (x: number): number => (x - PANEL_LEFT) / (PANEL_RIGHT - PANEL_LEFT) * W, py = (y: number): number => (PANEL_TOP - y) / (PANEL_TOP - PANEL_BOTTOM) * H;
   g.fillStyle = "#a3aec4"; g.fillRect(0, 0, W, H);
   let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let n = 0; n < 60000; n += 1) { const v = 70 + rnd() * 60; g.fillStyle = `rgba(${v},${v + 4},${v + 14},0.4)`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1); }
@@ -271,7 +268,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
   // Put the coaming's shade on the plate rather than on a second nearly
   // coplanar surface over the printed markings.
   for (let x = 0; x < W; x++) {
-    const top = py(innerY(X0 + (X1 - X0) * x / W));
+    const top = py(innerY(PANEL_LEFT + (PANEL_RIGHT - PANEL_LEFT) * x / W));
     const gradient = g.createLinearGradient(0, top, 0, top + H * 0.32);
     gradient.addColorStop(0, "rgba(0,0,0,0.55)");
     gradient.addColorStop(1, "rgba(0,0,0,0)");
@@ -279,19 +276,34 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
     g.fillRect(x, top, 1, H * 0.32);
   }
   texture.update();
-  const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, -5.8115)), 8, false).getPoints();
+  return texture;
+}
+
+function buildPanelPlate(scene: Scene, parent: TransformNode, layout: boolean): Mesh[] {
+  const arc: number[][] = [];
+  for (let x = SHROUD.ends.left; x <= SHROUD.ends.right + 1e-9; x += 0.04) arc.push([x, innerY(x)]);
+  const top = [[-0.66, 0.5], ...arc, [0.62, 0.5]];
+  // The panel's lower edge is raised across the middle, leaving the footwell open beneath it, as in the photographs.
+  const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const bottomY = (x: number): number => 0.5 + 0.145 * smooth(-0.42, -0.38, x) * (1 - smooth(0.4, 0.44, x));
+  const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, layout ? -5.837 : -5.8115)), 8, false).getPoints();
   const plate = new Mesh("panel-plate", scene);
   const vd = new VertexData(), positions: number[] = [], uv: number[] = [], indices: number[] = [], normals: number[] = [];
   edge.forEach((p, i) => {
     positions.push(p.x, bottomY(p.x), p.z, p.x, p.y, p.z);
-    uv.push((p.x - X0) / (X1 - X0), (bottomY(p.x) - Y0) / (Y1 - Y0), (p.x - X0) / (X1 - X0), (p.y - Y0) / (Y1 - Y0));
+    uv.push((p.x - PANEL_LEFT) / (PANEL_RIGHT - PANEL_LEFT), (bottomY(p.x) - PANEL_BOTTOM) / (PANEL_TOP - PANEL_BOTTOM), (p.x - PANEL_LEFT) / (PANEL_RIGHT - PANEL_LEFT), (p.y - PANEL_BOTTOM) / (PANEL_TOP - PANEL_BOTTOM));
     normals.push(0, 0, -1, 0, 0, -1);
     if (i > 0) { const a = (i - 1) * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   });
   vd.positions = positions; vd.uvs = uv; vd.indices = indices; vd.normals = normals;
   vd.applyToMesh(plate);
   const mat = new PBRMaterial("panel-plate-mat", scene);
-  mat.albedoTexture = texture; mat.albedoColor = new Color3(1, 1, 1); mat.roughness = 0.78; mat.metallic = 0.05; mat.backFaceCulling = false;
+  if (!layout) mat.albedoTexture = paintPanelPlate(scene);
+  mat.albedoColor = layout ? new Color3(.17, .193, .221) : Color3.White();
+  mat.roughness = 0.78;
+  mat.metallic = 0.05;
+  mat.backFaceCulling = false;
+  if (layout) mat.specularIntensity = .28;
   plate.material = mat; plate.parent = parent;
   return [plate];
 }
@@ -514,7 +526,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   return out;
 }
 
-function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>): Mesh[] {
+function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>, layout: boolean): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b);
   paint.metallic = 0;
@@ -530,7 +542,7 @@ function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, Mo
   const bow = buildBow(scene, parent, paint);
   return [
     ...bow,
-    ...buildConsole(scene, parent),
+    ...(layout ? buildCockpitLayout(scene, parent) : buildConsole(scene, parent)),
     ...buildHudAndHood(scene, parent, mounts),
     // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
     ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
@@ -605,6 +617,7 @@ function isLegacyInstrumentPlate(mesh: Mesh): boolean {
 
 export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): PilotCockpit {
   const root = new TransformNode("pilot-cockpit", scene);
+  const layout = cockpitLayoutPreview(new URLSearchParams(location.search));
   // Model frame to cockpit frame: z forward, enlarged about the eye.
   const model = new TransformNode("cockpit-model", scene);
   model.parent = root;
@@ -710,7 +723,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
     const mounts = new Map<number, MountedDial>();
-    const frames = [...buildFrames(scene, model, mounts), ...buildPanelPlate(scene, model), ...buildGaugeEars(scene, model)];
+    const frames = [...buildFrames(scene, model, mounts, layout), ...buildPanelPlate(scene, model, layout), ...buildGaugeEars(scene, model)];
     const dials = buildDials(scene, model, mounts);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
