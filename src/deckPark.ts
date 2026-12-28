@@ -35,6 +35,14 @@ const gold = new Color3(0.57, 0.32, 0.027),
   tyre = new Color3(0.045, 0.048, 0.047);
 const red = new Color3(0.48, 0.073, 0.039),
   steel = new Color3(0.31, 0.35, 0.34);
+// Chassis-local wheel offsets are shared by the geometry and the painted mask.
+const tractorWheels = [[-0.84, -1.06], [0.84, -1.06], [-0.84, 1.06], [0.84, 1.06]];
+const cartWheels = [[-0.38, -0.22], [0.38, -0.22]];
+// Contact centres measured at the lowest tyres in deck-aircraft.glb, after
+// the X reflection used by parkAircraft. The Sea King has paired main wheels.
+const buccaneerWheels = [[-1.65, -1.24], [1.70, -1.24], [0.018, 4.95]];
+const seaKingWheels = [[-2.15, 0], [-1.81, 0], [1.81, 0], [2.15, 0], [0, -7.05]];
+
 /** Chocks, compact tow tractors with open seats, hose trolleys and equipment cases. */
 export function parkEquipment(k: Kit) {
   const wheel = (x: number, z: number, r: number) => {
@@ -47,8 +55,8 @@ export function parkEquipment(k: Kit) {
     k.box(1.45, 0.36, 0.04, x, DECK + 0.92, z + 1.6, tyre);
     k.box(1.86, 0.18, 0.19, x, DECK + 0.37, z + 1.74, steel);
     k.box(1.8, 0.16, 0.22, x, DECK + 0.32, z - 1.77, steel);
+    for (const [dx, dz] of tractorWheels) wheel(x + dx, z + dz, 0.38);
     for (const d of [-1, 1]) {
-      for (const end of [-1, 1]) wheel(x + d * 0.84, z + end * 1.06, 0.38);
       k.box(0.18, 0.16, 0.07, x + d * 0.58, DECK + 0.95, z + 1.62, new Color3(0.91, 0.87, 0.7));
       k.box(0.1, 0.16, 0.36, x + d * 0.61, DECK + 0.65, z + 1.74, tyre).rotation.z = 0.5;
     }
@@ -62,8 +70,8 @@ export function parkEquipment(k: Kit) {
   }
   for (const [x, z] of carts) {
     k.box(0.78, 0.12, 1.45, x, DECK + 0.32, z, red);
+    for (const [dx, dz] of cartWheels) wheel(x + dx, z + dz, 0.25);
     for (const side of [-1, 1]) {
-      wheel(x + side * 0.38, z - 0.22, 0.25);
       k.barrel(0.33, 1.3, x + side * 0.18, DECK + 0.54, z, red);
       k.tube(0.055, 0.78, x + side * 0.32, DECK + 0.71, z - 0.68, steel);
     }
@@ -89,8 +97,8 @@ export function parkEquipment(k: Kit) {
   }
 }
 
-// Soft contact masks on the non-skid texture. Draw under the tyres and folded
-// panels so the silhouettes stay clipped to the deck, even at the extreme edge.
+// Paint into the deck itself so small tyre contacts and wider underbody
+// shade follow the carrier and stay clipped at its edges.
 export function paintContactShadows(g: CanvasRenderingContext2D) {
   g.save();
   const patch = (x: number, z: number, w: number, d: number, opacity: number) => {
@@ -105,6 +113,10 @@ export function paintContactShadows(g: CanvasRenderingContext2D) {
     g.fillRect(-1, -1, 2, 2);
     g.restore();
   };
+  const contact = (x: number, z: number, width: number, length: number) => {
+    patch(x, z, width, length, 0.39);
+    patch(x, z, width * 0.58, length * 0.53, 0.73);
+  };
   for (const { x, z, yaw, type } of parking) {
     g.save();
     g.translate(x, z);
@@ -112,17 +124,23 @@ export function paintContactShadows(g: CanvasRenderingContext2D) {
     if (type === "buccaneer") {
       patch(0, -0.9, 2.8, 10.8, 0.55);
       patch(0, -2, 5.4, 3.2, 0.56);
-      for (const side of [-1, 1]) patch(1.68 * side, -1.24, 0.75, 0.89, 0.8);
-      patch(0, 4.95, 0.58, 0.69, 0.8);
+      for (const [dx, dz] of buccaneerWheels) contact(dx, dz, 0.46, 0.57);
     } else {
       patch(0, -1, 2.9, 6.3, 0.64);
       patch(0, -8, 1.12, 6.6, 0.44);
-      patch(0, -0.1, 3.6, 1.38, 0.58);
+      patch(0, -0.1, 3.6, 1.38, 0.37);
+      for (const [dx, dz] of seaKingWheels) contact(dx, dz, 0.33, 0.46);
     }
     g.restore();
   }
-  for (const [x, z] of tractors) patch(x, z, 1.6, 2.52, 0.87);
-  for (const [x, z] of carts) patch(x, z, 0.84, 1.15, 0.72);
+  for (const [x, z] of tractors) {
+    patch(x, z, 1.28, 2.1, 0.49);
+    for (const [dx, dz] of tractorWheels) contact(x + dx, z + dz, 0.37, 0.47);
+  }
+  for (const [x, z] of carts) {
+    patch(x, z, 0.69, 0.98, 0.37);
+    for (const [dx, dz] of cartWheels) contact(x + dx, z + dz, 0.28, 0.35);
+  }
   g.restore();
 }
 
@@ -174,7 +192,23 @@ export function createParkShadows(scene: Scene, deck: Mesh) {
       }
       g.restore();
     }
-    for (const [x, z] of tractors) g.fillRect(x - 1 + Math.sin(angle) * 2.3, z - 1.8 + Math.cos(angle) * 2.3, 2.3, 4.9);
+    // An elevated chassis has a wider, lighter penumbra than the tyre
+    // contacts painted into the underlying deck texture.
+    const equipment = (x: number, z: number, height: number, halfWheelbase: number, width: number) => {
+      const dx = Math.sin(angle) * height * SHADOW_REACH;
+      const dz = Math.cos(angle) * height * SHADOW_REACH;
+      g.beginPath();
+      g.moveTo(x + dx, z + dz - halfWheelbase);
+      g.lineTo(x + dx, z + dz + halfWheelbase);
+      g.strokeStyle = "rgba(78,87,97,0.22)";
+      g.lineWidth = width + 0.65;
+      g.stroke();
+      g.strokeStyle = "rgba(78,87,97,0.34)";
+      g.lineWidth = width;
+      g.stroke();
+    };
+    for (const [x, z] of tractors) equipment(x, z, 0.73, 1.12, 1.65);
+    for (const [x, z] of carts) equipment(x, z, 0.48, 0.42, 0.68);
     texture.update(true);
   };
 }
