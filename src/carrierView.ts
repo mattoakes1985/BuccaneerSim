@@ -30,6 +30,7 @@ import {
   carrierPose,
   hookTip,
   landingPoint,
+  LANDING_LANE,
 } from "./carrier";
 import type { FlightState } from "./simulation";
 
@@ -97,20 +98,21 @@ function flightDeck(scene: Scene): Mesh {
   g.translate(AIM.x, AIM.z);
   g.rotate(ANGLE);
   g.fillStyle = "rgba(8,16,24,.2)";
-  g.fillRect(-15, -90, 30, 265);
+  const { halfWidth, aft, forward } = LANDING_LANE;
+  g.fillRect(-halfWidth, aft, 2 * halfWidth, 175 - aft);
   for (let n = 0; n < 950; n++) {
     const x = (rnd() - 0.5) * 12,
       z = rnd() * 96 - 44;
     line(x, z, x + 0.3 * rnd(), z + rnd() * 25, rnd() * 0.22, "rgba(8,10,15,.11)");
   }
   for (const side of [-1, 1]) {
-    const x = side * 15;
-    line(x, -90, x, 166, 1.12, ink);
-    line(x, -90, x, 166, 0.72, chalk);
-    line(x * 1.22, -90, x * 1.22, 166, 0.5, "#c84636");
-    line(x * 1.22, -90, x * 1.22, 166, 0.5, chalk, [2, 2]);
+    const x = side * halfWidth;
+    line(x, aft, x, forward, 1.12, ink);
+    line(x, aft, x, forward, 0.72, chalk);
+    line(x * 1.22, aft, x * 1.22, forward, 0.5, "#c84636");
+    line(x * 1.22, aft, x * 1.22, forward, 0.5, chalk, [2, 2]);
     for (const z of WIRES) line(x, z, x - side * 2.8, z, 0.9, chalk);
-    line(side * 15, -57, 0, -57, 1.4, chalk);
+    line(x, -57, 0, -57, 1.4, chalk);
   }
   line(0, -90, 0, 169, 1.25, ink);
   line(0, -90, 0, 169, 0.76, yellow);

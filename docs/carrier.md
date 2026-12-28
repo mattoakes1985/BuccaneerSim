@@ -6,10 +6,15 @@ Choose **Moray → Ark Royal · catapult** and any objective or open `/?region=m
 | --- | --- | --- |
 | Launch | Space | Runs the engines up, accelerates along the bow catapult and releases into normal flight. |
 | Hook | O in flight | Raises or lowers the hook. The label shows the selection. |
+| Release wire | O after stopping | Frees the aircraft to taxi and raises the hook. |
+| Taxi | Left/right arrows, +/−, W | Steer with the nose wheel, adjust power and hold W for wheel brakes. |
+| Attach to catapult | Space while taxiing | Couples to the bow shuttle when the aircraft is on the track, nearly stopped and facing the bow. |
 | Final | L | Restarts on a trimmed 24-second approach with gear, flaps, blow and hook set. |
 | Deck | U | Resets on the catapult. |
 
 **Final** is also available at `/?region=moray&carrier=approach`. Let the first approach fly with the controls centred to see the third-wire catch. The ship turns gradually to starboard. The range and alignment display accounts for the ship moving during the approach. Left, right, high and low describe your position relative to the approach. A bolter leaves you in control. Increase power and ease the nose up to climb clear, or choose **Pause → New Flight** to change starts.
+
+After the aircraft stops on the wire, use **Release wire** and taxi clear. The guidance shows your landing-area clearance and the distance and direction to the bow catapult. Line up on the yellow track facing the bow and brake at the shuttle. **Attach cat** couples the aircraft and aligns it to the track. The next press of **Launch** starts the catapult run.
 
 ![Reference alongside the simulator](../.ai-game/evidence/CV1-compare.jpg)
 

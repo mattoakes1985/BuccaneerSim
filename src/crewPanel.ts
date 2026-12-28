@@ -1,3 +1,4 @@
+import { deckTaxiStatus } from "./carrier";
 import { toggleBay, travelTicks } from "./bombBay";
 import { contacts, contactIds } from "./fleet";
 import type { FlightState } from "./simulation";
@@ -36,7 +37,8 @@ export function createCrewPanel(
   const hook = panel.querySelector<HTMLButtonElement>("[data-hook]")!;
   hook.onclick = () => {
     if (holding) return;
-    const code = flight.carrier?.phase === "ready" ? "Space" : "KeyO";
+    const phase = flight.carrier?.phase;
+    const code = phase === "ready" || phase === "taxi" ? "Space" : "KeyO";
     for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code }));
   };
   const short = { ark: "ARK", lossiemouth: "LOSSIE", target: "STRIKE", free: "FREE" };
@@ -274,13 +276,16 @@ export function createCrewPanel(
           option.setAttribute("aria-pressed", String(option.dataset.objective === stores.objective));
         }
       }
-      const ready = state.carrier?.phase === "ready";
-      const action = ready ? "LAUNCH" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
+      const phase = state.carrier?.phase;
+      const ready = phase === "ready";
+      const taxi = phase === "taxi";
+      const stopped = phase === "stopped";
+      const canAttach = taxi && deckTaxiStatus(state).atCat;
+      const action = ready ? "LAUNCH" : stopped ? "RELEASE WIRE" : taxi ? "ATTACH CAT" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
       if (hook.textContent !== action) hook.textContent = action;
-      hook.disabled =
-        !ready && (state.onGround || (state.carrier?.phase !== "flying" && state.carrier?.phase !== "bolter"));
-      hook.title = ready ? "Launch (Space)" : "Toggle hook (O)";
-      hook.classList.toggle("lit", ready || !!state.carrier?.hook);
+      hook.disabled = !(ready || stopped || canAttach || (!state.onGround && (phase === "flying" || phase === "bolter")));
+      hook.title = ready ? "Launch (Space)" : stopped ? "Release wire (O)" : taxi ? "Attach catapult (Space)" : "Toggle hook (O)";
+      hook.classList.toggle("lit", ready || stopped || canAttach || !!state.carrier?.hook);
       if (release) {
         release.disabled = !canRelease(stores, state);
         release.hidden = ready || state.onGround;

@@ -1,4 +1,4 @@
-import { AIM, ANGLE, CLOSURE, DECK, GLIDE, carrierPose, deckPoint, landingOffset } from "./carrier.ts";
+import { AIM, ANGLE, CLOSURE, DECK, GLIDE, carrierPose, deckPoint, deckTaxiStatus, landingOffset } from "./carrier.ts";
 import type { FlightState } from "./simulation";
 
 export function deckApproach(state: FlightState) {
@@ -33,6 +33,8 @@ export function carrierCue(state: FlightState): string {
     case "miss":
     case "bolter":
       return "GO AROUND";
+    case "taxi":
+      return deckTaxiStatus(state).atCat ? "ATTACH CAT" : "TAXI";
     case "stopped":
     case "arrest":
       return "WIRE " + c.run!.wire;
@@ -62,7 +64,20 @@ export function guidance(state: FlightState): string {
     case "arrest":
       return "WIRE " + c.run!.wire + " · ARRESTING";
     case "stopped":
-      return "WIRE " + c.run!.wire + " · SECURED";
+      return "WIRE " + c.run!.wire + " · RELEASE WITH O";
+    case "taxi": {
+      const taxi = deckTaxiStatus(state);
+      if (taxi.atCat) return "BOW CATAPULT · ATTACH WITH SPACE";
+      if (taxi.distance < 3) {
+        if (taxi.speed >= 2) return "BOW CATAPULT · BRAKE";
+        if (Math.abs(taxi.headingError) >= 12 * Math.PI / 180) return "BOW CATAPULT · FACE THE BOW";
+        return "BOW CATAPULT · CENTRE ON THE TRACK";
+      }
+      const degrees = Math.round(Math.abs(taxi.bearing) * 180 / Math.PI);
+      const direction = degrees < 5 ? "AHEAD" : degrees + "° " + (taxi.bearing < 0 ? "LEFT" : "RIGHT");
+      const landingArea = taxi.clear ? "CLEAR OF LANDING AREA" : "TAXI · CLEAR THE LANDING AREA";
+      return landingArea + " · CAT " + Math.round(taxi.distance) + " M " + direction;
+    }
   }
   const approach = deckApproach(state);
   if (!approach.final) {

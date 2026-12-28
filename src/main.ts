@@ -752,12 +752,14 @@ async function start(): Promise<void> {
     if (cruisePilot && selections.length) setCruisePilot(false);
     for (const code of selections) {
       const phase = flightState.carrier?.phase;
-      if (!phase || phase === "flying" || phase === "bolter") flightState = applySelection(flightState, code);
+      if (!phase || phase === "flying" || phase === "bolter" || (phase === "taxi" && code !== "KeyG")) flightState = applySelection(flightState, code);
     }
     const release = input.consumeRelease() && !holding;
     const hook = input.consumeHook() && !holding;
-    const launch = release && flightState.carrier?.phase === "ready";
-    if (launch || (hook && !flightState.onGround && flightState.carrier?.phase !== "ready")) {
+    const carrierPhase = flightState.carrier?.phase;
+    const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
+    const hookAction = hook && (carrierPhase === "stopped" || (!flightState.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
+    if (deckAction || hookAction) {
       flightState = carrierAction(flightState);
       if (flightState.carrier?.phase === "power") touch?.reset();
     }
@@ -766,7 +768,7 @@ async function start(): Promise<void> {
     if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
-    if (release && !launch && missionsEnabled) releaseStores(stores, flightState, groundHeight);
+    if (release && !deckAction && missionsEnabled) releaseStores(stores, flightState, groundHeight);
     const frameSeconds = engine.getDeltaTime() / 1000;
     const pilotControls = { ...input.controls(), ...touch?.read(flightState.throttle, frameSeconds), ...padControls };
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);

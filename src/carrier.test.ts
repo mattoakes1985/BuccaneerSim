@@ -12,6 +12,7 @@ import {
   carrierAction,
   carrierPose,
   deckPoint,
+  deckTaxiStatus,
   deckVelocity,
   landingPoint,
   localPoint,
@@ -130,6 +131,55 @@ test("a raised hook rolls through and the pilot can climb away", () => {
   assert.ok(miss.wheels[1].rollingMetres > 0);
   const clear = run(miss, 6, { ...neutralControls, pitch: 0.18, throttle: 1 });
   assert.ok(!clear.onGround && clear.altitudeMeters > DECK + 10 && clear.verticalSpeedMps > 0);
+});
+
+test("release preserves the stopped aircraft state and lets it taxi clear on the moving deck", () => {
+  const stopped = run(createCarrierFlight("approach"), 28);
+  const released = carrierAction(stopped);
+  assert.equal(released.carrier?.phase, "taxi");
+  assert.equal(released.carrier.run, undefined);
+  assert.equal(released.carrier.hook, false);
+  assert.deepEqual(released.positionNed, stopped.positionNed);
+  assert.deepEqual(released.velocityNed, stopped.velocityNed);
+  assert.deepEqual(released.orientation, stopped.orientation);
+  assert.equal(deckTaxiStatus(released).clear, false);
+  assert.equal(carrierAction(released), released);
+
+  const rolling = run(released, 1, { ...neutralControls, throttle: 0.75, roll: 1 });
+  const crossing = run(rolling, 10, { ...neutralControls, roll: 1 });
+  const turning = run(crossing, 1.25, { ...neutralControls, roll: -1 });
+  const clear = run(turning, 4, { ...neutralControls, throttle: -1, brakes: 1 });
+  assert.equal(clear.carrier?.phase, "taxi");
+  assert.equal(clear.carrier.hookPosition, 0);
+  assert.ok(clear.onGround);
+  assert.ok(clear.wheels[1].rollingMetres > released.wheels[1].rollingMetres + 10);
+  assert.equal(deckTaxiStatus(clear).clear, true);
+  assert.ok(deckTaxiStatus(clear).speed < 0.2);
+});
+
+test("catapult attachment needs a raised hook and a slow, aligned approach in the deck frame", () => {
+  const cat = createCarrierFlight("deck");
+  const aligned: FlightState = { ...cat, carrier: { phase: "taxi", hook: false, hookPosition: 0, elapsed: 0 } };
+  const alternatives: FlightState[] = [
+    { ...aligned, onGround: false },
+    { ...aligned, headingRadians: aligned.headingRadians + 0.25 },
+    { ...aligned, positionNed: { ...deckPoint(carrierPose(0), CAT_X + 2, CAT_START), z: aligned.positionNed.z } },
+    { ...aligned, carrier: { ...aligned.carrier!, hookPosition: 0.15 } },
+    { ...aligned, velocityNed: { ...aligned.velocityNed, x: aligned.velocityNed.x + 3 } },
+  ];
+  for (const state of alternatives) assert.equal(carrierAction(state), state);
+
+  // Steer a port loop from the third wire to approach the catapult facing the bow.
+  const released = carrierAction(run(createCarrierFlight("approach"), 28));
+  const rolling = run(released, 1, { ...neutralControls, throttle: 0.48, roll: -1 });
+  const crossing = run(rolling, 24.3, { ...neutralControls, roll: -1 });
+  const turning = run(run(crossing, 3.2), 3.75, { ...neutralControls, roll: -1 });
+  const approaching = run(turning, 1.4);
+  const braking = run(approaching, 1, { ...neutralControls, brakes: 1, throttle: -1 });
+  assert.equal(deckTaxiStatus(braking).atCat, true);
+  const attached = carrierAction(braking);
+  assert.equal(attached.carrier?.phase, "ready");
+  assert.equal(run(carrierAction(attached), 7).carrier?.phase, "flying");
 });
 
 test("landing off centre uses the extra width without catching outside the cable ends", () => {

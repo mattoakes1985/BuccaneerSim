@@ -696,7 +696,7 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
   const carrier = previous.carrier;
   if (carrier) {
     if (carrier.phase === "miss") return previous;
-    if (carrier.phase !== "flying" && carrier.phase !== "bolter") return restrainedFlight(previous, carrier, step);
+    if (carrier.phase !== "flying" && carrier.phase !== "bolter" && carrier.phase !== "taxi") return restrainedFlight(previous, carrier, step);
   }
   const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, 1);
   const engineSpool = approach(previous.engineSpool, throttle, throttle > previous.engineSpool ? 2.25 : 0.82, step);

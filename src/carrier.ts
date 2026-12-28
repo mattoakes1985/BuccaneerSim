@@ -14,6 +14,7 @@ export const ISLAND = { x: 22, z: 6, width: 9, length: 55 };
 export const CLOSURE = 55;
 export const EXIT_SPEED = 69; // relative to deck
 export const WIRE_HALF = 14 * SCALE;
+export const LANDING_LANE = { halfWidth: 15, aft: -90, forward: 166 };
 export const WIRES = [-24, -12, 0, 12].map((z) => z * SCALE);
 export const AIM = { x: 2 * SCALE, z: -65 * SCALE }; // third wire
 export const FOOTPRINT = [
@@ -87,7 +88,7 @@ export function landingOffset(ship: ShipMotion, p: Pick<Vec3, "x" | "y">) {
 }
 
 export type CarrierStart = "deck" | "approach";
-type Phase = "ready" | "power" | "launch" | "flying" | "bolter" | "arrest" | "stopped" | "miss";
+type Phase = "ready" | "power" | "launch" | "flying" | "bolter" | "arrest" | "stopped" | "taxi" | "miss";
 export interface CarrierState {
   phase: Phase;
   hook: boolean;
@@ -105,10 +106,40 @@ export interface CarrierState {
   elapsed: number;
 }
 
+/** Relative to the turning ship, including its rotational velocity. */
+export function deckTaxiStatus(state: FlightState) {
+  const ship = carrierPose(state.simulationTime);
+  const location = localPoint(ship, state.positionNed);
+  const track = landingOffset(ship, state.positionNed);
+  const motion = deckVelocity(ship, state.positionNed);
+  const speed = Math.hypot(state.velocityNed.x - motion.x, state.velocityNed.y - motion.y);
+  const angle = state.headingRadians - ship.heading;
+  const distance = Math.hypot(location.x - CAT_X, location.z - CAT_START);
+  const relativeBearing = Math.atan2(CAT_X - location.x, CAT_START - location.z) - angle;
+  const headingError = Math.atan2(Math.sin(angle), Math.cos(angle));
+  const margin = 6;
+  return {
+    distance,
+    speed,
+    headingError,
+    bearing: Math.atan2(Math.sin(relativeBearing), Math.cos(relativeBearing)),
+    // Leave a wing-clearance margin when reporting this aircraft clear.
+    clear: Math.abs(track.across) > LANDING_LANE.halfWidth + margin ||
+      track.along > LANDING_LANE.forward + margin || track.along < LANDING_LANE.aft - margin,
+    atCat: state.onGround && state.gearPosition >= 0.95 && !state.carrier?.hook &&
+      (state.carrier?.hookPosition ?? 0) < 0.05 && speed < 2 && distance < 3 &&
+      Math.abs(location.x - CAT_X) < 1.8 && Math.abs(headingError) < 12 * Math.PI / 180,
+  };
+}
+
 export function carrierAction(state: FlightState): FlightState {
   const c = state.carrier;
   if (!c) return state;
   if (c.phase === "ready") return { ...state, throttle: 1, carrier: { ...c, phase: "power" } };
+  if (c.phase === "stopped") return { ...state, carrier: { phase: "taxi", hook: false, hookPosition: c.hookPosition, elapsed: 0 } };
+  if (c.phase === "taxi" && deckTaxiStatus(state).atCat) {
+    return { ...state, throttle: 0, carrier: { phase: "ready", hook: false, hookPosition: 0, elapsed: 0 } };
+  }
   if (c.phase === "flying" || c.phase === "bolter") return { ...state, carrier: { ...c, hook: !c.hook } };
   return state;
 }
@@ -155,6 +186,12 @@ export function recovery(previous: FlightState, next: FlightState, c: CarrierSta
     Math.abs(point.x - ISLAND.x) < ISLAND.width / 2 + 6 &&
     Math.abs(point.z - ISLAND.z) < ISLAND.length / 2 + 4 &&
     next.altitudeMeters < DECK + 16;
+  if (c.phase === "taxi") {
+    const aboard = overDeck(ship, next.positionNed.x, next.positionNed.y);
+    if (inIsland || !aboard) return { ...c, phase: "miss" };
+    if (next.altitudeMeters > DECK + 8) return { ...c, phase: "flying" };
+    return c;
+  }
   const belowRamp = previous.altitudeMeters < DECK + 1.4 && overDeck(ship, next.positionNed.x, next.positionNed.y);
   if (inIsland || belowRamp || (next.onGround && next.altitudeMeters < 4 && Math.abs(point.x) < 150 && Math.abs(point.z) < 350)) return { ...c, phase: "miss" };
   if (c.phase === "bolter" && (along < -80 || along > 450)) return { ...c, phase: "flying" };
