@@ -79,7 +79,7 @@ Select **NAV → Talk me down** for extra distance calls at 2 km and 500 m and a
 
 ## Asking the navigator
 
-Tap **NAV** or press **Q** during a flight. Tap an instruction or press its number. After a position report, ask **On course?**, **How long?** or **Which way?** for a fresh course check, estimated time at the current closing speed or a clock direction with bearing. **Say again** repeats the last answer. **Back** returns to the full menu and **Done** closes it. Routine vectors include a bearing and alternate clock references. Tap outside it, press Q again or press Escape to dismiss it. The flight continues while the menu is open.
+Tap **NAV** or press **Q** in flight or while paused. Tap an instruction or press its number. After a position report, ask **On course?**, **How long?** or **Which way?** for a fresh course check, estimated time at the current closing speed or a clock direction with bearing. **Say again** repeats the last answer. **Back** returns to the full menu and **Done** closes it. Routine vectors include a bearing and alternate clock references. Tap outside the menu, press **Q** or press **Escape** to dismiss it.
 
 | Key | Instruction | Response |
 |---|---|---|

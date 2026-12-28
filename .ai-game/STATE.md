@@ -545,3 +545,9 @@ The lower panel still drew the original FlightGear attitude, compass and engine 
 ## COOP4 · Navigator access from the pilot seat · 2026-12-28
 
 The navigator menu and its text replies are now available both during flight and from pause. The NAV touch button is in the main crew row in both orientations. Weapon and sortie controls still require live flight state. Chrome exercised a Lossiemouth fix from the pilot view and a Kinloss fix with the aircraft paused, using desktop keyboard and simulated phone touch in landscape and portrait. [Paused cockpit evidence](evidence/COOP4-nav-access.jpg). Production build and 185 tests passed. The dedicated rear observer station remains a separate milestone.
+
+## COOP5 · Wing rack and store attachment · 2026-12-28
+
+The outer pylons were attached to the fuselage, so folding the skinned outer panels left both pylons and their stores hanging in the extended positions. Each pylon now attaches to its own wing hinge while retaining its original extended pose. Carried stores are children of their pylons, and an already released store continues to render from its own position. The bay and store simulation use the existing game data.
+
+[Extended, moving and folded](evidence/COOP5-wing-stores.jpg) shows the eight-store configuration. Chrome checked the four, six and eight store options, including the two inner pylons on the six-store setup, restoration of the extended positions, and an airborne release from the eight-store setup. Typecheck, production build and all 185 tests passed.

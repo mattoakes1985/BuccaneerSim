@@ -7,7 +7,10 @@ export function createStoreView(scene: Scene, aircraft: TransformNode) {
   paint.diffuseColor = new Color3(0.21, 0.24, 0.25);
   paint.specularColor.setAll(0.12);
   const first = createBomb(scene);
-  const door = aircraft.getChildTransformNodes().find((n) => n.name === "bombBay")!;
+  const nodes = aircraft.getChildTransformNodes();
+  const door = nodes.find((n) => n.name === "bombBay")!;
+  const port = nodes.find((n) => n.name === "wingFoldL")!;
+  const starboard = nodes.find((n) => n.name === "wingFoldR")!;
   const models = stations.map((station, i) => {
     const { x, y, z, internal } = station;
     const rack = internal
@@ -17,12 +20,14 @@ export function createStoreView(scene: Scene, aircraft: TransformNode) {
       rack.material = paint;
       rack.parent = aircraft;
       rack.position.set(y, -0.49, x - 0.12);
+      // Keep the extended pose when binding across the glTF mount transform.
+      rack.setParent(y < 0 ? port : starboard);
     }
     const model = i ? first.clone("store-" + i, null) : first;
     // Ambient fill on the shaded underside should never bloom like a navigation light.
     scene.getGlowLayerByName("glow")?.addExcludedMesh(model);
     model.scaling.setAll(internal ? 0.56 : 0.64);
-    const location = internal ? new Vector3(station.mount.x, station.mount.y, station.mount.z) : new Vector3(y, -z, x);
+    const location = internal ? new Vector3(station.mount.x, station.mount.y, station.mount.z) : new Vector3(0, 0.49 - z, 0.12);
     return { model, rack, location };
   });
   return (stores: Stores) => {
@@ -33,7 +38,7 @@ export function createStoreView(scene: Scene, aircraft: TransformNode) {
       // Skip the fully occluded meshes on mobile while the skin is shut.
       model.setEnabled((mounted && (!!rack || stores.bay.ticks > 0)) || !!round?.bomb);
       if (mounted) {
-        model.parent = rack ? aircraft : door;
+        model.parent = rack ?? door;
         model.position.copyFrom(location);
         model.rotation.setAll(0);
       } else if (round?.bomb) {
