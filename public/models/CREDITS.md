@@ -54,7 +54,18 @@ under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 `scripts/build-deck-aircraft.py` folds the jet's outer wings and ailerons, removes seated crew and hidden hardware,
 stows the five main rotor blades aft, removes the helicopter's raised RAF rescue lettering and applies blue-grey paint.
 It combines static parts and bakes small details into vertex colours. The helicopter is a visual stand-in for a naval
-Sea King. Crew, clothing, equipment and their animation are original work for the simulator.
+Sea King. Deck equipment was built for the simulator.
+
+## Ark Royal deck crew
+
+The clothing, helmets, gloves, boots and animation are original to the simulator.
+The lower-face mesh in `src/deckCrewFace.json` is adapted from the MakeHuman Community
+[base OBJ](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj),
+released under [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md).
+The extraction crops the brows and lower face, reduces the geometry and triangulates it.
+The simulator applies vertex colours and adds the rest of the headgear.
+`python3 scripts/build-deck-crew-head.py base.obj src/deckCrewFace.json` reproduces the mesh
+from the source file with SHA-256 `8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c`.
 
 ## `jaguar-gr1a.glb` and `hercules-c3.glb`
 

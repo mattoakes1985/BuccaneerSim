@@ -3,23 +3,19 @@ import { DECK } from "./carrier";
 import { conversation, directorSignal, stations, stationPose, type Jersey } from "./deckLayout";
 import type { FlightState } from "./simulation";
 import { SUN_TOWARD } from "./sun";
+import face from "./deckCrewFace.json";
+import { boots, cuff, glove, headgear, helmet, jacket, shins, sleeve, trousers, vest, type Shape } from "./deckCrewModel";
 
-// Original low-poly figures. Each articulated part is one draw across the
+// Articulated deck crew. Each articulated part is one draw across the
 // entire deck. Positions are always local to the ship, even during a turn.
 const shirts: Record<Jersey, string> = {
-  gold: "#ffb309",
-  green: "#17a365",
-  blue: "#257fe2",
-  red: "#de3121",
-  purple: "#a950bd",
-  white: "#e8e8d9",
+  gold: "#b58b35",
+  green: "#527054",
+  blue: "#527c9c",
+  red: "#a34d3b",
+  purple: "#715a80",
+  white: "#bcbdb3",
 };
-const black = "#141920",
-  navy = "#26374c",
-  ivory = "#eee8ce",
-  skin = "#bb825b";
-type Ring = [height: number, halfWidth: number, depth: number, forward?: number];
-type Shape = [colour: string, x: number, rings: Ring[]];
 
 function part(
   scene: Scene,
@@ -29,21 +25,52 @@ function part(
   shapes: Shape[],
   pairs = false,
   tint = false,
+  profile: "cloth" | "gear" | "face" | "shadow" = "cloth",
 ) {
   const mesh = new Mesh("crew-" + name, scene);
   const positions: number[] = [],
     colours: number[] = [],
     indices: number[] = [],
     normals: number[] = [];
-  const sides = 10;
+  const sides = profile === "gear" || profile === "face" ? 14 : 12;
+  if (profile === "face") {
+    positions.push(...face.positions);
+    indices.push(...face.indices);
+    const skin = Color3.FromHexString("#ab795d");
+    for (let i = 0; i < face.positions.length; i += 3) {
+      const [x, y, z] = face.positions.slice(i, i + 3);
+      const cheek = Math.min(1, Math.abs(x) * 15);
+      const underJaw = Math.max(0, .03 - y) * 1.2;
+      const tone = .88 + .11 * cheek - underJaw;
+      const lip = z > .085 && Math.abs(x) < .03 && y > -.072 && y < -.037;
+      colours.push(skin.r * tone, skin.g * tone * (lip ? .79 : 1), skin.b * tone, 1);
+    }
+  } else if (profile === "shadow") {
+    // Soft contact and cast shadows in the same draw. All rings are coplanar.
+    for (const [width, length, forward, opacity] of [[.34, .44, 0, 1], [.22, 1.5, 1.32, .67]]) {
+      const start = positions.length / 3;
+      positions.push(0, .001, forward);
+      colours.push(0, 0, 0, opacity);
+      for (let i = 0; i < sides; i++) {
+        const angle = i * 2 * Math.PI / sides;
+        positions.push(width * Math.sin(angle), .001, forward + length * Math.cos(angle));
+        colours.push(0, 0, 0, 0);
+        indices.push(start, start + 1 + i, start + 1 + (i + 1) % sides);
+      }
+    }
+  }
   for (const [hex, x, rings] of shapes) {
     const rgb = Color3.FromHexString(hex);
     const first = positions.length / 3;
     for (const [j, [y, w, d, z = 0]] of rings.entries()) {
       for (let i = 0; i < sides; i++) {
         const a = (i * 2 * Math.PI) / sides;
-        positions.push(x + w * Math.sin(a), y, z + d * Math.cos(a));
-        colours.push(rgb.r, rgb.g, rgb.b, 1);
+        const fabric = profile === "cloth";
+        const crease = fabric ? Math.sin(a * 4 + y * 19) * Math.sin(a * 2 - y * 12) : 0;
+        const bulge = 1 + crease * .043;
+        positions.push(x + w * Math.sin(a) * bulge, y, z + d * Math.cos(a) * bulge);
+        const shade = .93 + .055 * Math.cos(a) + crease * .11;
+        colours.push(rgb.r * shade, rgb.g * shade, rgb.b * shade, 1);
         const p = first + j * sides + i,
           q = first + j * sides + ((i + 1) % sides);
         if (j) indices.push(p - sides, p, q, q, q - sides, p - sides);
@@ -63,6 +90,7 @@ function part(
   data.applyToMesh(mesh);
   mesh.parent = parent;
   mesh.material = material;
+  mesh.hasVertexAlpha = profile === "shadow";
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;
   const count = stations.length * (pairs ? 2 : 1);
@@ -80,9 +108,9 @@ function part(
     scale = Vector3.One(),
     rotation = Quaternion.Identity();
   return {
-    place(i: number, position: Vector3, yaw: number, pitch = 0, size = 1) {
+    place(i: number, position: Vector3, yaw: number, pitch = 0, size = 1, build = 1) {
       Quaternion.FromEulerAnglesToRef(pitch, yaw, 0, rotation);
-      Matrix.ComposeToRef(scale.setAll(size), rotation, position, matrix);
+      Matrix.ComposeToRef(scale.set(size * build, size, size * build), rotation, position, matrix);
       matrix.copyToArray(transforms, 16 * i);
     },
     link(i: number, from: Vector3, to: Vector3) {
@@ -102,344 +130,28 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
   const group = new Mesh("deck-party", scene);
   group.parent = ship;
   const cloth = new StandardMaterial("deck-clothing", scene);
-  cloth.specularColor = new Color3(0.055, 0.055, 0.06);
-  cloth.emissiveColor = new Color3(0.09, 0.09, 0.09);
+  cloth.specularColor = new Color3(.021, .023, .026);
+  cloth.specularPower = 24;
   cloth.backFaceCulling = false;
-  const make = (name: string, shapes: Shape[], paired = false, tint = false) =>
-    part(scene, group, cloth, name, shapes, paired, tint);
-  const body = make(
-    "jackets",
-    [
-      [
-        ivory,
-        0,
-        [
-          [-0.075, 0.177, 0.13],
-          [0.04, 0.184, 0.135],
-          [0.12, 0.163, 0.115],
-          [0.33, 0.211, 0.152, 0.015],
-          [0.49, 0.224, 0.139],
-          [0.55, 0.141, 0.109],
-        ],
-      ],
-      [
-        black,
-        0,
-        [
-          [0.526, 0.122, 0.1],
-          [0.615, 0.09, 0.08],
-        ],
-      ],
-      [
-        black,
-        0,
-        [
-          [0.008, 0.194, 0.139],
-          [0.065, 0.188, 0.138],
-        ],
-      ],
-      [
-        ivory,
-        0,
-        [
-          [0.48, 0.175, 0.144],
-          [0.511, 0.167, 0.14],
-        ],
-      ],
-    ],
-    false,
-    true,
-  );
-  const vest = make("harness", [
-    ...[-1, 1].flatMap((s): Shape[] => [
-      [
-        navy,
-        s * 0.112,
-        [
-          [0.06, 0.025, 0.1],
-          [0.34, 0.029, 0.146, 0.008],
-          [0.518, 0.027, 0.126],
-        ],
-      ],
-      [
-        ivory,
-        s * 0.112,
-        [
-          [0.37, 0.029, 0.143, 0.013],
-          [0.451, 0.029, 0.137, 0.01],
-        ],
-      ],
-      [
-        navy,
-        s * 0.177,
-        [
-          [0, 0.038, 0.062],
-          [0.109, 0.041, 0.067],
-        ],
-      ],
-    ]),
-    [
-      navy,
-      0,
-      [
-        [0.146, 0.188, 0.139],
-        [0.181, 0.194, 0.145],
-      ],
-    ],
-    [
-      black,
-      0,
-      [
-        [0.049, 0.012, 0.124],
-        [0.34, 0.011, 0.157, 0.015],
-        [0.535, 0.01, 0.13],
-      ],
-    ],
-    [
-      black,
-      -0.067,
-      [
-        [0.218, 0.043, 0.026, 0.166],
-        [0.324, 0.043, 0.026, 0.166],
-      ],
-    ],
-    [
-      ivory,
-      0,
-      [
-        [0.014, 0.034, 0.012, 0.145],
-        [0.054, 0.034, 0.012, 0.145],
-      ],
-    ],
-  ]);
-  const head = make("heads", [
-    [
-      skin,
-      0,
-      [
-        [-0.116, 0.06, 0.072, 0.035],
-        [-0.065, 0.098, 0.113, 0.012],
-        [0.04, 0.103, 0.111],
-        [0.09, 0.089, 0.086],
-      ],
-    ],
-    [
-      black,
-      0,
-      [
-        [-0.035, 0.114, 0.126, 0.017],
-        [0.026, 0.113, 0.131, 0.014],
-      ],
-    ],
-    [
-      "#415363",
-      0,
-      [
-        [-0.024, 0.097, 0.04, 0.112],
-        [0.014, 0.102, 0.046, 0.107],
-      ],
-    ],
-    [
-      black,
-      -0.073,
-      [
-        [-0.089, 0.03, 0.016, 0.124],
-        [-0.057, 0.033, 0.017, 0.122],
-      ],
-    ],
-    [
-      black,
-      0,
-      [
-        [-0.128, 0.054, 0.08, 0.023],
-        [-0.105, 0.073, 0.091, 0.026],
-      ],
-    ],
-    ...[-1, 1].flatMap((s): Shape[] => [
-      [
-        black,
-        s * 0.111,
-        [
-          [-0.081, 0.03, 0.052],
-          [-0.054, 0.051, 0.068],
-          [0.034, 0.048, 0.06],
-          [0.055, 0.026, 0.044],
-        ],
-      ],
-      [
-        ivory,
-        s * 0.142,
-        [
-          [-0.051, 0.019, 0.04],
-          [0.021, 0.019, 0.045],
-        ],
-      ],
-    ]),
-    [
-      ivory,
-      0,
-      [
-        [0.068, 0.137, 0.151],
-        [0.086, 0.134, 0.149],
-      ],
-    ],
-  ]);
-  const helmet = make(
-    "helmets",
-    [
-      [
-        ivory,
-        0,
-        [
-          [0.028, 0.132, 0.163, 0.008],
-          [0.053, 0.141, 0.162],
-          [0.106, 0.124, 0.135],
-          [0.146, 0.081, 0.087],
-          [0.16, 0.039, 0.045],
-        ],
-      ],
-    ],
-    false,
-    true,
-  );
-  const thigh = make(
-    "trousers",
-    [
-      [
-        navy,
-        0,
-        [
-          [-0.13, 0.093, 0.098],
-          [0.1, 0.118, 0.131],
-          [0.54, 0.107, 0.114],
-          [0.91, 0.087, 0.097],
-          [1.12, 0.084, 0.084],
-        ],
-      ],
-    ],
-    true,
-  );
-  const shin = make(
-    "shins",
-    [
-      [
-        navy,
-        0,
-        [
-          [-0.09, 0.078, 0.089],
-          [0.23, 0.089, 0.092],
-          [0.73, 0.075, 0.079],
-          [0.92, 0.077, 0.078],
-        ],
-      ],
-      [
-        black,
-        0,
-        [
-          [0.8, 0.07, 0.077],
-          [1.09, 0.066, 0.066],
-        ],
-      ],
-    ],
-    true,
-  );
-  const shoe = make(
-    "boots",
-    [
-      [
-        black,
-        0,
-        [
-          [0, 0.086, 0.156, 0.058],
-          [0.063, 0.09, 0.16, 0.058],
-          [0.1, 0.08, 0.13, 0.031],
-          [0.126, 0.07, 0.074],
-        ],
-      ],
-    ],
-    true,
-  );
-  const sleeve = make(
-    "sleeves",
-    [
-      [
-        ivory,
-        0,
-        [
-          [-0.2, 0.063, 0.069],
-          [0.13, 0.096, 0.096],
-          [0.83, 0.078, 0.079],
-          [1.16, 0.067, 0.067],
-        ],
-      ],
-    ],
-    true,
-    true,
-  );
-  const cuff = make(
-    "cuffs",
-    [
-      [
-        ivory,
-        0,
-        [
-          [-0.16, 0.064, 0.064],
-          [0.27, 0.078, 0.079],
-          [0.91, 0.057, 0.061],
-          [1, 0.047, 0.048],
-        ],
-      ],
-      [
-        black,
-        0,
-        [
-          [0.84, 0.059, 0.061],
-          [1.01, 0.055, 0.055],
-        ],
-      ],
-    ],
-    true,
-    true,
-  );
-  const hand = make(
-    "gloves",
-    [
-      [
-        ivory,
-        0,
-        [
-          [0, 0.048, 0.046],
-          [0.33, 0.055, 0.048],
-          [0.83, 0.044, 0.038],
-          [1, 0.026, 0.027],
-        ],
-      ],
-    ],
-    true,
-  );
+  const make = (name: string, shapes: Shape[], paired = false, tint = false, profile?: Parameters<typeof part>[7]) =>
+    part(scene, group, cloth, name, shapes, paired, tint, profile);
+  const body = make("jackets", jacket, false, true);
+  const harness = make("harness", vest);
+  const head = make("heads", headgear, false, false, "face");
+  const crown = make("helmets", helmet, false, true, "gear");
+  const thigh = make("trousers", trousers, true);
+  const shin = make("shins", shins, true);
+  const shoe = make("boots", boots, true);
+  const upperArm = make("sleeves", sleeve, true, true);
+  const forearm = make("cuffs", cuff, true, true);
+  const hand = make("gloves", glove, true, false, "gear");
   const shade = new StandardMaterial("crew-shadow", scene);
   shade.diffuseColor = shade.specularColor = Color3.Black();
-  shade.alpha = 0.47;
+  shade.disableLighting = true;
+  shade.alpha = .52;
   shade.backFaceCulling = false;
-  const shadow = part(scene, group, shade, "shadow", [
-    [
-      black,
-      0,
-      [
-        [0, 0.2, 1.66, 1.42],
-        [0.001, 0.2, 1.66, 1.42],
-      ],
-    ],
-    [
-      black,
-      0,
-      [
-        [0, 0.33, 0.49],
-        [0.001, 0.33, 0.49],
-      ],
-    ],
-  ]);
-  const parts = [body, vest, head, helmet, thigh, shin, shoe, sleeve, cuff, hand, shadow];
+  const shadow = part(scene, group, shade, "shadow", [], false, false, "shadow");
+  const parts = [body, harness, head, crown, thigh, shin, shoe, upperArm, forearm, hand, shadow];
   let last = -1;
   return (state: FlightState, heading: number) => {
     const near =
@@ -497,13 +209,15 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
       const spine = (right: number, h: number) =>
         at(right * Math.cos(twist) + shift, lift + h * Math.cos(lean), h * Math.sin(lean) - right * Math.sin(twist));
       const hip = spine(0, 0),
-        neck = spine(0, 0.709);
-      body.place(i, hip, yaw + twist, lean);
-      vest.place(i, hip, yaw + twist, lean);
+        neck = spine(0, 0.677);
+      const build = 1 + .09 * Math.sin(i * 1.28);
+      body.place(i, hip, yaw + twist, lean, 1, build);
+      harness.place(i, hip, yaw + twist, lean, 1, build);
       const gaze = yaw + (chat ? chat.glance : scan * (job === "watch" ? 0.85 : 0.26));
       const nod = lean * 0.57 + (chat?.nod ?? 0.05 * beat);
-      head.place(i, neck, gaze, nod);
-      helmet.place(i, neck, gaze, nod);
+      const headSize = 1 + .06 * Math.sin(i * 2.75);
+      head.place(i, neck, gaze, nod, headSize);
+      crown.place(i, neck, gaze, nod, headSize);
       shadow.place(i, at(0, 0.038, 0), Math.atan2(-SUN_TOWARD[0], -SUN_TOWARD[2]) - heading, 0, 1 - sit * 0.7);
       for (const s of [-1, 1]) {
         const j = 2 * i + Number(s > 0);
@@ -528,7 +242,7 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
         thigh.link(j, spine(0.1 * s, 0), knee);
         shin.link(j, knee, ankle);
         shoe.place(j, at(s * width, footY, footZ), yaw + s * 0.1, running ? footY * 1.7 : 0);
-        const shoulder = spine(0.21 * s, 0.461);
+        const shoulder = spine(0.21 * s * build, 0.461);
         let elbow = [0.285, -0.29, -0.06],
           wrist = [0.287, -0.55, 0.042];
         if (running) {
@@ -580,8 +294,8 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
           at(shift + s * v[0], shoulder.y - DECK + v[1], 0.461 * Math.sin(lean) + v[2] - s * 0.21 * Math.sin(twist));
         const mid = shoulder.add(arm(elbow).subtract(shoulder).normalize().scale(0.313));
         const end = mid.add(arm(wrist).subtract(mid).normalize().scale(0.267));
-        sleeve.link(j, shoulder, mid);
-        cuff.link(j, mid, end);
+        upperArm.link(j, shoulder, mid);
+        forearm.link(j, mid, end);
         hand.link(j, end, end.add(end.subtract(mid).normalize().scale(0.145)));
       }
     });
