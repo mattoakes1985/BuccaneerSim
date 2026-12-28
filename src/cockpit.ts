@@ -11,7 +11,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
-import { buildCockpitLayout, cockpitLayoutPreview } from "./cockpitLayout";
+import { buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -649,7 +649,7 @@ function isLegacyInstrumentPlate(mesh: Mesh): boolean {
 
 export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): PilotCockpit {
   const root = new TransformNode("pilot-cockpit", scene);
-  const layout = cockpitLayoutPreview(new URLSearchParams(location.search));
+  const layout = usesDetailedCockpit(new URLSearchParams(location.search));
   // Model frame to cockpit frame: z forward, enlarged about the eye.
   const model = new TransformNode("cockpit-model", scene);
   model.parent = root;

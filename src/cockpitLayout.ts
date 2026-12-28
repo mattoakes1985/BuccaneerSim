@@ -9,8 +9,8 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 
-export const cockpitLayoutPreview = (params: URLSearchParams): boolean => params.get("cockpit") === "layout";
-export const cockpitEyeRise = (params: URLSearchParams): number => cockpitLayoutPreview(params) && params.get("eye") === "raised" ? 0.035 : 0;
+export const usesDetailedCockpit = (params: URLSearchParams): boolean => params.get("cockpit") !== "classic";
+export const cockpitEyeRise = (params: URLSearchParams): number => usesDetailedCockpit(params) && params.get("eye") === "raised" ? 0.035 : 0;
 
 type Section = readonly [z: number, inner: number, outer: number, innerTop: number, outerTop: number, bottom: number];
 
