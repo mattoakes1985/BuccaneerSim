@@ -10,7 +10,7 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
-import { buildDials } from "./dials";
+import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -294,6 +294,17 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
     normaliseToPaint(image.data, { r: PAINT_BODY.r * 1.75, g: PAINT_BODY.g * 1.75, b: PAINT_BODY.b * 1.75 }); addCreviceDirt(image.data, W, H, 0.9); addMottle(image.data, W, H, 17, 0.55);
     g.putImageData(image, 0, 0);
   }
+  paintPanelDialContacts(g, px, py);
+  // Put the coaming's shade on the plate rather than on a second nearly
+  // coplanar surface over the printed markings.
+  for (let x = 0; x < W; x++) {
+    const top = py(innerY(X0 + (X1 - X0) * x / W));
+    const gradient = g.createLinearGradient(0, top, 0, top + H * 0.32);
+    gradient.addColorStop(0, "rgba(0,0,0,0.55)");
+    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gradient;
+    g.fillRect(x, top, 1, H * 0.32);
+  }
   texture.update();
   const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, -5.8115)), 8, false).getPoints();
   const plate = new Mesh("panel-plate", scene);
@@ -313,7 +324,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode): Mesh[] {
 }
 
 /** The sight's black tube housing and its combining glass, and the shade over the instrument panel. */
-function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
+function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>): Mesh[] {
   const pbr = (name: string, r: number, g: number, b: number, rough: number, metallic: number): PBRMaterial => {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
@@ -434,24 +445,58 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
-  let casingCount = 0;
-  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number, round = 0.6, hoodLen = 0.032, yaw = 0, pitch = 0): void => {
-    const rad = Math.min(halfW, halfH) * (0.15 + 0.3 * round), pts: Vector3[] = [];
-    for (const [ox, oy, a0] of [[halfW - rad, halfH - rad, 0], [-halfW + rad, halfH - rad, 90], [-halfW + rad, -halfH + rad, 180], [halfW - rad, -halfH + rad, 270]] as const) {
-      for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
+  const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number,
+    style: typeof MOUNT_STYLE[keyof typeof MOUNT_STYLE], instruments: readonly { x: number; r: number }[]): void => {
+    const lip = 0.0035, faceZ = 0.018, brimZ = 0.0165 + style.hood;
+    const loop = (w: number, h: number, z: number) => {
+      const radius = Math.min(w, h) * (0.15 + 0.3 * style.round);
+      const points: Vector3[] = [];
+      for (const [x, y, start] of [[w - radius, h - radius, 0], [-w + radius, h - radius, 90], [-w + radius, -h + radius, 180], [w - radius, -h + radius, 270]]) {
+        for (let i = 0; i <= 5; i++) {
+          const angle = (start + i * 18) * Math.PI / 180;
+          points.push(new Vector3(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, z));
+        }
+      }
+      points.push(points[0].clone());
+      return points;
+    };
+    const rear = loop(halfW, halfH, -0.025);
+    const face = loop(halfW - lip, halfH - lip, faceZ);
+    // The outer body rolls over the hood rim and ends at the recessed
+    // faceplate. These surfaces meet at edges and never overlap.
+    const shell = MeshBuilder.CreateRibbon(`${name}-shell`, { sideOrientation: Mesh.DOUBLESIDE,
+      pathArray: [rear, loop(halfW, halfH, brimZ), loop(halfW - lip, halfH - lip, brimZ), face] }, scene);
+    const cap = (edge: Vector3[], z: number, front: boolean) => {
+      const mesh = new Mesh(`${name}-${front ? "fascia" : "back"}`, scene);
+      const data = new VertexData();
+      data.positions = [0, 0, z, ...edge.flatMap(point => [point.x, point.y, z])];
+      data.uvs = [0.5, 0.5, ...edge.flatMap(point => [0.5 + 0.5 * point.x / halfW, 0.5 + 0.5 * point.y / halfH])];
+      data.normals = Array.from({ length: edge.length + 1 }, () => [0, 0, front ? 1 : -1]).flat();
+      data.indices = [];
+      for (let i = 1; i < edge.length; i++) {
+        if (front) data.indices.push(0, i + 1, i);
+        else data.indices.push(0, i, i + 1);
+      }
+      data.applyToMesh(mesh);
+      return mesh;
+    };
+    const body = Mesh.MergeMeshes([shell, cap(rear, -0.025, false), cap(face, faceZ, true)], true, true)!;
+    body.name = name;
+    const mat = satin;
+    mat.backFaceCulling = false;
+    keep(body, mat, cx, cy, -5.8085);
+    body.rotation.set(style.pitch, style.yaw, tilt);
+    const cos = Math.cos(tilt), sin = Math.sin(tilt);
+    for (const instrument of instruments) {
+      const x = instrument.x - cx, y = mountY(instrument) + style.lift - cy;
+      mounts.set(instrument.x, { parent: body, x: x * cos + y * sin, y: y * cos - x * sin, z: faceZ + 0.004 });
     }
-    pts.push(pts[0].clone());
-    const body = MeshBuilder.ExtrudeShape(name, { shape: pts, path: [new Vector3(0, 0, -0.025), new Vector3(0, 0, 0.025)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    const ci = casingCount++, mat = pbr(`${name}-paint`, 1, 1, 1, 0.5 + (ci % 3) * 0.12, POWDER_COAT.metallic);
-    mat.albedoTexture = makeWear(31 + ci * 17, ["#6f7b94", "#566379", "#7d8798", "#4d596c", "#75808f"][ci % 5], 1.4 + (ci % 4) * 0.7);
-    keep(body, mat, cx, cy, -5.8085); body.rotation.set(pitch, yaw, tilt);
     // Hardware and fittings that make each casing its own: bolts, lugs, a connector with its lead, a stepped lip.
     const fit = <T extends Mesh>(m: T, material: PBRMaterial, x: number, y: number, z: number): T => { m.material = material; m.position.set(x, y, z); m.parent = body; out.push(m); return m; };
     const boltMat = pbr(`${name}-bolt`, 0.55, 0.56, 0.58, 0.45, 0.8);
     const bolt = (x: number, y: number): void => { fit(MeshBuilder.CreateCylinder(`${name}-bolt`, { diameter: 0.0075, height: 0.005, tessellation: 6 }, scene), boltMat, x, y, 0.0275).rotation.x = Math.PI / 2; };
     if (name.includes("timer")) for (const sx of [-1, 1]) for (const sy of [-1, 1]) bolt(sx * (halfW - 0.007), sy * (halfH - 0.007));
     if (name.includes("radar")) {
-      fit(MeshBuilder.CreateBox(`${name}-lip`, { width: halfW * 2 + 0.014, height: halfH * 2 + 0.014, depth: 0.008 }, scene), mat, 0, 0, -0.026);
       bolt(-halfW + 0.006, halfH - 0.007); bolt(halfW - 0.006, halfH - 0.007);
     }
     if (name.includes("asi")) {
@@ -462,32 +507,21 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     }
     if (name.includes("psi")) for (const sx of [-0.6, 0.15]) fit(MeshBuilder.CreateCylinder(`${name}-lug`, { diameter: 0.009, height: 0.012, tessellation: 8 }, scene), boltMat, sx * halfW, halfH + 0.004, 0.005);
     if (name.includes("radar-block")) for (let n = 0; n < 7; n += 1) bolt(-halfW + 0.012 + n * (2 * halfW - 0.024) / 6, halfH - 0.004);
-    // The instrument's own hood: a short collar standing proud of the face, so each dial sits in a visor.
-    const loop = (hw: number, hh: number, z: number): Vector3[] => {
-      const rr = Math.min(hw, hh) * (0.15 + 0.3 * round), out2: Vector3[] = [];
-      for (const [ox, oy, a0] of [[hw - rr, hh - rr, 0], [-hw + rr, hh - rr, 90], [-hw + rr, -hh + rr, 180], [hw - rr, -hh + rr, 270]] as const) {
-        for (let k = 0; k <= 5; k += 1) { const a = (a0 + k * 18) * Math.PI / 180; out2.push(new Vector3(ox + Math.cos(a) * rr, oy + Math.sin(a) * rr, z)); }
-      }
-      out2.push(out2[0].clone()); return out2;
-    };
-    const wall = 0.005, z0 = -0.012, z1 = z0 + hoodLen;
-    const hood = MeshBuilder.CreateRibbon(`${name}-hood`, { pathArray: [loop(halfW, halfH, z0), loop(halfW, halfH, z1), loop(halfW - wall, halfH - wall, z1), loop(halfW - wall, halfH - wall, z0)], sideOrientation: Mesh.DOUBLESIDE }, scene);
-    hood.material = mat; hood.position.set(cx, cy, -5.78); hood.rotation.set(pitch, yaw, tilt); hood.parent = parent; out.push(hood);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
     if (key === "psiRight" || key === "los") continue;
     if (key === "radar") {
       // One wide housing carries the small LOS dial and the radar altimeter, with a heavy overhanging hood and a row of rivets.
       const st = MOUNT_STYLE.radar, l = TOP_MOUNTS.los, left = l.x - l.r, right = m.x + m.r, mx = (left + right) / 2;
-      housing("radar-block", mx, (mountY(l) + mountY(m)) / 2 + st.lift, (right - left) / 2 + st.padX, m.r + st.padY, tiltAt(mx) + st.tilt, st.round, st.hood, st.yaw, st.pitch);
+      housing("radar-block", mx, (mountY(l) + mountY(m)) / 2 + st.lift, (right - left) / 2 + st.padX, m.r + st.padY, tiltAt(mx) + st.tilt, st, [l, m]);
       continue;
     }
     if (key === "psiLeft") {
       const st = MOUNT_STYLE.psi, r = TOP_MOUNTS.psiRight, mx = (m.x + r.x) / 2, my = (mountY(m) + mountY(r)) / 2;
-      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + st.padX, m.r + st.padY, PSI_TILT, st.round, st.hood, st.yaw, st.pitch);
+      housing("psi-case", mx, my, (r.x - m.x) / 2 / Math.cos(PSI_TILT) + m.r + st.padX, m.r + st.padY, PSI_TILT, st, [m, r]);
     } else {
       const st = MOUNT_STYLE[key as "asi" | "timer"];
-      housing(`top-case-${key}`, m.x, mountY(m) + st.lift, m.r + st.padX, m.r + st.padY, tiltAt(m.x) + st.tilt, st.round, st.hood, st.yaw, st.pitch);
+      housing(`top-case-${key}`, m.x, mountY(m) + st.lift, m.r + st.padX, m.r + st.padY, tiltAt(m.x) + st.tilt, st, [m]);
     }
   }
   // The terrain-warning placard that stands beside the airspeed indicator in the photographs: a small dark box with a round lens.
@@ -496,23 +530,6 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
     keep(box, pbr("terrain-placard-mat", 0.025, 0.027, 0.032, 0.7, 0.2), px, py, -5.79); box.rotation.z = tiltAt(px);
     const lens = MeshBuilder.CreateCylinder("terrain-lens", { diameter: 0.014, height: 0.01, tessellation: 14 }, scene);
     keep(lens, pbr("terrain-lens-mat", 0.5, 0.5, 0.52, 0.35, 0.8), px, py - 0.012, -5.777); lens.rotation.x = Math.PI / 2; lens.rotation.z = tiltAt(px); }
-  // A soft shadow under the arc, across the upper instruments: follows the ceiling's curve.
-  const gradient = new DynamicTexture("panel-shadow-gradient", { width: 8, height: 128 }, scene, false);
-  const gc = gradient.getContext() as unknown as CanvasRenderingContext2D;
-  const fade = gc.createLinearGradient(0, 0, 0, 128);
-  fade.addColorStop(0, "rgba(0,0,0,0.88)"); fade.addColorStop(0.35, "rgba(0,0,0,0.55)"); fade.addColorStop(1, "rgba(0,0,0,0)");
-  gc.fillStyle = fade; gc.fillRect(0, 0, 8, 128); gradient.hasAlpha = true; gradient.update();
-  const shadow = new Mesh("panel-shadow", scene);
-  const sv = new VertexData(), sp: number[] = [], suv: number[] = [], si: number[] = [], sn: number[] = [];
-  for (let i = 0; i <= 24; i += 1) {
-    const x = SHROUD.ends.left + (SHROUD.ends.right - SHROUD.ends.left) * i / 24, top = innerY(x);
-    sp.push(x, top, -5.8104, x, top - 0.17, -5.8104); suv.push(i / 24, 0, i / 24, 1); sn.push(0, 0, 1, 0, 0, 1);
-    if (i > 0) { const a = (i - 1) * 2; si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-  }
-  sv.positions = sp; sv.uvs = suv; sv.indices = si; sv.normals = sn; sv.applyToMesh(shadow);
-  const sm = new StandardMaterial("panel-shadow-mat", scene);
-  sm.diffuseTexture = gradient; sm.useAlphaFromDiffuseTexture = true; sm.emissiveColor = Color3.Black(); sm.specularColor = Color3.Black(); sm.backFaceCulling = false; sm.disableLighting = true;
-  shadow.material = sm; shadow.parent = parent; out.push(shadow);
   // The striped handle at the front of the shroud, left side.
   const yellow = pbr("handle-yellow", 0.8, 0.62, 0.05, 0.5, 0), black = pbr("handle-black", 0.03, 0.03, 0.03, 0.6, 0);
   const from = new Vector3(-0.415, 0.86, -5.795), to = new Vector3(-0.34, 0.925, -5.77);
@@ -524,7 +541,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
   return out;
 }
 
-function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
+function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b);
   paint.metallic = 0;
@@ -542,7 +559,7 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
     ...bow,
     ...buildBezels(scene, parent),
     ...buildConsole(scene, parent),
-    ...buildHudAndHood(scene, parent),
+    ...buildHudAndHood(scene, parent, mounts),
     // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
     ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
       const foot = MeshBuilder.CreateBox(`bow-foot-${n}`, { width: 0.05, height: 0.07, depth: 0.05 }, scene);
@@ -695,8 +712,9 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       mat.albedoTexture = dirty;
       if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
-    const frames = [...buildFrames(scene, model), ...buildPanelPlate(scene, model), ...buildGaugeEars(scene, model)];
-    const dials = buildDials(scene, model);
+    const mounts = new Map<number, MountedDial>();
+    const frames = [...buildFrames(scene, model, mounts), ...buildPanelPlate(scene, model), ...buildGaugeEars(scene, model)];
+    const dials = buildDials(scene, model, mounts);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
     for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }

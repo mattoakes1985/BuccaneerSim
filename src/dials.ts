@@ -1,4 +1,4 @@
-import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, TOP_MOUNTS, TOP_Z, mountY, tiltAt } from "./shroud";
+import { POWDER_COAT, SHROUD, TOP_MOUNTS, TOP_Z, mountY } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
@@ -12,7 +12,7 @@ import { SUN_TOWARD } from "./sun";
 import type { FlightState } from "./simulation";
 
 /** Panel plane (model frame): dials face the pilot, towards +z. */
-const PANEL_Z = -5.81;
+const PANEL_Z = SHROUD.panelZ;
 const DEG = Math.PI / 180;
 
 interface Hand { length: number; width: number; colour: Color3; tail?: number; angle: (s: FlightState) => number }
@@ -20,10 +20,6 @@ interface Dial {
   x: number; y: number; radius: number;
   /** Mounting plane, when not the panel (instruments standing on the shroud). */
   z?: number;
-  /** Turn about the aircraft axis (radians, anticlockwise to the pilot), so a top-mounted dial follows the curve. */
-  tilt?: number;
-  /** Turn the face toward the pilot (radians about the model's vertical and lateral axes). */
-  yaw?: number; pitch?: number;
   /** Draws the face on a 512 px canvas whose centre is (256, 256). */
   face: (g: CanvasRenderingContext2D) => void;
   hands: Hand[];
@@ -223,16 +219,33 @@ DIALS.push(
 );
 
 DIALS.find(d => d.x === TOP_MOUNTS.asi.x)!.z = TOP_Z;
-for (const d of DIALS) {
-  if (d.z !== TOP_Z) continue;
-  const key = (Object.keys(TOP_MOUNTS) as Array<keyof typeof TOP_MOUNTS>).find(k => TOP_MOUNTS[k].x === d.x)!;
-  const style = key === "psiLeft" || key === "psiRight" ? MOUNT_STYLE.psi : key === "los" ? MOUNT_STYLE.radar : MOUNT_STYLE[key];
-  d.tilt = (style === MOUNT_STYLE.psi ? PSI_TILT : tiltAt(d.x)) + style.tilt;
-  d.y += style.lift; d.yaw = style.yaw; d.pitch = style.pitch;
+export interface MountedDial {
+  parent: TransformNode;
+  x: number;
+  y: number;
+  z: number;
 }
 
-/** Builds raised 3D instruments over the panel's photographic dials and returns the per-frame update. */
-export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[]; update: (s: FlightState) => void } {
+/** Bake the contact shading into the panel plane so it shares its depth. */
+export function paintPanelDialContacts(g: CanvasRenderingContext2D, px: (x: number) => number, py: (y: number) => number): void {
+  for (const d of DIALS) {
+    if (d.z === TOP_Z) continue;
+    const r = d.radius * 1.5;
+    g.save();
+    g.translate(px(d.x), py(d.y));
+    g.scale(px(d.x + r) - px(d.x), py(d.y - r) - py(d.y));
+    const shade = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    shade.addColorStop(0.58, "rgba(0,0,0,0)");
+    shade.addColorStop(0.70, "rgba(0,0,0,0.48)");
+    shade.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = shade;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  }
+}
+
+/** Builds raised instruments and returns the per-frame update. */
+export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>): { meshes: Mesh[]; update: (s: FlightState) => void } {
   const meshes: Mesh[] = [];
   const glints: Array<{ mesh: Mesh; x: number; y: number }> = [];
   const updaters: Array<(s: FlightState) => void> = [];
@@ -240,13 +253,6 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   housing.backFaceCulling = false; housing.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); housing.metallic = POWDER_COAT.metallic; housing.roughness = POWDER_COAT.roughness;
   const glassMat = new PBRMaterial("dial-glass-3d", scene);
   glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
-  // Contact shadow: a soft dark halo around each can, where the bezel meets the panel and light cannot reach.
-  const halo = new DynamicTexture("dial-contact", { width: 128, height: 128 }, scene, true);
-  { const c = halo.getContext() as unknown as CanvasRenderingContext2D; const gr = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.62, "rgba(0,0,0,0)"); gr.addColorStop(0.675, "rgba(0,0,0,0.72)"); gr.addColorStop(0.85, "rgba(0,0,0,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = gr; c.fillRect(0, 0, 128, 128); halo.hasAlpha = true; halo.update(); }
-  const haloMat = new StandardMaterial("dial-contact-mat", scene);
-  haloMat.diffuseTexture = halo; haloMat.useAlphaFromDiffuseTexture = true; haloMat.emissiveColor = Color3.Black(); haloMat.specularColor = Color3.Black(); haloMat.disableLighting = true; haloMat.backFaceCulling = false;
   // Glass sheen: a soft streak and a bright patch, as light catches the curved crystal.
   const sheen = new DynamicTexture("dial-sheen", { width: 256, height: 256 }, scene, true);
   { const c = sheen.getContext() as unknown as CanvasRenderingContext2D;
@@ -261,11 +267,18 @@ export function buildDials(scene: Scene, parent: TransformNode): { meshes: Mesh[
   sheenMat.diffuseTexture = sheen; sheenMat.useAlphaFromDiffuseTexture = true; sheenMat.emissiveColor = new Color3(1, 1, 1); sheenMat.emissiveTexture = sheen; sheenMat.specularColor = Color3.Black(); sheenMat.disableLighting = true; sheenMat.backFaceCulling = false;
   for (const [index, dial] of DIALS.entries()) {
     const root = new Mesh(`dial-root-${index}`, scene);
-    root.parent = parent; root.position.set(dial.x, dial.y, dial.z ?? PANEL_Z); root.rotation.set(dial.pitch ?? 0, dial.yaw ?? 0, dial.tilt ?? 0); meshes.push(root);
+    if (dial.z === TOP_Z) {
+      const mount = mounts.get(dial.x);
+      if (!mount) throw new Error(`Missing coaming mount at ${dial.x}`);
+      root.parent = mount.parent;
+      root.position.set(mount.x, mount.y, mount.z);
+    } else {
+      root.parent = parent;
+      root.position.set(dial.x, dial.y, PANEL_Z);
+    }
+    meshes.push(root);
     const at = (m: Mesh, z: number): Mesh => { m.parent = root; m.position.set(0, 0, z); meshes.push(m); return m; };
     // A short can behind the glass, so the face is recessed rather than printed flat.
-    const shadowDisc = MeshBuilder.CreateDisc(`dial-contact-${index}`, { radius: dial.radius * 1.6, tessellation: 40 }, scene);
-    shadowDisc.rotation.y = Math.PI; shadowDisc.material = haloMat; at(shadowDisc, -0.0012);
     const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
     can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
     const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: dial.window ? 1024 : 512 }, scene, true);
