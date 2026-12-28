@@ -19,6 +19,7 @@ import { Curve3 } from "@babylonjs/core/Maths/math.path";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
+import type { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -108,7 +109,8 @@ function buildBow(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh
   const rubber = new PBRMaterial("bow-seal", scene);
   rubber.albedoColor = new Color3(0.02, 0.02, 0.022);
   rubber.metallic = 0;
-  rubber.roughness = 0.85;
+  rubber.roughness = 0.95;
+  rubber.specularIntensity = 0.38;
   seal.material = rubber;
   seal.parent = parent;
   return [frame, seal];
@@ -525,8 +527,9 @@ function buildHudAndHood(scene: Scene, parent: TransformNode): Mesh[] {
 function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b);
-  paint.metallic = 0.1;
-  paint.roughness = 0.55;
+  paint.metallic = 0;
+  paint.roughness = POWDER_COAT.roughness;
+  paint.specularIntensity = 0.65;
   const tube = (name: string, points: number[][], radius: number): Mesh => {
     const mesh = MeshBuilder.CreateTube(name, { path: points.map(p => Vector3.FromArray(p)), radius, tessellation: 12, cap: Mesh.CAP_ALL }, scene);
     mesh.material = paint;
@@ -557,7 +560,7 @@ function buildFrames(scene: Scene, parent: TransformNode): Mesh[] {
  * The cockpit has its own sun and sky fill, matching the world's directions, so that the canopy
  * frame and coaming cast shadows that move across the panel as the aircraft turns.
  */
-function lightCockpit(scene: Scene, meshes: Mesh[]): void {
+function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture): void {
   const worldSun = scene.getLightByName("sun") as DirectionalLight | null;
   const worldSky = scene.getLightByName("sky-fill");
   worldSun?.excludedMeshes.push(...meshes);
@@ -582,12 +585,19 @@ function lightCockpit(scene: Scene, meshes: Mesh[]): void {
     const material = mesh.material as PBRMaterial;
     if (material.alpha < 1 || material.needAlphaBlending()) continue; // glass casts nothing
     material.environmentIntensity = 0.5;
+    // A restricted sky reflection makes bare hardware readable in shade
+    // without adding the same glare to painted casings or printed dials.
+    const bareHardware = material.name === "console-chrome" || material.name === "ear-steel" || material.name.endsWith("-bolt");
+    if (material instanceof PBRMaterial && bareHardware) {
+      material.reflectionTexture = environment;
+      material.environmentIntensity = 0.28;
+    }
     shadows.addShadowCaster(mesh, false);
     mesh.receiveShadows = true;
   }
 }
 
-export function createPilotCockpit(scene: Scene): PilotCockpit {
+export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): PilotCockpit {
   const root = new TransformNode("pilot-cockpit", scene);
   // Model frame to cockpit frame: z forward, enlarged about the eye.
   const model = new TransformNode("cockpit-model", scene);
@@ -690,7 +700,7 @@ export function createPilotCockpit(scene: Scene): PilotCockpit {
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
     for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }
-    lightCockpit(scene, [...frames, ...result.meshes.filter((m): m is Mesh => m instanceof Mesh && !m.isDisposed() && m.getTotalVertices() > 0)]);
+    lightCockpit(scene, [...frames, ...result.meshes.filter((m): m is Mesh => m instanceof Mesh && !m.isDisposed() && m.getTotalVertices() > 0)], environment);
     const nodes = [...result.meshes, ...result.transformNodes].filter(n => !n.isDisposed());
     for (const node of nodes.filter(n => n.name.startsWith("speed_display/scale_background"))) {
       const meshes = node instanceof Mesh ? [node] : node.getChildMeshes();

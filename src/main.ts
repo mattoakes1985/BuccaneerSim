@@ -239,7 +239,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere> }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -304,7 +304,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, updateWorld: world.update, updateShadow, updateVisitors, air };
+  return { scene, camera, aircraft, updateWorld: world.update, updateShadow, updateVisitors, air, environment };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -540,11 +540,11 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, updateWorld, updateShadow, updateVisitors, air } = await buildScene(engine, terrain);
+  const { scene, camera, aircraft, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
   const updateAirframe = bindAirframe(aircraft.getChildTransformNodes());
   const vapour = createWingVapour(camera, air);
   const updateExhaust = createExhaust(camera, aircraft);
-  const pilotCockpit = createPilotCockpit(scene);
+  const pilotCockpit = createPilotCockpit(scene, environment);
   const sight = createSight();
   const look = createLook(renderCanvas);
   let padLooking = false;

@@ -485,3 +485,9 @@ WebKit touch emulation also checked the Glens briefing, releases and carrier sta
 ## CV6 · Ark Royal deck crew appearance · 2026-12-28
 
 [Matched deck close-up](evidence/CV6-crew-comparison.jpg) compares the original crew with the more detailed faces, headgear, clothing, jerseys and softer deck shadows. The crew remains batched into 11 meshes. The inspection view counted 268,370 instanced crew triangles after the change, up from 112,236. This count describes submitted geometry in the inspection setup. It does not establish its cost on a phone. Chrome WebGPU rendered the director, launch team, normal cockpit and chase views without renderer errors. The CC0 MakeHuman lower-face source and exact rebuild command are in [model credits](../public/models/CREDITS.md#ark-royal-deck-crew).
+
+## VIS2 · Cockpit material response · 2026-12-28
+
+[Matched Ark Royal pilot views](evidence/VIS2-cockpit-materials.jpg) compare the previous and candidate materials at the same deck start, facing forward and glancing right. Relative to the [cockpit reference](references/cockpit-ref-panel-panorama.png), the pass targets less glare on painted and rubber trim while retaining highlights on exposed hardware. The existing geometry, textures, directional light and shared sky probe can deliver this finish. The painted bow and pillars now use a lower specular response, the seal is more matte, and the existing weather-aware sky probe is shared with selected bare switches, knobs and bolts. An early image made the sight mounts too bright, so the final candidate limits the added reflection to those hardware materials. The projected sight and markings remain readable in the captured views.
+
+Typecheck, all 179 tests and production build passed. Chrome WebGPU and WebGL2 rendered both cockpit views without renderer errors. The frozen capture is evidence of appearance. User visual verdict, physical phone checks and an ordinary flight performance sample are open.
