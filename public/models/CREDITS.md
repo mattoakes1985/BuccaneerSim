@@ -80,3 +80,13 @@ Original GLB SHA-256 checksums
 
 - `sepecat-jaguar.glb` — `06202a0eccdefd2fbd1634507b1286dff1641bea72bbd86c616a1ac55a5fbca0`
 - `lockheed-hercules.glb` — `b56647648a0fa37beb1bde3c2cdb6aa2b40c55fa71d15d4eda253598cf831430`
+
+## `ark-deck-crew.glb`
+
+Adapted from Mint’s [Realistic Mechanic](https://mint.gg/free-3d-models/auto-mechanic-character), using
+the [published skinned edition](https://mint.gg/api/moving-packs/free/auto-mechanic-character).
+Its GLB metadata identifies the character, textures and rig package as CC0 1.0. The source file’s
+SHA-256 is `e1de74b01ca36837a2c3a626d9ea89cbfb76e7d1ea3d962d453ccb44d31bacd1`.
+`scripts/build-deck-crew.py` removes the tool and modern cap, reduces the skinned mesh and
+exports it without the bundled motions. Buccaneer Sim drives the resulting rig from its own
+deck poses and supplies role colours and headgear. The clothing and equipment are approximations informed by [1970s Ark Royal deck photographs](https://www.history.navy.mil/research/histories/naval-aviation-history/naval-aviation-news/back-issues/1970/1971/january.html#page=41).

@@ -3,6 +3,7 @@ import { DECK } from "./carrier";
 import { conversation, directorSignal, stations, stationPose, type Jersey } from "./deckLayout";
 import type { FlightState } from "./simulation";
 import { SUN_TOWARD } from "./sun";
+import { loadDeckCrewSkin } from "./deckCrewSkin";
 import face from "./deckCrewFace.json";
 import { boots, cuff, glove, headgear, helmet, jacket, shins, sleeve, trousers, vest, type Shape } from "./deckCrewModel";
 
@@ -123,6 +124,7 @@ function part(
     flush() {
       mesh.thinInstanceBufferUpdated("matrix");
     },
+    hide() { mesh.setEnabled(false); },
   };
 }
 
@@ -152,6 +154,9 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
   shade.backFaceCulling = false;
   const shadow = part(scene, group, shade, "shadow", [], false, false, "shadow");
   const parts = [body, harness, head, crown, thigh, shin, shoe, upperArm, forearm, hand, shadow];
+  let skin: Awaited<ReturnType<typeof loadDeckCrewSkin>> | undefined;
+  const replaced = [body, harness, head, thigh, shin, shoe, upperArm, forearm, hand];
+  let loading = false;
   let last = -1;
   return (state: FlightState, heading: number) => {
     const near =
@@ -161,6 +166,12 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
         state.altitudeMeters - DECK,
       ) < 630;
     group.setEnabled(near);
+    if (near && !loading) {
+      loading = true;
+      void loadDeckCrewSkin(group, stations.map(station => shirts[station[4]]), () => replaced.forEach(part => part.hide()))
+        .then(model => { skin = model; last = -1; })
+        .catch(error => console.warn("Could not load skinned deck crew", error));
+    }
     const t = state.simulationTime;
     if (!near || (last <= t && t - last < 1 / 24)) return;
     last = t;
@@ -211,13 +222,14 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
       const hip = spine(0, 0),
         neck = spine(0, 0.677);
       const build = 1 + .09 * Math.sin(i * 1.28);
-      body.place(i, hip, yaw + twist, lean, 1, build);
-      harness.place(i, hip, yaw + twist, lean, 1, build);
+      if (!skin) body.place(i, hip, yaw + twist, lean, 1, build);
+      if (!skin) harness.place(i, hip, yaw + twist, lean, 1, build);
       const gaze = yaw + (chat ? chat.glance : scan * (job === "watch" ? 0.85 : 0.26));
       const nod = lean * 0.57 + (chat?.nod ?? 0.05 * beat);
       const headSize = 1 + .06 * Math.sin(i * 2.75);
-      head.place(i, neck, gaze, nod, headSize);
-      crown.place(i, neck, gaze, nod, headSize);
+      if (skin) skin.torso(i, hip, neck, yaw + twist, lean, gaze, nod);
+      else head.place(i, neck, gaze, nod, headSize);
+      crown.place(i, skin ? neck.add(new Vector3(0, .058, 0)) : neck, gaze, nod, headSize);
       shadow.place(i, at(0, 0.038, 0), Math.atan2(-SUN_TOWARD[0], -SUN_TOWARD[2]) - heading, 0, 1 - sit * 0.7);
       for (const s of [-1, 1]) {
         const j = 2 * i + Number(s > 0);
@@ -239,9 +251,14 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
           (lift + 0.11 + footY) * 0.5 + (footZ * (kneeZ - footZ * 0.5)) / (lift - 0.11 - footY),
           kneeZ,
         );
-        thigh.link(j, spine(0.1 * s, 0), knee);
-        shin.link(j, knee, ankle);
-        shoe.place(j, at(s * width, footY, footZ), yaw + s * 0.1, running ? footY * 1.7 : 0);
+        const legHip = spine(0.1 * s, 0);
+        const footPitch = running ? footY * 1.7 : 0;
+        if (skin) skin.leg(i, Number(s > 0), legHip, knee, ankle, yaw + s * 0.1, footPitch);
+        else {
+          thigh.link(j, legHip, knee);
+          shin.link(j, knee, ankle);
+          shoe.place(j, at(s * width, footY, footZ), yaw + s * 0.1, footPitch);
+        }
         const shoulder = spine(0.21 * s * build, 0.461);
         let elbow = [0.285, -0.29, -0.06],
           wrist = [0.287, -0.55, 0.042];
@@ -294,11 +311,15 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
           at(shift + s * v[0], shoulder.y - DECK + v[1], 0.461 * Math.sin(lean) + v[2] - s * 0.21 * Math.sin(twist));
         const mid = shoulder.add(arm(elbow).subtract(shoulder).normalize().scale(0.313));
         const end = mid.add(arm(wrist).subtract(mid).normalize().scale(0.267));
-        upperArm.link(j, shoulder, mid);
-        forearm.link(j, mid, end);
-        hand.link(j, end, end.add(end.subtract(mid).normalize().scale(0.145)));
+        if (skin) skin.arm(i, Number(s > 0), shoulder, mid, end, yaw + twist);
+        else {
+          upperArm.link(j, shoulder, mid);
+          forearm.link(j, mid, end);
+          hand.link(j, end, end.add(end.subtract(mid).normalize().scale(0.145)));
+        }
       }
     });
-    for (const p of parts) p.flush();
+    for (const p of (skin ? [crown, shadow] : parts)) p.flush();
+    skin?.flush();
   };
 }
