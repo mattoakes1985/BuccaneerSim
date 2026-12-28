@@ -1,6 +1,7 @@
 /** Geometry study of the pilot's panel and the consoles beneath it, in cockpit model metres. */
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -42,9 +43,45 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode): Mesh[] 
     return material;
   };
   const shell = finish("layout-structure", .19, .213, .24);
-  const face = finish("layout-instrument-plates", .29, .32, .35);
+  const face = finish("layout-instrument-plates", .38, .415, .46);
   const dark = finish("layout-control-panels", .10, .118, .137);
   const trim = finish("layout-edge-trim", .125, .147, .170);
+  const metal = finish("layout-exposed-metal", .185, .174, .151);
+  const red = finish("layout-guarded-controls", .48, .044, .019);
+  const amber = finish("layout-warning-lens", .44, .24, .065);
+
+  function placard(title: string, legend: string, black: boolean, seed: number): PBRMaterial {
+    const tex = new DynamicTexture(title + "-print", { width: 512, height: 256 }, scene, true);
+    const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
+    ctx.fillStyle = black ? "#262a2e" : "#666f7c";
+    ctx.fillRect(0, 0, 512, 256);
+    let state = seed;
+    const rand = () => (state = (state * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 3100; i++) {
+      ctx.fillStyle = rand() > .52 ? "rgba(228,219,183,.11)" : "rgba(0,0,0,.19)";
+      ctx.fillRect(rand() * 512, rand() * 256, 1 + rand() * 5, 1 + rand() * 2);
+    }
+    ctx.strokeStyle = black ? "#9a8c70" : "#a8a69a";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(7, 7, 498, 242);
+    ctx.strokeStyle = "#202125";
+    ctx.strokeRect(13, 13, 486, 230);
+    ctx.fillStyle = "#e2d9b9";
+    ctx.textAlign = "center";
+    ctx.font = "bold 21px system-ui";
+    ctx.fillText(title, 256, 36);
+    ctx.font = "bold 17px system-ui";
+    ctx.fillText(legend, 256, 230);
+    for (const x of [26, 486]) for (const y of [25, 230]) {
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = "#afa68e"; ctx.fill();
+      ctx.strokeStyle = "#383732"; ctx.beginPath(); ctx.moveTo(x - 5, y + 3); ctx.lineTo(x + 5, y - 3); ctx.stroke();
+    }
+    tex.update();
+    const material = finish(title + "-plate", 1, 1, 1);
+    material.albedoTexture = tex;
+    return material;
+  }
   const add = (mesh: Mesh, material: PBRMaterial) => {
     mesh.material = material;
     mesh.parent = parent;
@@ -80,37 +117,86 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode): Mesh[] 
   console("layout-starboard-console", starboard, 1);
   console("layout-port-console", port, -1);
 
-  // The raised control plates form groups along the rake of the starboard console.
-  for (let i = 1; i < starboard.length - 1; i++) {
-    const a = starboard[i], b = starboard[i + 1];
+  const controls = new Map<PBRMaterial, Mesh[]>();
+  const batchControl = (mesh: Mesh, material: PBRMaterial) => {
+    const group = controls.get(material) ?? [];
+    if (!controls.has(material)) controls.set(material, group);
+    group.push(mesh);
+  };
+  // Each bank has its own plate, engraved legend and distinct control grouping.
+  const banks = [
+    { title: "SERVICES", legend: "PANEL  •  DEMIST", rows: 2 },
+    { title: "ELECTRICS", legend: "PORT  •  STBD", rows: 3 },
+    { title: "INTERCOM", legend: "VOL  •  MONITOR", rows: 3 },
+    { title: "LIGHTING", legend: "DIM  •  BRIGHT", rows: 2 },
+  ];
+  for (const [i, bank] of banks.entries()) {
+    const a = starboard[i + 1], b = starboard[i + 2];
     const point = (along: number, across: number, lift: number): Vector3 => {
       const at = (section: Section) => new Vector3(
-        section[1] + (section[2] - section[1]) * across,
+        section[1] + .014 + (section[2] - section[1] - .032) * across,
         section[3] + (section[4] - section[3]) * across + lift,
         section[0],
       );
       return Vector3.Lerp(at(a), at(b), along);
     };
-    const row = (along: number) => [point(along, .18, .008), point(along, .86, .008)];
-    ribbon("layout-console-bank-" + i, [row(.08), row(.93)], dark);
-    for (let c = 0; c < 3; c++) {
-      const control = MeshBuilder.CreateCylinder("layout-console-control", {
-        height: .016, diameterTop: .012, diameterBottom: .016, tessellation: 8,
-      }, scene);
-      control.position.copyFrom(point(.40, .32 + c * .20, .018));
-      control.rotation.z = Math.atan2(a[4] - a[3], a[2] - a[1]);
-      add(control, c === 1 ? face : trim);
+    const corners = [point(.07,.10,.008), point(.07,.90,.008), point(.94,.10,.008), point(.94,.90,.008)];
+    const mesh = new Mesh("layout-console-bank-" + i, scene);
+    const vd = new VertexData();
+    vd.positions = corners.flatMap(p => p.asArray());
+    vd.indices = [0,2,1, 1,2,3];
+    vd.uvs = [0,1, 1,1, 0,0, 1,0];
+    const normals: number[] = [];
+    VertexData.ComputeNormals(vd.positions, vd.indices, normals);
+    vd.normals = normals;
+    vd.applyToMesh(mesh);
+    add(mesh, placard(bank.title, bank.legend, true, 132 + i * 27));
+    const slope = Math.atan2(a[4] - a[3], a[2] - a[1]);
+    for (let row = 0; row < bank.rows; row++) for (let col = 0; col < 4; col++) {
+      const guarded = i < 2 && row === 0 && col === 3;
+      const rotary = (i === 2 && (col === 0 || col === 3)) || (i === 3 && row === 0);
+      const base = MeshBuilder.CreateCylinder("layout-console-control-base", { height: .007, diameter: .015, tessellation: 10 }, scene);
+      const along = .30 + row * (.44 / Math.max(1, bank.rows - 1)), across = .22 + col * .18;
+      base.position.copyFrom(point(along, across, .014));
+      base.rotation.z = slope;
+      batchControl(base, metal);
+      const control = guarded
+        ? MeshBuilder.CreateBox("layout-console-guard", { width: .014, height: .016, depth: .029 }, scene)
+        : MeshBuilder.CreateCylinder("layout-console-control", {
+          height: rotary ? .014 : .018, diameterTop: rotary ? .018 : .005, diameterBottom: rotary ? .022 : .008, tessellation: 8,
+        }, scene);
+      control.position.copyFrom(point(along, across, .020));
+      control.rotation.z = slope;
+      if (!rotary && !guarded) control.rotation.x = row % 2 ? .27 : -.32;
+      batchControl(control, guarded ? red : rotary ? dark : face);
     }
+  }
+
+  for (const [material, group] of controls) {
+    const bank = Mesh.MergeMeshes(group, true, true);
+    if (bank) {
+      bank.name = material.name + "-bank";
+      add(bank, material);
+    } else {
+      for (const mesh of group) add(mesh, material);
+    }
+  }
+
+  // Small annunciator group above the primary flight instruments, under the shroud.
+  for (const [index, colour] of [amber, dark, amber, red].entries()) {
+    const lamp = MeshBuilder.CreateBox("layout-warning-lens", { width: .016, height: .010, depth: .007 }, scene);
+    lamp.position.set(-.152 + index * .022, .870, -5.821);
+    add(lamp, colour);
   }
 
   // Separate shallow castings set into the front panel under the existing dial meshes.
   const instruments = [
-    [-.254, -.174, .653, .805],
-    [-.164, -.020, .660, .799],
-    [-.015, .127, .663, .792],
-    [.144, .274, .651, .889],
+    { bounds: [-.254, -.174, .653, .805], title: "ALTITUDE", legend: "VERTICAL SPEED" },
+    { bounds: [-.164, -.020, .660, .799], title: "ATTITUDE", legend: "GYRO REFERENCE" },
+    { bounds: [-.015, .127, .663, .792], title: "HEADING", legend: "COMPASS" },
+    { bounds: [.144, .274, .651, .889], title: "ENGINES", legend: "PORT     STBD" },
   ];
-  for (const [x0, x1, y0, y1] of instruments) {
+  for (const [i, { bounds: [x0, x1, y0, y1], title, legend }] of instruments.entries()) {
     const ring = (z: number, inset: number) => {
       const l = x0 + inset, r = x1 - inset, b = y0 + inset, t = y1 - inset, c = .008;
       return [[l + c,b],[r - c,b],[r,b + c],[r,t - c],[r - c,t],[l + c,t],[l,t - c],[l,b + c]]
@@ -121,12 +207,13 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode): Mesh[] 
     const plate = new Mesh("layout-fitted-instrument-panel", scene);
     const data = new VertexData();
     data.positions = front.flatMap(p => p.asArray());
+    data.uvs = front.flatMap(p => [(p.x - x0) / (x1 - x0), (p.y - y0) / (y1 - y0)]);
     data.indices = [0,1,2, 0,2,3, 0,3,4, 0,4,5, 0,5,6, 0,6,7];
     const normals: number[] = [];
     VertexData.ComputeNormals(data.positions, data.indices, normals);
     data.normals = normals;
     data.applyToMesh(plate);
-    add(plate, face);
+    add(plate, placard(title, legend, false, 273 + i * 37));
   }
   return parts;
 }

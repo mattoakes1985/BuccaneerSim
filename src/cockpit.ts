@@ -298,8 +298,8 @@ function buildPanelPlate(scene: Scene, parent: TransformNode, layout: boolean): 
   vd.positions = positions; vd.uvs = uv; vd.indices = indices; vd.normals = normals;
   vd.applyToMesh(plate);
   const mat = new PBRMaterial("panel-plate-mat", scene);
-  if (!layout) mat.albedoTexture = paintPanelPlate(scene);
-  mat.albedoColor = layout ? new Color3(.17, .193, .221) : Color3.White();
+  mat.albedoTexture = paintPanelPlate(scene);
+  mat.albedoColor = Color3.White();
   mat.roughness = 0.78;
   mat.metallic = 0.05;
   mat.backFaceCulling = false;
@@ -309,7 +309,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode, layout: boolean): 
 }
 
 /** The sight's black tube housing and its combining glass, and the shade over the instrument panel. */
-function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>): Mesh[] {
+function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>, layout: boolean): Mesh[] {
   const pbr = (name: string, r: number, g: number, b: number, rough: number, metallic: number): PBRMaterial => {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
@@ -343,7 +343,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   const gl = SIGHT_GLASS, gx = EYE.x;
   const steel = pbr("hud-steel", 0.9, 0.9, 0.92, 0.6, 0.6); steel.albedoTexture = wear; steel.albedoColor = new Color3(0.7, 0.72, 0.76);
   // The big black padded block in front of the glass base, as in the museum photographs: matt black, soft rounded edges.
-  const rubber = pbr("hud-pad", 0.03, 0.031, 0.036, 0.88, 0);
+  const rubber = pbr("hud-pad", layout ? .012 : .03, layout ? .014 : .031, layout ? .019 : .036, 0.88, 0);
   // Tapered: wide where it meets the shroud, narrower at the top, with soft corners.
   const rr = (hwBot: number, hwTop: number, hh: number, rad: number): Vector3[] => {
     const pts: Vector3[] = [];
@@ -352,8 +352,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     }
     pts.push(pts[0].clone()); return pts;
   };
-  const padTop = gl.bottom - 0.014, padBottom = 0.948;
-  const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.078, 0.062, (padTop - padBottom) / 2, 0.02), path: [new Vector3(0, 0, -0.04), new Vector3(0, 0, 0.018)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  const padTop = gl.bottom - 0.014, padBottom = layout ? 0.936 : 0.948;
+  const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.078, 0.062, (padTop - padBottom) / 2, 0.02), path: [new Vector3(0, 0, -0.04), new Vector3(0, 0, layout ? 0.087 : 0.018)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
   keep(pad, rubber, gx, (padTop + padBottom) / 2, gl.bottomZ + 0.004);
   // Steel bowl on top of the pad that the glass rises from, with a dark lens inside.
   const bowl = MeshBuilder.CreateCylinder("hud-bowl", { diameter: 0.098, height: 0.016, tessellation: 28 }, scene);
@@ -368,6 +368,34 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     const post = keep(MeshBuilder.CreateBox("hud-post", { width: 0.008, height: 0.06, depth: 0.008 }, scene), steel, x, gl.bottom - 0.004, gl.bottomZ + 0.002);
     post.rotation.x = -slope;
     keep(MeshBuilder.CreateBox("hud-clamp", { width: 0.016, height: 0.022, depth: 0.014 }, scene), steel, x, gl.bottom + 0.012, gl.bottomZ + 0.004).rotation.x = -slope;
+  }
+  if (layout) {
+    const casting = pbr("sight-casting", .033, .041, .050, .83, .06);
+    const mount = pbr("sight-mounts", .073, .089, .100, .77, .12);
+    const metal = pbr("sight-fasteners", .18, .19, .18, .72, .27);
+    const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, material: PBRMaterial) =>
+      keep(MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene), material, x, y, z);
+    const bracket = box("sight-projector-base", .123, .054, .121, gx, .935, -5.756, casting);
+    bracket.rotation.x = -.12;
+    const cover = box("sight-projector-face", .103, .036, .013, gx, .944, -5.689, casting);
+    cover.rotation.x = -.12;
+    for (const side of [-1, 1]) {
+      const foot = gx + side * .075;
+      box("sight-mount-foot", .024, .013, .049, foot, .968, -5.711, mount);
+      box("sight-mount-upright", .010, .069, .022, foot, .997, -5.707, mount);
+      box("sight-mount-bridge", .012, .012, .091, foot, 1.037, -5.745, mount);
+      const shaft = keep(MeshBuilder.CreateCylinder("sight-pivot", { diameter: .022, height: .027, tessellation: 12 }, scene),
+        metal, foot, 1.034, -5.781);
+      shaft.rotation.z = Math.PI / 2;
+      const screw = keep(MeshBuilder.CreateCylinder("sight-face-screw", { diameter: .010, height: .005, tessellation: 8 }, scene),
+        metal, gx + side * .038, .948, -5.679);
+      screw.rotation.x = Math.PI / 2;
+    }
+    for (const [dx, size] of [[-.023,.016],[.004,.011],[.024,.014]]) {
+      const knob = keep(MeshBuilder.CreateCylinder("sight-adjustment", { diameter: size, height: .012, tessellation: 12 }, scene),
+        mount, gx + dx, .931, -5.675);
+      knob.rotation.x = Math.PI / 2;
+    }
   }
   // The combining glass: a flip-up pane with cut top corners, leaning towards the pilot, with no frame.
   const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth, cut = 0.022;
@@ -396,10 +424,10 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   edgeVd.indices = [0, 1, 2, 0, 2, 3]; edgeVd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
   const edgeMesh = new Mesh("hud-pane-edge", scene); edgeVd.applyToMesh(edgeMesh);
   const edgeMat = new StandardMaterial("hud-pane-edge-mat", scene);
-  edgeMat.diffuseColor = Color3.Black(); edgeMat.specularColor = Color3.Black(); edgeMat.emissiveColor = new Color3(0.5, 0.95, 0.8); edgeMat.backFaceCulling = false;
+  edgeMat.diffuseColor = Color3.Black(); edgeMat.specularColor = Color3.Black(); edgeMat.emissiveColor = layout ? new Color3(.13, .28, .24) : new Color3(0.5, 0.95, 0.8); edgeMat.backFaceCulling = false;
   edgeMesh.material = edgeMat; edgeMesh.parent = parent; out.push(edgeMesh);
   const tint = new PBRMaterial("hud-pane-tint", scene);
-  tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = 0.22; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
+  tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = layout ? .13 : .22; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
   pane.material = tint; pane.parent = parent; out.push(pane);
   // The shroud: the top arc of the barrel the nose cuts into the cockpit. A thick wall with a rounded rear edge,
   // swept round the barrel axis in two runs either side of the HUD housing; the panel sits inside its mouth.
@@ -427,6 +455,10 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   solidMesh.name = "panel-shroud";
   const wall = new StandardMaterial("shroud-wall", scene);
   wall.diffuseColor = new Color3(0.55, 0.55, 0.57); wall.diffuseTexture = wear; wall.specularColor = new Color3(0.12, 0.12, 0.14); wall.specularPower = 16; wall.backFaceCulling = false; wall.twoSidedLighting = true;
+  if (layout) {
+    wall.diffuseColor = new Color3(.35, .37, .40);
+    wall.specularColor = new Color3(.027, .029, .034);
+  }
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
   // Cases the top-mounted instruments stand in, resting on the outer surface.
@@ -543,7 +575,7 @@ function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, Mo
   return [
     ...bow,
     ...(layout ? buildCockpitLayout(scene, parent) : buildConsole(scene, parent)),
-    ...buildHudAndHood(scene, parent, mounts),
+    ...buildHudAndHood(scene, parent, mounts, layout),
     // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
     ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
       const foot = MeshBuilder.CreateBox(`bow-foot-${n}`, { width: 0.05, height: 0.07, depth: 0.05 }, scene);
