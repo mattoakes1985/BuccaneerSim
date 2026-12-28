@@ -9,12 +9,15 @@ Choose **Moray → Ark Royal · catapult** and any objective or open `/?region=m
 | Release wire | O after stopping | Frees the aircraft to taxi and raises the hook. |
 | Taxi | Left/right arrows, +/−, W | Steer with the nose wheel, adjust power and hold W for wheel brakes. |
 | Attach to catapult | Space while taxiing | Couples to the bow shuttle when the aircraft is on the track, nearly stopped and facing the bow. |
+| Fold or extend wings | Z on deck | Stop and bring the power to idle, then select **Fold wings** or **Extend wings**. |
 | Final | L | Restarts on a trimmed 24-second approach with gear, flaps, blow and hook set. |
 | Deck | U | Resets on the catapult. |
 
 **Final** is also available at `/?region=moray&carrier=approach`. Let the first approach fly with the controls centred to see the third-wire catch. The ship turns gradually to starboard. The range and alignment display accounts for the ship moving during the approach. Left, right, high and low describe your position relative to the approach. A bolter leaves you in control. Increase power and ease the nose up to climb clear, or choose **Pause → New Flight** to change starts.
 
 After the aircraft stops on the wire, use **Release wire** and taxi clear. The guidance shows your landing-area clearance and the distance and direction to the bow catapult. Line up on the yellow track facing the bow and brake at the shuttle. **Attach cat** couples the aircraft and aligns it to the track. The next press of **Launch** starts the catapult run.
+
+The fold mechanism holds the wheel brakes and idle power during travel. Power is limited to taxi while folded. Both catapult attachment and launch require the wings fully extended. Use the chase camera to see the fold.
 
 ![Reference alongside the simulator](../.ai-game/evidence/CV1-compare.jpg)
 
@@ -41,4 +44,4 @@ Seven folded Buccaneers, a Sea King, four tractors and five service carts ride w
 |---|---|
 | ![Folded S.2 at Elvington](https://upload.wikimedia.org/wikipedia/commons/8/82/Buccaneer_S_2_-_Elvington_-_BB.jpg) | ![Parked jets on the bow](../.ai-game/evidence/CV3-fold.jpg) |
 
-The builder uses the [120° fold](https://www.faqs.org/docs/air/avbucc.html) and fits the hinge to the [19 ft 11 in folded span](https://www.historyofwar.org/articles/weapons_blackburn_buccaneer.html). The mesh measures 6.095 m across. The hinge strip, clearance and projected shadows approximate the photo. The player's rig is unchanged.
+The parked model uses the [120° fold](https://www.faqs.org/docs/air/avbucc.html) and fits the hinge to the [19 ft 11 in folded span](https://www.historyofwar.org/articles/weapons_blackburn_buccaneer.html). The mesh measures 6.095 m across. The live rig uses the same hinge line and fold angle, with articulated outer flaps and ailerons. The hinge detail, four-second transit and deck control limits are game approximations.

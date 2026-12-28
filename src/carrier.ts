@@ -93,6 +93,7 @@ export interface CarrierState {
   phase: Phase;
   hook: boolean;
   hookPosition: number;
+  wingFold?: { selected: boolean; position: number };
   run?: {
     wire: number;
     across: number;
@@ -126,16 +127,34 @@ export function deckTaxiStatus(state: FlightState) {
     // Leave a wing-clearance margin when reporting this aircraft clear.
     clear: Math.abs(track.across) > LANDING_LANE.halfWidth + margin ||
       track.along > LANDING_LANE.forward + margin || track.along < LANDING_LANE.aft - margin,
-    atCat: state.onGround && state.gearPosition >= 0.95 && !state.carrier?.hook &&
+    atCat: wingsExtended(state.carrier) && state.onGround && state.gearPosition >= 0.95 && !state.carrier?.hook &&
       (state.carrier?.hookPosition ?? 0) < 0.05 && speed < 2 && distance < 3 &&
       Math.abs(location.x - CAT_X) < 1.8 && Math.abs(headingError) < 12 * Math.PI / 180,
   };
 }
 
+export function wingsExtended(carrier?: CarrierState): boolean {
+  return !carrier?.wingFold?.selected && !carrier?.wingFold?.position;
+}
+
+export function canToggleWingFold(state: FlightState): boolean {
+  const phase = state.carrier?.phase;
+  return state.onGround && state.gearPosition >= 0.95 &&
+    (phase === "ready" || (phase === "taxi" && state.throttle < 0.12 && deckTaxiStatus(state).speed < 0.75));
+}
+
+export function toggleWingFold(state: FlightState): FlightState {
+  const carrier = state.carrier;
+  if (!carrier || !canToggleWingFold(state)) return state;
+  return { ...state, carrier: { ...carrier, wingFold: {
+    selected: !carrier.wingFold?.selected, position: carrier.wingFold?.position ?? 0,
+  } } };
+}
+
 export function carrierAction(state: FlightState): FlightState {
   const c = state.carrier;
   if (!c) return state;
-  if (c.phase === "ready") return { ...state, throttle: 1, carrier: { ...c, phase: "power" } };
+  if (c.phase === "ready" && wingsExtended(c)) return { ...state, throttle: 1, carrier: { ...c, phase: "power" } };
   if (c.phase === "stopped") return { ...state, carrier: { phase: "taxi", hook: false, hookPosition: c.hookPosition, elapsed: 0 } };
   if (c.phase === "taxi" && deckTaxiStatus(state).atCat) {
     return { ...state, throttle: 0, carrier: { phase: "ready", hook: false, hookPosition: 0, elapsed: 0 } };

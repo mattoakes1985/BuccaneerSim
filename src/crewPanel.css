@@ -92,6 +92,10 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   .is-touch .crew-panel {
     top: calc(env(safe-area-inset-top) + 90px);
   }
+  .is-touch .crew-panel:has([data-wing-fold]:not([hidden])) {
+    flex-wrap: wrap;
+    max-width: calc(100vw - 20px);
+  }
   .is-touch .nav-caption {
     left: 50%;
     bottom: auto;

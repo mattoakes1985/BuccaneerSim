@@ -693,12 +693,21 @@ const travel = (current: number, target: number, rate: number): number =>
 export function stepFlight(previous: FlightState, controls: FlightControls, environment: FlightEnvironment = flatFlightEnvironment): FlightState {
   const input = boundedControls(controls);
   const step = SIMULATION_STEP_SECONDS;
-  const carrier = previous.carrier;
+  let carrier = previous.carrier;
+  const fold = carrier?.wingFold;
+  const folding = !!fold && fold.position !== Number(fold.selected);
   if (carrier) {
     if (carrier.phase === "miss") return previous;
+    if (folding) {
+      const target = Number(fold.selected);
+      const position = travel(fold.position, target, 0.25);
+      carrier = { ...carrier, wingFold: position || fold.selected ? { ...fold, position } : undefined };
+      input.brakes = 1;
+    }
     if (carrier.phase !== "flying" && carrier.phase !== "bolter" && carrier.phase !== "taxi") return restrainedFlight(previous, carrier, step);
   }
-  const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, 1);
+  const throttleLimit = folding ? 0 : (fold?.position ? 0.30 : 1);
+  const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, throttleLimit);
   const engineSpool = approach(previous.engineSpool, throttle, throttle > previous.engineSpool ? 2.25 : 0.82, step);
   const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
   const gearing = stickGearing(length(velocityBody), -previous.positionNed.z);

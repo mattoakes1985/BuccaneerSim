@@ -9,7 +9,7 @@ import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader.js"
 import { Matrix, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import "@babylonjs/loaders/glTF/2.0/index.js";
 import { bindAirframe } from "./airframe.ts";
-import { createFlightState, neutralControls, selectConfiguration, stepFlight } from "./simulation.ts";
+import { createCarrierFlight, createFlightState, neutralControls, selectConfiguration, stepFlight } from "./simulation.ts";
 
 const engine = new NullEngine();
 const scene = new Scene(engine);
@@ -55,6 +55,24 @@ test("wing flap continues down while droop and upward tail flap reduce between d
   assert.ok(a[0] > b[0] && b[0] > c[0]);
   assert.ok(a[1] < b[1] && b[1] < c[1] && c[1] < 0);
   assert.ok(a[2] > b[2] && b[2] > c[2] && c[2] > 0);
+});
+
+test("the loaded wing panels fold up with their ailerons and outer flaps", () => {
+  const deck = createCarrierFlight("deck");
+  pose(deck);
+  const extended = point("aileronR", 2, 0, 0);
+  assert.ok(extended.x > 5);
+  const folded = { ...deck, carrier: { ...deck.carrier!, wingFold: { selected: true, position: 1 } } };
+  pose(folded);
+  for (const side of ["L", "R"] as const) {
+    const sign = side === "L" ? -1 : 1;
+    const tip = point("aileron" + side, sign * 2, 0, 0);
+    assert.ok(tip.y > 2 && Math.abs(tip.x) < 2.72);
+    assert.equal(joint("outerFlap" + side).parent, joint("wingFold" + side));
+    assert.equal(joint("flap" + side).parent, joint("wingFold" + side).parent);
+  }
+  pose(deck);
+  assert.ok(Vector3.Distance(extended, point("aileronR", 2, 0, 0)) < 1e-6);
 });
 
 test("brake petals open symmetrically to 144° included, with links meeting both clevises", () => {

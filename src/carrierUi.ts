@@ -1,4 +1,4 @@
-import { AIM, ANGLE, CLOSURE, DECK, GLIDE, carrierPose, deckPoint, deckTaxiStatus, landingOffset } from "./carrier.ts";
+import { AIM, ANGLE, CLOSURE, DECK, GLIDE, carrierPose, deckPoint, deckTaxiStatus, landingOffset, wingsExtended } from "./carrier.ts";
 import type { FlightState } from "./simulation";
 
 export function deckApproach(state: FlightState) {
@@ -25,7 +25,7 @@ export function carrierCue(state: FlightState): string {
   const c = state.carrier!;
   switch (c.phase) {
     case "ready":
-      return "CAT READY";
+      return wingsExtended(c) ? "CAT READY" : "WING FOLD";
     case "power":
       return "POWER";
     case "launch":
@@ -50,9 +50,13 @@ export function carrierCue(state: FlightState): string {
 
 export function guidance(state: FlightState): string {
   const c = state.carrier!;
+  const fold = c.wingFold;
+  if (fold && fold.position !== Number(fold.selected)) {
+    return (fold.selected ? "FOLDING WINGS · " : "EXTENDING WINGS · ") + Math.round(100 * fold.position) + "% FOLDED";
+  }
   switch (c.phase) {
     case "ready":
-      return "BOW CATAPULT · READY";
+      return wingsExtended(c) ? "BOW CATAPULT · READY" : "EXTEND WINGS WITH Z TO LAUNCH";
     case "power":
       return "POWER · " + Math.round(state.engineSpool * 100) + "%";
     case "launch":
@@ -69,6 +73,7 @@ export function guidance(state: FlightState): string {
       const taxi = deckTaxiStatus(state);
       if (taxi.atCat) return "BOW CATAPULT · ATTACH WITH SPACE";
       if (taxi.distance < 3) {
+        if (!wingsExtended(c)) return "BOW CATAPULT · EXTEND WINGS WITH Z";
         if (taxi.speed >= 2) return "BOW CATAPULT · BRAKE";
         if (Math.abs(taxi.headingError) >= 12 * Math.PI / 180) return "BOW CATAPULT · FACE THE BOW";
         return "BOW CATAPULT · CENTRE ON THE TRACK";

@@ -9,7 +9,7 @@ Two players share one Buccaneer. The pilot flies and the observer works from a s
 - The app runs the fixed-step flight and carrier simulation in the browser. Cameras and the navigator radio already read the same flight state. Two independent copies would each advance the aircraft, sea and carrier differently.
 - The shipped interior is a FlightGear front cockpit with simulator-authored components. This pass replaces the overlapping coaming instrument housings. A cohesive front and rear cockpit still need a common measured interior, asset finish, sight lines and hardware layout.
 - Carrier arrest and launch use a constrained solver. COOP2 releases a stopped aircraft from the wire into the ordinary rolling solver, which subtracts deck velocity at each contact. Local landing-area guidance uses the painted lane boundary. The catapult accepts a nearly stopped aircraft with its hook up and aligned to the shuttle. Shared occupancy still needs a session authority.
-- Folded wings exist in the separate parked model. The live aircraft needs its own articulated outer panels and a persisted fold position before player commands can drive them.
+- COOP3 reuses the parked model's fold reference for articulated live wings. The flight simulation owns the selection and transition, and interlocks catapult attachment and launch during folding and extension.
 
 **First playable increment.** COOP1 supplies the solo cruise pilot and allows the existing navigator menu to work during the hold. Use **Airborne → Free flight**, pause and select **Engage AI pilot**. A new observer interior is still its own asset and controls milestone.
 

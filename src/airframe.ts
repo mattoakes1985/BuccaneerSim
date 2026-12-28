@@ -58,7 +58,9 @@ export function bindAirframe(nodes: TransformNode[]): (state: FlightState, bayPo
     return {
       s, index: i + 1,
       fan: hinge("fan" + side, 0, 0, 1),
+      fold: hinge("wingFold" + side, 0, 0, 1),
       flap: hinge("flap" + side, 1, .013 * s, -.325 * s),
+      outerFlap: hinge("outerFlap" + side, 1, .013 * s, -.325 * s),
       aileron: hinge("aileron" + side, 1, .013 * s, -.325 * s),
       tail: hinge("tailFlap" + side, 1, .056 * s, -.302 * s),
       brake: hinge("brake" + side, 0, 1, 0),
@@ -101,7 +103,10 @@ export function bindAirframe(nodes: TransformNode[]): (state: FlightState, bayPo
     for (const side of sides) {
       const { s, index } = side;
       side.fan(fanDegrees);
-      side.flap(-atDetent(mainFlap, f));
+      side.fold(s * 120 * travel(state.carrier?.wingFold?.position ?? 0));
+      const flap = -atDetent(mainFlap, f);
+      side.flap(flap);
+      side.outerFlap(flap);
       side.aileron(s * 12.5 * state.aileron - atDetent(droop, f));
       side.tail(atDetent(tailFlap, f));
       side.brake(-s * opening);

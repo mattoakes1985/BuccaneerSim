@@ -1,4 +1,4 @@
-import { deckTaxiStatus } from "./carrier";
+import { canToggleWingFold, deckTaxiStatus, wingsExtended } from "./carrier";
 import { toggleBay, travelTicks } from "./bombBay";
 import { contacts, contactIds } from "./fleet";
 import type { FlightState } from "./simulation";
@@ -23,7 +23,7 @@ export function createCrewPanel(
   panel.className = "crew-panel";
   panel.innerHTML =
     '<button data-nav aria-expanded="false" aria-controls="nav-menu" aria-label="Navigator commands" title="Navigator commands (Q)">NAV ▾</button>' +
-    '<button data-route title="Choose objective (N)" aria-haspopup="true" aria-expanded="false"></button><button data-mode title="Single or ripple (M)"></button><button data-hook title="Toggle hook (O)"></button><button data-bay title="Rotate bomb bay (I)"></button>';
+    '<button data-route title="Choose objective (N)" aria-haspopup="true" aria-expanded="false"></button><button data-mode title="Single or ripple (M)"></button><button data-hook title="Toggle hook (O)"></button><button data-bay title="Rotate bomb bay (I)"></button><button data-wing-fold title="Toggle wing fold (Z)" hidden></button>';
   const tasks = document.createElement("section");
   tasks.id = "objectives";
   tasks.hidden = true;
@@ -40,6 +40,11 @@ export function createCrewPanel(
     const phase = flight.carrier?.phase;
     const code = phase === "ready" || phase === "taxi" ? "Space" : "KeyO";
     for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+  };
+  const wing = panel.querySelector<HTMLButtonElement>("[data-wing-fold]")!;
+  wing.onclick = () => {
+    if (holding || wing.disabled) return;
+    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyZ" }));
   };
   const short = { ark: "ARK", lossiemouth: "LOSSIE", target: "STRIKE", free: "FREE" };
   const options = (Object.keys(objectives) as Objective[]).map((id, index) => {
@@ -283,9 +288,13 @@ export function createCrewPanel(
       const canAttach = taxi && deckTaxiStatus(state).atCat;
       const action = ready ? "LAUNCH" : stopped ? "RELEASE WIRE" : taxi ? "ATTACH CAT" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
       if (hook.textContent !== action) hook.textContent = action;
-      hook.disabled = !(ready || stopped || canAttach || (!state.onGround && (phase === "flying" || phase === "bolter")));
+      hook.disabled = !((ready && wingsExtended(state.carrier)) || stopped || canAttach || (!state.onGround && (phase === "flying" || phase === "bolter")));
       hook.title = ready ? "Launch (Space)" : stopped ? "Release wire (O)" : taxi ? "Attach catapult (Space)" : "Toggle hook (O)";
       hook.classList.toggle("lit", ready || stopped || canAttach || !!state.carrier?.hook);
+      wing.hidden = !ready && !taxi;
+      wing.disabled = !canToggleWingFold(state);
+      const wingAction = state.carrier?.wingFold?.selected ? "EXTEND WINGS" : "FOLD WINGS";
+      if (wing.textContent !== wingAction) wing.textContent = wingAction;
       if (release) {
         release.disabled = !canRelease(stores, state);
         release.hidden = ready || state.onGround;

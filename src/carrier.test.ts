@@ -17,6 +17,8 @@ import {
   landingPoint,
   localPoint,
   overDeck,
+  toggleWingFold,
+  wingsExtended,
   yawRate,
 } from "./carrier.ts";
 import {
@@ -165,6 +167,7 @@ test("catapult attachment needs a raised hook and a slow, aligned approach in th
     { ...aligned, headingRadians: aligned.headingRadians + 0.25 },
     { ...aligned, positionNed: { ...deckPoint(carrierPose(0), CAT_X + 2, CAT_START), z: aligned.positionNed.z } },
     { ...aligned, carrier: { ...aligned.carrier!, hookPosition: 0.15 } },
+    { ...aligned, carrier: { ...aligned.carrier!, wingFold: { selected: false, position: 0.25 } } },
     { ...aligned, velocityNed: { ...aligned.velocityNed, x: aligned.velocityNed.x + 3 } },
   ];
   for (const state of alternatives) assert.equal(carrierAction(state), state);
@@ -180,6 +183,30 @@ test("catapult attachment needs a raised hook and a slow, aligned approach in th
   const attached = carrierAction(braking);
   assert.equal(attached.carrier?.phase, "ready");
   assert.equal(run(carrierAction(attached), 7).carrier?.phase, "flying");
+});
+
+test("wing fold travels at the fixed step and interlocks the catapult until fully extended", () => {
+  const free = createCarrierFlight("approach");
+  assert.equal(toggleWingFold(free), free);
+  const deck = createCarrierFlight("deck");
+  const selected = toggleWingFold(deck);
+  assert.equal(carrierAction(selected), selected);
+  const folding = run(selected, 2);
+  close(folding.carrier?.wingFold?.position ?? -1, 0.5);
+  const folded = run(folding, 2.1);
+  assert.equal(folded.carrier?.wingFold?.position, 1);
+  assert.equal(carrierAction(folded), folded);
+  const extending = run(toggleWingFold(folded), 2);
+  assert.equal(carrierAction(extending), extending);
+  const extended = run(extending, 2.1);
+  assert.equal(wingsExtended(extended.carrier), true);
+  assert.equal(carrierAction(extended).carrier?.phase, "power");
+
+  const taxi = carrierAction(run(free, 28));
+  assert.equal(toggleWingFold(taxi).carrier?.wingFold?.selected, true);
+  const moving = run(taxi, 4, { ...neutralControls, throttle: 1 });
+  assert.ok(deckTaxiStatus(moving).speed > 0.75);
+  assert.equal(toggleWingFold(moving), moving);
 });
 
 test("landing off centre uses the extra width without catching outside the cable ends", () => {

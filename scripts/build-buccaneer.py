@@ -486,8 +486,40 @@ batches["fixed", materials[67]].append(body)
 for index, group in list(parts):
     attach("fixed", index, group)
 
+# Match the existing parked fold hinge, converting its deck-relative height
+# to airframe coordinates. The fold cuts across the flap as well as the skin.
+for side, s in [("L", -1), ("R", 1)]:
+    fold = "wingFold" + side
+    flap = "flap" + side
+    outer_flap = "outerFlap" + side
+    aileron = "aileron" + side
+    plane = [s, 0, 0, -2.72]
+    joint(fold, (s * 2.72, 2.46 - 2.48, 0))
+    joint(outer_flap, origins[flap], fold)
+    doc["nodes"][nodes["fixed"]]["children"].remove(nodes[aileron])
+    doc["nodes"][nodes[fold]]["children"].append(nodes[aileron])
+    doc["nodes"][nodes[aileron]]["translation"] = ((origins[aileron] - origins[fold]) * mirror).tolist()
+    for name, outer in [("fixed", fold), (flap, outer_flap)]:
+        for material in {mat for part, mat in batches if part == name}:
+            inner_pieces = []
+            for piece in batches[name, material]:
+                moving, fixed = cut(piece, plane)
+                if len(fixed):
+                    inner_pieces.append(fixed)
+                if len(moving):
+                    batches[outer, material].append(moving)
+                    if material == materials[67]:
+                        edge = rim(moving, plane)
+                        if len(edge) >= 3:
+                            # Recess one face behind the hinge line to avoid
+                            # overlapping faces in the extended position.
+                            panel(name, edge - [s * .008, 0, 0], recess, [s, 0, 0])
+                            panel(outer, edge, steel, [-s, 0, 0])
+            batches[name, material] = inner_pieces
+
 for (name, material), pieces in batches.items():
-    emit(name, material, pieces)
+    if pieces:
+        emit(name, material, pieces)
 blob.extend(bytes(-len(blob) % 4))
 doc["buffers"] = [dict(byteLength=len(blob))]
 header = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()

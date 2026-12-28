@@ -60,7 +60,7 @@ import { contacts, strikeHeading } from "./fleet";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
-import { carrierAction, carrierPose, DECK, overDeck } from "./carrier";
+import { carrierAction, carrierPose, DECK, overDeck, toggleWingFold } from "./carrier";
 import { createCarrierView } from "./carrierView";
 import { carrierCue, guidance } from "./carrierUi";
 
@@ -117,7 +117,7 @@ const baseElement = baseReadout;
 const warmupMilliseconds = 10_000;
 const samples: number[] = [];
 
-const CONFIGURATION_KEYS = ["KeyG", "KeyF", "KeyV", "KeyB", "KeyX"];
+const CONFIGURATION_KEYS = ["KeyG", "KeyF", "KeyV", "KeyB", "KeyX", "KeyZ"];
 
 function applySelection(state: FlightState, code: string): FlightState {
   if (code === "KeyG") return selectConfiguration(state, { gearDown: !state.gearDown });
@@ -601,7 +601,7 @@ async function start(): Promise<void> {
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -749,10 +749,11 @@ async function start(): Promise<void> {
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
     const selections = input.consumeSelections();
-    if (cruisePilot && selections.length) setCruisePilot(false);
+    if (cruisePilot && selections.some(code => code !== "KeyZ")) setCruisePilot(false);
     for (const code of selections) {
       const phase = flightState.carrier?.phase;
-      if (!phase || phase === "flying" || phase === "bolter" || (phase === "taxi" && code !== "KeyG")) flightState = applySelection(flightState, code);
+      if (code === "KeyZ") flightState = toggleWingFold(flightState);
+      else if (!phase || phase === "flying" || phase === "bolter" || (phase === "taxi" && code !== "KeyG")) flightState = applySelection(flightState, code);
     }
     const release = input.consumeRelease() && !holding;
     const hook = input.consumeHook() && !holding;
