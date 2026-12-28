@@ -117,33 +117,6 @@ function buildBow(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh
 }
 
 /** The windscreen's two front pillars and the sight frame, which the model does not have. */
-/** Raised chrome bezels and a faint glass dome over the round dials, so they read as instruments set into the panel. */
-function buildBezels(scene: Scene, parent: TransformNode): Mesh[] {
-  const chrome = new PBRMaterial("cockpit-bezel", scene);
-  chrome.albedoColor = new Color3(0.32, 0.33, 0.34);
-  chrome.metallic = 0.9;
-  chrome.roughness = 0.28;
-  const glass = new PBRMaterial("cockpit-dial-glass", scene);
-  glass.albedoColor = new Color3(0.8, 0.9, 1);
-  glass.metallic = 0;
-  glass.roughness = 0.04;
-  glass.alpha = 0.07;
-  const dials: number[][] = [];
-  const out: Mesh[] = [];
-  for (const [x, y, r] of dials) {
-    const ring = MeshBuilder.CreateTorus("bezel", { diameter: r * 2 + 0.006, thickness: 0.007, tessellation: 40 }, scene);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.set(x, y, -5.81 + 0.004);
-    ring.material = chrome;
-    const dome = MeshBuilder.CreateDisc("dial-glass", { radius: r, tessellation: 40 }, scene);
-    dome.position.set(x, y, -5.81 + 0.0035);
-    dome.rotation.y = Math.PI;
-    dome.material = glass;
-    for (const m of [ring, dome]) { m.parent = parent; out.push(m); }
-  }
-  return out;
-}
-
 /** The starboard console: a sloped panel of switches, lights and a keypad, plus a hose. */
 function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
   const metal = (name: string, r: number, g: number, b: number, rough = 0.6, metallic = 0.3): PBRMaterial => {
@@ -557,7 +530,6 @@ function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, Mo
   const bow = buildBow(scene, parent, paint);
   return [
     ...bow,
-    ...buildBezels(scene, parent),
     ...buildConsole(scene, parent),
     ...buildHudAndHood(scene, parent, mounts),
     // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
@@ -609,9 +581,26 @@ function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture)
       material.reflectionTexture = environment;
       material.environmentIntensity = 0.28;
     }
-    shadows.addShadowCaster(mesh, false);
+    // The fine dial layers use baked contact shading. Keep canopy and panel shadows on them.
+    if (!mesh.name.startsWith("dial-")) shadows.addShadowCaster(mesh, false);
     mesh.receiveShadows = true;
   }
+}
+
+/** The converter merges stationary parts by material into static/solid.
+ * The bounds below identify the original lower instrument plates in model metres. */
+function isLegacyInstrumentPlate(mesh: Mesh): boolean {
+  if (!mesh.name.startsWith("static/solid") || !mesh.getTotalVertices()) return false;
+  const { minimum: lo, maximum: hi } = mesh.getBoundingInfo().boundingBox;
+  if (lo.z < -5.862 || hi.z > -5.797) return false;
+  return [
+    [-0.250, -0.170, 0.674, 0.796], // altimeter and rate of climb
+    [-0.170, -0.016, 0.675, 0.795], // attitude
+    [-0.233,  0.020, 0.742, 0.788], // upper lip of the existing lower instrument strip
+    [-0.010,  0.129, 0.695, 0.789], // heading display
+    [ 0.061,  0.150, 0.810, 0.891], // bank indicator
+    [ 0.148,  0.268, 0.665, 0.885], // engine instruments
+  ].some(([left, right, bottom, top]) => lo.x >= left && hi.x <= right && lo.y >= bottom && hi.y <= top);
 }
 
 export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): PilotCockpit {
@@ -638,6 +627,14 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     const loaderRoot = result.meshes[0];
     for (const child of loaderRoot.getChildren()) (child as TransformNode).parent = model;
     loaderRoot.dispose(true);
+    // Keep the original controls and airspeed strip, but remove the legacy
+    // faces and pointers now driven by buildDials. Their planes sit within a
+    // few millimetres of the new plate, even when hidden behind the new faces.
+    const replaced = /^(?:attitude_rb\/|standby_ai\/bankline|altimeter_vsi\/(?:rect|disk)|nav_display\/(?:heading_pointer|compass_card)|clock\/|exh[12]\/|rpm[2-4]?\/|fuel-flow-rate\/)/;
+    for (const mesh of result.meshes) {
+      if (replaced.test(mesh.name) || (mesh instanceof Mesh && isLegacyInstrumentPlate(mesh))) mesh.dispose();
+    }
+
     for (const mesh of result.meshes) {
       if (mesh.isDisposed()) continue;
       mesh.renderingGroupId = 1; // drawn over the world, so terrain can never poke through
@@ -730,25 +727,6 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
         mesh.material = material;
         updaters.push(s => { texture.uOffset = interpolate(ASI_STRIP, s.indicatedAirspeedKnots); });
       }
-    }
-    // Main attitude indicator: a roller-blind disc the original leaves still. It rolls with the
-    // horizon and its picture scrolls with pitch (white sky above, black ground below).
-    for (const node of nodes.filter(n => n.name.startsWith("attitude_rb/face#"))) {
-      const mesh = node instanceof Mesh ? node : node.getChildMeshes()[0] as Mesh;
-      const material = mesh.material?.clone("horizon-material") as PBRMaterial | undefined;
-      const texture = material?.albedoTexture?.clone() as Texture | undefined;
-      if (!material || !texture) continue;
-      material.albedoTexture = texture;
-      mesh.material = material;
-      const centre = new Vector3(-0.093, 0.735, -5.815), axis = new Vector3(0, 0, 1);
-      updaters.push(s => {
-        const rotation = Quaternion.RotationAxis(axis, s.rollRadians);
-        const matrix = new Matrix();
-        Matrix.FromQuaternionToRef(rotation, matrix);
-        node.rotationQuaternion = rotation;
-        node.position.copyFrom(centre.subtract(Vector3.TransformCoordinates(centre, matrix)));
-        texture.vOffset = -clamp(s.pitchRadians * DEG, -23, 23) * 0.01;
-      });
     }
     const named = (name: string): TransformNode[] => nodes.filter(n => n.name === name);
 

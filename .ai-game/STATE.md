@@ -535,3 +535,9 @@ The live Buccaneer now has two outer panels hinged along the same line used for 
 Use **Z** or **Fold wings** while stopped on deck with the power at idle. Select **Extend wings** before attaching or launching. The four-second travel, idle and brake command during transit and folded taxi power limit are game tuning. Catapult attachment and launch stay unavailable until fully extended. The wing fold is visual and procedural; the aerodynamics continue to use the existing flight model.
 
 [Chase comparison](evidence/COOP3-wing-fold.jpg) shows the flyable aircraft beside the folded parked jets. The loaded-model test verifies that each aileron rises and inboards with its wing, the outer flap stays attached and extension restores the original pose. The fixed-step test exercises selection, travel, catapult interlocks and the moving-deck restriction. Chrome WebGPU exercised the button, keyboard extension and launch. Typecheck, production build and all 185 tests passed. User visual review and shared-session testing remain open.
+
+## VIS5 · Lower cockpit instruments · 2026-12-28
+
+The lower panel still drew the original FlightGear attitude, compass and engine instrument geometry under the simulated replacements. Some layers were within 1 mm of the authored panel, and paired transparent discs and overlapping needles increased depth and shadow artefacts. Removed the duplicate faces, pointers and corresponding lower plates. Retained the working airspeed strip and physical controls. The replacement instruments use one cover with separated faces, needles and bezels. The instrument meshes receive shadows from the larger cockpit structure.
+
+[Downward WebGL2 sweep](evidence/VIS5-lower-instruments.jpg) shows three oblique views. Chrome WebGPU and WebGL2 both showed 19 live dial faces with the duplicate needles and sheen discs removed. The production build and all 185 tests passed. Rechecking on the user's affected device remains open.

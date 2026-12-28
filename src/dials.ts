@@ -1,6 +1,5 @@
 import { POWDER_COAT, SHROUD, TOP_MOUNTS, TOP_Z, mountY } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -8,7 +7,6 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import { SUN_TOWARD } from "./sun";
 import type { FlightState } from "./simulation";
 
 /** Panel plane (model frame): dials face the pilot, towards +z. */
@@ -247,24 +245,15 @@ export function paintPanelDialContacts(g: CanvasRenderingContext2D, px: (x: numb
 /** Builds raised instruments and returns the per-frame update. */
 export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>): { meshes: Mesh[]; update: (s: FlightState) => void } {
   const meshes: Mesh[] = [];
-  const glints: Array<{ mesh: Mesh; x: number; y: number }> = [];
   const updaters: Array<(s: FlightState) => void> = [];
   const housing = new PBRMaterial("dial-housing", scene);
   housing.backFaceCulling = false; housing.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); housing.metallic = POWDER_COAT.metallic; housing.roughness = POWDER_COAT.roughness;
   const glassMat = new PBRMaterial("dial-glass-3d", scene);
   glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
-  // Glass sheen: a soft streak and a bright patch, as light catches the curved crystal.
-  const sheen = new DynamicTexture("dial-sheen", { width: 256, height: 256 }, scene, true);
-  { const c = sheen.getContext() as unknown as CanvasRenderingContext2D;
-    c.clearRect(0, 0, 256, 256); c.save(); c.beginPath(); c.arc(128, 128, 126, 0, Math.PI * 2); c.clip();
-    const streak = c.createLinearGradient(40, 20, 150, 150); streak.addColorStop(0, "rgba(255,255,255,0)"); streak.addColorStop(0.45, "rgba(255,255,255,0.28)"); streak.addColorStop(0.62, "rgba(255,255,255,0.05)"); streak.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = streak; c.fillRect(0, 0, 256, 256);
-    const patch = c.createRadialGradient(80, 70, 0, 80, 70, 70); patch.addColorStop(0, "rgba(255,255,255,0.4)"); patch.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = patch; c.fillRect(0, 0, 256, 256);
-    const rim = c.createRadialGradient(128, 128, 100, 128, 128, 128); rim.addColorStop(0, "rgba(0,0,0,0)"); rim.addColorStop(1, "rgba(0,0,0,0.5)"); c.fillStyle = rim; c.fillRect(0, 0, 256, 256); c.restore();
-    sheen.hasAlpha = true; sheen.update(); }
-  const sheenMat = new StandardMaterial("dial-sheen-mat", scene);
-  sheenMat.diffuseTexture = sheen; sheenMat.useAlphaFromDiffuseTexture = true; sheenMat.emissiveColor = new Color3(1, 1, 1); sheenMat.emissiveTexture = sheen; sheenMat.specularColor = Color3.Black(); sheenMat.disableLighting = true; sheenMat.backFaceCulling = false;
+  const bezel = new PBRMaterial("cockpit-bezel", scene);
+  bezel.albedoColor = new Color3(0.32, 0.33, 0.34);
+  bezel.metallic = 0.65;
+  bezel.roughness = 0.42;
   for (const [index, dial] of DIALS.entries()) {
     const root = new Mesh(`dial-root-${index}`, scene);
     if (dial.z === TOP_Z) {
@@ -302,12 +291,12 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       const lm = new StandardMaterial(`dial-overlay-mat-${index}`, scene);
       lm.diffuseTexture = lay; lm.emissiveTexture = lay; lm.emissiveColor = new Color3(0.8, 0.8, 0.8); lm.useAlphaFromDiffuseTexture = true; lm.specularColor = Color3.Black(); lm.backFaceCulling = false;
       const over = MeshBuilder.CreateDisc(`dial-overlay-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
-      over.rotation.y = Math.PI; over.material = lm; at(over, 0.0042);
+      over.rotation.y = Math.PI; over.material = lm; at(over, 0.0045);
     }
     if (dial.card) updaters.push(s => { face.rotation.z = (dial.card as (s: FlightState) => number)(s) * DEG; });
     dial.hands.forEach((hand, n) => {
       const pivot = new Mesh(`dial-hand-pivot-${index}-${n}`, scene);
-      pivot.parent = root; pivot.position.set(0, 0, 0.0045 + n * 0.0004); meshes.push(pivot);
+      pivot.parent = root; pivot.position.set(0, 0, 0.0058 + n * 0.0011); meshes.push(pivot);
       const length = dial.radius * hand.length, tail = dial.radius * (hand.tail ?? 0);
       const bar = MeshBuilder.CreateBox(`dial-hand-${index}-${n}`, { width: hand.width / 512 * dial.radius * 2, height: length + tail, depth: 0.0008 }, scene);
       bar.parent = pivot; bar.position.y = (length - tail) / 2; meshes.push(bar);
@@ -316,30 +305,10 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       bar.material = m;
       updaters.push(s => { pivot.rotation.z = -hand.angle(s) * DEG; });
     });
-    const glass = MeshBuilder.CreateDisc(`dial-glass-disc-${index}`, { radius: dial.radius, tessellation: 40 }, scene);
-    glass.rotation.y = Math.PI; glass.material = glassMat; at(glass, 0.0065);
-    const gloss = MeshBuilder.CreateDisc(`dial-sheen-disc-${index}`, { radius: dial.radius * 0.98, tessellation: 40 }, scene);
-    gloss.rotation.y = Math.PI; gloss.material = sheenMat; at(gloss, 0.0069);
-    gloss.visibility = 0.01; glints.push({ mesh: gloss, x: dial.x, y: dial.y });
+    const glass = MeshBuilder.CreateDisc(`dial-glass-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 40 }, scene);
+    glass.rotation.y = Math.PI; glass.material = glassMat; at(glass, 0.009);
     const ring = MeshBuilder.CreateTorus(`dial-ring-${index}`, { diameter: dial.radius * 2.05, thickness: 0.004, tessellation: 40 }, scene);
-    ring.rotation.x = Math.PI / 2; ring.material = scene.getMaterialByName("cockpit-bezel"); at(ring, 0.0045);
+    ring.rotation.x = Math.PI / 2; ring.material = bezel; at(ring, 0.0085);
   }
-  // The glint is a mirror reflection of the sun in each crystal, so it only shows when the sun, the glass and the pilot's eye line up:
-  // it moves as the aircraft changes heading, pitch and roll, and is faint in the crowded cockpit.
-  const SUN_TO = new Vector3(...SUN_TOWARD);
-  updaters.push(s => {
-    const h = s.headingRadians, p = s.pitchRadians, r = s.rollRadians;
-    const f = new Vector3(Math.cos(p) * Math.sin(h), Math.sin(p), Math.cos(p) * Math.cos(h));
-    const r0 = new Vector3(Math.cos(h), 0, -Math.sin(h)), u0 = new Vector3(-Math.sin(p) * Math.sin(h), Math.cos(p), -Math.sin(p) * Math.cos(h));
-    const right = r0.scale(Math.cos(r)).subtract(u0.scale(Math.sin(r))), up = u0.scale(Math.cos(r)).add(r0.scale(Math.sin(r)));
-    // The sun in the cockpit's own frame: x right, y up, z aft.
-    const sun = new Vector3(Vector3.Dot(SUN_TO, right), Vector3.Dot(SUN_TO, up), -Vector3.Dot(SUN_TO, f));
-    const mirrored = new Vector3(-sun.x, -sun.y, sun.z);
-    for (const g of glints) {
-      const toEye = new Vector3(-0.033 - g.x, 1.16 - g.y, 0.5).normalize();
-      const alignment = Math.max(0, Vector3.Dot(mirrored, toEye));
-      g.mesh.visibility = Math.min(0.16, 0.008 + 0.6 * Math.max(0, sun.z) * Math.pow(alignment, 28));
-    }
-  });
   return { meshes, update: s => { for (const u of updaters) u(s); } };
 }
