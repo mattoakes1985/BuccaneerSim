@@ -1,6 +1,13 @@
 # Buccaneer Sim agent instructions
 
-Read `.ai-game/STATE.md`, `.ai-game/config.yaml`, `.ai-game/DECISIONS.md` and `.ai-game/plans/foundation-reset.md` before changing code.
+Read `.ai-game/CURRENT.md` and `.ai-game/config.yaml` before changing code. Use the roadmap, module notes, DECISIONS.md and foundation-reset plan only for relevant architectural decisions or task constraints. Search STATE.md and ITERATION_LOG.csv for relevant history; do not load them wholesale by default. If a historical constraint is uncertain, inspect its source before editing.
+
+## Context and credit discipline
+
+* Scope one milestone; inspect relevant files and tests first, not the entire repository.
+* Prefer local scripts, targeted tests and concise logs to repeated AI analysis. Run appropriate regression checks before claiming completion.
+* Avoid unrelated changes, repeated full-file reads and speculative abstractions. After two unsuccessful passes, follow K1 rather than spending more on the same method.
+* Keep CURRENT.md concise (target under 5 kB); use it for handover between sessions. Do not duplicate historical evidence.
 
 Work on one milestone at a time and state its pass condition before editing.
 
@@ -15,4 +22,4 @@ Work on one milestone at a time and state its pass condition before editing.
 
 ## Reporting
 
-Report observed evidence and what remains unmet. A build or unit test does not prove visual or handling quality. Update `.ai-game/STATE.md` and `.ai-game/ITERATION_LOG.csv` at the end of each milestone.
+Report observed evidence and what remains unmet. A build or unit test does not prove visual or handling quality. Update `.ai-game/CURRENT.md` and append concise milestone evidence to `.ai-game/STATE.md` and `.ai-game/ITERATION_LOG.csv` at the end of each milestone.
