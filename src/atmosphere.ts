@@ -272,9 +272,15 @@ export class AerialPerspective extends MaterialPluginBase {
       vec3 aerialResult = mix(behindMist,horizon,valleyMist);
       ${color} = vec4(${linear ? "toLinearSpace(aerialResult)" : "aerialResult"},${color}.a);
     `;
+    const ocean = this.surface === "ocean";
+    const cloudShade = `
+      vec2 shadowUV = (worldMetres.xz - windMetres + projectedSun * max(0.0, ceiling - worldMetres.y)) / spanMetres;
+      float level = clamp((worldMetres.y-ceiling)/band.y, 0.0, 1.0);
+      float shade = (1.0 - dot(${volume("vec3(shadowUV,level)")}.ga, bankChoice)) * covered * (1.0 - smoothstep(0.0,18000.0,pathLength));
+    `;
     // Broken patches on high crests. Both noise scales use the existing
     // mipmapped weather tile so the white flecks merge away at grazing angles.
-    const foam = this.surface === "ocean" ? `
+    const foam = ocean ? `
       vec2 foamPoint = worldMetres.xz - windMetres * 0.29;
       vec4 streak = ${sample("foamPoint / vec2(83.0,167.0)")};
       vec4 spindrift = ${sample("(foamPoint + windMetres * 0.16) / 48.0")};
@@ -299,9 +305,7 @@ export class AerialPerspective extends MaterialPluginBase {
       vec3 opticalDepth = (vec3(mist) + rayleigh) * pathLength;
       vec3 scatter = vec3(1.0) - exp(-opticalDepth);
       vec3 inLight = mix(vec3(0.53,0.62,0.73) + vec3(0.38,0.20,0.055) * forwardGlow,horizon,scatter.g);
-      vec2 shadowUV = (worldMetres.xz - windMetres + projectedSun * max(0.0, ceiling - worldMetres.y)) / spanMetres;
-      float level = clamp((worldMetres.y-ceiling)/band.y, 0.0, 1.0);
-      float shade = (1.0 - dot(${volume("vec3(shadowUV,level)")}.ga, bankChoice)) * covered * (1.0 - smoothstep(0.0,18000.0,pathLength));
+      ${ocean ? "" : cloudShade}
       vec3 surfaceLight = ${linear ? "toGammaSpace(finalColor.rgb)" : "color.rgb"} * (vec3(1.0) - vec3(0.24,0.205,0.15) * shade);
       ${foam}
       vec3 backdrop = mix(${foam ? "oceanLight" : "surfaceLight"},inLight,scatter) + shafts;
@@ -315,8 +319,17 @@ export class AerialPerspective extends MaterialPluginBase {
     }
     if (this.usesAtlas) code.CUSTOM_FRAGMENT_DEFINITIONS += gpu
       ? "\nvar cloudPathsSampler: sampler;\nvar cloudPaths: texture_2d<f32>;" : "\nuniform sampler2D cloudPaths;";
+    if (ocean) {
+      // Dim direct glitter before Babylon adds the environment reflection.
+      // Reuse the same shadow sample when shading the water and foam below.
+      code.CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION = shader(common + sunPath + cloudShade + `
+        #if defined(SPECULARTERM) && !defined(UNLIT)
+          finalSpecularScaled *= 1.0 - shade * 0.88;
+        #endif
+      `);
+    }
     code[linear ? "CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR" : "CUSTOM_FRAGMENT_BEFORE_FOG"] =
-      shader(common + sunPath + shafts + (sky ? dome : air) + clip + (sky ? march : lookup) + haze);
+      shader((ocean ? "" : common + sunPath) + shafts + (sky ? dome : air) + clip + (sky ? march : lookup) + haze);
     if (this.surface === "ground") code.CUSTOM_FRAGMENT_UPDATE_DIFFUSE = shader(`
       vec3 groundPoint = ${gpu ? "fragmentInputs." : ""}vPositionW;
       vec3 fine = ${sample("groundPoint.xz / 114.0")}.gba - vec3(0.5);

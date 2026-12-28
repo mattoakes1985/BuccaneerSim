@@ -44,3 +44,7 @@ state, asset or rendering transition. Return observations, likely root cause wit
 and no more than two bounded experiments. Do not make a speculative third fix.
 ```
 
+
+## Visual upgrades
+
+[Buccaneer Sim visual upgrade prompts](VISUAL_UPGRADE_PROMPTS.md) contains copy-ready implementation prompts for lighting, materials, sea, atmosphere, scenery and camera effects.

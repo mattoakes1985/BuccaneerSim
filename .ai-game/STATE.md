@@ -468,3 +468,20 @@ Moray and Glens now use the same briefing, stores, carrier, flight starts, objec
 See the [Glens briefing](evidence/SV2-glens-briefing.jpg). Chrome checked that both regions expose identical selections. Both launched the selected offshore mission, loaded and released wing and bay stores, and switched to the carrier deck and final. Glens also loaded the runway and runway final and restarted over the Highlands. The terrain regression test samples the full fleet patrols for water and checks both runway elevations. Typecheck, production build and 179 tests passed.
 
 WebKit touch emulation also checked the Glens briefing, releases and carrier starts. A 10-second desktop Chrome WebGPU check at 2880 × 1620 in Glens low mist averaged 58.9 FPS on main and 58.3 FPS on the shared mission build, with six frames above 40 ms in each. This sample measured Highland free flight. Physical iPhone performance remains unverified.
+
+
+## Visual upgrade prompts · 2026-12-28
+
+[Copy-ready rendering prompts](VISUAL_UPGRADE_PROMPTS.md) translate the two reels into implementation tasks for Buccaneer Sim. The combined North Sea prompt covers lighting, sea, atmosphere and cockpit materials. Use the earlier skills walkthrough as optional verification guidance.
+
+## Visual skills walkthrough · 2026-12-28
+
+[Three applied visual briefs](plans/visual-skills-buccaneer.md) cover low-level coastal readability, cockpit material response and the path to Free flight. Reviewed the current source and saved BL1, PERF3 and SV2 captures. Use the current atmosphere, cockpit and briefing as the comparison baselines. The walkthrough found no established reason to change their rendering or layout from the saved views alone. Fresh matched capture and user verdict remain open.
+
+## VIS1 · Sea glitter under cloud shadow · 2026-12-28
+
+[Visual upgrade priorities](plans/visual-upgrade-priorities.md) order the work from the reel prompts. VIS1 uses the existing cloud transmission sample to attenuate direct offshore PBR highlights before the sky reflection is composed. [Matched Moray captures](evidence/VIS1-sea-glint.jpg) show more subdued glitter in Broken cloud, a smaller effect in Low mist and a matching Clear control. Typecheck, 179 tests and production build passed. Local Chrome rendered the change on WebGPU and WebGL2. Performance and the user’s visual verdict remain open.
+
+## CV6 · Ark Royal deck crew appearance · 2026-12-28
+
+[Matched deck close-up](evidence/CV6-crew-comparison.jpg) compares the original crew with the more detailed faces, headgear, clothing, jerseys and softer deck shadows. The crew remains batched into 11 meshes. The inspection view counted 268,370 instanced crew triangles after the change, up from 112,236. This count describes submitted geometry in the inspection setup. It does not establish its cost on a phone. Chrome WebGPU rendered the director, launch team, normal cockpit and chase views without renderer errors. The CC0 MakeHuman lower-face source and exact rebuild command are in [model credits](../public/models/CREDITS.md#ark-royal-deck-crew).
