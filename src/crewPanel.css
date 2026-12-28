@@ -12,6 +12,15 @@
   left: max(16px, 2.2vw);
   top: 9rem;
 }
+body:has(.sim-cover:not(.is-hidden)) .crew-panel {
+  z-index: 56;
+}
+body:has(.sim-cover:not(.is-hidden)) .crew-panel button:not([data-nav]) {
+  visibility: hidden;
+}
+body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
+  z-index: 57;
+}
 .crew-panel button,
 .nav-caption {
   background: rgba(9, 19, 26, 0.8);
@@ -70,14 +79,6 @@
 .is-touch .crew-panel button {
   padding: 0 8px;
 }
-@media (orientation: landscape) {
-  .is-touch .crew-panel [data-nav] {
-    position: fixed;
-    top: calc(env(safe-area-inset-top) + 8px);
-    right: calc(env(safe-area-inset-right) + 142px);
-    max-width: calc(50vw - env(safe-area-inset-right) - 170px);
-  }
-}
 .is-touch .nav-caption {
   bottom: calc(env(safe-area-inset-bottom) + 59px);
   font-size: 0.82rem;
@@ -92,7 +93,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   .is-touch .crew-panel {
     top: calc(env(safe-area-inset-top) + 90px);
   }
-  .is-touch .crew-panel:has([data-wing-fold]:not([hidden])) {
+  .is-touch .crew-panel {
     flex-wrap: wrap;
     max-width: calc(100vw - 20px);
   }

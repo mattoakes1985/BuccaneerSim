@@ -541,3 +541,7 @@ Use **Z** or **Fold wings** while stopped on deck with the power at idle. Select
 The lower panel still drew the original FlightGear attitude, compass and engine instrument geometry under the simulated replacements. Some layers were within 1 mm of the authored panel, and paired transparent discs and overlapping needles increased depth and shadow artefacts. Removed the duplicate faces, pointers and corresponding lower plates. Retained the working airspeed strip and physical controls. The replacement instruments use one cover with separated faces, needles and bezels. The instrument meshes receive shadows from the larger cockpit structure.
 
 [Downward WebGL2 sweep](evidence/VIS5-lower-instruments.jpg) shows three oblique views. Chrome WebGPU and WebGL2 both showed 19 live dial faces with the duplicate needles and sheen discs removed. The production build and all 185 tests passed. Rechecking on the user's affected device remains open.
+
+## COOP4 · Navigator access from the pilot seat · 2026-12-28
+
+The navigator menu and its text replies are now available both during flight and from pause. The NAV touch button is in the main crew row in both orientations. Weapon and sortie controls still require live flight state. Chrome exercised a Lossiemouth fix from the pilot view and a Kinloss fix with the aircraft paused, using desktop keyboard and simulated phone touch in landscape and portrait. [Paused cockpit evidence](evidence/COOP4-nav-access.jpg). Production build and 185 tests passed. The dedicated rear observer station remains a separate milestone.

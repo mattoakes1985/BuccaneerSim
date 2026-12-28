@@ -794,7 +794,7 @@ async function start(): Promise<void> {
     const cue = guide ? updateMissionReadout(flightState, stores, guide) : "";
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(flightState, cameraMode, holding);
-    panel?.update(flightState, stores, guide, holding);
+    panel?.update(flightState, stores, guide, holding, warming);
     scene.render();
     if (cameraMode === PILOT) {
       const impact = guide?.impact;

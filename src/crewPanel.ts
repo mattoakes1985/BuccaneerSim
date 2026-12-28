@@ -18,7 +18,8 @@ export function createCrewPanel(
     flight: FlightState,
     radio = createNavRadio(fields, base),
     until = 0,
-    holding = true;
+    holding = true,
+    navAvailable = false;
   const panel = document.createElement("div");
   panel.className = "crew-panel";
   panel.innerHTML =
@@ -123,7 +124,7 @@ export function createCrewPanel(
     button.dataset.command = command;
     button.innerHTML = `<kbd>${index + 1}</kbd><span>${label}</span>`;
     button.onclick = () => {
-      if (holding) return;
+      if (!navAvailable) return;
       if (command === "voice") audio.toggle();
       else {
         deliver(radio.ask(command, flight, stores));
@@ -144,7 +145,7 @@ export function createCrewPanel(
       button.hidden = true;
       button.innerHTML = `<kbd>${i + 1}</kbd><span>${["On course?", "How long?", "Which way?", "Say again", "‹ NAV", "Done", "Damage?", "Next ship"][i]}</span>`;
       button.onclick = () => {
-        if (holding) return;
+        if (!navAvailable) return;
         if (command === "back") follow();
         else if (command === "done") showMenu(false);
         else {
@@ -198,7 +199,7 @@ export function createCrewPanel(
     if (stores) refresh();
   }
   nav.onclick = () => {
-    if (!holding) showMenu(menu.hidden);
+    if (navAvailable) showMenu(menu.hidden);
   };
   mode.onclick = () => {
     if (!holding && !mode.disabled) stores.ripple = !stores.ripple;
@@ -215,21 +216,22 @@ export function createCrewPanel(
   panel.addEventListener("click", (event) => (event.target as HTMLElement).blur());
   document.addEventListener("pointerdown", (event) => {
     if (!tasks.hidden && !tasks.contains(event.target as Node) && event.target !== route) showMenu(false);
-    if (!menu.hidden && !menu.contains(event.target as Node) && event.target !== nav) showMenu(false);
+    if (!menu.hidden && !menu.contains(event.target as Node) && !nav.contains(event.target as Node)) showMenu(false);
   });
   window.addEventListener("keydown", (event) => {
-    if (holding || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (!navAvailable || event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.target instanceof HTMLInputElement) return;
     if (event.code === "KeyQ") nav.click();
     else if ((!menu.hidden || !tasks.hidden) && event.code === "Escape") {
       event.preventDefault();
       showMenu(false);
-    } else if (!tasks.hidden && /^Digit[1-7]$/.test(event.code))
+    } else if (!holding && !tasks.hidden && /^Digit[1-7]$/.test(event.code))
       [...options, ...shipButtons][Number(event.code.slice(-1)) - 1].click();
     else if (!menu.hidden && /^Digit[1-9]$/.test(event.code))
       (menu.classList.contains("follow") ? questions : buttons)
         .filter((b) => !b.hidden)
         [Number(event.code.slice(-1)) - 1]?.click();
     else if (event.code === "KeyY") buttons[7].click();
+    else if (holding) return;
     else if (event.code === "KeyI") bay.click();
     else if (event.code === "KeyM") mode?.click();
     else if (event.code === "KeyN") route?.click();
@@ -245,11 +247,12 @@ export function createCrewPanel(
       radio = createNavRadio(fields, base, radio.mode);
       showMenu(false);
     },
-    update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean) {
+    update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean, warming: boolean) {
       const changed = !stores || priorObjective !== current.objective;
       flight = state;
       stores = current;
       holding = paused;
+      navAvailable = !warming;
       if (changed) refresh();
       const label = (stores.ripple ? "RIPPLE" : "SINGLE") + " · " + stores.remaining;
       if (mode.textContent !== label) mode.textContent = label;
