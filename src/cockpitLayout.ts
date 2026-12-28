@@ -10,7 +10,20 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 
 export const usesDetailedCockpit = (params: URLSearchParams): boolean => params.get("cockpit") !== "classic";
-export const cockpitEyeRise = (params: URLSearchParams): number => usesDetailedCockpit(params) && params.get("eye") === "raised" ? 0.035 : 0;
+export function cockpitEyeOffset(params: URLSearchParams): number {
+  if (!usesDetailedCockpit(params)) return 0;
+  return params.get("eye") === "raised" ? .035 : -.020;
+}
+
+const fittedPlates = [
+  { bounds: [-.254, -.174, .653, .805], title: "ALTITUDE", legend: "VERTICAL SPEED" },
+  { bounds: [-.164, -.020, .660, .799], title: "ATTITUDE", legend: "GYRO REFERENCE" },
+  { bounds: [-.015, .127, .663, .792], title: "HEADING", legend: "COMPASS" },
+  { bounds: [.144, .265, .651, .889], title: "ENGINES", legend: "PORT     STBD" },
+];
+export const FITTED_PANEL_Z = -5.820;
+export const fitsInstrumentPlate = (x: number, y: number): boolean =>
+  fittedPlates.some(({ bounds: [left, right, bottom, top] }) => x >= left && x <= right && y >= bottom && y <= top);
 
 type Section = readonly [z: number, inner: number, outer: number, innerTop: number, outerTop: number, bottom: number];
 
@@ -190,20 +203,14 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode): Mesh[] 
   }
 
   // Separate shallow castings set into the front panel under the existing dial meshes.
-  const instruments = [
-    { bounds: [-.254, -.174, .653, .805], title: "ALTITUDE", legend: "VERTICAL SPEED" },
-    { bounds: [-.164, -.020, .660, .799], title: "ATTITUDE", legend: "GYRO REFERENCE" },
-    { bounds: [-.015, .127, .663, .792], title: "HEADING", legend: "COMPASS" },
-    { bounds: [.144, .274, .651, .889], title: "ENGINES", legend: "PORT     STBD" },
-  ];
-  for (const [i, { bounds: [x0, x1, y0, y1], title, legend }] of instruments.entries()) {
+  for (const [i, { bounds: [x0, x1, y0, y1], title, legend }] of fittedPlates.entries()) {
     const ring = (z: number, inset: number) => {
       const l = x0 + inset, r = x1 - inset, b = y0 + inset, t = y1 - inset, c = .008;
       return [[l + c,b],[r - c,b],[r,b + c],[r,t - c],[r - c,t],[l + c,t],[l,t - c],[l,b + c]]
         .map(([x,y]) => new Vector3(x,y,z));
     };
-    const front = ring(-5.814, .004);
-    ribbon("layout-instrument-casting", [ring(-5.836, 0), ring(-5.821, 0), front], shell, true);
+    const front = ring(FITTED_PANEL_Z, .004);
+    ribbon("layout-instrument-casting", [ring(-5.836, 0), ring(FITTED_PANEL_Z - .005, 0), front], shell, true);
     const plate = new Mesh("layout-fitted-instrument-panel", scene);
     const data = new VertexData();
     data.positions = front.flatMap(p => p.asArray());

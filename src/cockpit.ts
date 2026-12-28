@@ -11,7 +11,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
-import { buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
+import { FITTED_PANEL_Z, buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -198,7 +198,8 @@ function paintGrime(g: CanvasRenderingContext2D, w: number, h: number, seed0: nu
 
 /** The instrument panel plate: dark painted metal with fine grain, panel seams and screw heads, cut to the measured outline. */
 /** Set-knobs and caps beside the engine gauges, as photographed: each bezel has a pair of small grey knobs at its corners. */
-function buildGaugeEars(scene: Scene, parent: TransformNode): Mesh[] {
+function buildGaugeEars(scene: Scene, parent: TransformNode, layout: boolean): Mesh[] {
+  const seat = layout ? FITTED_PANEL_Z : SHROUD.panelZ - .003;
   const out: Mesh[] = [];
   const steel = new PBRMaterial("ear-steel", scene); steel.albedoColor = new Color3(0.32, 0.34, 0.37); steel.metallic = 0.7; steel.roughness = 0.5;
   const cap = new PBRMaterial("ear-cap", scene); cap.albedoColor = new Color3(0.15, 0.16, 0.18); cap.metallic = 0.3; cap.roughness = 0.6;
@@ -207,9 +208,9 @@ function buildGaugeEars(scene: Scene, parent: TransformNode): Mesh[] {
     const flip = i % 2 === 0 ? 1 : -1;
     for (const [dx, dy, d] of [[-0.027 * flip, 0.021, 0.011], [0.026 * flip, -0.021, 0.009]]) {
       const base = MeshBuilder.CreateCylinder("ear-base", { diameter: d, height: 0.007, tessellation: 10 }, scene);
-      base.material = steel; base.position.set(cx + dx, cy + dy, -5.8045); base.rotation.x = Math.PI / 2; base.parent = parent; out.push(base);
+      base.material = steel; base.position.set(cx + (layout ? .85 * dx : dx), cy + dy, seat + .0085); base.rotation.x = Math.PI / 2; base.parent = parent; out.push(base);
       const top = MeshBuilder.CreateCylinder("ear-top", { diameter: d * 0.6, height: 0.004, tessellation: 8 }, scene);
-      top.material = cap; top.position.set(cx + dx, cy + dy, -5.8015); top.rotation.x = Math.PI / 2; top.parent = parent; out.push(top);
+      top.material = cap; top.position.set(cx + (layout ? .85 * dx : dx), cy + dy, seat + .0115); top.rotation.x = Math.PI / 2; top.parent = parent; out.push(top);
     }
   });
   return out;
@@ -464,7 +465,16 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   // Cases the top-mounted instruments stand in, resting on the outer surface.
   const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number,
     style: typeof MOUNT_STYLE[keyof typeof MOUNT_STYLE], instruments: readonly { x: number; r: number }[]): void => {
-    const lip = 0.0035, faceZ = 0.018, brimZ = 0.0165 + style.hood;
+    const lip = .0035, faceZ = .018, brimZ = layout ? .033 : .0165 + style.hood;
+    // Keep the bezel centers local to their housings and space the starboard cases together.
+    const shift = layout ? (name === "top-case-timer" ? .021 : name === "psi-case" ? .054 : 0) : 0;
+    const movedY = outerY(cx + shift) - outerY(cx);
+    if (layout) {
+      tilt *= .64;
+      if (name === "top-case-asi") halfW -= .008;
+      if (name === "radar-block") halfW -= .004;
+    }
+
     const loop = (w: number, h: number, z: number) => {
       const radius = Math.min(w, h) * (0.15 + 0.3 * style.round);
       const points: Vector3[] = [];
@@ -501,8 +511,9 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     body.name = name;
     const mat = satin;
     mat.backFaceCulling = false;
-    keep(body, mat, cx, cy, -5.8085);
-    body.rotation.set(style.pitch, style.yaw, tilt);
+    keep(body, mat, cx + shift, cy + movedY, layout ? -5.833 : -5.8085);
+    body.rotation.set(layout ? -.19 : style.pitch, layout ? style.yaw * .35 : style.yaw, tilt);
+
     const cos = Math.cos(tilt), sin = Math.sin(tilt);
     for (const instrument of instruments) {
       const x = instrument.x - cx, y = mountY(instrument) + style.lift - cy;
@@ -542,11 +553,12 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     }
   }
   // The terrain-warning placard that stands beside the airspeed indicator in the photographs: a small dark box with a round lens.
-  { const a = TOP_MOUNTS.asi, px = a.x + a.r + 0.034, py = outerY(px) + 0.026;
-    const box = MeshBuilder.CreateBox("terrain-placard", { width: 0.03, height: 0.05, depth: 0.026 }, scene);
-    keep(box, pbr("terrain-placard-mat", 0.025, 0.027, 0.032, 0.7, 0.2), px, py, -5.79); box.rotation.z = tiltAt(px);
+  { const a = TOP_MOUNTS.asi, px = a.x + a.r + (layout ? .040 : .034), py = outerY(px) + .026;
+    const depth = layout ? -5.822 : -5.79;
+    const box = MeshBuilder.CreateBox("terrain-placard", { width: layout ? .024 : .030, height: 0.05, depth: 0.026 }, scene);
+    keep(box, pbr("terrain-placard-mat", 0.025, 0.027, 0.032, 0.7, 0.2), px, py, depth); box.rotation.z = tiltAt(px);
     const lens = MeshBuilder.CreateCylinder("terrain-lens", { diameter: 0.014, height: 0.01, tessellation: 14 }, scene);
-    keep(lens, pbr("terrain-lens-mat", 0.5, 0.5, 0.52, 0.35, 0.8), px, py - 0.012, -5.777); lens.rotation.x = Math.PI / 2; lens.rotation.z = tiltAt(px); }
+    keep(lens, pbr("terrain-lens-mat", 0.5, 0.5, 0.52, 0.35, 0.8), px, py - 0.012, depth + .013); lens.rotation.x = Math.PI / 2; lens.rotation.z = tiltAt(px); }
   // The striped handle at the front of the shroud, left side.
   const yellow = pbr("handle-yellow", 0.8, 0.62, 0.05, 0.5, 0), black = pbr("handle-black", 0.03, 0.03, 0.03, 0.6, 0);
   const from = new Vector3(-0.415, 0.86, -5.795), to = new Vector3(-0.34, 0.925, -5.77);
@@ -633,10 +645,12 @@ function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture)
 
 /** The converter merges stationary parts by material into static/solid.
  * The bounds below identify the original lower instrument plates in model metres. */
-function isLegacyInstrumentPlate(mesh: Mesh): boolean {
+function isLegacyInstrumentPlate(mesh: Mesh, layout: boolean): boolean {
   if (!mesh.name.startsWith("static/solid") || !mesh.getTotalVertices()) return false;
   const { minimum: lo, maximum: hi } = mesh.getBoundingInfo().boundingBox;
   if (lo.z < -5.862 || hi.z > -5.797) return false;
+  // The original HSI's rectangular surround projects ahead of the fitted compass plate.
+  if (layout && lo.x >= -.01 && hi.x <= .131 && lo.y >= .692 && hi.y <= .790) return true;
   return [
     [-0.250, -0.170, 0.674, 0.796], // altimeter and rate of climb
     [-0.170, -0.016, 0.675, 0.795], // attitude
@@ -677,7 +691,10 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     // few millimetres of the new plate, even when hidden behind the new faces.
     const replaced = /^(?:attitude_rb\/|standby_ai\/bankline|altimeter_vsi\/(?:rect|disk)|nav_display\/(?:heading_pointer|compass_card)|clock\/|exh[12]\/|rpm[2-4]?\/|fuel-flow-rate\/)/;
     for (const mesh of result.meshes) {
-      if (replaced.test(mesh.name) || (mesh instanceof Mesh && isLegacyInstrumentPlate(mesh))) mesh.dispose();
+      if (replaced.test(mesh.name) || (mesh instanceof Mesh && isLegacyInstrumentPlate(mesh, layout))) mesh.dispose();
+      else if (layout && /^(?:nav_display\/(?:day_night_switch|dg_select|cylinder)|altimeter_vsi\/alt_knob)/.test(mesh.name)) {
+        mesh.position.z += FITTED_PANEL_Z + .005 - SHROUD.panelZ;
+      }
     }
 
     for (const mesh of result.meshes) {
@@ -755,8 +772,8 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
     const mounts = new Map<number, MountedDial>();
-    const frames = [...buildFrames(scene, model, mounts, layout), ...buildPanelPlate(scene, model, layout), ...buildGaugeEars(scene, model)];
-    const dials = buildDials(scene, model, mounts);
+    const frames = [...buildFrames(scene, model, mounts, layout), ...buildPanelPlate(scene, model, layout), ...buildGaugeEars(scene, model, layout)];
+    const dials = buildDials(scene, model, mounts, layout);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
     for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }

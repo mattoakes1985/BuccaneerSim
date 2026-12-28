@@ -1,3 +1,4 @@
+import { FITTED_PANEL_Z, fitsInstrumentPlate } from "./cockpitLayout";
 import { POWDER_COAT, SHROUD, TOP_MOUNTS, TOP_Z, mountY } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
@@ -243,7 +244,7 @@ export function paintPanelDialContacts(g: CanvasRenderingContext2D, px: (x: numb
 }
 
 /** Builds raised instruments and returns the per-frame update. */
-export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>): { meshes: Mesh[]; update: (s: FlightState) => void } {
+export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>, layout: boolean): { meshes: Mesh[]; update: (s: FlightState) => void } {
   const meshes: Mesh[] = [];
   const updaters: Array<(s: FlightState) => void> = [];
   const housing = new PBRMaterial("dial-housing", scene);
@@ -263,7 +264,7 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       root.position.set(mount.x, mount.y, mount.z);
     } else {
       root.parent = parent;
-      root.position.set(dial.x, dial.y, PANEL_Z);
+      root.position.set(dial.x, dial.y, layout && fitsInstrumentPlate(dial.x, dial.y) ? FITTED_PANEL_Z + .007 : PANEL_Z);
     }
     meshes.push(root);
     const at = (m: Mesh, z: number): Mesh => { m.parent = root; m.position.set(0, 0, z); meshes.push(m); return m; };

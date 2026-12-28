@@ -49,7 +49,7 @@ import { AIR_START, BASE, RUNWAY_START, region } from "./scenario";
 import { createSky, skyReflection, lightAirframe } from "./sky";
 import { createAtmosphere, shadeScenery } from "./atmosphere";
 import { HORIZON_COLOUR } from "./airLight";
-import { cockpitEyeRise } from "./cockpitLayout";
+import { cockpitEyeOffset } from "./cockpitLayout";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
@@ -72,7 +72,7 @@ import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 
 const params = new URLSearchParams(location.search);
 const missionsEnabled = !params.has("bench");
-const pilotEyeRise = cockpitEyeRise(params);
+const pilotEyeOffset = cockpitEyeOffset(params);
 const lossie = region.airfields.find((field) => field.id === "lossiemouth");
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -466,7 +466,7 @@ function updateFlightPresentation(
     // Eye = seat + head springs + tracked head offsets, scaled once into cockpit units. The tracked offsets are already bounded.
     camera.position.copyFrom(eye
       .add(right.scale((h.right.value + tracked.right) * COCKPIT_SCALE))
-      .add(up.scale((h.up.value + tracked.up + pilotEyeRise) * COCKPIT_SCALE))
+      .add(up.scale((h.up.value + tracked.up + pilotEyeOffset) * COCKPIT_SCALE))
       .add(forward.scale((h.forward.value + tracked.forward) * COCKPIT_SCALE)));
     cockpit.position.copyFrom(eye);
     cockpit.rotationQuaternion = aircraft.rotationQuaternion.clone();

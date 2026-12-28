@@ -567,3 +567,9 @@ User review of VIS6 identified the missing panel divisions, barely visible sight
 The comparison uses the same Lossiemouth runway start and look angles as VIS6. [Oblique comparison](evidence/VIS7-cockpit-panelling.jpg) and [forward view](evidence/VIS7-sight-ahead.jpg) show the revised assembly and the runway through the glass. The preview is still selected with `?cockpit=layout`. Typecheck, build and all 185 tests passed. User visual review remains open.
 
 The user accepted VIS7. The detailed cockpit is the default pilot view at the existing eye height. `?cockpit=classic` selects the previous cockpit and `?eye=raised` still selects the higher eye in the detailed cockpit.
+
+## VIS8 · Instrument fit and pilot eye height · 2026-12-28
+
+The lower instrument faces now sit closer to their mounting plates, with shallower bevels and more room beside the original switches. The upper instrument housings sit farther toward the windshield on a common depth line. The aligned housings leave visible gaps beside the airspeed placard, between the radar and timer, and between the timer and pressure cluster. Mesh bounds gave those gaps as approximately 2.5, 5.9 and 8.2 mm in model space.
+
+The detailed cockpit's default eye position is 20 mm lower in cockpit model space. The [matched Lossiemouth views](evidence/VIS8-cockpit-panel-fit.jpg) show the new sightline and the panel fit from ahead and at an oblique angle. The sight and runway centreline remain clear. Chrome rendered all 19 instrument faces in WebGPU and WebGL2. Typecheck, production build and all 185 tests passed. This follow-up is ready for user visual review.
