@@ -1,0 +1,60 @@
+# Northern Spear — Roadmap II: From Aircraft to Theatre
+Working roadmap, 2026-12-28. Proposed sequencing; no implementation implied.
+
+## Functional epics
+- E01 Cockpit completion and instrument fidelity
+- E02 HOTAS and configurable controls
+- E03 Rendering stability: shoreline and cloud jitter
+- E04 Terrain, vegetation, buildings and outer terrain
+- E05 Water, weather, canopy spray and ultra-low-level immersion
+- E06 Intelligent navigator and radio: position, altitude, context-aware calls
+- E07 Approach, glide slope and landing guidance
+- E08 Kinloss and period Inverness airfields
+- E09 Period maps, moving map, timers, waypoints and dead reckoning
+- E10 Independent AI aircraft operations
+- E11 Shared radar and intelligence picture, contact uncertainty
+- E12 Persistent dynamic theatre, emergent sorties, tension and readiness
+- E13 Crash physics, component damage and failures
+- E14 Rear-seat navigator and AI pilot
+- E15 Additional British aircraft: Gannet AEW, Nimrod, Phantom, Sea Vixen, Hunter, Lightning QRA; AI first
+- E16 Soviet aircraft: Bear-D, Badger, Il-38, MiG-21, MiG-23 initially; historical validation required
+- E17 British and Soviet fleets: Ark Royal, Eagle, escorts, auxiliaries; initial Soviet Sverdlov, Kynda, Kashin, Krivak, intelligence trawler
+- E18 Submarines, initially Victor class
+- E19 Naval motion, damage, flooding and sinking
+- E20 Maritime surveillance and ASW gameplay
+- E21 Multiplayer: shared cockpit, separate aircraft, radio, AI takeover, persistent sessions
+- E22 Historical era configuration
+- E23 Persistent theatre saves and recovery
+- E24 Performance and simulation optimisation
+
+## Foundations
+- F01 Architecture audit
+- F02 Modular aircraft definitions
+- F03 Common simulation entities
+- F04 Simulation/render separation
+- F05 Central simulation clock
+- F06 Unified semantic input
+- F07 Crew and systems architecture
+- F08 Navigation and airfield registry
+- F09 Events and messaging
+- F10 World state and persistence
+- F11 Asset management and streaming
+- F12 Physics and collision framework
+- F13 Network-ready state ownership
+- F14 Performance instrumentation
+- F15 Automated regression checks
+- F16 Agent documentation and context efficiency
+- F17 Configuration-driven content
+- F18 Development and release management
+- F19 Developer mode and reproducible scenarios
+- F20 Asset validation and conversion
+- F21 Telemetry and diagnostics
+- F22 Credit management
+- F23 Coordinate, time and unit conventions
+- F24 Versioned state/configuration schemas
+
+## Proposed next sequence
+F16.1 context rationalisation; F01.1 execution-path audit; F14/F15 baseline; F06 input; F02 aircraft definitions; F08 navigation; F03 entities; F04 orchestration. Preserve functional development alongside enabling work. Do not build speculative abstractions without a concrete use case.
+
+## Design principles
+One persistent theatre independent of players; emergent sorties rather than fixed missions; historical authenticity; interchangeable crew and aircraft; persistent consequences; scalable browser rendering and simulation LOD. Multiplayer readiness now, multiplayer implementation later. Exact historical variants and deployment dates need research.
