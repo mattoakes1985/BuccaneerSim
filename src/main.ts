@@ -67,6 +67,7 @@ import { carrierCue, guidance } from "./carrierUi";
 import { defaultSea, defaultWeather, readPlan, objectives, setPlan, type Start } from "./missions";
 import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
+import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 
 const params = new URLSearchParams(location.search);
 const missionsEnabled = !params.has("bench");
@@ -626,6 +627,26 @@ async function start(): Promise<void> {
   pauseButton.textContent = "II";
   pauseButton.setAttribute("aria-label", "Pause");
   document.body.appendChild(pauseButton);
+  let cruisePilot: ReturnType<typeof createCruisePilot> | undefined;
+  const cruiseEligible = () => stores.objective === "free" && canUseCruisePilot(flightState);
+  const takeControl = document.createElement("button");
+  takeControl.className = "sim-ai-control";
+  takeControl.type = "button";
+  takeControl.textContent = "AI pilot · Take control";
+  takeControl.hidden = true;
+  document.body.appendChild(takeControl);
+  const setCruisePilot = (enabled: boolean): void => {
+    if (enabled && !cruiseEligible()) return;
+    cruisePilot = enabled ? createCruisePilot(flightState) : undefined;
+    takeControl.hidden = !cruisePilot;
+    if (enabled) touch?.reset();
+  };
+  takeControl.onclick = () => setCruisePilot(false);
+  const engagePilot = document.createElement("button");
+  engagePilot.className = "sim-retry";
+  engagePilot.type = "button";
+  engagePilot.hidden = true;
+
   let warming = !bench;
   let worldSeconds = 0;
   let steadyFrames = 0;
@@ -634,6 +655,8 @@ async function start(): Promise<void> {
     if (warming) return;
     paused = value;
     if (paused) panel?.clear();
+    engagePilot.hidden = !cruiseEligible() && !cruisePilot;
+    engagePilot.textContent = cruisePilot ? "TAKE CONTROL" : "ENGAGE AI PILOT";
     pauseButton.textContent = paused ? "▶" : "II";
     pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
     sound?.pause(paused);
@@ -675,7 +698,11 @@ async function start(): Promise<void> {
     };
     const actions = document.createElement("div");
     actions.className = "flight-actions";
-    actions.append(retry,change);
+    engagePilot.onclick = () => {
+      setCruisePilot(!cruisePilot);
+      setPaused(false);
+    };
+    actions.append(retry, change, engagePilot);
     cover.append(actions);
   }
   pauseButton.addEventListener("click", () => setPaused(!paused));
@@ -700,6 +727,7 @@ async function start(): Promise<void> {
     const holding = warming || paused;
     const requestedStart = input.consumeStart();
     if (requestedStart) {
+      setCruisePilot(false);
       remainingSimulationSeconds = 0;
       flightState = startFlight(requestedStart);
       worldSeconds = 0;
@@ -720,7 +748,9 @@ async function start(): Promise<void> {
       look.reset();
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
-    for (const code of input.consumeSelections()) {
+    const selections = input.consumeSelections();
+    if (cruisePilot && selections.length) setCruisePilot(false);
+    for (const code of selections) {
       const phase = flightState.carrier?.phase;
       if (!phase || phase === "flying" || phase === "bolter") flightState = applySelection(flightState, code);
     }
@@ -738,7 +768,10 @@ async function start(): Promise<void> {
     const { look: _look, ...padControls } = padRead;
     if (release && !launch && missionsEnabled) releaseStores(stores, flightState, groundHeight);
     const frameSeconds = engine.getDeltaTime() / 1000;
-    const advanced = advanceFixedStep(flightState, { ...input.controls(), ...touch?.read(flightState.throttle, frameSeconds), ...padControls }, remainingSimulationSeconds, holding ? 0 : frameSeconds, terrainEnvironment, stepWorld);
+    const pilotControls = { ...input.controls(), ...touch?.read(flightState.throttle, frameSeconds), ...padControls };
+    if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
+    const advanced = advanceFixedStep(flightState, cruisePilot ?? pilotControls,
+      remainingSimulationSeconds, holding ? 0 : frameSeconds, terrainEnvironment, stepWorld);
     flightState = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     updateStores?.(stores);

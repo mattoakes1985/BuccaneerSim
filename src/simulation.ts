@@ -782,7 +782,7 @@ export function stepFlight(previous: FlightState, controls: FlightControls, envi
 
 export function advanceFixedStep(
   state: FlightState,
-  controls: FlightControls,
+  controls: FlightControls | ((state: FlightState) => FlightControls),
   remainingSeconds: number,
   frameSeconds: number,
   environment: FlightEnvironment = flatFlightEnvironment,
@@ -792,7 +792,8 @@ export function advanceFixedStep(
   let nextState = state;
   let steps = 0;
   while (accumulator >= SIMULATION_STEP_SECONDS) {
-    nextState = stepFlight(nextState, controls, environment);
+    const demand = typeof controls === "function" ? controls(nextState) : controls;
+    nextState = stepFlight(nextState, demand, environment);
     afterStep?.(nextState);
     accumulator -= SIMULATION_STEP_SECONDS;
     steps += 1;

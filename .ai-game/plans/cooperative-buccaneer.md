@@ -11,6 +11,8 @@ Two players share one Buccaneer. The pilot flies and the observer works from a s
 - Carrier arrest and launch use a constrained solver. At the end of an arrest, `stopped` continues to hold the aircraft and stretch the wire to its hook. The ordinary rolling solver already subtracts the moving deck velocity at each contact. It can underpin taxi once detachment transfers the aircraft into that solver.
 - Folded wings exist in the separate parked model. The live aircraft needs its own articulated outer panels and a persisted fold position before player commands can drive them.
 
+**First playable increment.** COOP1 supplies the solo cruise pilot and allows the existing navigator menu to work during the hold. Use **Airborne → Free flight**, pause and select **Engage AI pilot**. A new observer interior is still its own asset and controls milestone.
+
 ## Implementation order
 
 | Milestone | Scope | Completion check |
