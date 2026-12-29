@@ -3,7 +3,7 @@ import { advancePatrol, contacts, createPatrol, shipMotion, type PatrolShip, typ
 import { strikeHit } from "./shipDamage.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import { defaultLoadout, type Loadout, type Objective } from "./missions.ts";
-import { rotate, SIMULATION_STEP_SECONDS, type FlightState } from "./simulation.ts";
+import { rotate, SIMULATION_STEP_SECONDS, type FlightState, type Vec3 } from "./simulation.ts";
 import {
   createStrikeMission,
   predictedBombImpact,
@@ -40,6 +40,8 @@ export const createStores = (
   selected,
   seconds: 0,
   bestMiss: Infinity,
+  /** Where bombs went off in the latest step. */
+  impacts: [] as Vec3[],
   objective,
 });
 export type Stores = ReturnType<typeof createStores>;
@@ -104,12 +106,14 @@ export function mountStore(stores: Stores, loadout: Loadout) {
 
 export function stepStores(stores: Stores, flight: FlightState, ground: Ground) {
   stores.seconds += SIMULATION_STEP_SECONDS;
+  if (stores.impacts.length) stores.impacts = [];
   advancePatrol(stores.ships, SIMULATION_STEP_SECONDS, stores.seconds);
   const afloat = strikeShips(stores).filter((ship) => !isFinite(ship.sunkAt));
   for (let i = 0; i < stores.rounds.length - stores.remaining; i++) {
     if (!stores.rounds[i].bomb) continue;
     const round = stepStrikeMission(stores.rounds[i], ground, SIMULATION_STEP_SECONDS, afloat);
     stores.rounds[i] = round;
+    if (round.impactNed) stores.impacts.push(round.impactNed);
     if (round.hitId) {
       const ship = afloat.find((s) => s.id === round.hitId)!,
         { ahead, right } = fromShip(ship, round.impactNed!.x, round.impactNed!.y);

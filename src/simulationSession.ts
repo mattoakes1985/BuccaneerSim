@@ -5,6 +5,7 @@ import { SIMULATION_STEP_SECONDS } from "./simulation.ts";
 import { createSessionEntities } from "./sessionEntities.ts";
 import { createSimulationClock } from "./simulationClock.ts";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry.ts";
+import { stepAirframeDamage } from "./airframeDamage.ts";
 import { stepStores, type Stores } from "./stores.ts";
 import { stepDeckService, type DeckService } from "./deckService.ts";
 import type { FlightState, FlightControls, FlightEnvironment } from "./simulation.ts";
@@ -42,6 +43,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
       ground: (north: number, east: number) => number,
       observeTick?: (state: FlightState, seconds: number) => void) {
       const result = model.advanceFixedStep(entities.flight, controls, remainder, frameSeconds, environment, state => {
+        const before = entities.flight;
         entities.flight = state;
         clock.advance();
         const player = { north: state.positionNed.x, east: state.positionNed.y, altitude: -state.positionNed.z,
@@ -52,7 +54,10 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
           else stepAutonomousAircraft(aircraft, SIMULATION_STEP_SECONDS);
         }
         for (const ship of surface) stepSurfaceShip(ship, SIMULATION_STEP_SECONDS, state.simulationTime);
-        if (missionsEnabled) stepStores(stores, state, ground);
+        if (missionsEnabled) {
+          stepStores(stores, state, ground);
+          stepAirframeDamage(state, before, stores.impacts);
+        }
         observeTick?.(state, clock.seconds);
       });
       entities.flight = service ? stepDeckService(service, result.state, stores, result.steps * SIMULATION_STEP_SECONDS) : result.state;

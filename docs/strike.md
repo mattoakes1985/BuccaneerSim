@@ -110,6 +110,20 @@ Moray Radar tells you to cease the attack and announces each change. At a higher
 
 All of these figures, the wording and the reactions are game choices, not history.
 
+## Damage to your own aircraft
+
+Nobody shoots at you yet, so damage comes from how you fly:
+
+| Cause | When |
+|---|---|
+| Your own bombs | They go off within 150 m of you, so do not release below about 500 ft |
+| Overstress | Beyond +6.5 or -4 G |
+| A very hard landing | Touching down at more than 7 m/s (about 1,400 ft/min) |
+
+The line under the mission text names what is wrong. A damaged wing makes her roll that way, torn skin and a damaged engine slow her, a fuel leak empties the tanks and damaged controls answer less. Opposite stick can always hold her level. A new flight gives you a sound aircraft; there are no repairs in flight or on deck yet.
+
+To try it, add `&damage=port,fuel` to a link. The choices are `port`, `starboard`, `engine`, `fuel` and `controls`. All limits and effects are game choices.
+
 ## Runway practice
 
 Choose **Land at Lossiemouth** for runway 05 guidance. The navigator gives a bearing and distance for each leg of the approach. When returning from over the firth, follow **DOWNWIND**, **BASE** and **JOIN 05** to line up. Starting on **Lossiemouth · final** puts you straight onto the practice descent. Asking for Lossiemouth with another objective active still gives a direct fix to the airfield.
