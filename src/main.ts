@@ -20,11 +20,11 @@ import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPi
 import {
   flightPresentation,
   FLAP_SETTINGS,
-  SIMULATION_STEP_SECONDS,
   type FlightControls,
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
+import { createSimulationClock } from "./simulationClock";
 import { createSessionEntities } from "./sessionEntities";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry";
 import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
@@ -663,7 +663,7 @@ async function start(): Promise<void> {
   engagePilot.hidden = true;
 
   let warming = !bench;
-  let worldSeconds = 0;
+  const clock = createSimulationClock();
   let steadyFrames = 0;
   let paused = false;
   const setPaused = (value: boolean): void => {
@@ -727,8 +727,8 @@ async function start(): Promise<void> {
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
 
   const stepWorld = (state: FlightState) => {
-    worldSeconds += SIMULATION_STEP_SECONDS;
-    vapour.step(state, worldSeconds);
+    clock.advance();
+    vapour.step(state, clock.seconds);
     if (missionsEnabled) stepStores(stores, state, groundHeight);
   };
   engine.runRenderLoop(() => {
@@ -745,7 +745,7 @@ async function start(): Promise<void> {
       setCruisePilot(false);
       remainingSimulationSeconds = 0;
       const restartedFlight = startFlight(requestedStart);
-      worldSeconds = 0;
+      clock.reset();
       vapour.reset();
       if (requestedStart !== plan.start && (requestedStart === "deck" || requestedStart === "approach")) {
         plan.start = requestedStart;
@@ -794,14 +794,14 @@ async function start(): Promise<void> {
     session.flight = advanced.state;
     remainingSimulationSeconds = advanced.remainingSeconds;
     updateStores?.(stores);
-    updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, worldSeconds, missionsEnabled ? stores.ships : undefined);
+    updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, clock.seconds, missionsEnabled ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
     updateAirframe(session.flight, stores.bay.ticks / travelTicks);
     updateShadow(session.flight);
     vapour.draw(cameraMode !== PILOT);
-    updateExhaust(worldSeconds, session.flight.engineSpool);
+    updateExhaust(clock.seconds, session.flight.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(session.flight);
