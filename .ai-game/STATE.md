@@ -767,3 +767,9 @@ Damage is plain state stepped with the ship, so it saves and does not depend on 
 Pass condition: damage has causes the player can understand and avoid, changes how the aircraft flies, never makes it impossible to hold level, and leaves an undamaged aircraft's flight exactly as it was.
 
 The flight model reads five numbers: wing, drag, engine, controls and leak. Tests cover each effect, the worst case held level, bombs dropped from 200 and 1,000 ft in a real session, overstress and hard landings. Feel in the hand is unchecked. All figures are provisional. User verdict pending.
+
+## E20.2 · The cruiser shoots back · 2026-12-29
+
+Pass condition: she never fires unless bombs hit or land near her on this flight; once attacked she is a risk that turning reduces; one setting switches her off.
+
+Guns live with the flight, not the save, so an old attack never makes shadowing dangerous. Bursts are aimed at where a steady course would take the player. In 60 simulated 40-second passes at 1,500 m, most steady ones were damaged and far fewer weaving ones. Sources cover the armament only; the rest is provisional. User verdict pending.

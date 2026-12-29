@@ -6,6 +6,7 @@ import { createSessionEntities } from "./sessionEntities.ts";
 import { createSimulationClock } from "./simulationClock.ts";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry.ts";
 import { stepAirframeDamage } from "./airframeDamage.ts";
+import { createShipGuns, type ShipGuns } from "./shipGuns.ts";
 import { stepStores, type Stores } from "./stores.ts";
 import { stepDeckService, type DeckService } from "./deckService.ts";
 import type { FlightState, FlightControls, FlightEnvironment } from "./simulation.ts";
@@ -16,7 +17,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
   const model = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
   let remainder = 0;
   const autonomous = new Map<string, AutonomousAircraft>();
-  const surface: SurfaceShip[] = [];
+  const surface: SurfaceShip[] = [], guns: ShipGuns[] = [];
   return {
     registry: entities.registry,
     addAircraft(id: string, state: AutonomousAircraft) {
@@ -30,12 +31,14 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
       entities.registry.register({ id, kind: "ship", state: owned });
       surface.push(owned);
       stores.others.push(owned);
+      guns.push(createShipGuns(owned, 1 + Math.floor(initialFlight.simulationTime * 120)));
     },
     removeAircraft(id: string) {
       if (!autonomous.delete(id)) return false;
       return entities.registry.remove(id);
     },
     clock,
+    guns: guns as readonly ShipGuns[],
     get flight() { return entities.flight; },
     set flight(value: FlightState) { entities.flight = value; },
     advance(controls: FlightControls | ((state: FlightState) => FlightControls),
@@ -57,6 +60,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
         if (missionsEnabled) {
           stepStores(stores, state, ground);
           stepAirframeDamage(state, before, stores.impacts);
+          for (const battery of guns) battery.step(state);
         }
         observeTick?.(state, clock.seconds);
       });
