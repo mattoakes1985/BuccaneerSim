@@ -2,7 +2,7 @@ import { fetchAsset } from "./assetUrls";
 import type { FlightState } from "./simulation";
 import type { Call } from "./navigator";
 import clips from "./intercom.json" with { type: "json" };
-import { createRadioAudioBus } from "./radioAudio";
+import { createRadioAudioBus, createRadioStatic, scheduleTransmission } from "./radioAudio";
 import { radioBankAvailable, type RadioClip } from "./radioNetwork";
 import "./flightAudio.css";
 
@@ -144,7 +144,8 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   const level = () => Number(nav?.value ?? 0) / 100;
   // Other stations: their own player set, so an intercom call does not cut them off.
   const radioPlayers = new Set<AudioBufferSourceNode>();
-  let radioVoice: GainNode | undefined, radioBank: AudioBuffer | undefined, squelch: AudioBuffer | undefined;
+  let radioVoice: GainNode | undefined, radioBank: AudioBuffer | undefined, radioStatic: AudioBuffer | undefined;
+  let radioBus: ReturnType<typeof createRadioAudioBus> | undefined;
   /** The navigator talks over a routine radio call, which drops back so both can be followed. */
   const radioLevel = () => (Number(radio?.value ?? 0) / 100) * (players.size && !radioUrgent ? 0.3 : 1);
   let radioUrgent = false;
@@ -155,21 +156,12 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   const transmit = (takes: readonly RadioClip[], urgent: boolean) => {
     stopRadio();
     radioUrgent = urgent;
-    if (!ctx || !radioBank || !radioVoice || ctx.state !== "running" || document.hidden || muted || paused) return;
+    if (!ctx || !radioBank || !radioVoice || !radioBus || !radioStatic || ctx.state !== "running" || document.hidden || muted || paused) return;
     radioVoice.gain.setValueAtTime(radioLevel(), ctx.currentTime);
-    let at = ctx.currentTime + 0.01;
-    const play = (buffer: AudioBuffer, offset: number, seconds: number) => {
-      const player = ctx!.createBufferSource();
-      player.buffer = buffer;
-      player.connect(radioVoice!);
-      player.onended = () => radioPlayers.delete(player);
+    for (const player of scheduleTransmission(ctx, radioBus, radioBank, radioStatic, takes, ctx.currentTime + 0.01)) {
+      player.addEventListener("ended", () => radioPlayers.delete(player));
       radioPlayers.add(player);
-      player.start(at, offset, seconds);
-      at += seconds;
-    };
-    play(squelch!, 0, 0.07);
-    for (const take of takes) play(radioBank, take.at, take.seconds);
-    play(squelch!, 0, 0.13);
+    }
   };
   const stop = () => {
     pending = undefined;
@@ -239,11 +231,10 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     voice.connect(active.destination);
     if (radioBytes) {
       radioVoice = active.createGain();
-      radioVoice.connect(createRadioAudioBus(active).input);
-      // Open-carrier hiss for the press and release of the transmit switch.
-      squelch = active.createBuffer(1, Math.ceil(active.sampleRate * 0.13), active.sampleRate);
-      const hiss = squelch.getChannelData(0);
-      for (let i = 0; i < hiss.length; i++) hiss[i] = (Math.random() * 2 - 1) * 0.12 * (1 - i / hiss.length);
+      // Volume comes last, so turning it down does not change the distortion.
+      radioVoice.connect(active.destination);
+      radioBus = createRadioAudioBus(active, radioVoice);
+      radioStatic = createRadioStatic(active);
       void radioBytes
         .then(async (data) => {
           if (data) radioBank = await active.decodeAudioData(data);
