@@ -15,6 +15,7 @@ import { CLOUD_SPAN, WIND, HORIZON_COLOUR, landscapeTexel } from "./airLight";
 import { defaultSea, defaultWeather, type Weather } from "./missions";
 import { SUN_TOWARD } from "./sun";
 import { derivedWaterFrame, waterFrame } from "./sea";
+import { shoreSide } from "./shore";
 
 export function createAtmosphere(scene: Scene, weather: Weather = defaultWeather) {
   const size = 512;
@@ -39,7 +40,12 @@ export function createAtmosphere(scene: Scene, weather: Weather = defaultWeather
       ? Constants.TEXTURETYPE_HALF_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE,
   });
   atlas.wrapU = atlas.wrapV = Texture.CLAMP_ADDRESSMODE;
-  const air = { texture, volume, atlas, seconds: 0, sea: defaultSea, weather, density };
+  // How far the swell may lift the sea near land. Open water until the world fills it in.
+  const shoreMap = RawTexture.CreateRTexture(new Uint8Array(shoreSide * shoreSide).fill(255), shoreSide, shoreSide, scene,
+    false, false, Texture.BILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+  shoreMap.wrapU = shoreMap.wrapV = Texture.CLAMP_ADDRESSMODE;
+  const shore = { map: shoreMap, west: 0, south: 0, span: 1 };
+  const air = { texture, volume, atlas, shore, seconds: 0, sea: defaultSea, weather, density };
   function density(x: number, z: number): number {
     const cell = (v: number) => Math.floor((v / CLOUD_SPAN - Math.floor(v / CLOUD_SPAN)) * size);
     const cover = data[(cell(z) * size + cell(x)) * 4] / 255;
