@@ -168,6 +168,7 @@ function readTheatre(t: Fields, seed: number, time: number): TheatreState {
   return {
     // It thinks again at once, and counts from there.
     seed, steppedAt: -Infinity, visit: whole(t, "visit"), waypoint: whole(t, "waypoint", 5),
+    ...maybe(t, "sought", () => { const s = fields(t.sought, "sought"); return { north: num(s, "north", -50_000, 100_000), east: num(s, "east", -50_000, 100_000) }; }),
     readiness: oneOf(t, "readiness", ["ready", "scrambling", "out", "turnround"] as const), since: num(t, "since", 0, time),
     ...maybe(t, "target", () => oneOf(t, "target", [BEAR_ID])), vectored: flag(t, "vectored"), scrambles: whole(t, "scrambles"),
     contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },
@@ -192,7 +193,7 @@ function read(text: string): World {
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
     entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
-    if (entry.id === BEAR_ID) entry.state.route = bearVisit(seed, theatre.visit);
+    if (entry.id === BEAR_ID) entry.state.route = bearVisit(seed, theatre.visit, theatre.sought);
   }
   return world;
 }
