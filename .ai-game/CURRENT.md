@@ -7,7 +7,7 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 Main includes E06.4a radar picture (9524915) and the follow-on role requirements (92336ca). The radar report is a text readout of simulation truth. Radio playback, mobile validation, model rigging and HOTAS menu navigation remain open.
 
-The VIS9 cockpit review branch is based on 92336ca. It adds an authored sight and rebuilt gauge panels fitted to the accepted lower pilot view. Straight-ahead and oblique views and a head-tracking sweep are in the VIS9 evidence. User visual review is pending.
+The user accepted the VIS9 sight and rebuilt gauge panels at the lower pilot eye position. Straight-ahead and oblique views and a head-tracking sweep are in the VIS9 evidence. Testing with a physical webcam remains open.
 
 ## Existing baseline
 TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz flight simulation; modular terrain, carrier, fleet, navigator, input and cockpit code. Existing test command: npm run test; also npm run typecheck and npm run build.
