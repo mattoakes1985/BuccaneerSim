@@ -1,10 +1,10 @@
 import type { Scene } from "@babylonjs/core/scene";
-import type { PatrolShip } from "./fleet";
+import type { ShipDamage, ShipMotion } from "./fleet";
 import { createPuffs } from "./puffs";
 
 export function createShipFire(scene: Scene) {
   const { mesh, begin, end } = createPuffs(scene, "ship-fire", 80);
-  return (ship: PatrolShip | undefined, now: number, size: number) => {
+  return (ship: (ShipDamage & { motion: ShipMotion }) | undefined, now: number, size: number) => {
     mesh.setEnabled(!!ship && isFinite(ship.hitAt));
     if (!ship || !mesh.isEnabled() || !scene.activeCamera) return;
     const { east, north, heading, northMps, eastMps } = ship.motion;

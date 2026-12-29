@@ -1,9 +1,9 @@
 import type { CommandSink } from "./inputCommands";
 import { canToggleWingFold, deckTaxiStatus, wingsExtended } from "./carrier";
 import { toggleBay, travelTicks } from "./bombBay";
-import { contacts, contactIds } from "./fleet";
+import { contacts, contactIds, CRUISER_TARGET, strikeName } from "./fleet";
 import type { FlightState } from "./simulation";
-import { canRelease, type Stores, type StrikeGuide } from "./stores";
+import { canRelease, selectedShip, strikeShips, type Stores, type StrikeGuide } from "./stores";
 import type { Airfield } from "./airfieldGeometry";
 import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./navRadio";
 import type { createFlightAudio } from "./flightAudio";
@@ -69,10 +69,11 @@ export function createCrewPanel(
     tasks.append(button);
     return button;
   });
-  const shipButtons = contactIds.map((id, index) => {
+  const shipButtons = [...contactIds, CRUISER_TARGET as typeof CRUISER_TARGET].map((id, index) => {
     const button = document.createElement("button");
     button.dataset.ship = id;
-    button.title = String(index + 5) + " · " + contacts[id].kind;
+    button.title = String(index + 5) + " · " + (id === CRUISER_TARGET ? "Soviet warship" : contacts[id].kind);
+    button.hidden = id === CRUISER_TARGET;
     button.onclick = () => {
       if (holding) return;
       stores.selected = id;
@@ -249,7 +250,7 @@ export function createCrewPanel(
   backButton.onclick=rootMenu;
   function follow(name?: string) {
     header.querySelector("strong")!.textContent =
-      (name === "Target" ? contacts[stores.selected].name : name)?.toUpperCase() ?? "NAVIGATOR";
+      (name === "Target" ? strikeName(selectedShip(stores).id) : name)?.toUpperCase() ?? "NAVIGATOR";
     for (const b of buttons) b.hidden = !!name;
     for (const b of questions)
       b.hidden = !name || (name !== "Target" && (b.dataset.follow === "damage" || b.dataset.follow === "nextShip"));
@@ -315,8 +316,10 @@ export function createCrewPanel(
     else if ((!menu.hidden || !tasks.hidden) && event.code === "Escape") {
       event.preventDefault();
       showMenu(false);
-    } else if (!holding && !tasks.hidden && /^Digit[1-7]$/.test(event.code))
-      [...options, ...shipButtons][Number(event.code.slice(-1)) - 1].click();
+    } else if (!holding && !tasks.hidden && /^Digit[1-8]$/.test(event.code)) {
+      const button = [...options, ...shipButtons][Number(event.code.slice(-1)) - 1];
+      if (!button.hidden) button.click();
+    }
     else if (!menu.hidden && /^Digit[1-9]$/.test(event.code))
       (page==="root" ? rootButtons : page==="stations" ? [...stationButtons,backButton] : menu.classList.contains("follow") ? questions : [...buttons,backButton])
         .filter((b) => !b.hidden)
@@ -369,9 +372,12 @@ export function createCrewPanel(
       if (route.textContent !== dest) route.textContent = dest;
       if (!tasks.hidden) {
         for (const [i, button] of shipButtons.entries()) {
-          const ship = stores.ships[i];
+          const ship = strikeShips(stores)[i];
+          // The cruiser is offered once someone has said what she is.
+          button.hidden = !ship || ("kind" in ship && !ship.named && stores.selected !== ship.id);
+          if (!ship) continue;
           const text =
-            contacts[ship.id].name + (isFinite(ship.disabledAt) ? " · OUT" : isFinite(ship.hitAt) ? " · HIT" : "");
+            strikeName(ship.id) + (isFinite(ship.disabledAt) ? " · OUT" : isFinite(ship.hitAt) ? " · HIT" : "");
           if (button.textContent !== text) button.textContent = text;
           button.setAttribute("aria-pressed", String(ship.id === stores.selected && stores.objective === "target"));
         }

@@ -1,5 +1,6 @@
 import { bayStations, createBay, stepBay, travelTicks } from "./bombBay.ts";
-import { advancePatrol, contacts, createPatrol, shipMotion, speedFactor, type Contact } from "./fleet.ts";
+import { advancePatrol, contacts, createPatrol, shipMotion, speedFactor, strikeHit, type PatrolShip, type StrikeId } from "./fleet.ts";
+import type { SurfaceShip } from "./sovietCruiser.ts";
 import { defaultLoadout, type Loadout, type Objective } from "./missions.ts";
 import { rotate, SIMULATION_STEP_SECONDS, type FlightState } from "./simulation.ts";
 import {
@@ -8,6 +9,7 @@ import {
   releaseBomb,
   stepStrikeMission,
   hitRadius,
+  missDistance,
 } from "./strikeMission.ts";
 
 // Game offsets on the existing model (forward, right, down).
@@ -20,7 +22,7 @@ const wing = [4.48, -4.48, 3.18, -3.18].map((y) => ({
 export const stations = [...wing, ...bayStations];
 export const createStores = (
   objective: Objective = "target",
-  selected: Contact = "alpha",
+  selected: StrikeId = "alpha",
   loadout: Loadout = defaultLoadout,
 ) => ({
   stations: stations.slice(-loadout),
@@ -30,13 +32,18 @@ export const createStores = (
   ripple: false,
   next: 0,
   ships: createPatrol(),
+  /** Ships outside the practice patrol that bombs can also hit. */
+  others: [] as SurfaceShip[],
   selected,
   seconds: 0,
   bestMiss: Infinity,
   objective,
 });
 export type Stores = ReturnType<typeof createStores>;
-export const selectedShip = (stores: Stores) => stores.ships.find((ship) => ship.id === stores.selected)!;
+/** A bomb this close to a ship outside the patrol is an attack on her, even if it misses. Provisional. */
+const NEAR_MISS_METRES = 500;
+export const strikeShips = (stores: Stores): (PatrolShip | SurfaceShip)[] => [...stores.ships, ...stores.others];
+export const selectedShip = (stores: Stores) => strikeShips(stores).find((ship) => ship.id === stores.selected) ?? stores.ships[0];
 export const shipsHit = (stores: Stores) => stores.ships.filter((ship) => isFinite(ship.hitAt)).length;
 type Ground = (north: number, east: number) => number;
 
@@ -97,13 +104,12 @@ export function stepStores(stores: Stores, flight: FlightState, ground: Ground) 
   advancePatrol(stores.ships, SIMULATION_STEP_SECONDS);
   for (let i = 0; i < stores.rounds.length - stores.remaining; i++) {
     if (!stores.rounds[i].bomb) continue;
-    const round = stepStrikeMission(stores.rounds[i], ground, SIMULATION_STEP_SECONDS, stores.ships);
+    const round = stepStrikeMission(stores.rounds[i], ground, SIMULATION_STEP_SECONDS, strikeShips(stores));
     stores.rounds[i] = round;
-    if (round.hitId) {
-      const ship = stores.ships.find((s) => s.id === round.hitId)!;
-      if (!isFinite(ship.hitAt)) ship.hitAt = stores.seconds;
-      else if (!isFinite(ship.disabledAt)) ship.disabledAt = stores.seconds;
-    }
+    if (round.hitId) strikeHit(strikeShips(stores).find((s) => s.id === round.hitId)!, stores.seconds);
+    else if (round.impactNed)
+      for (const ship of stores.others)
+        if (missDistance(ship, round.impactNed.x, round.impactNed.y) < NEAR_MISS_METRES) ship.nearMisses++;
     if (round.missDistanceMetres !== null) stores.bestMiss = Math.min(stores.bestMiss, round.missDistanceMetres);
   }
   const bay = stores.bay;
@@ -135,7 +141,7 @@ export function strikeGuide(stores: Stores, flight: FlightState, ground: Ground)
     stores.objective === "target" && speedFactor(ship) > 0 && canRelease(stores, flight)
       ? predictedBombImpact(flight, ground, atStation(flight, stores))
       : null;
-  const aim = shipMotion(contacts[ship.id], ship.trackTime + (impact?.time ?? 0) * speedFactor(ship));
+  const aim = shipMotion("kind" in ship ? ship : contacts[ship.id], ship.trackTime + (impact?.time ?? 0) * speedFactor(ship));
   const origin = impact ?? flight.positionNed;
   const north = aim.north - origin.x,
     east = aim.east - origin.y;
@@ -149,7 +155,7 @@ export function strikeGuide(stores: Stores, flight: FlightState, ground: Ground)
     bearing: Math.atan2(ship.motion.east - flight.positionNed.y, ship.motion.north - flight.positionNed.x),
     along: north * Math.cos(h) + east * Math.sin(h),
     across: east * Math.cos(h) - north * Math.sin(h),
-    onTarget: !!impact && Math.hypot(north, east) <= hitRadius,
+    onTarget: !!impact && missDistance({ id: ship.id, motion: aim }, impact.x, impact.y) <= hitRadius,
   };
 }
 export type StrikeGuide = ReturnType<typeof strikeGuide>;

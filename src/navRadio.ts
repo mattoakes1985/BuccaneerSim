@@ -3,7 +3,7 @@ import type { Airfield } from "./airfieldGeometry.ts";
 import { carrierPose, overDeck } from "./carrier.ts";
 import clips from "./intercom.json" with { type: "json" };
 import { createNavigator, headingText, relativeDirection, type Destination, type Call } from "./navigator.ts";
-import { contacts, type Contact } from "./fleet.ts";
+import { contacts, CRUISER_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import type { FlightState } from "./simulation.ts";
 import { selectedShip, type Stores, type StrikeGuide } from "./stores.ts";
 
@@ -108,7 +108,7 @@ export const replyDuration = (reply: Reply) => reply.keys.reduce((s, key) => s +
 export function createNavRadio(fields: readonly Airfield[], base?: Airfield, initialMode: NavMode = "normal") {
   const automatic = createNavigator();
   let automaticUntil = -1,
-    lastShip: Contact | undefined,
+    lastShip: StrikeId | undefined,
     lastObjective: Stores["objective"] | undefined;
   let subject: Destination | undefined,
     previousFix: Destination | undefined,
@@ -143,7 +143,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       };
       const shipFix = () => {
         const { id, motion } = selectedShip(stores);
-        return fix(contacts[id].name, id, motion.north, motion.east, motion.northMps, motion.eastMps);
+        return fix(strikeName(id), id === CRUISER_TARGET ? "toTarget" : id, motion.north, motion.east, motion.northMps, motion.eastMps);
       };
       const request = command === "turn" || command === "eta" || command === "clock" ? subject! : command;
       switch (request) {
@@ -179,13 +179,13 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         case "damage": {
           const ship = selectedShip(stores);
           const key = isFinite(ship.disabledAt) ? "disabled" : isFinite(ship.hitAt) ? "smoke" : "afloat";
-          return acknowledge({ keys: [ship.id, key], caption: contacts[ship.id].name + " · " + clips[key].text }, now);
+          return acknowledge({ keys: ship.id === CRUISER_TARGET ? [key] : [ship.id, key], caption: strikeName(ship.id) + " · " + clips[key].text }, now);
         }
         case "nextShip": {
           if (stores.ships.every((ship) => isFinite(ship.disabledAt))) return acknowledge(phrase("allOut"), now);
           if (!stores.remaining)
             return acknowledge(phrase(stores.ships.every((ship) => isFinite(ship.hitAt)) ? "allHit" : "noStores"), now);
-          const index = stores.ships.indexOf(selectedShip(stores));
+          const index = stores.ships.findIndex((ship) => ship.id === stores.selected);
           const others = [...stores.ships.slice(index + 1), ...stores.ships.slice(0, index)];
           const next =
             others.find((ship) => !isFinite(ship.hitAt)) ?? others.find((ship) => !isFinite(ship.disabledAt));
@@ -235,9 +235,10 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         automaticUntil = state.simulationTime + replyDuration(last);
       }
       if (message.ship) {
-        last.keys.unshift(message.ship);
+        if (message.ship !== CRUISER_TARGET) last.keys.unshift(message.ship);
         if (
           message.ship === stores.selected &&
+          message.ship !== CRUISER_TARGET &&
           stores.objective === "target" &&
           stores.ships.some((ship) => ship.id !== message.ship && !isFinite(ship.disabledAt)) &&
           stores.remaining
@@ -249,7 +250,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       }
       if (message.fix) {
         const { destination, bearing, clock } = message.fix;
-        if (destination === "target") last.caption = contacts[stores.selected].name + " · " + last.caption;
+        if (destination === "target") last.caption = strikeName(selectedShip(stores).id) + " · " + last.caption;
         useClock = destination === previousFix && !useClock;
         previousFix = destination;
         if (useClock) {

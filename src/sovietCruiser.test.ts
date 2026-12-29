@@ -120,7 +120,7 @@ test("a fast pass hears what the ship is before reaching it, however busy the ra
   }
 });
 
-test("the cruiser is a session entity that steams with the clock, is no strike target and starts afresh", () => {
+test("the cruiser is a session entity that steams with the clock, is not one of the practice ships and starts afresh", () => {
   const cruiser = createCruiser(), start = cruiser.motion, stores = createStores("free");
   const session = createSimulationSession(createFlightState("airborne", 0), stores, true);
   session.addShip(CRUISER_ID, cruiser);

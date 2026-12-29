@@ -1,7 +1,8 @@
 /**
  * The Moray world between flights: its clock, ships, aircraft, the controller's picture and Ark Royal's stocks.
  * A flight borrows the world and hands it back. The save holds only what changes; tracks and routes are rebuilt from code.
- * The world stands still while nobody is flying. The player's aircraft, weapon hits and radio chatter are not kept.
+ * The world stands still while nobody is flying. The player's aircraft and radio chatter are not kept.
+ * Hits on ships are. The practice ships are repaired between flights after a while; the cruiser is not.
  */
 import { stepSortie, runwayBusy, type Sortie } from "./aiSortie.ts";
 import type { AIFlightPhase } from "./aiAircraftConfiguration.ts";
@@ -10,7 +11,7 @@ import { BEAR_ID, bearVisit } from "./bearPatrol.ts";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK } from "./carrier.ts";
 import { deckBlocksStart } from "./deckTraffic.ts";
-import { contactIds, contacts, shipMotion, type Contact, type PatrolShip } from "./fleet.ts";
+import { contactIds, contacts, CRUISER_TARGET, shipMotion, speedFactor, undamaged, type Contact, type PatrolShip, type ShipDamage, type StrikeId } from "./fleet.ts";
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
 import { readNavigation, type NavigationState } from "./navigation.ts";
 import { PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
@@ -18,8 +19,8 @@ import type { RadioMemory } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import { CRUISER_ID, createCruiser, stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
 import type { Stores } from "./stores.ts";
-import type { TheatreContact, TheatreState } from "./theatre.ts";
-import { WORLD_VERSION } from "./worldStore.ts";
+import { ALERTS, type TheatreContact, type TheatreState } from "./theatre.ts";
+import { REPAIR_SECONDS, WORLD_VERSION } from "./worldStore.ts";
 
 /** Ark Royal's stocks, topped up from her support ships at a steady rate. Provisional game values. */
 const FULL_FUEL_KG = 20_000, FULL_STORES = 24, FUEL_PER_SECOND = 10_000 / 3600, STORES_PER_SECOND = 12 / 3600;
@@ -31,6 +32,8 @@ export interface World {
   aircraft: AirTrafficEntry[];
   /** How far each ship of the strike patrol is along its track, in seconds of steaming. */
   ships: Record<Contact, number>;
+  /** What each of those ships has suffered. The cruiser carries her own. */
+  damage: Record<Contact, ShipDamage>;
   cruiser?: SurfaceShip;
   /** `stores` can hold part of a delivery. */
   stocks: { fuelKg: number; stores: number };
@@ -43,15 +46,34 @@ export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: b
 
 export function newWorld(seed: number, { sortie = 0, bear, closeCruiser = false, traffic = true, ark = 0 }: WorldOptions = {}): World {
   return { seed, time: 0, aircraft: traffic ? createMorayAirTraffic(sortie, bear, seed, ark) : [],
-    ships: { alpha: 0, bravo: 0, charlie: 0 }, cruiser: traffic ? createCruiser(closeCruiser) : undefined,
+    ships: { alpha: 0, bravo: 0, charlie: 0 }, damage: { alpha: undamaged(), bravo: undamaged(), charlie: undamaged() }, cruiser: traffic ? createCruiser(closeCruiser) : undefined,
     stocks: { fuelKg: FULL_FUEL_KG, stores: FULL_STORES } };
 }
+
+/** Practice ships hit long enough ago are sound again. Called only between flights, so nobody sees it happen. */
+export function repairShips(world: World): void {
+  for (const id of contactIds) {
+    const { hitAt, disabledAt } = world.damage[id], last = isFinite(disabledAt) ? disabledAt : hitAt;
+    if (world.time - last >= REPAIR_SECONDS) world.damage[id] = undamaged();
+  }
+}
+
+/** The ship to send the player after: the one asked for, or the next practice ship still moving. */
+export function strikeTarget(world: World, wanted: StrikeId = "alpha"): StrikeId {
+  if (wanted === CRUISER_TARGET) return world.cruiser ? wanted : "alpha";
+  const from = contactIds.indexOf(wanted);
+  return [...contactIds.slice(from), ...contactIds].find(id => !isFinite(world.damage[id].disabledAt)) ?? wanted;
+}
+/** Where a target is at the moment. */
+export const targetMotion = (world: World, id: StrikeId) =>
+  id === CRUISER_TARGET && world.cruiser ? world.cruiser.motion : id === CRUISER_TARGET ? shipMotion(contacts.alpha, 0) : shipMotion(contacts[id], world.ships[id]);
 
 /** Put the strike patrol where the world has it, and run weapon times on the world clock. */
 export function placeShips(world: World, stores: Stores): void {
   stores.seconds = world.time;
   for (const ship of stores.ships) {
     ship.trackTime = world.ships[ship.id];
+    Object.assign(ship, world.damage[ship.id]);
     ship.motion = shipMotion(contacts[ship.id], ship.trackTime);
   }
 }
@@ -73,7 +95,7 @@ export function clearTheStart(world: World, start: (time: number) => FlightState
       if (state.sortie) stepSortie(state, dt, undefined, find, world.time);
       else stepAutonomousAircraft(state, dt);
     }
-    for (const id of contactIds) world.ships[id] += dt;
+    for (const id of contactIds) world.ships[id] += dt * speedFactor(world.damage[id]);
     if (world.cruiser) stepSurfaceShip(world.cruiser, dt);
     world.time += dt;
   }
@@ -91,6 +113,9 @@ export interface FlownWorld {
   navigation?: NavigationState;
 }
 
+const keepDamage = ({ hits, nearMisses, hitAt, disabledAt }: ShipDamage) =>
+  ({ hits, nearMisses, ...(isFinite(hitAt) ? { hitAt } : {}), ...(isFinite(disabledAt) ? { disabledAt } : {}) });
+
 /** `world` is what the flight started with, so that part-deliveries are not lost. */
 export function saveWorld(world: World, now: FlownWorld): string {
   const flown = Math.max(0, now.time - world.time), used = Math.floor(world.stocks.stores) - now.stocks.storeStock;
@@ -98,6 +123,7 @@ export function saveWorld(world: World, now: FlownWorld): string {
   return JSON.stringify({
     version: WORLD_VERSION, seed: world.seed, time: now.time,
     ships: Object.fromEntries(now.ships.map(s => [s.id, s.trackTime])), cruiser: now.cruiser.trackTime,
+    damage: Object.fromEntries([...now.ships, now.cruiser].filter(s => s.hits || s.nearMisses).map(s => [s.id, keepDamage(s)])),
     stocks: { fuelKg: Math.min(FULL_FUEL_KG, now.stocks.fuelStockKg + flown * FUEL_PER_SECOND),
       stores: Math.min(FULL_STORES, world.stocks.stores - used + flown * STORES_PER_SECOND) },
     theatre, ...now.radio, navigation: now.navigation,
@@ -165,6 +191,14 @@ function readAircraft(base: AutonomousAircraft, s: Fields): AutonomousAircraft {
   };
 }
 
+function readDamage(value: unknown, time: number): ShipDamage {
+  if (value === undefined) return undamaged();
+  const d = fields(value, "damage"), hits = whole(d, "hits");
+  if (hits > 0 !== (d.hitAt !== undefined) || (d.disabledAt !== undefined && !hits)) fail("damage");
+  return { ...undamaged(), hits, nearMisses: whole(d, "nearMisses"),
+    ...maybe(d, "hitAt", () => num(d, "hitAt", 0, time)), ...maybe(d, "disabledAt", () => num(d, "disabledAt", 0, time)) };
+}
+
 function readTheatre(t: Fields, seed: number, time: number): TheatreState {
   const contact = (value: unknown): TheatreContact => {
     const c = fields(value, "contact");
@@ -178,6 +212,9 @@ function readTheatre(t: Fields, seed: number, time: number): TheatreState {
     ...maybe(t, "sought", () => { const s = fields(t.sought, "sought"); return { north: num(s, "north", -50_000, 100_000), east: num(s, "east", -50_000, 100_000) }; }),
     readiness: oneOf(t, "readiness", ["ready", "scrambling", "out", "turnround"] as const), since: num(t, "since", 0, time),
     ...maybe(t, "target", () => oneOf(t, "target", [BEAR_ID])), vectored: flag(t, "vectored"), scrambles: whole(t, "scrambles"),
+    // Saves made before tension was kept open in a calm theatre.
+    tension: t.tension === undefined ? 0 : num(t, "tension", 0, 100), alert: t.alert === undefined ? "normal" : oneOf(t, "alert", ALERTS),
+    answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : { hits: whole(fields(t.answered, "answered"), "hits"), nearMisses: whole(fields(t.answered, "answered"), "nearMisses") },
     contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },
   };
 }
@@ -190,7 +227,11 @@ function read(text: string): World {
   world.time = time;
   // A damaged ship falls behind the clock but never runs ahead of it.
   for (const id of contactIds) world.ships[id] = num(ships, id, 0, time + 1);
+  // Nothing was kept about hits before.
+  const damage = fields(save.damage ?? {}, "damage");
+  for (const id of contactIds) world.damage[id] = readDamage(damage[id], time);
   const cruiser = world.cruiser!;
+  Object.assign(cruiser, readDamage(damage[CRUISER_TARGET], time));
   cruiser.trackTime = num(save, "cruiser", 0, time + 1);
   cruiser.motion = shipMotion(cruiser, cruiser.trackTime);
   world.stocks = { fuelKg: num(stocks, "fuelKg", 0, FULL_FUEL_KG), stores: num(stocks, "stores", 0, FULL_STORES) };

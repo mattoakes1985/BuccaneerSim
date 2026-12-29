@@ -1,7 +1,7 @@
 import { fetchAsset } from "./assetUrls";
 import { defaultSea, seaStates, skies, defaultWeather, readPlan, type Weather, defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
 import "./areaSelect.css";
-import { contacts, contactIds, shipMotion, strikeHeading } from "./fleet";
+import { contacts, contactIds, type Contact, shipMotion, strikeHeading } from "./fleet";
 import { regionFor } from "./regions";
 import { trainingShore } from "./outerTerrain";
 import { carrierPose } from "./carrier";
@@ -64,6 +64,8 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
   const shown = () => area === "moray" && !fresh ? saved : undefined;
   const point = (id: keyof typeof contacts) => { const at = shipMotion(contacts[id], shown()?.ships[id] ?? 0); return plot(at.east, at.north); };
   const ark = () => { const at = carrierPose(shown()?.time ?? 0); return { at: plot(at.east, at.north), angle: at.heading * 180 / Math.PI }; };
+  // The cruiser is chosen in flight, not from the briefing.
+  const briefed = (): Contact => plan.target && plan.target in contacts ? plan.target as Contact : "alpha";
   const overlay = document.createElement("dialog");
   overlay.className = "area-select";
   overlay.setAttribute("aria-label", "Plan flight");
@@ -169,7 +171,9 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
         "aria-pressed",
         String(b.dataset.area === area || b.dataset.start === plan.start || b.dataset.objective === plan.objective),
       );
-    const id = plan.target ?? "alpha";
+    const id = briefed();
+    for (const b of overlay.querySelectorAll<HTMLElement>("button[data-target]"))
+      b.querySelector("small")!.textContent = contacts[b.dataset.target as Contact].kind + (shown()?.stopped.includes(b.dataset.target!) ? " · stopped" : "");
     for (const b of overlay.querySelectorAll("button[data-target]"))
       b.setAttribute("aria-pressed", String(plan.objective === "target" && b.getAttribute("data-target") === id));
     get(".sea-name").textContent = area === "moray" ? "MORAY FIRTH" : "TRAINING COAST";
@@ -227,6 +231,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       localStorage.setItem("buccaneer-area", area);
     } catch {}
     if (fresh && area === "moray") forgetWorld();
+    plan.target = plan.target && briefed();
     close();
     onSelect(area, plan);
   };

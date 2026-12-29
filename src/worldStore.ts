@@ -1,5 +1,7 @@
 /** Where the saved world lives in the browser. Kept small: the flight briefing loads it before the simulator. */
 export const WORLD_VERSION = 1;
+/** The practice ships are put right between flights once this long has passed since their last hit. Provisional. */
+export const REPAIR_SECONDS = 1800;
 const KEY = "buccaneer-world";
 
 /** These links set up a scene of their own, so they neither read nor change the saved world. */
@@ -29,13 +31,14 @@ export function takeForgotten(): boolean {
   return was;
 }
 
-export interface WorldSummary { time: number; ships: Record<string, number> }
+export interface WorldSummary { time: number; ships: Record<string, number>; /** Ships lying stopped after an attack. */ stopped: string[] }
 /** Enough for the briefing to offer the saved world and draw its ships. */
 export function worldSummary(text: string | undefined): WorldSummary | undefined {
   try {
-    const { version, time, ships } = JSON.parse(text ?? "");
+    const { version, time, ships, damage = {} } = JSON.parse(text ?? "");
     if (version !== WORLD_VERSION || !Number.isFinite(time) || time < 0) return undefined;
-    return Object.values(ships as object).every(Number.isFinite) ? { time, ships } : undefined;
+    return Object.values(ships as object).every(Number.isFinite)
+      ? { time, ships, stopped: Object.keys(damage).filter(id => Number.isFinite(damage[id]?.disabledAt) && !(id in ships && time - damage[id].disabledAt >= REPAIR_SECONDS)) } : undefined;
   } catch { return undefined; }
 }
 export function worldAge(seconds: number): string {

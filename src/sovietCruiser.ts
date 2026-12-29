@@ -1,9 +1,15 @@
-import { shipMotion, type FleetShip, type ShipMotion } from "./fleet.ts";
+import { CRUISER_TARGET, shipMotion, steam, undamaged, type FleetShip, type ShipDamage, type ShipMotion } from "./fleet.ts";
 import type { RadarSpec } from "./radarSensor.ts";
 
 export const CRUISER_ID = "ship:sverdlov-1";
-/** A ship outside the strike patrol: it steams its track and cannot be hit. */
-export interface SurfaceShip extends FleetShip { trackTime: number; motion: ShipMotion }
+/** A ship outside the practice patrol. It steams its own track and can be bombed. */
+export interface SurfaceShip extends FleetShip, ShipDamage {
+  id: typeof CRUISER_TARGET;
+  trackTime: number;
+  motion: ShipMotion;
+  /** The player knows what it is, so it can be chosen as a target by name. */
+  named?: boolean;
+}
 
 /**
  * One Sverdlov-class cruiser watching the approaches to the Moray Firth.
@@ -12,17 +18,16 @@ export interface SurfaceShip extends FleetShip { trackTime: number; motion: Ship
  * 18 knots is the class's published cruising speed (https://en.wikipedia.org/wiki/Sverdlov-class_cruiser).
  * Provisional: that one was a Sverdlov, that it came here, and its track.
  */
-const track = { id: "sverdlov-1", kind: "cruiser", north0: 46_750, east0: 40_700, heading0: 3.9, speedMps: 9.26, radiusMetres: 12_000 } as const;
+const track = { id: CRUISER_TARGET, kind: "cruiser", north0: 46_750, east0: 40_700, heading0: 3.9, speedMps: 9.26, radiusMetres: 12_000 } as const;
 /** About 7 NM off the airborne start's right bow, clear of every other ship's track. */
 const closeTrack = { ...track, north0: 14_000, east0: -4_000, heading0: -0.5, radiusMetres: 3_000 };
 
 export function createCruiser(close = false): SurfaceShip {
   const ship = close ? closeTrack : track;
-  return { ...ship, trackTime: 0, motion: shipMotion(ship, 0) };
+  return { ...ship, trackTime: 0, motion: shipMotion(ship, 0), ...undamaged() };
 }
 export function stepSurfaceShip(ship: SurfaceShip, seconds: number): void {
-  ship.trackTime += seconds;
-  ship.motion = shipMotion(ship, ship.trackTime);
+  steam(ship, ship, seconds);
 }
 
 /** Height of the part of a cruiser that shows on radar, metres. Provisional. */
