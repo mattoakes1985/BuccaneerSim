@@ -1,3 +1,4 @@
+import { configurationForPhase } from "./aiAircraftConfiguration";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -34,6 +35,11 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model = "
     if (!body) return;
     body.setEnabled(Boolean(nearby));
     if (!state || !nearby) return;
+    if (status) {
+      const phase = state.phase ?? "patrol";
+      const configuration = configurationForPhase(phase);
+      status.textContent = label + ": " + phase + " | gear command " + (configuration.gearDown ? "DOWN" : "UP") + " (visual rig pending)";
+    }
     body.position.copyFromFloats(state.east, state.altitude, state.north);
     body.rotationQuaternion = Quaternion.FromLookDirectionLH(new Vector3(-Math.sin(state.heading),0,-Math.cos(state.heading)), Vector3.Up());
   };
