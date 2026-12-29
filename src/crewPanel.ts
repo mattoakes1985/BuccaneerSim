@@ -377,7 +377,7 @@ export function createCrewPanel(
           button.hidden = !ship || ("kind" in ship && !ship.named && stores.selected !== ship.id);
           if (!ship) continue;
           const text =
-            strikeName(ship.id) + (isFinite(ship.disabledAt) ? " · OUT" : isFinite(ship.hitAt) ? " · HIT" : "");
+            strikeName(ship.id) + (isFinite(ship.sunkAt) ? " · SUNK" : isFinite(ship.disabledAt) ? " · OUT" : isFinite(ship.hitAt) ? " · HIT" : "");
           if (button.textContent !== text) button.textContent = text;
           button.setAttribute("aria-pressed", String(ship.id === stores.selected && stores.objective === "target"));
         }

@@ -18,7 +18,8 @@
   },
   "pilot-mariner": {
     "normal": "Moray Radar, Mariner One, operations normal, continuing patrol.",
-    "surface": "Moray Radar, Mariner One, unidentified surface contact."
+    "surface": "Moray Radar, Mariner One, unidentified surface contact.",
+    "sunk": "Moray Radar, Mariner One. Surface contact has gone down."
   },
   "pilot-watchman": { "normal": "Moray Radar, Watchman One, operations normal, continuing patrol." },
   "pilot-jackal": {

@@ -51,7 +51,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
           if (aircraft.sortie) stepSortie(aircraft, SIMULATION_STEP_SECONDS, player, id => autonomous.get(id), state.simulationTime);
           else stepAutonomousAircraft(aircraft, SIMULATION_STEP_SECONDS);
         }
-        for (const ship of surface) stepSurfaceShip(ship, SIMULATION_STEP_SECONDS);
+        for (const ship of surface) stepSurfaceShip(ship, SIMULATION_STEP_SECONDS, state.simulationTime);
         if (missionsEnabled) stepStores(stores, state, ground);
         observeTick?.(state, clock.seconds);
       });

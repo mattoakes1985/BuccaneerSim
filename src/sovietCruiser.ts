@@ -1,4 +1,5 @@
-import { CRUISER_TARGET, shipMotion, steam, undamaged, type FleetShip, type ShipDamage, type ShipMotion } from "./fleet.ts";
+import { CRUISER_TARGET, shipMotion, steam, type FleetShip, type ShipMotion } from "./fleet.ts";
+import { undamaged, type ShipDamage } from "./shipDamage.ts";
 import type { RadarSpec } from "./radarSensor.ts";
 
 export const CRUISER_ID = "ship:sverdlov-1";
@@ -26,8 +27,8 @@ export function createCruiser(close = false): SurfaceShip {
   const ship = close ? closeTrack : track;
   return { ...ship, trackTime: 0, motion: shipMotion(ship, 0), ...undamaged() };
 }
-export function stepSurfaceShip(ship: SurfaceShip, seconds: number): void {
-  steam(ship, ship, seconds);
+export function stepSurfaceShip(ship: SurfaceShip, seconds: number, now = 0): void {
+  steam(ship, ship, seconds, now);
 }
 
 /** Height of the part of a cruiser that shows on radar, metres. Provisional. */

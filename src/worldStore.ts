@@ -1,6 +1,6 @@
 /** Where the saved world lives in the browser. Kept small: the flight briefing loads it before the simulator. */
 export const WORLD_VERSION = 1;
-/** The practice ships are put right between flights once this long has passed since their last hit. Provisional. */
+/** A practice ship is repaired or replaced between flights once this long has passed since the last change for the worse. Provisional. */
 export const REPAIR_SECONDS = 1800;
 const KEY = "buccaneer-world";
 
@@ -38,7 +38,7 @@ export function worldSummary(text: string | undefined): WorldSummary | undefined
     const { version, time, ships, damage = {} } = JSON.parse(text ?? "");
     if (version !== WORLD_VERSION || !Number.isFinite(time) || time < 0) return undefined;
     return Object.values(ships as object).every(Number.isFinite)
-      ? { time, ships, stopped: Object.keys(damage).filter(id => Number.isFinite(damage[id]?.disabledAt) && !(id in ships && time - damage[id].disabledAt >= REPAIR_SECONDS)) } : undefined;
+      ? { time, ships, stopped: Object.keys(damage).filter(id => Number.isFinite(damage[id]?.disabledAt) && !(id in ships && time - (damage[id].sunkAt ?? damage[id].disabledAt) >= REPAIR_SECONDS)) } : undefined;
   } catch { return undefined; }
 }
 export function worldAge(seconds: number): string {

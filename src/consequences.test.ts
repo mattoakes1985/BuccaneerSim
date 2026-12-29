@@ -13,6 +13,7 @@ import { transmissionCaption } from "./radioStations.ts";
 import { createFlightState, neutralControls, type FlightState } from "./simulation.ts";
 import { createSimulationSession } from "./simulationSession.ts";
 import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser.ts";
+import { attitude, stepDamage, strikeHit, undamaged } from "./shipDamage.ts";
 import { createStores, selectedShip, strikeGuide, strikeShips } from "./stores.ts";
 import { createTheatreState, stepTheatre, type Attacks } from "./theatre.ts";
 import { REPAIR_SECONDS, worldSummary } from "./worldStore.ts";
@@ -57,6 +58,7 @@ test("bombs hit the cruiser anywhere along her hull, slow her, and four stop her
   assert.deepEqual([cruiser.hits, cruiser.nearMisses], [0, 1]);
   bomb(CRUISER_TARGET, 95, 0);
   assert.equal(cruiser.hits, 1);
+  run(30);
   const before = cruiser.trackTime;
   run(10);
   assert.ok(Math.abs(cruiser.trackTime - before - 3.5) < 0.1);
@@ -64,6 +66,7 @@ test("bombs hit the cruiser anywhere along her hull, slow her, and four stop her
   assert.ok(!isFinite(cruiser.disabledAt));
   bomb(CRUISER_TARGET, 0, 0);
   assert.ok(isFinite(cruiser.disabledAt));
+  run(15);
   const { north, east } = cruiser.motion;
   run(5);
   assert.deepEqual([cruiser.motion.north, cruiser.motion.east], [north, east]);
@@ -112,7 +115,7 @@ test("hits and tension last between flights, and older saves open undamaged and 
   console.warn = warn;
 });
 
-test("practice ships are repaired between flights after half an hour; the cruiser is not", () => {
+test("practice ships are repaired between flights after half an hour; another cruiser takes two hours", () => {
   const { bomb, save } = fly(newWorld(1));
   bomb(CRUISER_TARGET, 0, 0);
   bomb("alpha", 0, 0);
@@ -123,6 +126,16 @@ test("practice ships are repaired between flights after half an hour; the cruise
   repairShips(world);
   assert.equal(world.damage.alpha.hits, 0);
   assert.equal(world.cruiser!.hits, 1);
+  world.time += 6000;
+  repairShips(world);
+  assert.equal(world.cruiser!.hits, 0);
+  // The controller does not take a new ship for another attack.
+  const next = fly(world);
+  next.run(5);
+  assert.ok(!next.lines.some(l => l.includes("Cease")));
+  next.bomb(CRUISER_TARGET, 0, 0);
+  next.run(15);
+  assert.ok(next.lines.some(l => l.includes("Cease")), next.lines.join("\n"));
 });
 
 /** The controller on its own, with nothing on radar. */
@@ -159,4 +172,44 @@ test("an attack is answered on the radio and sends the Phantoms up early", () =>
   const cease = tense.lines.findIndex(l => l.endsWith("Cease attack, cease attack. You are not cleared to engage."));
   assert.ok(cease >= 0 && tense.lines.indexOf("Moray Radar: All stations, Moray Radar. Alert state high.") > cease, tense.lines.join("\n"));
   assert.match(tense.theatre.picture(), /^Alert state: high\./);
+});
+
+/** Lets a damaged ship lie for some minutes. */
+function lie(id: StrikeId, hits: [ahead: number, right: number][], minutes: number) {
+  const ship = { id, ...undamaged() };
+  for (const [ahead, right] of hits) strikeHit(ship, 0, ahead, right);
+  for (let t = 1; t <= minutes * 60; t++) stepDamage(ship, 1, t);
+  return ship;
+}
+
+test("damage decides how a ship lies: she lists towards the hits, floats if the pumps cope and sinks if they do not", () => {
+  const once = lie("alpha", [[0, 1]], 60), twice = lie("alpha", [[0.5, -1], [0.5, -1]], 60);
+  assert.ok(once.way === 0.35 && once.fire === 0 && once.flood < twice.flood && !isFinite(twice.sunkAt) && twice.way === 0);
+  assert.ok(attitude(once, 3600).list > 0.05 && attitude(twice, 3600).list < -0.1 && attitude(twice, 3600).bowDown > 0);
+  const lost = lie("alpha", [[0, 1], [0, 1], [-1, 1]], 10);
+  assert.ok(lost.sunkAt > 300 && lost.sunkAt < 480, `${lost.sunkAt} s`);
+  assert.ok(attitude(lost, lost.sunkAt).visible && !attitude(lost, lost.sunkAt + 61).visible);
+  const cruiser = (hits: number) => lie(CRUISER_TARGET, Array.from({ length: hits }, () => [0, 1]), 20).sunkAt;
+  assert.ok(!isFinite(cruiser(4)) && cruiser(5) > 600 && cruiser(8) < 300);
+});
+
+test("a sunk cruiser is reported, leaves the picture, cannot be hit again and is still gone in the next flight", () => {
+  const { cruiser, bomb, run, stores, lines, theatre, save } = fly(newWorld(1));
+  run(60);
+  assert.match(theatre.picture(), /on the surface/);
+  for (let i = 0; i < 8; i++) bomb(CRUISER_TARGET, 20 * i - 70, 5);
+  run(240);
+  assert.ok(isFinite(cruiser.sunkAt));
+  assert.ok(lines.includes("Mariner One: Moray Radar, Mariner One. Surface contact has gone down."), lines.join("\n"));
+  // The last plot fades, as any lost contact does.
+  run(120);
+  assert.doesNotMatch(theatre.picture(), /on the surface/);
+  assert.equal(theatre.state.alert, "high");
+  assert.match(createNavRadio([]).ask("damage", createFlightState("airborne", 0), stores).caption, /Cruiser · Sunk/);
+  const text = save(), next = fly(restoreWorld(text)!);
+  assert.deepEqual(JSON.parse(next.save()), JSON.parse(text));
+  next.bomb(CRUISER_TARGET, 0, 0);
+  assert.equal(next.cruiser.hits, 8);
+  next.run(30);
+  assert.ok(!next.lines.some(l => /gone down|Cease/.test(l)));
 });

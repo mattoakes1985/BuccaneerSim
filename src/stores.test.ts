@@ -140,8 +140,14 @@ test("changing ships during a fall preserves the impact, the slowdown, and the d
   assert.equal(drop()?.key, "hit");
   assert.equal(stores.rounds[0].hitId, "alpha");
   assert.ok(isFinite(alpha.hitAt) && !isFinite(bravo.hitAt));
-  assert.ok(Math.abs(Math.hypot(alpha.motion.northMps, alpha.motion.eastMps) - 2.1) < 1e-6);
+  // She loses way gradually.
+  const steam = (seconds: number) => { for (let i = 0; i < seconds * 120; i++) stepStores(stores, flight, flat); };
+  const speed = () => Math.hypot(alpha.motion.northMps, alpha.motion.eastMps);
+  assert.ok(speed() > 4 && speed() < 6);
+  steam(26);
+  assert.ok(Math.abs(speed() - 2.1) < 1e-6);
   assert.equal(drop()?.key, "disabled");
+  steam(14);
   const stopped = { ...alpha.motion };
   stores.objective = "ark";
   for (let i = 0; i < 100; i++) stepStores(stores, flight, flat);

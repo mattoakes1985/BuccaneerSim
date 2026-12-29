@@ -11,7 +11,8 @@ import { createBowSpray } from "./bowSpray";
 import { hullPaint } from "./hullPaint";
 import { Swell } from "./swell";
 import { createShipFire } from "./shipFire";
-import type { ShipKind, ShipDamage, ShipMotion } from "./fleet";
+import type { ShipKind, ShipMotion } from "./fleet";
+import { attitude, undamaged, type ShipDamage } from "./shipDamage";
 
 const paint = (scene: Scene, name: string, colour: Color3, emissive = 0): StandardMaterial => {
   const material = new StandardMaterial(name, scene);
@@ -535,22 +536,23 @@ export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmo
   const spray = createBowSpray(scene, air, (spec.length - 2 * rake) * SIZE[kind], spec.beam * SIZE[kind]);
   const lively = Math.min(1, 60 / spec.length);
   let fire: ReturnType<typeof createShipFire> | undefined;
-  const phase = name.length * 1.7;
+  const phase = name.length * 1.7, sound = undamaged();
   return {
     root,
     place: (north, east, heading, seconds, ship) => {
-      const damage = Math.min(1,Math.max(0,(seconds - (ship?.hitAt ?? Infinity))/3));
-      const stopped = Math.min(1,Math.max(0,(seconds - (ship?.disabledAt ?? Infinity))/6));
-      if(ship && isFinite(ship.hitAt)) fire ??= createShipFire(scene);
+      const damage = ship ?? sound, lie = attitude(damage, seconds);
+      root.setEnabled(lie.visible);
+      if(ship && ship.fire > 0) fire ??= createShipFire(scene);
       fire?.(ship,seconds,spec.beam*SIZE[kind]/16);
       root.position.copyFromFloats(east, 0.25 * lively * Math.sin(seconds * 0.7 + phase), north);
       root.rotation.y = heading;
       // The wake stays on the sea surface while the hull rolls, so it counter-rotates.
       root.rotation.z = 0.035 * lively * Math.sin(seconds * 0.55 + phase);
       root.rotation.x = 0.02 * lively * Math.sin(seconds * 0.42 + phase * 0.7);
-      root.rotation.z += damage * 0.08 + stopped * 0.16;
-      root.position.y -= (damage * 0.4 + stopped * 1.5) * SIZE[kind];
-      wake.visibility = (1 - damage * 0.65) * (1 - stopped);
+      root.rotation.z -= lie.list;
+      root.rotation.x += lie.bowDown;
+      root.position.y -= lie.sunk * SIZE[kind];
+      wake.visibility = damage.way;
       spray(east, north, heading, speed * wake.visibility);
       wake.rotation.z = -root.rotation.z;
       wake.rotation.x = -root.rotation.x;

@@ -193,6 +193,11 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       call(station, "alert", [line(station, listener, event.eased ? "alertEased" : event.alert === "high" ? "alertHigh" : "alertRaised")], 60, "prompt");
       return;
     }
+    if (event.type === "sunk") {
+      const search = options.surfaceSearch;
+      if (search) call(station, "sunk", [line(search, station, "sunk")], 60, "prompt");
+      return;
+    }
     const { type, target } = event;
     const { leader, radar } = options.flights[0], { time, tracks } = world;
     if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 25);

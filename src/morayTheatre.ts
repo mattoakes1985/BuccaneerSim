@@ -27,7 +27,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
       radio.observe(flight, aircraft, ships);
       const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(),
         aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised,
-        attacks: ships?.().reduce((sum, { state: s }) => ({ hits: sum.hits + s.hits, nearMisses: sum.nearMisses + s.nearMisses }), { hits: 0, nearMisses: 0 }) });
+        attacks: ships?.().reduce((sum, { state: s }) => ({ hits: sum.hits + s.hits, nearMisses: sum.nearMisses + s.nearMisses, sunk: sum.sunk + Number(isFinite(s.sunkAt)) }), { hits: 0, nearMisses: 0, sunk: 0 }) });
       if (events.length) radio.report(events);
     },
   };
