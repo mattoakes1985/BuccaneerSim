@@ -56,6 +56,8 @@ export interface DeckUse {
   catapult: boolean;
   /** Anywhere on the catapult track, including ahead of the shuttle. */
   track: boolean;
+  /** Stopped to let someone by. */
+  waiting: boolean;
   x: number; z: number;
 }
 const LANDING_SOON = 2500;
@@ -67,7 +69,7 @@ export function deckUse(state: AutonomousAircraft | undefined, seconds: number):
   const { leg, along, plan: { air } } = sortie, onDeck = leg !== "air" || along <= air.liftoff || along >= air.touchdown;
   const launching = leg === "air" && along < air.liftoff + 300, track = onDeck && inCatapultZone(x, z);
   return {
-    x, z, track: track || launching, catapult: launching || (track && z < CAT_START + DECK_ROOM + 10), moving: onDeck && leg !== "parked",
+    x, z, waiting: onDeck && leg !== "parked" && state.speed < 0.2 && sortie.wait === 0, track: track || launching, catapult: launching || (track && z < CAT_START + DECK_ROOM + 10), moving: onDeck && leg !== "parked",
     landing: leg === "taxiOut" || (leg === "air" && along > air.touchdown - LANDING_SOON) || (onDeck && inLandingLane(x, z)),
   };
 }

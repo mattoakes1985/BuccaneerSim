@@ -33,6 +33,7 @@ import {
   LANDING_LANE,
   SERVICE_BAY,
 } from "./carrier";
+import type { Marshalling } from "./deckMarshal";
 import type { FlightState } from "./simulation";
 
 const grey = new Color3(0.29, 0.34, 0.38),
@@ -372,7 +373,7 @@ export function createCarrierView(scene: Scene, aircraft: TransformNode, air: At
     }),
   );
   const hook = createTailhook(scene, aircraft);
-  return (state: FlightState) => {
+  return (state: FlightState, marshalling?: Marshalling) => {
     const c = state.carrier;
     root.setEnabled(!!c);
     hook(c?.hookPosition ?? 0);
@@ -381,7 +382,7 @@ export function createCarrierView(scene: Scene, aircraft: TransformNode, air: At
     root.position.set(ship.east, 0, ship.north);
     root.rotation.y = ship.heading;
     spray(ship.east, ship.north, ship.heading, Math.hypot(ship.eastMps, ship.northMps));
-    crew(state, ship.heading);
+    crew(state, ship.heading, marshalling);
     shade(ship.heading);
     const tip = hookTip(state);
     cables.forEach((pair, i) => {

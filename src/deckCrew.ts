@@ -1,7 +1,8 @@
 import { Color3, Matrix, Mesh, Quaternion, StandardMaterial, Vector3, VertexData, type Scene } from "@babylonjs/core";
-import { DECK } from "./carrier";
 import { conversation, directorSignal, stations, stationPose, type Jersey } from "./deckLayout";
 import type { FlightState } from "./simulation";
+import type { Marshalling } from "./deckMarshal";
+import { DECK, carrierPose, localPoint } from "./carrier";
 import { SUN_TOWARD } from "./sun";
 import { loadDeckCrewSkin } from "./deckCrewSkin";
 import face from "./deckCrewFace.json";
@@ -158,7 +159,7 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
   const replaced = [body, harness, head, thigh, shin, shoe, upperArm, forearm, hand];
   let loading = false;
   let last = -1;
-  return (state: FlightState, heading: number) => {
+  return (state: FlightState, heading: number, marshalling?: Marshalling) => {
     const near =
       Math.hypot(
         state.positionNed.y - ship.position.x,
@@ -176,8 +177,12 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
     if (!near || (last <= t && t - last < 1 / 24)) return;
     last = t;
     const signal = directorSignal(state.carrier!, state.engineSpool);
+    const taxiing = marshalling && localPoint(carrierPose(t), state.positionNed);
     stations.forEach((station, i) => {
-      const { x, z, yaw, stride, step, phase, pace } = stationPose(station, i, t);
+      const { x, z, yaw: resting, stride, step, phase, pace } = stationPose(station, i, t);
+      // The marshal in charge faces the aircraft.
+      const directing = marshalling?.post === i ? marshalling.signal : undefined;
+      const yaw = directing && taxiing ? Math.atan2(taxiing.x - x, taxiing.z - z) : resting;
       const job = station[3],
         scan = Math.sin(t * 0.89 + phase),
         wave = Math.sin(t * 3.6 + phase);
@@ -212,7 +217,7 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
           ? chat.glance * 0.5
           : job === "direct"
             ? 0.025 * scan
-            : 0.145 * scan;
+            : directing ? 0 : 0.145 * scan;
       const cos = Math.cos(yaw),
         sin = Math.sin(yaw);
       const at = (right: number, h: number, fwd: number) =>
@@ -271,6 +276,13 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
             elbow[1] - 0.27 * Math.cos(a + 0.42 + pace * 1.18),
             elbow[2] + 0.27 * Math.sin(a + 0.42 + pace * 1.18),
           ];
+        } else if (directing) {
+          const up = Math.sin(t * 4.2);
+          [elbow, wrist] = (directing === "left" && s > 0) || (directing === "right" && s < 0) ? [[0.52, 0, 0.02], [0.79, 0, 0.03]]
+            : directing === "stop" ? [[0.36, 0.27, 0.05], [-0.06, 0.5, 0.09]]
+            : directing === "hold" ? [[0.43, -0.22, 0.02], [0.62, -0.41, 0.03]]
+            : directing === "slow" ? [[0.43, -0.12 + 0.05 * up, 0.12], [0.6, -0.2 + 0.16 * up, 0.24]]
+            : [[0.47, 0.03, 0.1], [0.43, 0.3, 0.1 - 0.19 * up]];
         } else if (chat && s === (job === "talk" ? 1 : -1)) {
           const gesture = chat.talk;
           elbow = [0.274 + 0.1 * gesture, -0.29 + 0.2 * gesture, 0.21 * gesture];

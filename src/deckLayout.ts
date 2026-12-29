@@ -27,7 +27,7 @@ export const carts = [
   [-3.3, 94],
 ];
 
-export type Job = "direct" | "signal" | "walk" | "run" | "talk" | "reply" | "inspect" | "watch" | "radio" | "service";
+export type Job = "direct" | "signal" | "walk" | "run" | "talk" | "reply" | "inspect" | "watch" | "radio" | "service" | "marshal";
 export type Jersey = "gold" | "green" | "blue" | "red" | "purple" | "white";
 export type Station = [x: number, z: number, yaw: number, job: Job, jersey: Jersey, travel?: number];
 export const stations: Station[] = [
@@ -83,7 +83,14 @@ export const stations: Station[] = [
   [15.2, 74.6, 0, "walk", "white", 8],
   [-1.25, 124, 0, "run", "white", 9],
   [15.1, 48, 0, "run", "red", 9],
+  // Marshals for the taxi route in deckMarshal.ts, in the order they take over.
+  [15.4, 86, -2.9, "marshal", "gold"],
+  [-37, 66, 2, "marshal", "gold"],
+  [-31, 16, 0.6, "marshal", "gold"],
+  [14.8, -22.5, -1.2, "marshal", "gold"],
 ];
+/** Their places in `stations`. The launch director takes the last part. */
+export const marshalPosts = { bow: stations.length - 4, port: stations.length - 3, aft: stations.length - 2, island: stations.length - 1, shuttle: 0 };
 
 export function stationPose(station: Station, index: number, seconds: number) {
   const [x, z, yaw, job, , travel = 0] = station;
