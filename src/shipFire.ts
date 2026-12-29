@@ -1,11 +1,12 @@
 import type { Scene } from "@babylonjs/core/scene";
-import type { ShipDamage, ShipMotion } from "./fleet";
+import type { ShipMotion } from "./fleet";
+import type { ShipDamage } from "./shipDamage";
 import { createPuffs } from "./puffs";
 
 export function createShipFire(scene: Scene) {
   const { mesh, begin, end } = createPuffs(scene, "ship-fire", 80);
   return (ship: (ShipDamage & { motion: ShipMotion }) | undefined, now: number, size: number) => {
-    mesh.setEnabled(!!ship && isFinite(ship.hitAt));
+    mesh.setEnabled(!!ship && ship.fire > 0);
     if (!ship || !mesh.isEnabled() || !scene.activeCamera) return;
     const { east, north, heading, northMps, eastMps } = ship.motion;
     const puff = begin(east, north);
@@ -15,7 +16,7 @@ export function createShipFire(scene: Scene) {
       const offset = (second ? -16 : 9) * size;
       const ox = Math.sin(heading) * offset,
         oz = Math.cos(heading) * offset;
-      const intensity = (second ? 1.25 : 1) * Math.sqrt(size);
+      const intensity = (second ? 1.25 : 1) * Math.sqrt(size) * Math.min(1, 0.25 + ship.fire);
       const deck = 5 * size;
       for (let i = 0; i < 24; i++) {
         const age = (elapsed + i * 0.53) % 12.72;

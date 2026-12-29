@@ -63,7 +63,7 @@ Buccaneer navigator Graham Pitchfork describes the Mk 2's four internal bombs an
 
 Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the briefing chart. Selecting a ship sets the strike objective. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
 
-The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. In the saved Moray world damage also lasts between flights: a ship is repaired once 30 minutes of flying have passed since her last hit. Elsewhere it lasts until restart or a new flight. **HIT** and **OUT** in the objective menu show those two states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
+The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. A third sinks it. In the saved Moray world damage also lasts between flights: a ship is repaired or replaced once 30 minutes of flying have passed. Elsewhere it lasts until restart or a new flight. **HIT**, **OUT** and **SUNK** in the objective menu show those states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
 
 Each store uses the existing game impact model. The aiming mark follows the next station. The station positions, 0.2 s ripple spacing and navigator timing are game choices. The simulator does not change mass or handling on release. The crew call includes a bearing and nautical miles in the caption when giving a course. Lossiemouth guidance includes line and slope on runway 05 final.
 
@@ -85,7 +85,17 @@ The ship's size, gun numbers and 18-knot cruising speed are [published](https://
 
 For a quick try, open `?region=moray&start=airborne&objective=target&target=cruiser&cruiser=close`. You start pointing at her, about 7 NM away. Links with `cruiser` leave the saved world alone.
 
-In an ordinary flight, **Strike ▾** offers **Cruiser** (or press 8) once she has been identified. The first hit slows her and sets her on fire. Four hits stop her. Bombs count anywhere along her 210 m hull. Her damage is saved with the Moray world and is not repaired.
+In an ordinary flight, **Strike ▾** offers **Cruiser** (or press 8) once she has been identified. Bombs count anywhere along her 210 m hull, and her damage is saved with the Moray world. Another cruiser takes her place after two hours of flying.
+
+| Hits | Practice ship | Cruiser |
+|---|---|---|
+| 1 | Slows to about a third, burns | The same |
+| 2 | Stops, lists, stays afloat | Slows, floods a little more |
+| 3 | Sinks in about 7 minutes | The same |
+| 4 | Sinks in about 3 minutes | Stops, stays afloat |
+| 5 to 8 | – | Sinks in about 15 minutes down to 4 |
+
+Ships lose way over half a minute, list towards the side that was hit and go down by whichever end was hit. Fires die down over 20 minutes. To watch, add `&hits=6&inspect=cruiser` to a `cruiser` link: the camera then stays beside her while your aircraft flies on.
 
 Moray's alert state is normal, raised or high, and heads the air picture in **Comms → Radar**.
 
@@ -93,7 +103,7 @@ Moray's alert state is normal, raised or high, and heads the air picture in **Co
 |---|---|
 | Watch or shadow her | None |
 | Bomb within 500 m of her | Alert raised |
-| Hit her | Alert high |
+| Hit her, or sink her | Alert high |
 | Leave her alone | It halves every 15 minutes of flying. One hit is back to normal in about 33 minutes |
 
 Moray Radar tells you to cease the attack and announces each change. At a higher alert the Phantoms fly routine patrols sooner, turn round faster and are sent after contacts farther out. Bombing the practice ships has no effect on it.

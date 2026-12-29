@@ -11,7 +11,7 @@ import type { RadarTrack } from "./radarSensor.ts";
 export const ALERTS = ["normal", "raised", "high"] as const;
 export type Alert = (typeof ALERTS)[number];
 /** Attacks on the other side's ships so far. */
-export interface Attacks { hits: number; nearMisses: number }
+export interface Attacks { hits: number; nearMisses: number; sunk?: number }
 export type Readiness = "ready" | "scrambling" | "out" | "turnround";
 export interface TheatreContact {
   firstSeen: number; lastSeen: number;
@@ -36,7 +36,7 @@ export interface TheatreState extends BearPlan {
   /** Attacks already reacted to. */
   answered: Attacks;
 }
-export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack" } | { type: "alert"; alert: Alert; eased: boolean };
+export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack" } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean };
 export interface TheatreInput {
   time: number;
   /** Everything the radar station holds. */
@@ -88,8 +88,13 @@ function weigh(theatre: TheatreState, attacks: Attacks | undefined, seconds: num
   const events: TheatreEvent[] = [], { answered } = theatre;
   theatre.tension *= 0.5 ** (seconds / HALF_LIFE);
   const hits = attacks ? attacks.hits - answered.hits : 0, nearMisses = attacks ? attacks.nearMisses - answered.nearMisses : 0;
-  if (attacks && (hits || nearMisses)) {
-    theatre.answered = { ...attacks };
+  if (attacks?.sunk && !answered.sunk) {
+    theatre.tension = 100;
+    events.push({ type: "sunk" });
+  }
+  if (attacks) theatre.answered = { ...attacks };
+  // Fewer than before means that another ship has taken her place.
+  if (hits > 0 || nearMisses > 0) {
     theatre.tension = Math.min(100, theatre.tension + Math.max(0, hits) * HIT_TENSION + Math.max(0, nearMisses) * NEAR_MISS_TENSION);
     events.push({ type: "attack" });
   }

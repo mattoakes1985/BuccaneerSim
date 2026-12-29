@@ -582,7 +582,7 @@ async function start(): Promise<void> {
   const pageSeed = Number(params.get("seed")) || 1 + Math.floor(Math.random() * 1e6);
   const openWorld = (seed = pageSeed) => (remembers ? restoreWorld(readWorld()) : undefined) ?? newWorld(seed, {
     sortie: Number(params.get("sortie")) || 0, bear: params.has("bear") ? Number(params.get("bear")) || 0 : undefined,
-    ark: Number(params.get("ark")) || 0, closeCruiser: params.get("cruiser") === "close", traffic: hasTraffic });
+    ark: Number(params.get("ark")) || 0, closeCruiser: params.get("cruiser") === "close", cruiserHits: params.has("cruiser") ? Number(params.get("hits")) || 0 : 0, traffic: hasTraffic });
   takeForgotten();
   let world = openWorld();
   const terrain = await loadTerrain([
@@ -911,6 +911,10 @@ async function start(): Promise<void> {
         camera.position.copyFromFloats(contact.east + 35, contact.altitude + 12, contact.north - 45);
         camera.setTarget(target);
       }
+    }
+    if (params.get("inspect") === "cruiser") for (const { state: { motion } } of surfaceShips()) {
+      camera.position.copyFromFloats(motion.east + 260, 60, motion.north - 160);
+      camera.setTarget(new Vector3(motion.east, 10, motion.north));
     }
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();

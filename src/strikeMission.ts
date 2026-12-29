@@ -6,12 +6,18 @@ export const hitRadius = 55;
 /** How far a long hull reaches ahead and astern of the hit circle, metres. The cruiser is 210 m long. */
 const reach = (id: StrikeId) => id === "sverdlov-1" ? 50 : 0;
 type Target = { id: StrikeId; motion: ShipMotion };
-/** Distance from the ship, measured along her length for a long hull. */
-export function missDistance({ id, motion }: Target, north: number, east: number): number {
+/** Where a point is from the ship's middle, in metres ahead and to the right. */
+export function fromShip({ motion }: Target, north: number, east: number) {
   const n = north - motion.north, e = east - motion.east, s = Math.sin(motion.heading), c = Math.cos(motion.heading);
-  const along = Math.max(-reach(id), Math.min(reach(id), n * c + e * s));
-  return Math.hypot(n - along * c, e - along * s);
+  return { ahead: n * c + e * s, right: e * c - n * s };
 }
+/** Distance from the ship, measured along her length for a long hull. */
+export function missDistance(ship: Target, north: number, east: number): number {
+  const { ahead, right } = fromShip(ship, north, east);
+  return Math.hypot(Math.max(0, Math.abs(ahead) - reach(ship.id)), right);
+}
+/** Half her length as far as hits go, metres. */
+export const halfLength = (id: StrikeId) => reach(id) + hitRadius;
 const gravity = 9.80665;
 const bombReleaseOffsetDownMetres = 1.2;
 

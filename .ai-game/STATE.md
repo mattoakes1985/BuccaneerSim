@@ -755,3 +755,9 @@ Thirty seeded 15-minute flights at 200 m/s stayed inside the allowance more than
 Pass condition: the player can aim at and bomb the Soviet cruiser; hits on any ship last between flights and older saves still open; shadowing leaves tension alone, an attack raises it sharply with radio and Phantom reactions, and it eases with time.
 
 The cruiser joins the targets the bombs are resolved against, with the same slow, burn and stop stages. A long hull is hit along its length. Tension is one number fed only by near misses and hits, with three alert states that step down later than they step up. Tests cover hull hits, aiming, saving, old and damaged saves, repairs, easing and an early Phantom patrol after an attack. All figures are provisional. User verdict pending.
+
+## E19.1 · Ships flood, list and sink · 2026-12-29
+
+Pass condition: a ship's speed, fire, list, trim and depth follow from how many bombs hit her and where; more hits than her pumps can handle sink her; a sunk ship leaves the radar picture and stays gone in later flights until replaced.
+
+Damage is plain state stepped with the ship, so it saves and does not depend on drawing. Tests cover each stage, the report, and saving a sunk ship. Loss of way, fire and settling were seen once in software WebGL2; the final plunge was not watched. All figures are provisional. User verdict pending.

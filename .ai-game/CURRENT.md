@@ -5,7 +5,7 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E20.1/E12.3 attacking the cruiser and theatre tension: she is a target like the practice ships (`stores.others`), hits are saved for every ship (`damage` in the save), and `src/theatre.ts` keeps `tension` and an alert state that changes the Phantoms' posture and the radio. `?cruiser=close&objective=target&target=cruiser`. Four new phrases are captions only. Next: E19 flooding, listing and sinking, then E13 damage to the player's aircraft. Nobody shoots back yet.
+E20.1/E12.3 attacking the cruiser and theatre tension: she is a target like the practice ships (`stores.others`), hits are saved for every ship (`damage` in the save), and `src/theatre.ts` keeps `tension` and an alert state that changes the Phantoms' posture and the radio. `?cruiser=close&objective=target&target=cruiser`. Merged in PR #71. E19.1 `src/shipDamage.ts`: ships lose way, burn, flood, list and sink; `&hits=<n>&inspect=cruiser` shows it. Five new phrases are captions only. Next: E13 damage to the player's aircraft. Nobody shoots back yet.
 
 E25.1 deck marshals: `src/deckMarshal.ts` guides the player from the wires to the service bay and catapult; user flight pending.
 

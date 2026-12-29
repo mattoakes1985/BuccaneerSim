@@ -1,5 +1,6 @@
 import { bayStations, createBay, stepBay, travelTicks } from "./bombBay.ts";
-import { advancePatrol, contacts, createPatrol, shipMotion, speedFactor, strikeHit, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { advancePatrol, contacts, createPatrol, shipMotion, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { strikeHit } from "./shipDamage.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import { defaultLoadout, type Loadout, type Objective } from "./missions.ts";
 import { rotate, SIMULATION_STEP_SECONDS, type FlightState } from "./simulation.ts";
@@ -8,6 +9,8 @@ import {
   predictedBombImpact,
   releaseBomb,
   stepStrikeMission,
+  fromShip,
+  halfLength,
   hitRadius,
   missDistance,
 } from "./strikeMission.ts";
@@ -101,15 +104,19 @@ export function mountStore(stores: Stores, loadout: Loadout) {
 
 export function stepStores(stores: Stores, flight: FlightState, ground: Ground) {
   stores.seconds += SIMULATION_STEP_SECONDS;
-  advancePatrol(stores.ships, SIMULATION_STEP_SECONDS);
+  advancePatrol(stores.ships, SIMULATION_STEP_SECONDS, stores.seconds);
+  const afloat = strikeShips(stores).filter((ship) => !isFinite(ship.sunkAt));
   for (let i = 0; i < stores.rounds.length - stores.remaining; i++) {
     if (!stores.rounds[i].bomb) continue;
-    const round = stepStrikeMission(stores.rounds[i], ground, SIMULATION_STEP_SECONDS, strikeShips(stores));
+    const round = stepStrikeMission(stores.rounds[i], ground, SIMULATION_STEP_SECONDS, afloat);
     stores.rounds[i] = round;
-    if (round.hitId) strikeHit(strikeShips(stores).find((s) => s.id === round.hitId)!, stores.seconds);
-    else if (round.impactNed)
+    if (round.hitId) {
+      const ship = afloat.find((s) => s.id === round.hitId)!,
+        { ahead, right } = fromShip(ship, round.impactNed!.x, round.impactNed!.y);
+      strikeHit(ship, stores.seconds, ahead / halfLength(ship.id), right);
+    } else if (round.impactNed)
       for (const ship of stores.others)
-        if (missDistance(ship, round.impactNed.x, round.impactNed.y) < NEAR_MISS_METRES) ship.nearMisses++;
+        if (!isFinite(ship.sunkAt) && missDistance(ship, round.impactNed.x, round.impactNed.y) < NEAR_MISS_METRES) ship.nearMisses++;
     if (round.missDistanceMetres !== null) stores.bestMiss = Math.min(stores.bestMiss, round.missDistanceMetres);
   }
   const bay = stores.bay;
@@ -138,10 +145,10 @@ export function strikeGuide(stores: Stores, flight: FlightState, ground: Ground)
   const falling = stores.rounds.filter((round) => round.bomb).length;
   const ship = selectedShip(stores);
   const impact =
-    stores.objective === "target" && speedFactor(ship) > 0 && canRelease(stores, flight)
+    stores.objective === "target" && !isFinite(ship.disabledAt) && canRelease(stores, flight)
       ? predictedBombImpact(flight, ground, atStation(flight, stores))
       : null;
-  const aim = shipMotion("kind" in ship ? ship : contacts[ship.id], ship.trackTime + (impact?.time ?? 0) * speedFactor(ship));
+  const aim = shipMotion("kind" in ship ? ship : contacts[ship.id], ship.trackTime + (impact?.time ?? 0) * ship.way);
   const origin = impact ?? flight.positionNed;
   const north = aim.north - origin.x,
     east = aim.east - origin.y;

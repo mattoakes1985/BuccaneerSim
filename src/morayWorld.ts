@@ -2,7 +2,7 @@
  * The Moray world between flights: its clock, ships, aircraft, the controller's picture and Ark Royal's stocks.
  * A flight borrows the world and hands it back. The save holds only what changes; tracks and routes are rebuilt from code.
  * The world stands still while nobody is flying. The player's aircraft and radio chatter are not kept.
- * Hits on ships are. The practice ships are repaired between flights after a while; the cruiser is not.
+ * Hits on ships are. Ships are repaired or replaced between flights after a while.
  */
 import { stepSortie, runwayBusy, type Sortie } from "./aiSortie.ts";
 import type { AIFlightPhase } from "./aiAircraftConfiguration.ts";
@@ -11,7 +11,8 @@ import { BEAR_ID, bearVisit } from "./bearPatrol.ts";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK } from "./carrier.ts";
 import { deckBlocksStart } from "./deckTraffic.ts";
-import { contactIds, contacts, CRUISER_TARGET, shipMotion, speedFactor, undamaged, type Contact, type PatrolShip, type ShipDamage, type StrikeId } from "./fleet.ts";
+import { contactIds, contacts, CRUISER_TARGET, shipMotion, type Contact, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { stepDamage, strikeHit, undamaged, type ShipDamage } from "./shipDamage.ts";
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
 import { readNavigation, type NavigationState } from "./navigation.ts";
 import { PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
@@ -42,20 +43,25 @@ export interface World {
   /** The player's chart: waypoints and reported contacts. */
   navigation?: NavigationState;
 }
-export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: boolean; traffic?: boolean; ark?: number }
+export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: boolean; /** Bombs that have already hit the cruiser, for a quick look at damage. */ cruiserHits?: number; traffic?: boolean; ark?: number }
 
-export function newWorld(seed: number, { sortie = 0, bear, closeCruiser = false, traffic = true, ark = 0 }: WorldOptions = {}): World {
+export function newWorld(seed: number, { sortie = 0, bear, closeCruiser = false, cruiserHits = 0, traffic = true, ark = 0 }: WorldOptions = {}): World {
+  const cruiser = traffic ? createCruiser(closeCruiser) : undefined;
+  for (let i = 0; cruiser && i < Math.min(cruiserHits, 20); i++) strikeHit(cruiser, 0, 0.4, 1);
   return { seed, time: 0, aircraft: traffic ? createMorayAirTraffic(sortie, bear, seed, ark) : [],
-    ships: { alpha: 0, bravo: 0, charlie: 0 }, damage: { alpha: undamaged(), bravo: undamaged(), charlie: undamaged() }, cruiser: traffic ? createCruiser(closeCruiser) : undefined,
+    ships: { alpha: 0, bravo: 0, charlie: 0 }, damage: { alpha: undamaged(), bravo: undamaged(), charlie: undamaged() }, cruiser,
     stocks: { fuelKg: FULL_FUEL_KG, stores: FULL_STORES } };
 }
 
-/** Practice ships hit long enough ago are sound again. Called only between flights, so nobody sees it happen. */
+/** How long before the Soviets send another cruiser. Provisional. */
+const RELIEF_SECONDS = 7200;
+const lastBlow = ({ hitAt, disabledAt, sunkAt }: ShipDamage) => [sunkAt, disabledAt, hitAt].find(isFinite) ?? Infinity;
+/** Ships hit long enough ago are sound again, or others have taken their place. Called only between flights, so nobody sees it happen. */
 export function repairShips(world: World): void {
   for (const id of contactIds) {
-    const { hitAt, disabledAt } = world.damage[id], last = isFinite(disabledAt) ? disabledAt : hitAt;
-    if (world.time - last >= REPAIR_SECONDS) world.damage[id] = undamaged();
+    if (world.time - lastBlow(world.damage[id]) >= REPAIR_SECONDS) world.damage[id] = undamaged();
   }
+  if (world.cruiser && world.time - lastBlow(world.cruiser) >= RELIEF_SECONDS) Object.assign(world.cruiser, undamaged());
 }
 
 /** The ship to send the player after: the one asked for, or the next practice ship still moving. */
@@ -95,8 +101,13 @@ export function clearTheStart(world: World, start: (time: number) => FlightState
       if (state.sortie) stepSortie(state, dt, undefined, find, world.time);
       else stepAutonomousAircraft(state, dt);
     }
-    for (const id of contactIds) world.ships[id] += dt * speedFactor(world.damage[id]);
-    if (world.cruiser) stepSurfaceShip(world.cruiser, dt);
+    for (const id of contactIds) {
+      const damage = { id, ...world.damage[id] };
+      stepDamage(damage, dt, world.time + dt);
+      world.damage[id] = damage;
+      world.ships[id] += dt * damage.way;
+    }
+    if (world.cruiser) stepSurfaceShip(world.cruiser, dt, world.time + dt);
     world.time += dt;
   }
 }
@@ -113,8 +124,8 @@ export interface FlownWorld {
   navigation?: NavigationState;
 }
 
-const keepDamage = ({ hits, nearMisses, hitAt, disabledAt }: ShipDamage) =>
-  ({ hits, nearMisses, ...(isFinite(hitAt) ? { hitAt } : {}), ...(isFinite(disabledAt) ? { disabledAt } : {}) });
+const keepDamage = ({ hits, nearMisses, hitAt, disabledAt, sunkAt, way, flood, fire, side, trim }: ShipDamage) =>
+  ({ hits, nearMisses, way, flood, fire, side, trim, ...(isFinite(sunkAt) ? { sunkAt } : {}), ...(isFinite(hitAt) ? { hitAt } : {}), ...(isFinite(disabledAt) ? { disabledAt } : {}) });
 
 /** `world` is what the flight started with, so that part-deliveries are not lost. */
 export function saveWorld(world: World, now: FlownWorld): string {
@@ -194,8 +205,10 @@ function readAircraft(base: AutonomousAircraft, s: Fields): AutonomousAircraft {
 function readDamage(value: unknown, time: number): ShipDamage {
   if (value === undefined) return undamaged();
   const d = fields(value, "damage"), hits = whole(d, "hits");
-  if (hits > 0 !== (d.hitAt !== undefined) || (d.disabledAt !== undefined && !hits)) fail("damage");
+  if (hits > 0 !== (d.hitAt !== undefined) || (d.disabledAt !== undefined && !hits) || (d.sunkAt !== undefined && d.disabledAt === undefined)) fail("damage");
   return { ...undamaged(), hits, nearMisses: whole(d, "nearMisses"),
+    ...maybe(d, "way", () => num(d, "way", 0, 1)), ...maybe(d, "flood", () => num(d, "flood", 0, 1)), ...maybe(d, "fire", () => num(d, "fire", 0, 1)),
+    ...maybe(d, "side", () => num(d, "side", -1, 1)), ...maybe(d, "trim", () => num(d, "trim", -1, 1)), ...maybe(d, "sunkAt", () => num(d, "sunkAt", 0, time)),
     ...maybe(d, "hitAt", () => num(d, "hitAt", 0, time)), ...maybe(d, "disabledAt", () => num(d, "disabledAt", 0, time)) };
 }
 
@@ -214,7 +227,7 @@ function readTheatre(t: Fields, seed: number, time: number): TheatreState {
     ...maybe(t, "target", () => oneOf(t, "target", [BEAR_ID])), vectored: flag(t, "vectored"), scrambles: whole(t, "scrambles"),
     // Saves made before tension was kept open in a calm theatre.
     tension: t.tension === undefined ? 0 : num(t, "tension", 0, 100), alert: t.alert === undefined ? "normal" : oneOf(t, "alert", ALERTS),
-    answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : { hits: whole(fields(t.answered, "answered"), "hits"), nearMisses: whole(fields(t.answered, "answered"), "nearMisses") },
+    answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : (a => ({ hits: whole(a, "hits"), nearMisses: whole(a, "nearMisses"), ...maybe(a, "sunk", () => whole(a, "sunk")) }))(fields(t.answered, "answered")),
     contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },
   };
 }

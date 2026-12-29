@@ -1,3 +1,4 @@
+import { stepDamage, undamaged, type ShipDamage } from "./shipDamage.ts";
 /** Ship movement, kept free of the renderer so it can be tested. Ships steam on circles, so they never leave the sea or turn sharply. */
 export type ShipKind = "coaster" | "frigate" | "tanker" | "trawler" | "cruiser";
 
@@ -48,24 +49,6 @@ export function shipMotion(ship: Pick<FleetShip, "north0" | "east0" | "heading0"
   };
 }
 
-/** What a ship has suffered. Times are on the world clock. */
-export interface ShipDamage {
-  hits: number;
-  /** Bombs that fell close enough to be taken as an attack. */
-  nearMisses: number;
-  hitAt: number;
-  /** Stopped for good. */
-  disabledAt: number;
-}
-export const undamaged = (): ShipDamage => ({ hits: 0, nearMisses: 0, hitAt: Infinity, disabledAt: Infinity });
-/** Hits that stop a ship. Provisional game values. */
-const HITS_TO_STOP = 2, CRUISER_HITS_TO_STOP = 4;
-export function strikeHit(ship: ShipDamage & { id: string }, seconds: number) {
-  ship.hits++;
-  if (!isFinite(ship.hitAt)) ship.hitAt = seconds;
-  if (!isFinite(ship.disabledAt) && ship.hits >= (ship.id === CRUISER_TARGET ? CRUISER_HITS_TO_STOP : HITS_TO_STOP)) ship.disabledAt = seconds;
-}
-
 // Integrate time along each track independently so speed changes never teleport a hull.
 export function createPatrol() {
   return contactIds.map(id => ({
@@ -74,13 +57,13 @@ export function createPatrol() {
   }));
 }
 export type PatrolShip = ReturnType<typeof createPatrol>[number];
-export const speedFactor = (ship: Pick<ShipDamage, "hitAt" | "disabledAt">) => isFinite(ship.disabledAt) ? 0 : isFinite(ship.hitAt) ? 0.35 : 1;
-export function advancePatrol(ships: PatrolShip[], dt: number) {
-  for (const ship of ships) steam(ship, contacts[ship.id], dt);
+export function advancePatrol(ships: PatrolShip[], dt: number, now = 0) {
+  for (const ship of ships) steam(ship, contacts[ship.id], dt, now);
 }
 /** Move a ship along its track at whatever speed its damage allows. */
-export function steam(ship: ShipDamage & { trackTime: number; motion: ShipMotion }, track: Parameters<typeof shipMotion>[0], dt: number) {
-  const speed = speedFactor(ship);
+export function steam(ship: ShipDamage & { id: string; trackTime: number; motion: ShipMotion }, track: Parameters<typeof shipMotion>[0], dt: number, now = 0) {
+  stepDamage(ship, dt, now);
+  const speed = ship.way;
   ship.trackTime += dt * speed;
   ship.motion = shipMotion(track, ship.trackTime);
   ship.motion.northMps *= speed;

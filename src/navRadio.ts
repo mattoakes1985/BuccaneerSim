@@ -178,6 +178,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         }
         case "damage": {
           const ship = selectedShip(stores);
+          if (isFinite(ship.sunkAt)) return acknowledge({ keys: ship.id === CRUISER_TARGET ? ["disabled"] : [ship.id], caption: strikeName(ship.id) + " · Sunk" }, now);
           const key = isFinite(ship.disabledAt) ? "disabled" : isFinite(ship.hitAt) ? "smoke" : "afloat";
           return acknowledge({ keys: ship.id === CRUISER_TARGET ? [key] : [ship.id, key], caption: strikeName(ship.id) + " · " + clips[key].text }, now);
         }
