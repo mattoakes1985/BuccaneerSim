@@ -135,8 +135,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   }
   .is-touch .radio-caption {
     left: 50%;
-    bottom: auto;
-    top: 25%;
+    bottom: calc(66% + 8px);
     width: 80vw;
     max-width: none;
   }
