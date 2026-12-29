@@ -3,7 +3,7 @@ export const WORLD_VERSION = 1;
 const KEY = "buccaneer-world";
 
 /** These links set up a scene of their own, so they neither read nor change the saved world. */
-const SCENE_LINKS = ["bear", "sortie", "seed", "cruiser", "inspect", "phantom", "traffic", "bench"];
+const SCENE_LINKS = ["bear", "ark", "sortie", "seed", "cruiser", "inspect", "phantom", "traffic", "bench"];
 export const isSceneLink = (params: URLSearchParams) => SCENE_LINKS.some(name => params.has(name));
 
 // Browsers can refuse storage. The world then lasts until the page closes.

@@ -8,7 +8,7 @@ export const parking = [
   { type: "buccaneer", x: 22.3, z: -58, yaw: -0.16 },
   { type: "buccaneer", x: -28.3, z: -15.8, yaw: -0.05 },
   { type: "buccaneer", x: -18.2, z: -106, yaw: -0.1 },
-  { type: "buccaneer", x: -8, z: 98.8, yaw: 0.2 },
+  // Ark Royal's working Buccaneer has the next space aft. See arkBuccaneer.ts.
   { type: "buccaneer", x: -7.5, z: 118.6, yaw: 0.18 },
   { type: "buccaneer", x: -6, z: 137.85, yaw: 0.24 },
 ] as const;
@@ -16,7 +16,7 @@ export const parking = [
 export const tractors = [
   [24.7, 37],
   [26, -47],
-  [-14, 96],
+  [-14.6, 108],
   [-12, 131.7],
 ];
 export const carts = [
@@ -73,15 +73,15 @@ export const stations: Station[] = [
   [-4, 88, 0.46, "talk", "purple"],
   [-3.2, 89.6, -2.68, "reply", "purple"],
   [-3, 98, -1.5, "inspect", "green"],
-  [-5.1, 101, -1.9, "service", "blue"],
-  [-2.8, 110, 0, "run", "blue", 6],
+  [-3.9, 116, -1.9, "service", "blue"],
+  [-2.95, 122, 0, "run", "blue", 6],
   [-10.2, 113.4, 1.7, "service", "green"],
   [-2.1, 120, -1.6, "signal", "gold"],
   [-2.8, 132, -1.7, "watch", "red"],
   // Between the island and the launch team, clear of the trolley.
   [14.98, 25.4, 0, "run", "blue", 9.2],
   [15.2, 74.6, 0, "walk", "white", 8],
-  [-1.25, 111, 0, "run", "white", 15],
+  [-1.25, 124, 0, "run", "white", 9],
   [15.1, 48, 0, "run", "red", 9],
 ];
 
