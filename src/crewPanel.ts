@@ -8,6 +8,7 @@ import type { Airfield } from "./airfieldGeometry";
 import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./navRadio";
 import type { createFlightAudio } from "./flightAudio";
 import { objectives, type Objective } from "./missions";
+import { morayRadioStations, type RadioRole } from "./radioStations";
 import "./crewPanel.css";
 
 export function createCrewPanel(
@@ -25,7 +26,7 @@ export function createCrewPanel(
   const panel = document.createElement("div");
   panel.className = "crew-panel";
   panel.innerHTML =
-    '<button data-nav aria-expanded="false" aria-controls="nav-menu" aria-label="Navigator commands" title="Navigator commands (Q)">NAV ▾</button>' +
+    '<button data-nav aria-expanded="false" aria-controls="nav-menu" aria-label="Communications" title="Communications (Q)">COMMS ▾</button>' +
     '<button data-route title="Choose objective (N)" aria-haspopup="true" aria-expanded="false"></button><button data-mode title="Single or ripple (M)"></button><button data-hook title="Toggle hook (O)"></button><button data-bay title="Rotate bomb bay (I)"></button><button data-wing-fold title="Toggle wing fold (Z)" hidden></button>';
   const tasks = document.createElement("section");
   tasks.id = "objectives";
@@ -83,7 +84,7 @@ export function createCrewPanel(
   const menu = document.createElement("section");
   menu.id = "nav-menu";
   menu.hidden = true;
-  menu.setAttribute("aria-label", "Navigator commands");
+  menu.setAttribute("aria-label", "Communications");
   const header = document.createElement("header");
   header.innerHTML = "<strong>NAVIGATOR</strong><span></span>";
   const currentMode = header.querySelector("span")!;
@@ -158,6 +159,50 @@ export function createCrewPanel(
       return button;
     },
   );
+  const stationButtons: HTMLButtonElement[] = [];
+  const rootButtons: HTMLButtonElement[] = [];
+  const backButton = document.createElement("button");
+  backButton.textContent = "‹ Back";
+  backButton.hidden = true;
+  menu.append(backButton);
+  let page: "root" | "stations" | "navigator" = "root";
+  const categories: [RadioRole | "navigator", string][] = [
+    ["navigator","Navigator"],["ground","Ground"],["tower","Tower"],
+    ["approach","Approach"],["radar","Radar"],["aircraft","Other aircraft"],["maritime","Maritime"]
+  ];
+  function rootMenu() {
+    page = "root";
+    follow();
+    header.querySelector("strong")!.textContent = "COMMS";
+    for (const b of [...buttons,...questions,...stationButtons]) b.hidden = true;
+    rootButtons.forEach(b=>b.hidden=false);
+    backButton.hidden=true;
+  }
+  function stationMenu(role: RadioRole) {
+    page = "stations";
+    rootButtons.forEach(b=>b.hidden=true);
+    stationButtons.forEach(b=>b.remove());
+    stationButtons.length=0;
+    header.querySelector("strong")!.textContent=role.toUpperCase();
+    for(const station of morayRadioStations.filter(s=>s.role===role && (s.role!=="maritime" || !!flight.carrier))) {
+      const b=document.createElement("button");
+      b.textContent=station.callsign+" · pending";
+      b.disabled=true;
+      menu.append(b);
+      stationButtons.push(b);
+    }
+    backButton.hidden=false;
+  }
+  for(const [role,label] of categories) {
+    const b=document.createElement("button");
+    b.textContent=label;
+    b.onclick=()=>{
+      if(role==="navigator"){page="navigator";rootButtons.forEach(b=>b.hidden=true);follow();backButton.hidden=false;}
+      else stationMenu(role);
+    };
+    menu.append(b);rootButtons.push(b);
+  }
+  backButton.onclick=rootMenu;
   function follow(name?: string) {
     header.querySelector("strong")!.textContent =
       (name === "Target" ? contacts[stores.selected].name : name)?.toUpperCase() ?? "NAVIGATOR";
@@ -165,6 +210,7 @@ export function createCrewPanel(
     for (const b of questions)
       b.hidden = !name || (name !== "Target" && (b.dataset.follow === "damage" || b.dataset.follow === "nextShip"));
     menu.classList.toggle("follow", !!name);
+    if(page==="navigator") backButton.hidden=!!name;
   }
   const labels = buttons.map((b) => b.querySelector("span")!);
   let priorObjective: Objective | undefined;
@@ -175,7 +221,7 @@ export function createCrewPanel(
       quiet = radio.mode === "quiet";
     currentMode.textContent = quiet ? "ON REQUEST" : guided ? "GUIDING" : "NORMAL";
     nav.textContent =
-      (quiet ? "NAV QUIET" : guided ? "NAV GUIDE" : "NAV") +
+      (quiet ? "COMMS QUIET" : guided ? "COMMS GUIDE" : "COMMS") +
       (audio.muted || !audio.available ? " · TXT" : "") +
       (menu.hidden ? " ▾" : " ▴");
     nav.classList.toggle("active", !menu.hidden || guided);
@@ -192,7 +238,7 @@ export function createCrewPanel(
   function showMenu(open: boolean) {
     const controls = document.querySelector<HTMLElement>(".t-menu");
     if (open && controls) controls.hidden = true;
-    follow();
+    rootMenu();
     tasks.hidden = true;
     route.setAttribute("aria-expanded", "false");
     menu.hidden = !open;
@@ -228,7 +274,7 @@ export function createCrewPanel(
     } else if (!holding && !tasks.hidden && /^Digit[1-7]$/.test(event.code))
       [...options, ...shipButtons][Number(event.code.slice(-1)) - 1].click();
     else if (!menu.hidden && /^Digit[1-9]$/.test(event.code))
-      (menu.classList.contains("follow") ? questions : buttons)
+      (page==="root" ? rootButtons : page==="stations" ? [...stationButtons,backButton] : menu.classList.contains("follow") ? questions : [...buttons,backButton])
         .filter((b) => !b.hidden)
         [Number(event.code.slice(-1)) - 1]?.click();
     else if (event.code === "KeyY") buttons[7].click();

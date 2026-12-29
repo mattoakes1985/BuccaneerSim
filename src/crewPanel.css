@@ -368,3 +368,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 }
 
 #mission { white-space: pre-line; }
+
+/* Keep communications bounded on small screens. */
+#nav-menu { box-sizing: border-box; max-width: calc(100vw - 20px); max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
+#nav-menu button { white-space: normal; }
