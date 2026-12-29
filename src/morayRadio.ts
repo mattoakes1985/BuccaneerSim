@@ -8,6 +8,7 @@ import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
 import { radioStation } from "./radioStations.ts";
 import { createRadioTraffic, type RadioListener } from "./radioTraffic.ts";
 import { PLAYER_ENTITY_ID } from "./sessionEntities.ts";
+import { CRUISER_ID, SURFACE_TARGET_HEIGHT, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
 import type { FlightState } from "./simulation.ts";
 
 const NIMROD = "aircraft:nimrod-patrol-1", SHACKLETON = "aircraft:shackleton-patrol-1", RADAR = "moray-radar";
@@ -28,6 +29,10 @@ export const morayRadarSpec: RadarSpec = {
 export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number) {
   const [main, ...crossing] = lossiemouth.runways, tower = "lossiemouth-tower";
   const radar = createRadarSensor(morayRadarSpec, ground);
+  // The Nimrod reports ships to Moray Radar, which knows where the player is.
+  let nimrod: AutonomousAircraft | undefined;
+  const search = createRadarSensor(surfaceSearchSpec, ground, () => nimrod ?? surfaceSearchSpec.site);
+  const tracks = (time: number) => [...radar.tracks(time), ...search.tracks(time).map(t => ({ ...t, surface: true }))];
   let now = 0;
   const traffic = createRadioTraffic({
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
@@ -35,7 +40,11 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     landing: { tower, runway: main, crossing, elevation: lossiemouth.elevation },
     radar: RADAR,
     identities: { [PHANTOM_PATROL_ID]: "sabre", [PHANTOM_WINGMAN_ID]: "sabre", [NIMROD]: "mariner", [SHACKLETON]: "watchman" },
-    strangers: { [BEAR_ID]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" } },
+    surfaceSearch: NIMROD,
+    strangers: {
+      [BEAR_ID]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" },
+      [CRUISER_ID]: { report: "cruiser", reply: "cruiserReply", identity: "cruiser", name: "Soviet cruiser", sightNm: 2 },
+    },
   });
   const listen = (flight: FlightState): RadioListener => {
     const approach = runwayApproach(flight, lossiemouth);
@@ -46,16 +55,21 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     };
   };
   return {
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[]) {
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships: () => readonly { id: string; state: SurfaceShip }[] = () => []) {
       const time = now = flight.simulationTime;
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
       radar.observe(time, () => [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
         ...aircraft().map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
-      traffic.observe(time, () => ({ time, listener: listen(flight), aircraft: aircraft(), tracks: radar.tracks(time) }));
+      search.observe(time, () => {
+        nimrod = aircraft().find(a => a.id === NIMROD)?.state;
+        return nimrod ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
+      });
+      traffic.observe(time, () => ({ time, listener: listen(flight), aircraft: aircraft(), tracks: tracks(time),
+        ships: ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east })) }));
     },
     next: traffic.next,
-    /** Air picture on request, from the radar's tracks. */
-    picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", radar.tracks(now), now, traffic.strangerName),
+    /** Air picture on request, from the radar's tracks and the ships the Nimrod reports. */
+    picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
     /** False while this aircraft is still a stranger to the player. */
     recognised: (id: string) => traffic.strangerName(id) !== "Unidentified",
   };

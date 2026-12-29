@@ -166,6 +166,11 @@ const TRAWLER: Stations = [
   [-15, 3.5, 3.4], [-11, 4.0, 3.4], [0, 4.2, 3.4], [8, 3.6, 4.2], [13, 2.0, 4.8], [15, 0, 5.0],
 ];
 
+const CRUISER: Stations = [
+  [-105, 6.5, 5.4], [-98, 8.6, 5.4], [-80, 10.2, 5.4], [-45, 11, 5.4], [-24, 11, 5.5], [-23, 11, 8], [20, 11, 8],
+  [50, 9.6, 8.3], [75, 6.4, 9], [92, 3.4, 9.9], [101, 1.5, 10.6], [105, 0, 11],
+];
+
 const ochre = rgb(.84, .53, .16), glass = rgb(.055, .14, .18), oxide = rgb(.56, .21, .11);
 const sides = [-1, 1];
 
@@ -247,6 +252,15 @@ function boats(k: Kit, x: number, y: number, z: number) {
     k.dome(2, side * x, y, z, oxide).scaling.set(1, .68, 2.85);
     k.dome(1.7, side * x, y + .36, z, C.rail).scaling.set(1, .67, 2.6);
   }
+}
+
+/** Three guns in a low, wide house. `facing` is 1 towards the bow, -1 towards the stern. */
+function tripleTurret(k: Kit, y: number, z: number, base: number, facing: number) {
+  k.tube(8.2, y - base + .4, 0, (y + base) / 2, z, C.navyDark, 16);
+  k.box(9.4, 2.9, 9, 0, y + 1.6, z - facing, C.navy);
+  k.box(8.4, 2.1, 2.6, 0, y + 1.3, z + facing*4.6, C.navyDark);
+  k.box(10.6, 1, 1.5, 0, y + 2.4, z - facing*3.4, C.navyDark);
+  for (const x of [-2.3, 0, 2.3]) k.spar([x, y + 1.6, z + facing*5], [x, y + 2.7, z + facing*13.6], .5, C.navyDark);
 }
 
 const SPECS: Record<ShipKind, Spec> = {
@@ -347,6 +361,47 @@ const SPECS: Record<ShipKind, Spec> = {
       for (let z = -60; z <= 65; z += 8) k.box(1.5, 2, .54, 0, 8, z, C.navyDark);
       k.box(7, 2, 7, 0, 9.1, 77, C.grey);
       mast(k, 10.1, 77, .93);
+    },
+  },
+  // Sverdlov class. Length, beam, draught and gun numbers are published: https://en.wikipedia.org/wiki/Sverdlov-class_cruiser
+  // Placement and heights are approximate, by eye. The pennant number is invented.
+  cruiser: {
+    length: 210, beam: 22, keel: 6.9, stations: CRUISER, topside: C.navy, bottom: C.red, deck: C.deck,
+    build: k => {
+      tripleTurret(k, 8.9, 66, 8.5, 1);
+      tripleTurret(k, 12.4, 50, 8.2, 1);
+      tripleTurret(k, 9.6, -59, 5.4, -1);
+      tripleTurret(k, 6.1, -75, 5.4, -1);
+      // Forward tower, stepped back to the main director.
+      k.box(14, 5, 26, 0, 10.4, 29, C.navy);
+      k.box(11, 4, 17, 0, 14.8, 29, C.navy);
+      bridge(k, 10.5, 8, 18.2, 32, C.navy);
+      k.tube(7, 7, 0, 23, 29, C.navy, 16);
+      k.tube(8.6, .4, 0, 26.6, 29, C.navyDark, 16);
+      k.box(9.4, 1.7, 2.6, 0, 27.8, 29, C.navyDark);
+      k.dome(4.2, 0, 28.6, 29, C.navy);
+      // Two funnels on a long casing, each with a tall mast ahead of it.
+      k.box(11, 4.4, 50, 0, 10.1, -8, C.navy);
+      for (const z of [5, -20]) {
+        k.box(8, 3.4, 11, 0, 13.8, z, C.navy);
+        funnel(k, 7, 15.2, z, C.navy);
+      }
+      mast(k, 16.5, 16, 1.9);
+      mast(k, 12.3, -9, 2);
+      // Six twin 100 mm mountings, three on each side.
+      for (const side of sides) for (const z of [11, -4, -18]) {
+        k.tube(4, 1.6, side*8.4, 8.8, z, C.navyDark);
+        k.dome(4.2, side*8.4, 9.9, z, C.navy).scaling.set(1, .85, 1.1);
+        for (const x of [-.5, .5]) k.spar([side*8.4 + x, 10.3, z + 1.5], [side*9.4 + x, 11.7, z + 6.5], .27, C.navyDark);
+      }
+      boats(k, 9, 13.2, -31);
+      // After superstructure and second director.
+      k.box(10, 5, 17, 0, 7.9, -42, C.navy);
+      k.box(7, 4, 8, 0, 12.2, -41, C.navy);
+      k.tube(4.8, 3, 0, 15.5, -41, C.navy, 16);
+      k.box(7.6, 1.4, 2.2, 0, 17.4, -41, C.navyDark);
+      k.dome(3.3, 0, 18, -41, C.navy);
+      for (const side of sides) for (const z of [36, 24, -37, -46]) k.box(2.6, 1.5, 3, side*(z < 0 ? 6.4 : 8), z < 0 ? 6.2 : 8.9, z, C.navyDark);
     },
   },
   trawler: {
@@ -461,8 +516,8 @@ export interface Vessel {
   place: (north: number, east: number, heading: number, seconds: number, ship?: PatrolShip) => void;
 }
 
-/** Overall size multipliers: a Buccaneer is about 19 m, so these ships read as 135 m, 250 m and 36 m. */
-const SIZE: Record<ShipKind, number> = { coaster: 1, frigate: 1.2, tanker: 1.4, trawler: 1.2 };
+/** Overall size multipliers: a Buccaneer is about 19 m, so these ships read as 135 m, 250 m and 36 m. The cruiser is true to its published 210 m. */
+const SIZE: Record<ShipKind, number> = { coaster: 1, frigate: 1.2, tanker: 1.4, trawler: 1.2, cruiser: 1 };
 
 export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmosphere, speed: number): Vessel {
   const spec = SPECS[kind];

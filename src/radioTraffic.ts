@@ -27,6 +27,8 @@ export interface RadioWorld {
   aircraft: readonly { id: string; state: AutonomousAircraft }[];
   /** What the radar station holds, including the listener when it can see them. */
   tracks: readonly RadarTrack[];
+  /** Ships the listener might recognise by eye. */
+  ships?: readonly { id: string; north: number; east: number }[];
 }
 /** Which stations a formation talks to, and where it calls. */
 export interface RadioFlight { leader: string; wingman: string; ground: string; tower: string; radar: string }
@@ -39,14 +41,16 @@ export interface RadioTrafficOptions {
   radar: string;
   /** Names the radar controller can speak. */
   identities: Readonly<Record<string, string>>;
-  /** Aircraft the controller cannot name until the listener has seen them: the listener's report, the reply, and the name from then on. */
-  strangers?: Readonly<Record<string, { report: string; reply: string; identity: string; name: string }>>;
+  /** Patrol aircraft that finds ships and passes them to the controller. */
+  surfaceSearch?: string;
+  /** Contacts the controller cannot name until the listener has seen them: the listener's report, the reply, and the name from then on. */
+  strangers?: Readonly<Record<string, { report: string; reply: string; identity: string; name: string; sightNm?: number }>>;
   /** Stations worked by a player are never spoken for. */
   isAi?: (stationId: string) => boolean;
 }
 
 const OBSERVE_SECONDS = 0.25;
-const CONTACT_NM = 20, CONTACT_LOST_NM = 26, CONTACT_COOLDOWN = 45, CONTACT_MEMORY = 120, CHECK_IN_COOLDOWN = 420;
+const CONTACT_NM = 20, CONTACT_LOST_NM = 26, CONTACT_COOLDOWN = 45, STRANGER_COOLDOWN = 12, CONTACT_MEMORY = 120, CHECK_IN_COOLDOWN = 420;
 /** Close to the field the tower has the aircraft, so losing it from radar is not worth a call. */
 const SERVICE_COOLDOWN = 30, TOWER_NM = 5;
 /** Strangers are reported at any range. Updates come only while the listener is closing on them. */
@@ -163,8 +167,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** The listener recognises a stranger by eye and tells the controller, who can name it until the track is long gone. */
   function sightings() {
     const { listener, time, tracks } = world, station = options.radar;
-    for (const [id, { report, reply }] of Object.entries(options.strangers ?? {})) {
-      const s = state(id);
+    for (const [id, { report, reply, sightNm = SIGHT_NM }] of Object.entries(options.strangers ?? {})) {
+      const ship = world.ships?.find(other => other.id === id), s = ship ? { ...ship, altitude: 0 } : state(id);
       if (!s) continue;
       const rangeNm = Math.hypot(distanceNm(s), (s.altitude - listener.altitude) / NM);
       if (!trackedAt.has(id) || tracks.some(t => t.id === id)) trackedAt.set(id, time);
@@ -173,7 +177,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         if (time - trackedAt.get(id)! > FORGET_SECONDS && rangeNm > FORGET_NM) { known.delete(id); reported.delete(id); updatedNm.delete(id); }
         continue;
       }
-      if (listener.onGround || rangeNm > SIGHT_NM) { sighted.delete(id); continue; }
+      if (listener.onGround || rangeNm > sightNm) { sighted.delete(id); continue; }
       if (!sighted.has(id)) sighted.set(id, time);
       if (time - sighted.get(id)! < SIGHT_SECONDS) continue;
       // Everyone on the channel has now heard what it is, so it needs no further introduction.
@@ -192,14 +196,17 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     for (const t of contacts) if (reported.has(t.id) && t.live && (t.rangeNm <= CONTACT_LOST_NM || stranger(t.id))) reported.set(t.id, time);
     for (const t of contacts) if (updatedNm.has(t.id)) updatedNm.set(t.id, Math.max(updatedNm.get(t.id)!, t.rangeNm));
     for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) reported.delete(id);
-    if (!identified || !network.ready("contact", CONTACT_COOLDOWN, time)) return;
-    // One report covers a pair, even before it has joined up.
-    const fresh = contacts.find(t => t.live && !reported.has(t.id) && stranger(t.id))
-      ?? contacts.find(t => t.live && !reported.has(t.id) && !reported.has(partner.get(t.id) ?? "") && t.rangeNm <= CONTACT_NM && name(t.id));
+    if (!identified || !network.ready("contact", STRANGER_COOLDOWN, time)) return;
+    // An unknown does not wait its turn behind friendly traffic. One report covers a pair, even before it has joined up.
+    const unknown = contacts.find(t => t.live && !reported.has(t.id) && stranger(t.id));
+    if (!unknown && !network.ready("contact", CONTACT_COOLDOWN, time)) return;
+    const fresh = unknown ?? contacts.find(t => t.live && !reported.has(t.id) && !reported.has(partner.get(t.id) ?? "") && t.rangeNm <= CONTACT_NM && name(t.id));
     const place = (t: typeof contacts[number], opening: string, ...ending: string[]) => {
       const miles = Math.max(1, Math.round(t.rangeNm));
-      return call(station, "contact", [line(station, listener.stationId, "player", opening, ...digits(Math.round(t.bearing) % 360, 3), "range",
-        ...digits(miles), miles === 1 ? "mile" : "miles", vertical(t.differenceFt), ...ending)], 15);
+      const search = options.surfaceSearch;
+      const found = t.surface && search && opening === "contact" && stranger(t.id) ? [line(search, station, "surface")] : [];
+      return call(station, "contact", [...found, line(station, listener.stationId, "player", opening, ...digits(Math.round(t.bearing) % 360, 3), "range",
+        ...digits(miles), miles === 1 ? "mile" : "miles", t.surface ? "surface" : vertical(t.differenceFt), ...ending)], 15);
     };
     if (fresh) {
       if (!place(fresh, "contact", name(fresh.id) ?? "unknown")) return;
