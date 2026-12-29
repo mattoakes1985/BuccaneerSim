@@ -8,6 +8,10 @@ Read `.ai-game/CURRENT.md` and `.ai-game/config.yaml` before changing code. Use 
 - [Northern Spear Roadmap II](.ai-game/plans/northern-spear-roadmap.md) is the canonical functional backlog. Select a milestone ID and read its acceptance conditions before implementation. For carrier work (E25), also read [carrier.md](docs/carrier.md).
 - Verify the current branch, open PRs and relevant implementation before relying on handover status. Distinguish planned, implemented, tested and user-accepted work. Record newly agreed scope in the roadmap, not only in chat or historical logs.
 
+## Asset delivery (mandatory for asset changes)
+
+Read [asset-pipeline.md](docs/asset-pipeline.md#f113-r2-delivery) before adding, replacing or loading runtime assets. Git is the source of truth; approved assets in the five synced public folders are published automatically to versioned Cloudflare R2 releases. Use the shared `src/assetUrls.ts` loader with local fallback; do not hardcode R2 URLs or upload assets manually. Keep local copies and verify the matching release and browser requests after asset changes. Never expose credentials or delete release snapshots without an agreed retention policy.
+
 ## Context and credit discipline
 
 * Scope one milestone; inspect relevant files and tests first, not the entire repository.
