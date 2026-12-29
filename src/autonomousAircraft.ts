@@ -1,7 +1,10 @@
+import type { AIFlightPhase } from "./aiAircraftConfiguration.ts";
 /** Simplified airborne AI, not a player flight model. Metres, seconds, radians; heading clockwise from north. */
 export interface AirWaypoint { north: number; east: number; altitude: number; speed: number; }
 export interface AutonomousAircraft {
   aircraftId: string;
+  /** Existing airborne routes default to patrol until lifecycle scheduling is implemented. */
+  phase?: AIFlightPhase;
   north: number; east: number; altitude: number; heading: number; speed: number;
   route: readonly AirWaypoint[];
   waypoint: number;
