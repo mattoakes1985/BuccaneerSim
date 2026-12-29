@@ -53,7 +53,7 @@ import { AIR_START, BASE, RUNWAY_START, region } from "./scenario";
 import { createSky, skyReflection, lightAirframe } from "./sky";
 import { createAtmosphere, shadeScenery } from "./atmosphere";
 import { HORIZON_COLOUR } from "./airLight";
-import { cockpitEyeOffset } from "./cockpitLayout";
+import { pilotViewSettings } from "./cockpitLayout";
 import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
@@ -78,7 +78,7 @@ import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 const { createFlightState, selectConfiguration } = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
 const params = new URLSearchParams(location.search);
 const missionsEnabled = !params.has("bench");
-const pilotEyeOffset = cockpitEyeOffset(params);
+const pilotView = pilotViewSettings(params);
 const lossie = region.airfields.find((field) => field.id === "lossiemouth");
 const canvas = document.querySelector<HTMLCanvasElement>("#renderCanvas");
 const backendReadout = document.querySelector<HTMLElement>("#backend");
@@ -479,16 +479,15 @@ function updateFlightPresentation(
     // Eye = seat + head springs + tracked head offsets, scaled once into cockpit units. The tracked offsets are already bounded.
     camera.position.copyFrom(eye
       .add(right.scale((h.right.value + tracked.right) * COCKPIT_SCALE))
-      .add(up.scale((h.up.value + tracked.up + pilotEyeOffset) * COCKPIT_SCALE))
+      .add(up.scale((h.up.value + tracked.up + pilotView.eyeOffset) * COCKPIT_SCALE))
       .add(forward.scale((h.forward.value + tracked.forward) * COCKPIT_SCALE)));
     cockpit.position.copyFrom(eye);
     cockpit.rotationQuaternion = aircraft.rotationQuaternion.clone();
-    // Rest the eye a little below the horizon so the panel is in view.
     const roll = h.roll.value + tracked.roll;
     const tilted = up.scale(Math.cos(roll)).add(right.scale(Math.sin(roll)));
     // Mouse look, head springs and tracked head turn add up; the total is held inside the cockpit's view limits.
     const yaw = Math.max(-2.7, Math.min(2.7, look.yaw + h.yaw.value + tracked.yaw));
-    const pitch = Math.max(-1.1, Math.min(1.1, look.pitch + h.pitch.value + tracked.pitch)) - 0.27;
+    const pitch = Math.max(-1.1, Math.min(1.1, look.pitch + h.pitch.value + tracked.pitch)) + pilotView.lookPitch;
     aim(camera, forward, tilted, yaw, pitch);
     return;
   }

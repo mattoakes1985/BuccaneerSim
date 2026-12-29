@@ -10,9 +10,11 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 
 export const usesDetailedCockpit = (params: URLSearchParams): boolean => params.get("cockpit") !== "classic";
-export function cockpitEyeOffset(params: URLSearchParams): number {
-  if (!usesDetailedCockpit(params)) return 0;
-  return params.get("eye") === "raised" ? .035 : -.020;
+/** Neutral eye translation in model metres and look pitch relative to the airframe. */
+export function pilotViewSettings(params: URLSearchParams): { eyeOffset: number; lookPitch: number } {
+  if (!usesDetailedCockpit(params)) return { eyeOffset: 0, lookPitch: -.27 };
+  if (params.get("eye") === "raised") return { eyeOffset: .035, lookPitch: -.27 };
+  return { eyeOffset: -.058, lookPitch: -.22 };
 }
 
 const fittedPlates = [
