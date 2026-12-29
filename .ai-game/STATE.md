@@ -686,6 +686,12 @@ Pass condition: airborne Shackleton and Bear propellers visibly turn, with each 
 
 The Shackleton's 24 blades were already loose pieces inside its body mesh, so `scripts/split-propellers.py` regrouped them into eight nodes without remodelling. `src/propellers.ts` turns them and the Bear's. Turn direction follows the blade pitch in both models. The rate (750 rpm) is provisional, and the turn per frame is capped at 20 degrees so blades never look frozen or backwards; at 60 frames per second that shows as 200 rpm. Tests cover both models and typecheck, build and 270 tests passed. A two-frame software-rendered check of the model showed the blades attached and turning; the full game was not flown. User verdict pending.
 
+## E10.4a · Wheels up on patrol · 2026-12-29
+
+Pass condition: the patrolling Shackleton and Nimrod show no wheels or gear doors, and parked ones keep theirs.
+
+`scripts/split-aircraft.py` (formerly `split-propellers.py`) also moves each leg, with its wheels and doors, into `gear_left`, `gear_right` and `gear_nose`. Both patrols now fly with gear 0, which hides them. Renders from below showed closed skin behind the wheels. User decision 2026-12-29: just remove the wheels once an aircraft has taken off; no folding animation is wanted. Open: the Nimrod model's bomb bay doors hang open in flight. User verdict on the look pending.
+
 ## E12.1 · First theatre controller · 2026-12-29
 
 Pass condition: without the player, a lasting unidentified radar track makes Moray Radar scramble the Phantom pair, which intercepts, identifies, shadows the Bear out and lands; it cannot be sent twice at once; visits vary but repeat from a seed; decisions use radar tracks only.
