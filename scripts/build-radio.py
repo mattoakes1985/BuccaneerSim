@@ -23,6 +23,8 @@ cast = {
     "pilot-sabre-two": "p286",   # Newcastle
     "pilot-mariner": "p273",     # Suffolk
     "pilot-watchman": "p270",    # Yorkshire
+    "pilot-lance": "p256",       # Birmingham
+    "maritime-ark": "p232",      # Southern England
     "pilot-jackal": "p226",      # Surrey
     "ground-lossie": "p272",     # Edinburgh
     "tower-lossie": "p275",      # Midlothian

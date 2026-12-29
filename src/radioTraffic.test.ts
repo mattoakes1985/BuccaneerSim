@@ -164,3 +164,24 @@ test("every phrase belongs to a station voice, and runway calls match the sortie
   const player = radioStation("aircraft:player")!.callsign;
   assert.ok(phrases["radar-moray"].player.startsWith(player) && phrases["tower-lossie"].playerAround.startsWith(player));
 });
+
+test("Ark Royal clears her own aircraft to land, and waves the listener off a foul deck once in a while", () => {
+  const ARK = "aircraft:ark-buccaneer-1", ship = { id: "ark-royal", north: 23_000, east: 1000, altitude: 50 };
+  const aircraft = createMorayAirTraffic().filter(a => a.id === ARK), own = { ...parked, north: 20_000, east: 1000, altitude: 120, onGround: false };
+  const listen = (listener: RadioListener, foul: boolean) => {
+    const radio = createRadioTraffic({ ...options, carrier: { ship: "ark-royal", aircraft: ARK } }), heard: SentRadio[] = [], { state } = createMorayAirTraffic().find(a => a.id === ARK)!;
+    for (let i = 1; i < 75 / STEP; i++) {
+      const time = i * STEP;
+      stepSortie(state, STEP, undefined, undefined, time);
+      radio.observe(time, () => ({ time, listener, aircraft: [{ id: ARK, state }], tracks: [], ships: [ship], foulDeck: foul && time < 12 }));
+      const call = radio.next(time, { busy: false, routine: true });
+      if (call) heard.push(call);
+    }
+    return said(heard);
+  };
+  assert.equal(aircraft.length, 1);
+  const lines = listen(own, true);
+  assert.equal(lines.filter(l => l.includes("foul deck")).length, 1);
+  assert.ok(lines.findIndex(l => l.startsWith("Lance One:")) < lines.findIndex(l => l.includes("deck clear, land")), lines.join("\n"));
+  assert.deepEqual(listen({ ...own, north: -30_000 }, false), [], "too far away to hear her");
+});

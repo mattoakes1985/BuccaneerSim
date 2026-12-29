@@ -84,8 +84,8 @@ Status: planned; existing launch/recovery and decorative deck activity are docum
 |---|---|---|
 | E25.1 | Player deck marshal and contextual carrier controller | From recovery or parking, follow visible signals and concise guidance to the working bow catapult or a parking position; alignment and clearance reflect actual deck state. |
 | E25.2 (merged, playtest open) | Player refuel and rearm | At a valid parked servicing position, select fuel and available stores; quantities update without restarting, respect capacity and inventory, and servicing cannot occur in flight. |
-| E25.3 | Autonomous carrier aircraft | At least one AI aircraft completes parking, departure, independent sortie, recovery and turnaround using the shared E10 lifecycle; carrier-relative positions follow ship motion. |
-| E25.4 | Shared deck occupancy and scheduling | Player and AI reserve parking, taxi and launch/recovery resources; conflicting movements wait or reroute; no overlapping reservations. |
+| E25.3 (implemented, playtest open) | Autonomous carrier aircraft | At least one AI aircraft completes parking, departure, independent sortie, recovery and turnaround using the shared E10 lifecycle; carrier-relative positions follow ship motion. |
+| E25.4 (one AI aircraft and the player, playtest open) | Shared deck occupancy and scheduling | Player and AI reserve parking, taxi and launch/recovery resources; conflicting movements wait or reroute; no overlapping reservations. |
 | E25.5 | Carrier readiness and persistence | Track aircraft complement, readiness, fuel/stores, servicing and sortie allocation; save/restore with E12/E23. |
 
 Sequence: E25.1–2 alongside E10.4b; E25.3 after shared lifecycle and suitable aircraft rigging; E25.4–5 incrementally with E17, E12 and E23. Reuse E06 station communications and existing carrier physics; do not create a second aircraft lifecycle. Keep controls accessible and avoid paperwork-heavy gameplay. Historical crew signals and aircraft variants require reference checks; use free licensed assets with provenance.

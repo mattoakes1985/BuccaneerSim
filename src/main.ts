@@ -32,6 +32,9 @@ import { clearTheStart, newWorld, placeShips, restoreWorld, saveWorld } from "./
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
 import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
+import { ARK_BUCCANEER_ID } from "./arkBuccaneer";
+import { createArkBuccaneerView } from "./arkBuccaneerView";
+import { catapultFree, deckAdvice, deckUse, foulDeck, type DeckUse } from "./deckTraffic";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -377,15 +380,15 @@ function updateFlightReadout(state: FlightState): void {
   baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
-function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide): string {
+function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse): string {
   if (state.fuelKg <= 0 && !state.onGround) {
     missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
     return "NO FUEL";
   }
   if (state.carrier && (state.carrier.phase !== "flying" || stores.objective === "ark")) {
-    const service = serviceGuidance(state);
-    missionElement.textContent = guidance(state) + (service && "\n" + service);
-    return carrierCue(state);
+    const service = serviceGuidance(state), traffic = deckAdvice(state, deck);
+    missionElement.textContent = guidance(state) + (service && "\n" + service) + (traffic && "\n" + traffic);
+    return foulDeck(state, deck) ? "GO AROUND" : carrierCue(state);
   }
   if (stores.objective === "free") {
     missionElement.textContent = "FREE FLIGHT";
@@ -574,7 +577,7 @@ async function start(): Promise<void> {
   const pageSeed = Number(params.get("seed")) || 1 + Math.floor(Math.random() * 1e6);
   const openWorld = (seed = pageSeed) => (remembers ? restoreWorld(readWorld()) : undefined) ?? newWorld(seed, {
     sortie: Number(params.get("sortie")) || 0, bear: params.has("bear") ? Number(params.get("bear")) || 0 : undefined,
-    closeCruiser: params.get("cruiser") === "close", traffic: hasTraffic });
+    ark: Number(params.get("ark")) || 0, closeCruiser: params.get("cruiser") === "close", traffic: hasTraffic });
   takeForgotten();
   let world = openWorld();
   const terrain = await loadTerrain([
@@ -583,6 +586,9 @@ async function start(): Promise<void> {
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
   const { scene, camera, aircraft, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
+  const arkView = hasTraffic ? createArkBuccaneerView(scene, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
+    return overDeck(carrierPose(session.flight.simulationTime), z, x) ? DECK : terrain.groundHeight(x, z);
+  }) : undefined;
   const updateAirframe = bindAirframe(aircraft.getChildTransformNodes());
   const vapour = createWingVapour(camera, air);
   const updateExhaust = createExhaust(camera, aircraft);
@@ -647,9 +653,9 @@ async function start(): Promise<void> {
   let service = createSupplies();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
-  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear"].indexOf(params.get("inspect") ?? "");
+  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark"].indexOf(params.get("inspect") ?? "");
   const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
-  const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
+  const patrolViews = traffic.map((a,i) => a.id === ARK_BUCCANEER_ID && arkView ? (state: AutonomousAircraft | undefined, eye: Vector3) => arkView(state, eye, session.flight.simulationTime) : createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const { cruiser } = world;
   const already = scene.materials.length;
   const cruiserView = cruiser && createShip(scene, cruiser.kind, cruiser.id, air, cruiser.speedMps);
@@ -658,6 +664,7 @@ async function start(): Promise<void> {
   const spawnTraffic = () => { for (const a of world.aircraft) session.addAircraft(a.id, a.state); if (world.cruiser) session.addShip(CRUISER_ID, world.cruiser); };
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
+  const arkUse = () => deckUse(session.registry.get(ARK_BUCCANEER_ID)?.state as AutonomousAircraft | undefined, session.flight.simulationTime);
   const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved) : undefined;
   let radioTraffic = createRadio();
   let keptAt = world.time;
@@ -833,7 +840,7 @@ async function start(): Promise<void> {
     const carrierPhase = session.flight.carrier?.phase;
     const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
     const hookAction = hook && (carrierPhase === "stopped" || (!session.flight.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
-    if (deckAction || hookAction) {
+    if (hookAction || (deckAction && catapultFree(session.flight, arkUse()))) {
       session.flight = carrierAction(session.flight);
       if (session.flight.carrier?.phase === "power") touch?.reset();
     }
@@ -864,7 +871,7 @@ async function start(): Promise<void> {
     updateFlightReadout(session.flight);
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
-    const cue = guide ? updateMissionReadout(session.flight, stores, guide) : "";
+    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse()) : "";
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
     panel?.update(session.flight, stores, guide, holding, warming);

@@ -20,8 +20,12 @@ function travel(t: number): number {
   return u * u * (3 - 2 * u);
 }
 
+/** The parts of a flight that move the airframe, so other aircraft can use it too. */
+export type AirframePose = Pick<FlightState, "simulationTime" | "engineSpool" | "elevator" | "aileron" | "rudder" | "airbrakePosition"
+  | "flapPosition" | "gearPosition" | "wheels" | "carrier">;
+
 /** Bind only the live hierarchy, after the parked aircraft have been cloned. */
-export function bindAirframe(nodes: TransformNode[]): (state: FlightState, bayPosition?: number) => void {
+export function bindAirframe(nodes: TransformNode[]): (state: AirframePose, bayPosition?: number) => void {
   const byName = new Map(nodes.map(node => [node.name, node]));
   function part(name: string) {
     const node = byName.get(name);

@@ -65,5 +65,13 @@
     "clock1": "one o'clock,", "clock2": "two o'clock,", "clock3": "three o'clock,", "clock4": "four o'clock,",
     "clock5": "five o'clock,", "clock6": "six o'clock,", "clock7": "seven o'clock,", "clock8": "eight o'clock,",
     "clock9": "nine o'clock,", "clock10": "ten o'clock,", "clock11": "eleven o'clock,", "clock12": "twelve o'clock,"
+  },
+  "pilot-lance": {
+    "final": "Ark Royal, Lance One, finals, hook down.",
+    "around": "Lance One, going around."
+  },
+  "maritime-ark": {
+    "land": "Lance One, Ark Royal, deck clear, land.",
+    "waveOff": "Jackal One, Ark Royal, foul deck. Wave off, wave off."
   }
 }

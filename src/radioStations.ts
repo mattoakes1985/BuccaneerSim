@@ -23,7 +23,9 @@ export const morayRadioStations: readonly RadioStation[] = [
   {id:"aircraft:phantom-patrol-2",role:"aircraft",callsign:"Sabre Two",voiceId:"pilot-sabre-two"},
   {id:"aircraft:nimrod-patrol-1",role:"aircraft",callsign:"Mariner One",voiceId:"pilot-mariner"},
   {id:"aircraft:shackleton-patrol-1",role:"aircraft",callsign:"Watchman One",voiceId:"pilot-watchman"},
-  {id:"ark-royal",role:"maritime",callsign:"Ark Royal",voiceId:"maritime-ark"},
+  {id:"aircraft:ark-buccaneer-1",role:"aircraft",callsign:"Lance One",voiceId:"pilot-lance"},
+  // Her position comes with each radio update, because she moves.
+  {id:"ark-royal",role:"maritime",callsign:"Ark Royal",voiceId:"maritime-ark",serviceNm:15},
 ];
 /** The player's own station. Kept out of the list above, which is the stations a player can call. */
 export const playerRadioStation: RadioStation = {id:"aircraft:player",role:"aircraft",callsign:"Jackal One",voiceId:"pilot-jackal"};

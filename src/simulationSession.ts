@@ -47,7 +47,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
           speed: Math.hypot(state.velocityNed.x, state.velocityNed.y),
           northMps: state.velocityNed.x, eastMps: state.velocityNed.y, climbMps: -state.velocityNed.z };
         for (const aircraft of autonomous.values()) {
-          if (aircraft.sortie) stepSortie(aircraft, SIMULATION_STEP_SECONDS, player, id => autonomous.get(id));
+          if (aircraft.sortie) stepSortie(aircraft, SIMULATION_STEP_SECONDS, player, id => autonomous.get(id), state.simulationTime);
           else stepAutonomousAircraft(aircraft, SIMULATION_STEP_SECONDS);
         }
         for (const ship of surface) stepSurfaceShip(ship, SIMULATION_STEP_SECONDS);
