@@ -1,7 +1,7 @@
 import { Color3, Matrix, Mesh, Quaternion, StandardMaterial, Vector3, VertexData, type Scene } from "@babylonjs/core";
-import { conversation, directorSignal, stations, stationPose, type Jersey } from "./deckLayout";
+import { conversation, directorSignal, marshalPosts, stations, stationPose, type Jersey } from "./deckLayout";
 import type { FlightState } from "./simulation";
-import type { Marshalling } from "./deckMarshal";
+import type { Marshal } from "./deckMarshal";
 import { DECK, carrierPose, localPoint } from "./carrier";
 import { SUN_TOWARD } from "./sun";
 import { loadDeckCrewSkin } from "./deckCrewSkin";
@@ -129,6 +129,12 @@ function part(
   };
 }
 
+/** The marshal who leads the player, from how far they have walked. */
+function walkingPose({ x, z, yaw, walked, speed }: Marshal["leader"], index: number) {
+  const running = speed > 2.4, pace = Math.min(1, speed / 1.2), cycle = walked / (running ? 2.12 : 1.37) * 2 * Math.PI;
+  return { x, z, yaw, stride: Math.sin(cycle) * pace, step: Math.cos(cycle) * pace, pace, phase: index * 2.41 };
+}
+
 export function createDeckCrew(scene: Scene, ship: Mesh) {
   const group = new Mesh("deck-party", scene);
   group.parent = ship;
@@ -159,7 +165,7 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
   const replaced = [body, harness, head, thigh, shin, shoe, upperArm, forearm, hand];
   let loading = false;
   let last = -1;
-  return (state: FlightState, heading: number, marshalling?: Marshalling) => {
+  return (state: FlightState, heading: number, marshal?: Marshal) => {
     const near =
       Math.hypot(
         state.positionNed.y - ship.position.x,
@@ -177,17 +183,20 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
     if (!near || (last <= t && t - last < 1 / 24)) return;
     last = t;
     const signal = directorSignal(state.carrier!, state.engineSpool);
+    const marshalling = marshal?.call, leader = marshal?.leader;
     const taxiing = marshalling && localPoint(carrierPose(t), state.positionNed);
     stations.forEach((station, i) => {
-      const { x, z, yaw: resting, stride, step, phase, pace } = stationPose(station, i, t);
+      const { x, z, yaw: resting, stride, step, phase, pace } = leader && i === marshalPosts.leader
+        ? walkingPose(leader, i) : stationPose(station, i, t);
       // The marshal in charge faces the aircraft.
-      const directing = marshalling?.post === i ? marshalling.signal : undefined;
+      const directing = marshalling?.post === i && !(i === marshalPosts.leader && leader?.hurrying) ? marshalling.signal : undefined;
       const yaw = directing && taxiing ? Math.atan2(taxiing.x - x, taxiing.z - z) : resting;
       const job = station[3],
         scan = Math.sin(t * 0.89 + phase),
         wave = Math.sin(t * 3.6 + phase);
-      const moving = job === "walk" || job === "run",
-        running = job === "run";
+      const led = leader && i === marshalPosts.leader ? leader.speed : 0;
+      const moving = job === "walk" || job === "run" || led > 0.3,
+        running = job === "run" || led > 2.4;
       const chat = job === "talk" || job === "reply" ? conversation(i, job, t) : null;
       // Shift weight between boots, twist the shoulders and look independently.
       const beat = Math.sin(t * 1.36 + phase);
@@ -267,7 +276,7 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
         const shoulder = spine(0.21 * s * build, 0.461);
         let elbow = [0.285, -0.29, -0.06],
           wrist = [0.287, -0.55, 0.042];
-        if (running) {
+        if (running && !directing) {
           // Bent elbows pump against the opposite leg. Relax them on arrival.
           const a = -0.35 - 0.91 * s * stride;
           elbow = [0.265, -0.3 * Math.cos(a), 0.3 * Math.sin(a)];

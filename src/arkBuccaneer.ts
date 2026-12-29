@@ -8,7 +8,7 @@ import type { Point } from "./airfieldGeometry.ts";
 import { type Sortie, type SortiePlan, createSortie, createSortieAircraft, stepSortie } from "./aiSortie.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { ANGLE, CAT_END, CAT_START, CAT_X, CLOSURE, DECK, EXIT_SPEED, GLIDE, LANDING_LANE, carrierPose, deckVelocity, landingPoint } from "./carrier.ts";
-import { deckClear } from "./deckTraffic.ts";
+import { crowded, deckClear } from "./deckTraffic.ts";
 import { buildTrack, heightProfile, nearestAlong, speedProfile } from "./sortiePath.ts";
 
 export const ARK_BUCCANEER_ID = "aircraft:ark-buccaneer-1";
@@ -77,6 +77,7 @@ function createPlan(): SortiePlan {
     deck: {
       pose: carrierPose, room: 14, lookAhead: 30,
       velocity: (ship, north, east) => { const v = deckVelocity(ship, { x: north, y: east }); return { north: v.x, east: v.y }; },
+      crowded,
       clear: (step, player) => deckClear(step, player, [out, into]),
     },
   };

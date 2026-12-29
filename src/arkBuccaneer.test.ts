@@ -139,6 +139,18 @@ test("it goes round again rather than land on the player, and lands when the dec
   assert.ok(past.sortie!.leg === "parked" && past.sortie!.goArounds === 0);
 });
 
+test("it breaks off early when the player closes from behind on final", () => {
+  let least = Infinity;
+  // The player closes at 75 m/s over the deck, from 800 m further out.
+  const where: Where = t => { const range = 6300 - 75 * t; return range > 0 ? onFinal(range)(t, s0) : undefined; };
+  const s = run(0, 84, where, (a, t) => {
+    const p = where(t, a);
+    if (p) least = Math.min(least, Math.hypot(p.north - a.north, p.east - a.east, p.altitude - a.altitude));
+  });
+  assert.equal(s.sortie!.goArounds, 1);
+  assert.ok(least > 500, `${least} m apart`);
+});
+
 /** The player's aircraft and the ship's, in the real session. */
 function together(flight: FlightState, ark: AutonomousAircraft) {
   const session = createSimulationSession(flight, createStores("ark"), true);

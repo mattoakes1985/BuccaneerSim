@@ -23,6 +23,8 @@ export interface MovingDeck {
   clear: (step: "leave" | "launch" | "land", player?: OtherTraffic) => boolean;
   /** Metres kept between aircraft while taxiing, and how far ahead to look. */
   room: number; lookAhead: number;
+  /** Whether another aircraft on the approach is too close to carry on, `toRun` metres from touchdown. */
+  crowded?: (me: { north: number; east: number; altitude: number }, other: OtherTraffic | undefined, toRun: number) => boolean;
 }
 export interface SortiePlan {
   elevation: number;
@@ -281,8 +283,9 @@ function fly(state: AutonomousAircraft, sortie: Sortie, dt: number, partner: Aut
     const near = partner && Math.hypot(partner.east - state.east, partner.north - state.north) < 200;
     if (!near) sortie.joined = approach(sortie.joined, 0, dt / 12);
   }
-  if (before < air.decision && sortie.along >= air.decision
-    && (!runwayClear(plan, other, "land") || stoppedOnRunway(partner))) {
+  const breakOff = before < air.decision && (sortie.along >= air.decision ? !runwayClear(plan, other, "land") || stoppedOnRunway(partner)
+    : plan.deck?.crowded?.(state, other, air.touchdown - sortie.along));
+  if (breakOff) {
     // The circuit starts with a run along this same runway, so only the height differs.
     const low = sample(air.heights, air.track.spacing, sortie.along);
     sortie.along = air.overhead + (sortie.along - air.touchdown);

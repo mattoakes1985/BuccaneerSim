@@ -35,7 +35,7 @@ import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer";
 import { createArkBuccaneerView } from "./arkBuccaneerView";
 import { catapultFree, deckAdvice, deckUse, foulDeck, type DeckUse } from "./deckTraffic";
-import { createMarshal, type Marshalling } from "./deckMarshal";
+import { createMarshal, type Marshal, type Marshalling } from "./deckMarshal";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -272,7 +272,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshalling?: Marshalling) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -308,10 +308,10 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const shadow = createAircraftShadow(scene, missionsEnabled ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
     : terrain.groundHeight, sun.direction, missionsEnabled ? air : undefined);
   const carrier = missionsEnabled ? createCarrierView(scene, aircraft, air) : undefined;
-  const updateShadow = (state: FlightState, marshalling?: Marshalling) => {
+  const updateShadow = (state: FlightState, marshal?: Marshal) => {
     if (carrier) {
       ship = carrierPose(state.simulationTime);
-      carrier(state, marshalling);
+      carrier(state, marshal);
     }
     shadow(aircraft);
   };
@@ -856,6 +856,7 @@ async function start(): Promise<void> {
       look.reset();
     }
     document.body.classList.toggle("is-pilot-view", cameraMode === 1);
+    document.body.classList.toggle("is-on-deck", !!session.flight.carrier && ["stopped", "taxi", "ready"].includes(session.flight.carrier.phase));
     const selections = input.consumeSelections();
     if (cruisePilot && selections.some(code => code !== "KeyZ")) setCruisePilot(false);
     for (const code of selections) {
@@ -894,7 +895,7 @@ async function start(): Promise<void> {
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
     updateAirframe(session.flight, stores.bay.ticks / travelTicks);
     marshalling = missionsEnabled ? marshal.update(session.flight, stores.remaining, service, arkUse()) : undefined;
-    updateShadow(session.flight, marshalling);
+    updateShadow(session.flight, marshal);
     vapour.draw(cameraMode !== PILOT);
     updateExhaust(session.clock.seconds, session.flight.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds);
