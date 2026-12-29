@@ -3,6 +3,7 @@ import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
 import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
+import type { RadioMemory } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
@@ -15,8 +16,8 @@ const options: TheatreOptions = {
 
 /** The Moray area: its radar and radio, and the controller who sends the Phantoms after contacts. */
 export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0,
-  saved?: { theatre: TheatreState; known: readonly string[] }) {
-  const radio = createMorayRadio(lossiemouth, ground, saved?.known), state = saved?.theatre ?? createTheatreState(seed);
+  saved?: { theatre: TheatreState; radio: RadioMemory }) {
+  const radio = createMorayRadio(lossiemouth, ground, saved?.radio), state = saved?.theatre ?? createTheatreState(seed);
   return {
     ...radio,
     state,

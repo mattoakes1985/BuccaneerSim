@@ -10,6 +10,7 @@ import { createDeckService } from "./deckService.ts";
 import { createMorayTheatre } from "./morayTheatre.ts";
 import { clearTheStart, newWorld, placeShips, restoreWorld, saveWorld, type World } from "./morayWorld.ts";
 import { PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
+import { transmissionCaption } from "./radioStations.ts";
 import { createSimulationSession } from "./simulationSession.ts";
 import { createFlightState, flatFlightEnvironment, neutralControls } from "./simulation.ts";
 import { startMoray } from "./sortie.ts";
@@ -37,7 +38,7 @@ function fly(world: World) {
       for (let i = 0; i < seconds * 10; i++) session.advance(neutralControls, 0.1, flatFlightEnvironment, () => 0,
         state => theatre.observe(state, aircraft, () => [{ id: CRUISER_ID, state: cruiser() }]));
     },
-    save: () => saveWorld(world, { time: session.flight.simulationTime, aircraft: aircraft(), ships: stores.ships, cruiser: cruiser(), stocks: service, theatre: theatre.state, known: theatre.known() }),
+    save: () => saveWorld(world, { time: session.flight.simulationTime, aircraft: aircraft(), ships: stores.ships, cruiser: cruiser(), stocks: service, theatre: theatre.state, radio: theatre.memory() }),
   };
 }
 const quiet = <T>(work: () => T): T => { const { warn } = console; console.warn = () => {}; try { return work(); } finally { console.warn = warn; } };
@@ -70,6 +71,28 @@ test("the pair, the Bear and the ships carry on as if the flight had not ended",
     assert.ok(Math.hypot(a.north - b.north, a.east - b.east) < room, `${id} ${Math.hypot(a.north - b.north, a.east - b.east)} m apart`);
   }
   for (const id of ["alpha", "bravo", "charlie"]) assert.ok(Math.abs(unbroken.ships[id] - restored.ships[id]) < 0.1);
+});
+
+test("contacts already reported are not announced again in the next flight, even one that starts on the ground", () => {
+  /** Listens for new contacts: airborne near the coast, after `ground` seconds on the runway. */
+  const listen = (world: World, seconds: number, ground: number) => {
+    const { theatre, ...flight } = fly(world), base = flight.session.flight, called: string[] = [];
+    const aircraft = flight.aircraft(), from = world.time;
+    for (let i = 1; i <= seconds * 10; i++) {
+      const time = from + i / 10, up = i > ground * 10, altitudeMeters = up ? 1500 : 10;
+      theatre.observe({ ...base, simulationTime: time, onGround: !up, altitudeMeters, heightAboveGroundMeters: altitudeMeters,
+        positionNed: { x: up ? 12_000 : 0, y: up ? 6000 : 0, z: -altitudeMeters }, velocityNed: { x: up ? 150 : 0, y: 0, z: 0 } }, () => aircraft, () => [{ id: CRUISER_ID, state: flight.cruiser() }]);
+      const call = theatre.next(time, { busy: false, routine: true });
+      for (const line of call ? [transmissionCaption(call)] : []) if (line.includes("New contact")) called.push(line);
+    }
+    return { called, text: saveWorld(world, { time: from + seconds, aircraft, ships: flight.stores.ships, cruiser: flight.cruiser(), stocks: flight.service, theatre: theatre.state, radio: theatre.memory() }) };
+  };
+  const first = listen(newWorld(1, { bear: 100 }), 300, 0);
+  assert.ok(first.called.length >= 2, first.called.join("\n"));
+  for (const ground of [0, 200]) assert.deepEqual(listen(restoreWorld(first.text)!, ground + 150, ground).called, []);
+  // Without the lists, as in an older save, the world still opens and everything is new again.
+  const { reported: _reported, calledNm: _calledNm, ...older } = JSON.parse(first.text);
+  assert.ok(listen(restoreWorld(JSON.stringify(older))!, 150, 0).called.length > 0);
 });
 
 test("a damaged, foreign or later save gives no world instead of an error", () => quiet(() => {
