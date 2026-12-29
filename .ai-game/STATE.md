@@ -725,3 +725,9 @@ Sourced: dimensions, gun numbers and 18-knot cruise for the [Sverdlov class](htt
 Tests cover the track against land and other ships, horizon, range and hills, the reports, both starts through to identification, and restart. The game loaded in software WebGL2 and the model was viewed on its own; the flight to the ship has not been flown by hand. User verdict pending.
 
 Follow-up from a check of the ship in the running game on the Mac: the forward mast floated about 4 m above the casing and the boats hung off their supports; both are seated now. The identification call could wait behind other traffic until the ship had gone by. Identification calls are now `prompt`: they wait for the exchange in progress, then go ahead of routine calls. In six simulated 430 kt passes at different points in the traffic, the call came at least 0.7 NM before the ship; one of the six was 0.3 NM past it before.
+
+## E09.1 · Map and waypoints · 2026-12-29
+
+Pass condition: in flight, on a desktop or phone-sized screen, the player can open a map of the Moray coast, see the aircraft, airfields and Ark Royal, place waypoints, get bearing, distance and time to the selected one, and see contacts only where they were last reported.
+
+The chart is drawn from the terrain overview. Radio calls carry the figures they speak, and those are what gets plotted. Checked in headless Chromium (WebGL2, software rendering) at 1280x720, 844x390 and 390x844, with keys, taps and a simulated standard controller, and that a route survives a reload. Not checked on a real phone, a real HOTAS or for frame rate on real hardware. User verdict pending. Details in docs/navigation.md.

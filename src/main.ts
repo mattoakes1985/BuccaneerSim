@@ -41,6 +41,8 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
+import { createMapPanel, type MapPanel } from "./mapPanel";
+import { morayTowns } from "./navChart";
 import { createDeckService, serviceGuidance } from "./deckService";
 import { createDeckServicePanel } from "./deckServicePanel";
 import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
@@ -596,7 +598,9 @@ async function start(): Promise<void> {
   const input = createInputCapture();
   const touch = touchDevice ? createTouchControls(input.command) : undefined;
 
+  let map: MapPanel | undefined;
   const pad = createGamepadControls(command => {
+    if (map?.command(command)) return;
     if (command === "pause") { if (!document.querySelector(".area-select")) setPaused(!paused); }
     else input.command(command);
   });
@@ -663,9 +667,9 @@ async function start(): Promise<void> {
   let keptAt = world.time;
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
-    if (!remembers || !radioTraffic || !cruiser || time === keptAt) return;
+    if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
     keptAt = time;
-    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, known: radioTraffic.known() }));
+    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, known: radioTraffic.known(), navigation: map?.save() }));
   };
   window.addEventListener("pagehide", keepWorld);
   const title = document.querySelector("h1")!;
@@ -674,7 +678,7 @@ async function start(): Promise<void> {
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · T MAP · E NEXT POINT · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -693,7 +697,18 @@ async function start(): Promise<void> {
   const pauseText = document.createElement("div");
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
-  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => radioTraffic?.picture() ?? "No radar contacts." : undefined, (now, channel) => radioTraffic?.next(now, channel)) : undefined;
+  const askRadar = () => map?.plot(radioTraffic?.reports() ?? []);
+  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => { askRadar(); return radioTraffic?.picture() ?? "No radar contacts."; } : undefined, (now, channel) => {
+    const call = radioTraffic?.next(now, channel);
+    if (call?.contact) map?.plot([call.contact]);
+    return call;
+  }) : undefined;
+  // Targets are marked where they were briefed to be, not where they have since steamed.
+  const brief = () => stores.ships.map(({ id, motion: { north, east } }) => ({ id, name: contacts[id].name + " (briefed)", kind: "target" as const, north, east }));
+  let briefed = brief();
+  if (panel) map = createMapPanel({ terrain, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
+    places: () => [{ id: "ark-royal", name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...(stores.objective === "target" ? briefed : [])] });
+  map?.reset(world.navigation);
   const servicePanel = panel && createDeckServicePanel();
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
@@ -811,6 +826,8 @@ async function start(): Promise<void> {
       radioTraffic = createRadio();
       keptAt = world.time;
       panel?.reset();
+      map?.reset(world.navigation);
+      briefed = brief();
       chase.state = undefined;
       head.state = createHead();
       look.reset();
@@ -839,7 +856,8 @@ async function start(): Promise<void> {
     }
     const padRead = pad.read(session.flight.throttle);
     // The right stick looks around while held and springs back to straight ahead when let go.
-    if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
+    if (map?.look(padRead.look, engine.getDeltaTime() / 1000)) { if (padLooking) { look.reset(); padLooking = false; } }
+    else if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
     if (release && !deckAction && missionsEnabled) releaseStores(stores, session.flight, groundHeight);
@@ -868,6 +886,7 @@ async function start(): Promise<void> {
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
     panel?.update(session.flight, stores, guide, holding, warming);
+    map?.update(session.flight, warming);
     servicePanel?.(session.flight, stores, service, holding);
     for (let i=0;i<traffic.length;i++) {
       const contact = session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined;

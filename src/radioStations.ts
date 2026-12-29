@@ -1,3 +1,5 @@
+import type { ContactCall } from "./navigation.ts";
+
 export type RadioRole = "navigator" | "ground" | "tower" | "approach" | "radar" | "aircraft" | "maritime";
 export interface RadioStation {
   readonly id: string;
@@ -37,6 +39,8 @@ export interface RadioTransmission {
   readonly simulationTime: number;
   /** Keys into the station voice's phrases, in spoken order. Captions still work without them. */
   readonly clips?: readonly string[];
+  /** The contact this call describes, for whoever is keeping a plot. */
+  readonly contact?: ContactCall;
 }
 export function transmissionCaption(message: RadioTransmission): string {
   return (radioStation(message.stationId)?.callsign ?? message.stationId)+": "+message.text;
