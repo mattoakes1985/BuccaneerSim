@@ -1,4 +1,4 @@
-import { contacts, type Contact } from "./fleet.ts";
+import { contacts, CRUISER_TARGET, type StrikeId } from "./fleet.ts";
 export const starts = {
   airborne: "Airborne",
   runway: "Lossiemouth · runway 05",
@@ -32,7 +32,7 @@ export interface Plan {
   loadout?: Loadout;
   start: Start;
   objective: Objective;
-  target?: Contact;
+  target?: StrikeId;
 }
 
 export function readPlan(params: URLSearchParams): Plan {
@@ -50,7 +50,8 @@ export function readPlan(params: URLSearchParams): Plan {
           : "target";
   const id = params.get("target");
   const plan: Plan = { start, objective };
-  if (id && Object.hasOwn(contacts, id)) plan.target = id as Contact;
+  if (id && Object.hasOwn(contacts, id)) plan.target = id as StrikeId;
+  else if (id === "cruiser") plan.target = CRUISER_TARGET;
   const loadout = loadouts.find((n) => String(n) === params.get("loadout"));
   if (loadout) plan.loadout = loadout;
   const sea = seaStates.find(s => s === params.get("sea"));
@@ -72,7 +73,7 @@ export function setPlan(url: URL, plan: Plan) {
   else url.searchParams.delete("sea");
   if (plan.loadout) url.searchParams.set("loadout", String(plan.loadout));
   else url.searchParams.delete("loadout");
-  if (plan.target) url.searchParams.set("target", plan.target);
+  if (plan.target) url.searchParams.set("target", plan.target === CRUISER_TARGET ? "cruiser" : plan.target);
   else url.searchParams.delete("target");
   url.searchParams.set("start", plan.start);
   url.searchParams.set("objective", plan.objective);

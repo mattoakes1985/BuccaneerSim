@@ -743,3 +743,9 @@ The chart is drawn from the terrain overview. Radio calls carry the figures they
 Pass condition: the position on the map is an estimate that drifts noticeably but nearly always stays inside the navigator's stated allowance; a fix over a charted place or from Moray Radar corrects it; a one-button stopwatch counts simulation time.
 
 Thirty seeded 15-minute flights at 200 m/s stayed inside the allowance more than 95% of the time and never beyond one and a half times it. All error sizes are provisional. User verdict pending.
+
+## E20.1, E12.3 · Attacking the cruiser and theatre tension · 2026-12-29
+
+Pass condition: the player can aim at and bomb the Soviet cruiser; hits on any ship last between flights and older saves still open; shadowing leaves tension alone, an attack raises it sharply with radio and Phantom reactions, and it eases with time.
+
+The cruiser joins the targets the bombs are resolved against, with the same slow, burn and stop stages. A long hull is hit along its length. Tension is one number fed only by near misses and hits, with three alert states that step down later than they step up. Tests cover hull hits, aiming, saving, old and damaged saves, repairs, easing and an early Phantom patrol after an attack. All figures are provisional. User verdict pending.

@@ -28,7 +28,7 @@ import {
 } from "./simulation";
 import { createAirContactOverlay } from "./airContactOverlay";
 import { createMorayTheatre } from "./morayTheatre";
-import { clearTheStart, newWorld, placeShips, restoreWorld, saveWorld } from "./morayWorld";
+import { clearTheStart, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
 import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
@@ -73,7 +73,7 @@ import { ZERO_POSE, type TrackedPose } from "./headTracking";
 import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
-import { contacts, strikeHeading } from "./fleet";
+import { contacts, strikeName } from "./fleet";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
@@ -402,14 +402,15 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
     return runway.cue;
   }
   const ship = selectedShip(stores);
-  const name = contacts[ship.id].name.toUpperCase();
+  const name = strikeName(ship.id).toUpperCase();
   if (guide.complete) {
-    if (stores.ships.every(s => isFinite(s.disabledAt))) {
+    const practice = stores.ships.some(s => s.id === ship.id);
+    if (practice && stores.ships.every(s => isFinite(s.disabledAt))) {
       missionElement.textContent = "3/3 DISABLED · SELECT OBJECTIVE";
       return "3/3 OUT";
     }
-    const count = shipsHit(stores);
-    const result = !count ? "MISS " + Math.round(stores.bestMiss) + " M" : count + "/" + stores.ships.length + " HIT";
+    const count = practice ? shipsHit(stores) : ship.hits;
+    const result = !count ? "MISS " + Math.round(stores.bestMiss) + " M" : !practice ? "HITS " + count : count + "/" + stores.ships.length + " HIT";
     missionElement.textContent = (isFinite(ship.disabledAt) ? name + " OUT · " : !stores.remaining ? "CLEAN · " : "") + result + " · SELECT OBJECTIVE";
     return result;
   }
@@ -616,12 +617,14 @@ async function start(): Promise<void> {
   const flightAt = (start: Start, time: number): FlightState => {
     if (!missionsEnabled || !lossie) return createFlightState("airborne", 0, AIR_START);
     const field = start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie;
+    const ship = targetMotion(world, strikeTarget(world, plan.target));
     const air = plan.objective === "target"
-      ? { ...region.strikeStart, headingRadians: strikeHeading(plan.target ?? "alpha", region.strikeStart, world.ships[plan.target ?? "alpha"]) }
+      ? { ...region.strikeStart, headingRadians: Math.atan2(ship.east - region.strikeStart.eastMetres, ship.north - region.strikeStart.northMetres) }
       : AIR_START;
     return startMoray(start, field, air, air.altitudeMetres, time);
   };
   const startFlight = (start: Start): FlightState => {
+    repairShips(world);
     if (remembers) clearTheStart(world, time => flightAt(start, time));
     return flightAt(start, world.time);
   };
@@ -651,7 +654,7 @@ async function start(): Promise<void> {
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
-  const createLoad = () => { const load = createStores(plan.objective, plan.target, plan.loadout); placeShips(world, load); return load; };
+  const createLoad = () => { const load = createStores(plan.objective, strikeTarget(world, plan.target), plan.loadout); placeShips(world, load); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   let service = createSupplies();
@@ -873,10 +876,11 @@ async function start(): Promise<void> {
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
       (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips); });
+    for (const { id, state } of surfaceShips()) state.named = radioTraffic?.recognised(id);
     if (session.flight.simulationTime - keptAt >= 5) keepWorld();
     updateStores?.(stores);
     updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, session.clock.seconds, missionsEnabled ? stores.ships : undefined);
-    for (const { state: { motion } } of surfaceShips()) cruiserView?.place(motion.north, motion.east, motion.heading, session.clock.seconds);
+    for (const { state } of surfaceShips()) cruiserView?.place(state.motion.north, state.motion.east, state.motion.heading, session.clock.seconds, state);
     updateVisitors(camera.globalPosition);
     updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);

@@ -11,7 +11,7 @@ import { createBowSpray } from "./bowSpray";
 import { hullPaint } from "./hullPaint";
 import { Swell } from "./swell";
 import { createShipFire } from "./shipFire";
-import type { ShipKind, PatrolShip } from "./fleet";
+import type { ShipKind, ShipDamage, ShipMotion } from "./fleet";
 
 const paint = (scene: Scene, name: string, colour: Color3, emissive = 0): StandardMaterial => {
   const material = new StandardMaterial(name, scene);
@@ -514,7 +514,7 @@ export function createWake(scene: Scene, name: string, length: number, beam: num
 export interface Vessel {
   root: Mesh;
   /** Places the ship: north/east in metres, heading from north, and the time for the sea motion. */
-  place: (north: number, east: number, heading: number, seconds: number, ship?: PatrolShip) => void;
+  place: (north: number, east: number, heading: number, seconds: number, ship?: ShipDamage & { motion: ShipMotion }) => void;
 }
 
 /** Overall size multipliers: a Buccaneer is about 19 m, so these ships read as 135 m, 250 m and 36 m. The cruiser is true to its published 210 m. */

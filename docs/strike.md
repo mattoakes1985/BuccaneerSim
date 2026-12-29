@@ -15,7 +15,7 @@ Selecting a mission enables audio. On direct links, use **Tap for Sound** or tou
 | Objective ▾ · N | Choose Strike, Ark Royal, Lossiemouth or Free flight (1–4). Select Alpha, Bravo or Charlie directly with 5–7. |
 | Mute voice · Y | Mute or restore the intercom. Captions continue. |
 | Pause · P | Set aircraft and intercom volumes independently and check the intercom. |
-| Pause → Restart flight | Restore the original briefing, selected load and undamaged ships. |
+| Pause → Restart flight | Restore the original briefing and selected load. In the saved Moray world, damage stays. |
 
 ## Sky and visibility
 
@@ -63,7 +63,7 @@ Buccaneer navigator Graham Pitchfork describes the Mk 2's four internal bombs an
 
 Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the briefing chart. Selecting a ship sets the strike objective. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
 
-The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. Damage stays with the ship across objective changes until restart or a new flight. **HIT** and **OUT** in the objective menu show those two states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
+The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. In the saved Moray world damage also lasts between flights: a ship is repaired once 30 minutes of flying have passed since her last hit. Elsewhere it lasts until restart or a new flight. **HIT** and **OUT** in the objective menu show those two states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
 
 Each store uses the existing game impact model. The aiming mark follows the next station. The station positions, 0.2 s ripple spacing and navigator timing are game choices. The simulator does not change mass or handling on release. The crew call includes a bearing and nautical miles in the caption when giving a course. Lossiemouth guidance includes line and slope on runway 05 final.
 
@@ -71,7 +71,7 @@ In deck practice the navigator watches the same line and slope as the carrier re
 
 ## Finding the Soviet cruiser
 
-In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. It is not a strike target and nobody shoots.
+In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. You can attack her, but she does not shoot back.
 
 1. Open `?region=moray&start=airborne&objective=free` and climb to about 5,000 ft. Moray Radar can only give you positions while it can see you.
 2. Fly the bearing you are given. Calls repeat as you close, and the radar picture in **Comms** lists the ship.
@@ -80,6 +80,25 @@ In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth.
 For a short version add `&cruiser=close`. The ship then starts about 7 NM away, 45° to the right of your nose.
 
 The ship's size, gun numbers and 18-knot cruising speed are [published](https://en.wikipedia.org/wiki/Sverdlov-class_cruiser). Its visit, track, pennant number and deck layout are game choices. The Nimrod's 40 NM limit borrows the [published range](https://en.wikipedia.org/wiki/ASV_radar) of the earlier ASV 13 radar against a destroyer in a calm sea.
+
+## Attacking the cruiser, and what follows
+
+For a quick try, open `?region=moray&start=airborne&objective=target&target=cruiser&cruiser=close`. You start pointing at her, about 7 NM away. Links with `cruiser` leave the saved world alone.
+
+In an ordinary flight, **Strike ▾** offers **Cruiser** (or press 8) once she has been identified. The first hit slows her and sets her on fire. Four hits stop her. Bombs count anywhere along her 210 m hull. Her damage is saved with the Moray world and is not repaired.
+
+Moray's alert state is normal, raised or high, and heads the air picture in **Comms → Radar**.
+
+| What you do | Effect |
+|---|---|
+| Watch or shadow her | None |
+| Bomb within 500 m of her | Alert raised |
+| Hit her | Alert high |
+| Leave her alone | It halves every 15 minutes of flying. One hit is back to normal in about 33 minutes |
+
+Moray Radar tells you to cease the attack and announces each change. At a higher alert the Phantoms fly routine patrols sooner, turn round faster and are sent after contacts farther out. Bombing the practice ships has no effect on it.
+
+All of these figures, the wording and the reactions are game choices, not history.
 
 ## Runway practice
 

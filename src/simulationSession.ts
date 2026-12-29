@@ -28,6 +28,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
       const owned = { ...state };
       entities.registry.register({ id, kind: "ship", state: owned });
       surface.push(owned);
+      stores.others.push(owned);
     },
     removeAircraft(id: string) {
       if (!autonomous.delete(id)) return false;

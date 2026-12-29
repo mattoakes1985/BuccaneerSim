@@ -73,7 +73,7 @@ const SERVICE_COOLDOWN = 30, TOWER_NM = 5;
 const UPDATE_COOLDOWN = 60, UPDATE_CLOSED_NM = 3, UPDATE_NEAREST_NM = 2;
 /** Close enough, for long enough, to recognise a large aircraft. Provisional; cloud and view direction are ignored. */
 const SIGHT_NM = 1, SIGHT_SECONDS = 5, FORGET_SECONDS = 120, FORGET_NM = 5;
-const TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, WAVE_OFF_COOLDOWN = 20;
+const ATTACK_COOLDOWN = 40, TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, WAVE_OFF_COOLDOWN = 20;
 const NM = 1852, FEET = 0.3048;
 
 /** Closest approach within 40 s, passing within 1 km and 1,000 ft. Slow closure, as when joining formation, is ignored. */
@@ -183,7 +183,17 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   }
 
   /** What the controller orders and what the crew sent reports back. */
-  function orders({ type, target }: TheatreEvent) {
+  function orders(event: TheatreEvent) {
+    const station = options.radar, listener = world.listener.stationId;
+    if (event.type === "attack") {
+      if (network.ready("attack", ATTACK_COOLDOWN, world.time)) call(station, "attack", [line(station, listener, "player", "ceaseAttack")], 30, "prompt");
+      return;
+    }
+    if (event.type === "alert") {
+      call(station, "alert", [line(station, listener, event.eased ? "alertEased" : event.alert === "high" ? "alertHigh" : "alertRaised")], 60, "prompt");
+      return;
+    }
+    const { type, target } = event;
     const { leader, radar } = options.flights[0], { time, tracks } = world;
     if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 25);
     if (type === "vector") {

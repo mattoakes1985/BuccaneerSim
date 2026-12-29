@@ -1,14 +1,22 @@
 import type { FlightState, Vec3 } from "./simulation";
 
-import type { Contact, PatrolShip } from "./fleet.ts";
+import type { ShipMotion, StrikeId } from "./fleet.ts";
 
 export const hitRadius = 55;
-type Target = Pick<PatrolShip, "id" | "motion">;
+/** How far a long hull reaches ahead and astern of the hit circle, metres. The cruiser is 210 m long. */
+const reach = (id: StrikeId) => id === "sverdlov-1" ? 50 : 0;
+type Target = { id: StrikeId; motion: ShipMotion };
+/** Distance from the ship, measured along her length for a long hull. */
+export function missDistance({ id, motion }: Target, north: number, east: number): number {
+  const n = north - motion.north, e = east - motion.east, s = Math.sin(motion.heading), c = Math.cos(motion.heading);
+  const along = Math.max(-reach(id), Math.min(reach(id), n * c + e * s));
+  return Math.hypot(n - along * c, e - along * s);
+}
 const gravity = 9.80665;
 const bombReleaseOffsetDownMetres = 1.2;
 
 export interface StrikeMissionState {
-  hitId?: Contact;
+  hitId?: StrikeId;
   phase: "ready" | "falling" | "hit" | "miss";
   bomb: { positionNed: Vec3; velocityNed: Vec3 } | null;
   impactNed: Vec3 | null;
@@ -58,12 +66,12 @@ export function stepStrikeMission(mission: StrikeMissionState, groundHeight: (no
     const impactNed = { ...positionNed, z: groundDown };
     // Resolve against the actual fleet at impact, independent of the current NAV selection.
     let missDistanceMetres = Infinity;
-    let hitId: Contact | undefined;
-    for (const {id, motion} of targets) {
-      const distance = Math.hypot(impactNed.x - motion.north, impactNed.y - motion.east);
+    let hitId: StrikeId | undefined;
+    for (const target of targets) {
+      const distance = missDistance(target, impactNed.x, impactNed.y);
       if (distance >= missDistanceMetres) continue;
       missDistanceMetres = distance;
-      if (distance <= hitRadius) hitId = id;
+      if (distance <= hitRadius) hitId = target.id;
     }
     return { phase: hitId ? "hit" : "miss", hitId, bomb: null, impactNed, missDistanceMetres };
   }
