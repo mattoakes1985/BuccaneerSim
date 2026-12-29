@@ -685,3 +685,11 @@ Tests cover the route, smooth motion, closing updates, identification and a seco
 Pass condition: airborne Shackleton and Bear propellers visibly turn, with each engine's two rows going opposite ways; parked aircraft are unchanged.
 
 The Shackleton's 24 blades were already loose pieces inside its body mesh, so `scripts/split-propellers.py` regrouped them into eight nodes without remodelling. `src/propellers.ts` turns them and the Bear's. Turn direction follows the blade pitch in both models. The rate (750 rpm) is provisional, and the turn per frame is capped at 20 degrees so blades never look frozen or backwards; at 60 frames per second that shows as 200 rpm. Tests cover both models and typecheck, build and 270 tests passed. A two-frame software-rendered check of the model showed the blades attached and turning; the full game was not flown. User verdict pending.
+
+## E12.1 · First theatre controller · 2026-12-29
+
+Pass condition: without the player, a lasting unidentified radar track makes Moray Radar scramble the Phantom pair, which intercepts, identifies, shadows the Bear out and lands; it cannot be sent twice at once; visits vary but repeat from a seed; decisions use radar tracks only.
+
+The controller thinks once a second. It acts on a track held for 12 seconds that is within 35 NM or closing within 65 NM. The pair flies on its vectors until within 3 km, then by eye, names the contact after five seconds within 1 NM, and breaks off once it is 45 NM out and leaving, lost for 90 seconds, or after 50 minutes. Turning round takes eight minutes. If nothing happens for seven minutes a ready pair flies its old patrol, and can be diverted from it. The pair takes the side of the Bear the player is not on. Radar lists a stranger before its escorts, so they do not hide it.
+
+A Bear waypoint inside its own turning circle made it circle for ever on some varied routes; banking aircraft now move on. Tests run the whole area for up to 108 simulated minutes and cover order of calls, separation, smooth motion, readiness, repeatability, saved state, diversion and the player arriving first. All ranges, times and speeds are provisional. The Bear does not react. The player's radar still hears of the contact at the same time. User verdict pending.

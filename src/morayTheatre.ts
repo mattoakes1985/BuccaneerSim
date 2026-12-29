@@ -1,0 +1,29 @@
+import type { Airfield } from "./airfieldGeometry.ts";
+import type { AutonomousAircraft } from "./autonomousAircraft.ts";
+import { BEAR_ID } from "./bearPatrol.ts";
+import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
+import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
+import type { FlightState } from "./simulation.ts";
+import { createTheatreState, stepTheatre, type TheatreOptions } from "./theatre.ts";
+
+const options: TheatreOptions = {
+  base: morayRadarSpec.site, leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, intruder: BEAR_ID,
+  // Identification equipment is assumed to name every friendly aircraft.
+  friendly: id => id !== BEAR_ID,
+};
+
+/** The Moray area: its radar and radio, and the controller who sends the Phantoms after contacts. */
+export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0) {
+  const radio = createMorayRadio(lossiemouth, ground), state = createTheatreState(seed);
+  return {
+    ...radio,
+    state,
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[]) {
+      radio.observe(flight, aircraft);
+      const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(),
+        aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised });
+      if (events.length) radio.report(events);
+    },
+  };
+}
+export type MorayTheatre = ReturnType<typeof createMorayTheatre>;
