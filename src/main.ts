@@ -28,7 +28,7 @@ import {
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
-import { commandCodes, combineControls, type CommandSink } from "./inputCommands";
+import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
 import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
@@ -140,15 +140,21 @@ function createInputCapture(): { command: CommandSink; queueStart: (start: Start
   const keyboardAxes = { pitch: 0, roll: 0, yaw: 0 };
   const relevantCodes = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Equal", "Minus", "NumpadAdd", "NumpadSubtract", "Comma", "Period", "KeyW", "KeyA", "KeyD", "BracketLeft", "BracketRight", "KeyC", "KeyU", "KeyL", "KeyO", "Space", ...CONFIGURATION_KEYS]);
 
+  const queueCommand: CommandSink = (command) => {
+    const code = commandCodes[command];
+    if (document.querySelector(".area-select")) return;
+    if (command === "view") viewToggleQueued = true;
+    else if (command === "release") releaseQueued = true;
+    else if (command === "hook") hookQueued = true;
+    else if (command === "deck" && missionsEnabled) startQueued = "deck";
+    else if (command === "approach" && missionsEnabled) startQueued = "approach";
+    else if (CONFIGURATION_KEYS.includes(code)) selectionQueue.push(code);
+  };
   window.addEventListener("keydown", (event) => {
     if (!relevantCodes.has(event.code) || event.target instanceof HTMLInputElement || document.querySelector(".area-select")) return;
     event.preventDefault();
-    if (missionsEnabled && event.code === "KeyU" && !event.repeat) startQueued = "deck";
-    else if (missionsEnabled && event.code === "KeyL" && !event.repeat) startQueued = "approach";
-    else if (event.code === "KeyC" && !event.repeat) viewToggleQueued = true;
-    else if (event.code === "KeyO" && !event.repeat) hookQueued = true;
-    else if (event.code === "Space" && !event.repeat) releaseQueued = true;
-    else if (CONFIGURATION_KEYS.includes(event.code)) { if (!event.repeat) selectionQueue.push(event.code); }
+    const command = commandForCode(event.code);
+    if (command) { if (!event.repeat) queueCommand(command); }
     else pressed.add(event.code);
   });
   window.addEventListener("keyup", (event) => pressed.delete(event.code));
@@ -157,16 +163,7 @@ function createInputCapture(): { command: CommandSink; queueStart: (start: Start
   const moveToward = (current: number, target: number, rate: number, seconds: number): number =>
     current + Math.max(-rate * seconds, Math.min(rate * seconds, target - current));
   return {
-    command: (command) => {
-      const code = commandCodes[command];
-      if (document.querySelector(".area-select")) return;
-      if (command === "view") viewToggleQueued = true;
-      else if (command === "release") releaseQueued = true;
-      else if (command === "hook") hookQueued = true;
-      else if (command === "deck" && missionsEnabled) startQueued = "deck";
-      else if (command === "approach" && missionsEnabled) startQueued = "approach";
-      else if (CONFIGURATION_KEYS.includes(code)) selectionQueue.push(code);
-    },
+    command: queueCommand,
     controls: () => {
       const nowSeconds = performance.now() / 1000;
       const elapsed = Math.max(0, Math.min(nowSeconds - lastSampleSeconds, 0.05));
@@ -636,7 +633,7 @@ async function start(): Promise<void> {
   const pauseText = document.createElement("div");
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
-  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, lossie) : undefined;
+  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
