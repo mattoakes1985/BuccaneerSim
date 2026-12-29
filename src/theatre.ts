@@ -4,7 +4,7 @@
  * Reaction times, ranges and readiness times are provisional game values.
  */
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
-import { planBearVisits } from "./bearPatrol.ts";
+import { planBearVisits, type BearPlan } from "./bearPatrol.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 
 export type Readiness = "ready" | "scrambling" | "out" | "turnround";
@@ -14,10 +14,7 @@ export interface TheatreContact {
   /** Someone has seen it and said what it is. */
   identified: boolean;
 }
-export interface TheatreState {
-  seed: number;
-  /** The intruder's visit number, and the part of its route it was last on. */
-  visit: number; waypoint: number;
+export interface TheatreState extends BearPlan {
   steppedAt: number;
   readiness: Readiness;
   /** Time of the last change of readiness. */
@@ -75,10 +72,7 @@ export function stepTheatre(theatre: TheatreState, options: TheatreOptions, inpu
   const events: TheatreEvent[] = [];
 
   const intruder = input.aircraft(options.intruder);
-  if (intruder) {
-    theatre.visit = planBearVisits(intruder, theatre.seed, theatre.visit, theatre.waypoint);
-    theatre.waypoint = intruder.waypoint;
-  }
+  if (intruder) planBearVisits(intruder, theatre, time);
   followContacts(theatre, options, input, seconds);
 
   const leader = input.aircraft(options.leader), wingman = input.aircraft(options.wingman), sortie = leader?.sortie;

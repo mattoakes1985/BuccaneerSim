@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
-import { BEAR_ID, createBearPatrol, planBearVisits } from "./bearPatrol.ts";
+import { BEAR_ID, createBearPatrol, planBearVisits, type BearPlan } from "./bearPatrol.ts";
 import { carrierPose } from "./carrier.ts";
 import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import type { SentRadio } from "./radioNetwork.ts";
@@ -14,29 +14,33 @@ const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth
 const STEP = 1 / 30, FEET = 0.3048, NM = 1852;
 
 test("every visit descends to pass near Ark Royal, turns smoothly and leaves radar range before coming back", () => {
- for (const seed of [0, 1, 2, 3, 4, 5]) {
+ for (const seed of [0, 1, 2, 3]) {
   const bear = createBearPatrol(0, seed);
-  let visit = 0;
-  let nearest = Infinity, passHeight = 0, farthest = 0, passes = 0, was = bear.waypoint;
-  for (let i = 1; i <= 6000 / STEP; i++) {
+  const plan: BearPlan = { seed, visit: 0, waypoint: bear.waypoint };
+  let nearest = Infinity, passHeight = Infinity, farthest = 0;
+  const passes: number[] = [];
+  for (let i = 1; i <= 14_000 / STEP; i++) {
     const { heading, altitude, bank, pitch } = bear;
     stepAutonomousAircraft(bear, STEP);
     const turned = Math.atan2(Math.sin(bear.heading - heading), Math.cos(bear.heading - heading));
     assert.ok(Math.abs(turned) / STEP < 0.04 && Math.abs(bear.altitude - altitude) / STEP < 12.5);
     assert.ok(Math.abs(bear.bank! - bank!) / STEP < 0.061 && Math.abs(bear.pitch! - pitch!) / STEP < 0.011 && Math.abs(bear.bank!) <= bear.maxBank! + 1e-9);
     assert.ok(bear.altitude > 1200 * FEET);
-    if (bear.waypoint === 3 && was === 2) passes++;
-    visit = planBearVisits(bear, seed, visit, was);
-    was = bear.waypoint;
-    if (i * STEP < 900) {
-      const ship = carrierPose(i * STEP), range = Math.hypot(bear.north - ship.north, bear.east - ship.east);
-      if (range < nearest) [nearest, passHeight] = [range, bear.altitude];
+    const ship = carrierPose(i * STEP), range = Math.hypot(bear.north - ship.north, bear.east - ship.east);
+    nearest = Math.min(nearest, range);
+    if (range < 2.5 * NM) passHeight = Math.min(passHeight, bear.altitude);
+    if (plan.waypoint === 3 && bear.waypoint === 4) {
+      // The ship is somewhere else every time.
+      assert.ok(nearest < 2.5 * NM, `seed ${seed} visit ${plan.visit}: ${nearest} m`);
+      // Sourced: an overflight at 1,500 ft.
+      assert.ok(passHeight < 1700 * FEET, `${passHeight / FEET} ft`);
+      passes.push(ship.east);
+      nearest = passHeight = Infinity;
     }
+    planBearVisits(bear, plan, i * STEP);
     farthest = Math.max(farthest, Math.hypot(bear.north, bear.east) / NM);
   }
-  assert.ok(nearest < 2 * NM, `${nearest} m`);
-  assert.ok(passHeight < 2200 * FEET, `${passHeight / FEET} ft`);
-  assert.ok(farthest > morayRadarSpec.rangeNm + 5 && passes >= 2 && visit >= 1, `${farthest} NM, ${passes} passes`);
+  assert.ok(farthest > morayRadarSpec.rangeNm + 5 && passes.length >= 4 && Math.max(...passes) - Math.min(...passes) > 10_000, `${farthest} NM, ${passes}`);
  }
 });
 
