@@ -61,6 +61,19 @@ for (const [file, blades, discs] of [["shackleton-mr3", 3, 4], ["bear-d", 4, 0]]
   });
 }
 
+// Lowest point without wheels: propeller tips on the Shackleton, open bomb doors on the Nimrod.
+for (const [file, clear] of [["shackleton-mr3", .6], ["nimrod-mr2", .15]] as const) {
+  test(`${file}: wheels and doors come off as three legs, leaving a clear underside`, async () => {
+    const { body } = await place(file);
+    const lowest = () => Math.min(...body.getChildMeshes().filter(m => m.isEnabled() && m.getTotalVertices()).map(m => { m.computeWorldMatrix(true); return m.getBoundingInfo().boundingBox.minimumWorld.y; }));
+    assert.ok(Math.abs(lowest()) < .01);
+    const legs = body.getChildTransformNodes().filter(n => /(?:^|\.)gear_(left|right|nose)$/.test(n.name));
+    assert.equal(legs.length, 3);
+    for (const leg of legs) leg.setEnabled(false);
+    assert.ok(lowest() > clear);
+  });
+}
+
 test("aircraft without propellers are left alone", async () => {
   assert.equal(createPropellers((await place("nimrod-mr2")).body, scene, () => blur), undefined);
 });
