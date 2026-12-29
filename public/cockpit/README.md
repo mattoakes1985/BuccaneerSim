@@ -24,3 +24,16 @@ Rebuild from the repository root with Blender 4.5:
 ```sh
 blender -b -t 2 --factory-startup --python-exit-code 1 --python scripts/build-cockpit-instruments.py
 ```
+
+## Front windscreen
+
+The detailed cockpit's centre windscreen outline is traced from the simulator's adaptation of
+“Buccaneer” by manilov.ap, CC BY 4.0. See [airframe credits](../models/CREDITS.md) for the original
+model. The outline is fitted to the cockpit bow and scuttle. The front glass uses this curve and
+meets the existing FlightGear sliding canopy along the bow.
+
+Rebuild from the repository root with Python 3 and NumPy:
+
+```sh
+python3 scripts/build-cockpit-windscreen.py
+```

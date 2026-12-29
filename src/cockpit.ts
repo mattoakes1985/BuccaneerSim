@@ -12,6 +12,7 @@ import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator"
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
 import { FITTED_PANEL_Z, buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
+import { WINDSCREEN_PROFILE } from "./windscreenProfile";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -22,6 +23,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
@@ -122,7 +124,6 @@ function buildBow(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh
   return [frame, seal];
 }
 
-/** The windscreen's two front pillars and the sight frame, which the model does not have. */
 /** The starboard console: a sloped panel of switches, lights and a keypad, plus a hose. */
 function buildConsole(scene: Scene, parent: TransformNode): Mesh[] {
   const metal = (name: string, r: number, g: number, b: number, rough = 0.6, metallic = 0.3): PBRMaterial => {
@@ -602,6 +603,45 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   return out;
 }
 
+function buildCurvedWindscreen(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh[] {
+  const [port, starboard] = WINDSCREEN_PROFILE;
+  const outline = [...port, ...starboard.slice(1, -1).reverse()];
+  const divisions = 6;
+  const closed = Curve3.CreateCatmullRomSpline(outline.map(p => Vector3.FromArray(p)), divisions, true).getPoints();
+  // Babylon starts a closed Catmull–Rom spline at the second control point.
+  const crown = (outline.length - 1) * divisions;
+  const curve = [...closed.slice(crown, -1), ...closed.slice(0, crown + 1)];
+  const sill = (port.length - 1) * divisions;
+  const seamPort = curve.slice(0, sill + 1);
+  const seamStarboard = curve.slice(sill).reverse();
+  const rim = MeshBuilder.CreateTube("model-windscreen-rim", { path: curve, radius: .009, tessellation: 10 }, scene);
+  rim.material = paint;
+
+  const glass = new PBRMaterial("curved-windscreen-glass", scene);
+  glass.albedoColor = new Color3(.55, .68, .70);
+  glass.alpha = .048;
+  glass.metallic = 0;
+  glass.roughness = .17;
+  glass.backFaceCulling = false;
+  const wing = (side: -1 | 1): Vector3[] => {
+    const bow = side < 0 ? WINDSCREEN_ARCH.slice(1, 8).reverse() : WINDSCREEN_ARCH.slice(7, 14);
+    // The outer edge meets the existing canopy bow and wraps around the sill.
+    const edge = [...bow, [EYE.x + side * .31, .70, -6.53], port[port.length - 1]];
+    return Curve3.CreateCatmullRomSpline(edge.map(p => Vector3.FromArray(p)), divisions, false).getPoints();
+  };
+  const panes = [
+    MeshBuilder.CreateRibbon("model-windscreen-centre", { pathArray: [seamPort, seamStarboard] }, scene),
+    MeshBuilder.CreateRibbon("model-windscreen-port", { pathArray: [wing(-1), seamPort] }, scene),
+    MeshBuilder.CreateRibbon("model-windscreen-starboard", { pathArray: [seamStarboard, wing(1)] }, scene),
+  ];
+  rim.parent = parent;
+  for (const pane of panes) {
+    pane.material = glass;
+    pane.parent = parent;
+  }
+  return [rim, ...panes];
+}
+
 function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>, layout: boolean, authored: boolean): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b);
@@ -614,23 +654,28 @@ function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, Mo
     mesh.parent = parent;
     return mesh;
   };
-  // Pillar paths follow the creases of the model's windscreen glass.
-  const bow = buildBow(scene, parent, paint);
-  return [
-    ...bow,
+  const frames = [
     ...(layout ? buildCockpitLayout(scene, parent, authored) : buildConsole(scene, parent)),
     ...buildHudAndHood(scene, parent, mounts, layout, authored),
-    // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
-    ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
-      const foot = MeshBuilder.CreateBox(`bow-foot-${n}`, { width: 0.05, height: 0.07, depth: 0.05 }, scene);
-      foot.position.set(x, y, z); foot.material = paint; foot.parent = parent; return foot;
-    }),
-    // The wiper's spindle and housing, so its arm starts on the scuttle instead of in mid air.
+    // The wiper remains attached to the scuttle.
     tube("wiper-spindle", [[0.099, 0.7, -6.7], [0.099, 0.77, -6.616]], 0.0085),
     tube("wiper-housing", [[0.099, 0.688, -6.71], [0.099, 0.74, -6.652]], 0.0185),
+  ];
+  frames.push(...buildBow(scene, parent, paint));
+  if (layout) frames.push(...buildCurvedWindscreen(scene, parent, paint));
+  else frames.push(
     tube("pillar-left", [[-0.248, 0.687, -6.699], [-0.187, 0.8, -6.565], [-0.147, 1.052, -6.189], [-0.107, 1.289, -5.812], [-0.103, 1.326, -5.806]], 0.011),
     tube("pillar-right", [[0.188, 0.687, -6.698], [0.126, 0.8, -6.565], [0.084, 1.052, -6.188], [0.042, 1.289, -5.812], [0.039, 1.326, -5.806]], 0.011),
-  ];
+  );
+  // Dark clamp feet where the bow meets the sill.
+  for (const [x, y, z] of [[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]]) {
+    const foot = MeshBuilder.CreateBox("bow-foot", { width: 0.05, height: 0.07, depth: 0.05 }, scene);
+    foot.position.set(x, y, z);
+    foot.material = paint;
+    foot.parent = parent;
+    frames.push(foot);
+  }
+  return frames;
 }
 
 /**
@@ -668,7 +713,7 @@ function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture)
     }
     const material = mesh.material as PBRMaterial;
     if (material.alpha < 1 || material.needAlphaBlending()) {
-      if (material instanceof PBRMaterial && material.name === "sight-combiner") {
+      if (material instanceof PBRMaterial && (material.name === "sight-combiner" || material.name === "curved-windscreen-glass")) {
         material.reflectionTexture = environment;
         material.environmentIntensity = .13;
       }
@@ -703,6 +748,28 @@ function isLegacyInstrumentPlate(mesh: Mesh, layout: boolean): boolean {
     [ 0.061,  0.150, 0.810, 0.891], // bank indicator
     [ 0.148,  0.268, 0.665, 0.885], // engine instruments
   ].some(([left, right, bottom, top]) => lo.x >= left && hi.x <= right && lo.y >= bottom && hi.y <= top);
+}
+
+/** The FlightGear conversion groups all glazing. Its forward panes have
+ * triangle centres ahead of z = -5.75 m, clear of the sliding canopy glass. */
+function removeLegacyWindscreen(meshes: readonly AbstractMesh[]): void {
+  for (const mesh of meshes) {
+    if (!(mesh instanceof Mesh) || !mesh.name.startsWith("static/glass")) continue;
+    const positions = mesh.getVerticesData("position");
+    if (!positions) continue;
+    const original = mesh.getIndices();
+    const indices = original?.length ? original : Array.from({ length: positions.length / 3 }, (_, index) => index);
+    const rear: number[] = [];
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i + 1], c = indices[i + 2];
+      const centreZ = (positions[a * 3 + 2] + positions[b * 3 + 2] + positions[c * 3 + 2]) / 3;
+      if (centreZ >= -5.75) rear.push(a, b, c);
+    }
+    if (rear.length < indices.length) {
+      mesh.isUnIndexed = false;
+      mesh.setIndices(rear);
+    }
+  }
 }
 
 export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): PilotCockpit {
@@ -740,10 +807,10 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       referenceRoot.dispose(true);
     }
     const authored = referenceMeshes.length > 0;
-    // The loader's own handedness node is replaced by ours.
     const loaderRoot = result.meshes[0];
     for (const child of loaderRoot.getChildren()) (child as TransformNode).parent = model;
     loaderRoot.dispose(true);
+    if (layout) removeLegacyWindscreen(result.meshes);
     // Keep the original controls and airspeed strip, but remove the legacy
     // faces and pointers now driven by buildDials. Their planes sit within a
     // few millimetres of the new plate, even when hidden behind the new faces.
