@@ -669,7 +669,7 @@ async function start(): Promise<void> {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
     keptAt = time;
-    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, known: radioTraffic.known(), navigation: map?.save() }));
+    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, radio: radioTraffic.memory(), navigation: map?.save() }));
   };
   window.addEventListener("pagehide", keepWorld);
   const title = document.querySelector("h1")!;

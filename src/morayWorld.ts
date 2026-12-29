@@ -11,6 +11,7 @@ import { contactIds, contacts, shipMotion, type Contact, type PatrolShip } from 
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
 import { readNavigation, type NavigationState } from "./navigation.ts";
 import { PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
+import type { RadioMemory } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import { CRUISER_ID, createCruiser, stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
 import type { Stores } from "./stores.ts";
@@ -31,7 +32,7 @@ export interface World {
   /** `stores` can hold part of a delivery. */
   stocks: { fuelKg: number; stores: number };
   /** Absent until the first flight has begun. */
-  saved?: { theatre: TheatreState; known: string[] };
+  saved?: { theatre: TheatreState; radio: RadioMemory };
   /** The player's chart: waypoints and reported contacts. */
   navigation?: NavigationState;
 }
@@ -81,7 +82,7 @@ export interface FlownWorld {
   cruiser: SurfaceShip;
   stocks: { fuelStockKg: number; storeStock: number };
   theatre: TheatreState;
-  known: readonly string[];
+  radio: RadioMemory;
   navigation?: NavigationState;
 }
 
@@ -94,7 +95,7 @@ export function saveWorld(world: World, now: FlownWorld): string {
     ships: Object.fromEntries(now.ships.map(s => [s.id, s.trackTime])), cruiser: now.cruiser.trackTime,
     stocks: { fuelKg: Math.min(FULL_FUEL_KG, now.stocks.fuelStockKg + flown * FUEL_PER_SECOND),
       stores: Math.min(FULL_STORES, world.stocks.stores - used + flown * STORES_PER_SECOND) },
-    theatre, known: now.known, navigation: now.navigation,
+    theatre, ...now.radio, navigation: now.navigation,
     aircraft: Object.fromEntries(now.aircraft.map(({ id, state: { route: _route, sortie, ...state } }) => {
       if (!sortie) return [id, state];
       const { plan: _plan, formation: _formation, partnerId: _partner, ...rest } = sortie;
@@ -189,7 +190,13 @@ function read(text: string): World {
   world.stocks = { fuelKg: num(stocks, "fuelKg", 0, FULL_FUEL_KG), stores: num(stocks, "stores", 0, FULL_STORES) };
   const theatre = readTheatre(fields(save.theatre, "theatre"), seed, time);
   if (!Array.isArray(save.known)) fail("known");
-  world.saved = { theatre, known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)) };
+  // Saves made before contact reports were kept have neither list.
+  const heard = (key: string, high: number) => {
+    const list = fields(save[key] ?? {}, key), ids = [...world.aircraft.map(a => a.id), CRUISER_ID];
+    return Object.fromEntries(ids.filter(id => list[id] !== undefined).map(id => [id, num(list, id, 0, high)]));
+  };
+  world.saved = { theatre, radio: { known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)),
+    reported: heard("reported", time), calledNm: heard("calledNm", 1000) } };
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
     entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
