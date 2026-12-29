@@ -95,7 +95,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
     body.setEnabled(nearby);
     if (!state || !nearby) return;
     if (status) {
-      const gear = state.gear ?? 0;
+      const gear = state.gear ?? (legs.length ? 1 : 0);
       status.textContent = `${label}: ${state.phase ?? "patrol"} | ${Math.round(state.speed * 1.944)} kt | ${Math.round(state.altitude / 0.3048)} ft | gear `
         + (gear === 1 ? "down" : gear === 0 ? "up" : "moving");
     }

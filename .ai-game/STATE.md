@@ -685,3 +685,9 @@ Tests cover the route, smooth motion, closing updates, identification and a seco
 Pass condition: airborne Shackleton and Bear propellers visibly turn, with each engine's two rows going opposite ways; parked aircraft are unchanged.
 
 The Shackleton's 24 blades were already loose pieces inside its body mesh, so `scripts/split-propellers.py` regrouped them into eight nodes without remodelling. `src/propellers.ts` turns them and the Bear's. Turn direction follows the blade pitch in both models. The rate (750 rpm) is provisional, and the turn per frame is capped at 20 degrees so blades never look frozen or backwards; at 60 frames per second that shows as 200 rpm. Tests cover both models and typecheck, build and 270 tests passed. A two-frame software-rendered check of the model showed the blades attached and turning; the full game was not flown. User verdict pending.
+
+## E10.4a · Shackleton wheels up in flight · 2026-12-29
+
+Pass condition: the patrolling Shackleton shows no wheels or open gear doors, and parked ones keep theirs.
+
+`scripts/split-shackleton.py` (formerly `split-propellers.py`) also moves each leg, with its wheels and doors, into `gear_left`, `gear_right` and `gear_nose`. The patrol now flies with gear 0, which hides them. A render from below showed the closed skin already present behind the doors. The legs do not swing: the patrol never lands, and the folding directions in `src/phantomPatrolView.ts` are the Phantom's, so they need checking before the Shackleton flies sorties. User verdict pending.

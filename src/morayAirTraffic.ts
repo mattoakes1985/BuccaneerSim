@@ -14,7 +14,7 @@ export function createMorayAirTraffic(phantomSeconds = 0, bearSeconds = 0): AirT
       state: { aircraftId: "nimrod-mr2", north: 12000, east: 18000, altitude: 900, heading: 0, speed: 145, waypoint: 0,
         route: [{north:32000,east:18000,altitude:900,speed:145},{north:32000,east:35000,altitude:900,speed:145},{north:12000,east:35000,altitude:900,speed:145},{north:12000,east:18000,altitude:900,speed:145}] } },
     { id: "aircraft:shackleton-patrol-1", label: "Shackleton patrol", model: "/models/shackleton-mr3.glb",
-      state: { aircraftId: "shackleton-mr3", north: 9000, east: 24000, altitude: 1200, heading: 0, speed: 105, waypoint: 0,
+      state: { aircraftId: "shackleton-mr3", north: 9000, east: 24000, altitude: 1200, heading: 0, speed: 105, waypoint: 0, gear: 0,
         route: [{north:27000,east:24000,altitude:1200,speed:105},{north:27000,east:41000,altitude:1200,speed:105},{north:9000,east:41000,altitude:1200,speed:105},{north:9000,east:24000,altitude:1200,speed:105}] } },
     { id: BEAR_ID, label: "Soviet Bear", model: "/models/bear-d.glb", state: createBearPatrol(bearSeconds), unidentified: true },
   ];
