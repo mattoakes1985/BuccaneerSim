@@ -25,7 +25,7 @@ export function radioClips(voiceId: string, keys: readonly string[] = []): Radio
 }
 export function transmissionSeconds(message: RadioTransmission, voiceId: string): number {
   const spoken = radioClips(voiceId, message.clips)?.reduce((sum, clip) => sum + clip.seconds, 0) ?? 0;
-  return Math.max(spoken + 0.4, 1.4 + message.text.length * 0.055);
+  return Math.max(spoken + 0.5, 1.4 + message.text.length * 0.055);
 }
 
 export interface Channel {
