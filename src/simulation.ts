@@ -48,6 +48,8 @@ export interface FlightOptions extends Partial<Configuration> {
   northMetres?: number;
   eastMetres?: number;
   headingRadians?: number;
+  /** World time at the start of the flight. */
+  simulationTime?: number;
 }
 
 export interface Vec3 { x: number; y: number; z: number; }
@@ -507,7 +509,7 @@ export function createFlightModel(definition: AircraftDefinition) {
       { x: 0, y: Math.sin(halfPitch), z: 0, w: Math.cos(halfPitch) },
     );
     return withTelemetry({
-      simulationTime: 0,
+      simulationTime: options.simulationTime ?? 0,
       massKg,
       fuelKg: clamp(massKg - ZERO_FUEL_MASS_KG, 0, FUEL_CAPACITY_KG),
       gearDown,
@@ -553,18 +555,18 @@ export function createFlightModel(definition: AircraftDefinition) {
     );
   }
 
-  function createCarrierFlight(start: CarrierStart): FlightState {
+  function createCarrierFlight(start: CarrierStart, simulationTime = 0): FlightState {
     const approach = start === "approach";
     const carrier: CarrierState = { phase: approach ? "flying" : "ready", hook: approach, hookPosition: Number(approach), elapsed: 0 };
     const massKg = 15_500;
     if (!approach) {
-      const state = createFlightState("runway", DECK, { massKg, blow: true, flapSetting: 2 });
+      const state = createFlightState("runway", DECK, { massKg, blow: true, flapSetting: 2, simulationTime });
       return restrainedFlight({ ...state, carrier }, carrier, 0);
     }
-    return { ...createFinalFlight(finalApproach(), DECK), carrier };
+    return { ...createFinalFlight(finalApproach(simulationTime), DECK), carrier };
   }
 
-  function createFinalFlight(final: ReturnType<typeof finalApproach>, elevation: number): FlightState {
+  function createFinalFlight(final: Omit<ReturnType<typeof finalApproach>, "simulationTime"> & { simulationTime?: number }, elevation: number): FlightState {
     const massKg = 15_500;
     const state = createFlightState("airborne", 0, { ...final, massKg, gearDown: true, blow: true, flapSetting: 4 });
     // Trim near mid-descent density to offset lift increasing towards sea level. No corrections after spawn.

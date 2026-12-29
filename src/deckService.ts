@@ -1,5 +1,5 @@
 /** Refuelling and rearming the player's aircraft on the carrier deck (E25.2).
- * Rates and ship stocks are game tuning. Stocks last for one flight and reset on restart. */
+ * Rates and ship stocks are game tuning. morayWorld.ts carries stocks from flight to flight. */
 import { SERVICE_BAY, carrierPose, deckTaxiStatus, localPoint } from "./carrier.ts";
 import type { Loadout } from "./missions.ts";
 import { FUEL_CAPACITY_KG, type FlightState } from "./simulation.ts";

@@ -315,3 +315,11 @@
   :is(.sky-choice, .sea-choice) { gap: 4px; font-size: 10px; margin: 0; }
   :is(.sky-choice, .sea-choice) select { flex: 1; min-width: 0; font-size: 12px; padding: 0 2px; height: 34px; }
 }
+
+@media (max-width: 880px), (max-height: 600px) {
+  .area-select .world button { min-height: 30px; padding: 2px 8px; }
+  .area-select .world h3 { margin-bottom: 3px; }
+}
+@media (orientation: portrait) and (max-width: 750px) {
+  .choices { gap: 9px; }
+}

@@ -7,6 +7,8 @@
 
 ## Active task
 
+* **E12.2/E23.1 saved world (2026-12-29):** pass condition: a restored world matches the one left, continues like an unbroken flight, no damaged save stops a start, scene links leave it alone. Evidence: `src/morayWorld.test.ts` (14 saves through a whole intercept; every saved value spoiled six ways), plus a browser run covering reopen, restart, new world, scene link and damaged save. Provisional: stocks refill at 10,000 kg and 12 stores an hour; up to ten minutes pass if the start is blocked. Over 30 h every ship stays at sea, but coaster-east and trawler-b pass within 20 m at about 12.6 h. The Bear still overflies the ship's early position, not her current one.
+
 * **Branch `claude/pwa-resize` (2026-12-06, not merged):** home-screen app landscape stretch fix (unverified on a real iPhone); seven moving ships on circular courses (`src/fleet.ts`, `src/vessels.ts`: coaster, frigate, tanker, two trawlers) with painted wakes, none crossing land (checked against terrain); bomb aiming leads the moving target; cockpit bow rebuilt smooth with a rubber seal (original arch facets removed in `scripts/build-cockpit.py`). Open: ships do not sink when hit; no ship wake effect on the sea shader; carrier, weapons, aircraft animation and missions to plan.
 
 * **Phone controls (2026-12-06, merged at the user's request):** right-thumb flight stick, left throttle lever, gear, flap, airbrake, brake on ground, release, view and a menu; styled after Gremlin Hunter but laid out for flying. Tested only in emulated phone sizes; real-phone performance, feel and iOS behaviour unverified. No rudder on phone.

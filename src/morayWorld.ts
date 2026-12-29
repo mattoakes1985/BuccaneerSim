@@ -1,0 +1,211 @@
+/**
+ * The Moray world between flights: its clock, ships, aircraft, the controller's picture and Ark Royal's stocks.
+ * A flight borrows the world and hands it back. The save holds only what changes; tracks and routes are rebuilt from code.
+ * The world stands still while nobody is flying. The player's aircraft, weapon hits and radio chatter are not kept.
+ */
+import { stepSortie, runwayBusy, type Sortie } from "./aiSortie.ts";
+import type { AIFlightPhase } from "./aiAircraftConfiguration.ts";
+import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAircraft.ts";
+import { BEAR_ID, bearVisit } from "./bearPatrol.ts";
+import { contactIds, contacts, shipMotion, type Contact, type PatrolShip } from "./fleet.ts";
+import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
+import { PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
+import type { FlightState } from "./simulation.ts";
+import { CRUISER_ID, createCruiser, stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
+import type { Stores } from "./stores.ts";
+import type { TheatreContact, TheatreState } from "./theatre.ts";
+import { WORLD_VERSION } from "./worldStore.ts";
+
+/** Ark Royal's stocks, topped up from her support ships at a steady rate. Provisional game values. */
+const FULL_FUEL_KG = 20_000, FULL_STORES = 24, FUEL_PER_SECOND = 10_000 / 3600, STORES_PER_SECOND = 12 / 3600;
+
+export interface World {
+  seed: number;
+  /** Seconds since this world began. */
+  time: number;
+  aircraft: AirTrafficEntry[];
+  /** How far each ship of the strike patrol is along its track, in seconds of steaming. */
+  ships: Record<Contact, number>;
+  cruiser?: SurfaceShip;
+  /** `stores` can hold part of a delivery. */
+  stocks: { fuelKg: number; stores: number };
+  /** Absent until the first flight has begun. */
+  saved?: { theatre: TheatreState; known: string[] };
+}
+export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: boolean; traffic?: boolean }
+
+export function newWorld(seed: number, { sortie = 0, bear, closeCruiser = false, traffic = true }: WorldOptions = {}): World {
+  return { seed, time: 0, aircraft: traffic ? createMorayAirTraffic(sortie, bear, seed) : [],
+    ships: { alpha: 0, bravo: 0, charlie: 0 }, cruiser: traffic ? createCruiser(closeCruiser) : undefined,
+    stocks: { fuelKg: FULL_FUEL_KG, stores: FULL_STORES } };
+}
+
+/** Put the strike patrol where the world has it, and run weapon times on the world clock. */
+export function placeShips(world: World, stores: Stores): void {
+  stores.seconds = world.time;
+  for (const ship of stores.ships) {
+    ship.trackTime = world.ships[ship.id];
+    ship.motion = shipMotion(contacts[ship.id], ship.trackTime);
+  }
+}
+
+/** Let the world run on, for up to ten minutes, until nothing is in the way of the player's start. */
+export function clearTheStart(world: World, start: (time: number) => FlightState): void {
+  const dt = 1 / 30, find = (id: string) => world.aircraft.find(a => a.id === id)?.state;
+  const blocked = () => {
+    const { positionNed: p, altitudeMeters, heightAboveGroundMeters, onGround } = start(world.time), room = onGround ? 250 : 2500;
+    const plan = find(PHANTOM_PATROL_ID)?.sortie?.plan;
+    const atField = !!plan && Math.hypot(p.x - plan.runway.centre[1], p.y - plan.runway.centre[0]) < 5000 && (onGround || heightAboveGroundMeters < 300);
+    return world.aircraft.some(({ state: s }) => (Math.hypot(s.north - p.x, s.east - p.y) < room && Math.abs(s.altitude - altitudeMeters) < 300)
+      || (atField && [plan.runway, ...plan.crossingRunways].some((r, i) => runwayBusy(r, plan.elevation, s, i > 0))));
+  };
+  for (let waited = 0; waited < 600 && blocked(); waited++) for (let i = 0; i < 30; i++) {
+    for (const { state } of world.aircraft) {
+      if (state.sortie) stepSortie(state, dt, undefined, find);
+      else stepAutonomousAircraft(state, dt);
+    }
+    for (const id of contactIds) world.ships[id] += dt;
+    if (world.cruiser) stepSurfaceShip(world.cruiser, dt);
+    world.time += dt;
+  }
+}
+
+/** The world as the current flight has left it. */
+export interface FlownWorld {
+  time: number;
+  aircraft: readonly { id: string; state: AutonomousAircraft }[];
+  ships: readonly PatrolShip[];
+  cruiser: SurfaceShip;
+  stocks: { fuelStockKg: number; storeStock: number };
+  theatre: TheatreState;
+  known: readonly string[];
+}
+
+/** `world` is what the flight started with, so that part-deliveries are not lost. */
+export function saveWorld(world: World, now: FlownWorld): string {
+  const flown = Math.max(0, now.time - world.time), used = Math.floor(world.stocks.stores) - now.stocks.storeStock;
+  const { steppedAt: _steppedAt, ...theatre } = now.theatre;
+  return JSON.stringify({
+    version: WORLD_VERSION, seed: world.seed, time: now.time,
+    ships: Object.fromEntries(now.ships.map(s => [s.id, s.trackTime])), cruiser: now.cruiser.trackTime,
+    stocks: { fuelKg: Math.min(FULL_FUEL_KG, now.stocks.fuelStockKg + flown * FUEL_PER_SECOND),
+      stores: Math.min(FULL_STORES, world.stocks.stores - used + flown * STORES_PER_SECOND) },
+    theatre, known: now.known,
+    aircraft: Object.fromEntries(now.aircraft.map(({ id, state: { route: _route, sortie, ...state } }) => {
+      if (!sortie) return [id, state];
+      const { plan: _plan, formation: _formation, partnerId: _partner, ...rest } = sortie;
+      return [id, { ...state, sortie: rest }];
+    })),
+  });
+}
+
+type Fields = Record<string, unknown>;
+const FAR = 1e6;
+function fail(what: string): never { throw new Error("Unusable saved world: " + what); }
+const fields = (value: unknown, what: string): Fields =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Fields : fail(what);
+function num(from: Fields, key: string, low = -FAR, high = FAR): number {
+  const value = from[key];
+  return typeof value === "number" && value >= low && value <= high ? value : fail(key);
+}
+const whole = (from: Fields, key: string, high = FAR) => Number.isInteger(from[key]) ? num(from, key, 0, high) : fail(key);
+const flag = (from: Fields, key: string) => typeof from[key] === "boolean" ? from[key] as boolean : fail(key);
+const oneOf = <T>(from: Fields, key: string, choices: readonly T[]) => choices.includes(from[key] as T) ? from[key] as T : fail(key);
+/** Reads a field only when it is there. */
+const maybe = <T>(from: Fields, key: string, read: () => T): Record<string, T> => from[key] === undefined ? {} : { [key]: read() };
+
+const LEGS = ["parked", "taxiOut", "air", "away", "taxiIn"] as const;
+const PHASES: readonly AIFlightPhase[] = ["parked", "taxi", "takeoff", "climb", "patrol", "approach", "landing"];
+const SIDES = [-1, 1] as const;
+
+function readMission(m: Fields): NonNullable<Sortie["mission"]> {
+  return {
+    target: oneOf(m, "target", [BEAR_ID]), north: num(m, "north"), east: num(m, "east"), altitude: num(m, "altitude", -100, 30_000),
+    northMps: num(m, "northMps", -1000, 1000), eastMps: num(m, "eastMps", -1000, 1000), seen: num(m, "seen", 0),
+    recall: flag(m, "recall"), inbound: flag(m, "inbound"),
+    ...maybe(m, "side", () => oneOf(m, "side", SIDES)), ...maybe(m, "turning", () => oneOf(m, "turning", SIDES)),
+    ...maybe(m, "escape", () => oneOf(m, "escape", SIDES)), ...maybe(m, "astern", () => flag(m, "astern")),
+    ...maybe(m, "stack", () => num(m, "stack", -5000, 5000)), ...maybe(m, "sight", () => num(m, "sight", -100, 30_000)),
+    ...maybe(m, "climb", () => num(m, "climb", -500, 500)), ...maybe(m, "avoiding", () => num(m, "avoiding", -100, 1000)),
+  };
+}
+
+function readSortie(base: Sortie, s: Fields): Sortie {
+  const { plan, formation, partnerId } = base, leg = oneOf(s, "leg", LEGS);
+  const track = leg === "taxiOut" || leg === "taxiIn" ? plan[leg].track : plan.air.track;
+  const offset = (value: unknown, what: string) => { const o = fields(value, what); return { right: num(o, "right", -5000, 5000), back: num(o, "back", -5000, 5000), down: num(o, "down", -5000, 5000) }; };
+  return {
+    plan, formation, partnerId, leg, along: num(s, "along", 0, leg === "parked" ? FAR : track.length), wait: num(s, "wait", -FAR, 3600),
+    heightError: num(s, "heightError", -5000, 5000), joined: num(s, "joined", 0, 1), sorties: whole(s, "sorties"), goArounds: whole(s, "goArounds"),
+    ...maybe(s, "hold", () => flag(s, "hold")), ...maybe(s, "mission", () => readMission(fields(s.mission, "mission"))),
+    ...maybe(s, "beside", () => ({ ...offset(s.beside, "beside"), rate: offset(fields(s.beside, "beside").rate, "rate") })),
+    ...maybe(s, "residual", () => { const r = fields(s.residual, "residual");
+      return { north: num(r, "north", -FAR, FAR), east: num(r, "east", -FAR, FAR), altitude: num(r, "altitude", -5000, 5000) }; }),
+  };
+}
+
+function readAircraft(base: AutonomousAircraft, s: Fields): AutonomousAircraft {
+  return {
+    ...base, north: num(s, "north"), east: num(s, "east"), altitude: num(s, "altitude", -100, 30_000), heading: num(s, "heading", -1000, 1000),
+    speed: num(s, "speed", 0, 1000), waypoint: whole(s, "waypoint", Math.max(0, base.route.length - 1)),
+    ...maybe(s, "phase", () => oneOf(s, "phase", PHASES)), ...maybe(s, "pitch", () => num(s, "pitch", -2, 2)),
+    ...maybe(s, "bank", () => num(s, "bank", -4, 4)), ...maybe(s, "gear", () => num(s, "gear", 0, 1)),
+    ...(base.sortie ? { sortie: readSortie(base.sortie, fields(s.sortie, "sortie")) } : {}),
+  };
+}
+
+function readTheatre(t: Fields, seed: number, time: number): TheatreState {
+  const contact = (value: unknown): TheatreContact => {
+    const c = fields(value, "contact");
+    return { firstSeen: num(c, "firstSeen", 0, time), lastSeen: num(c, "lastSeen", 0, time), north: num(c, "north"), east: num(c, "east"),
+      altitude: num(c, "altitude", -10_000, 50_000), northMps: num(c, "northMps", -5000, 5000), eastMps: num(c, "eastMps", -5000, 5000), identified: flag(c, "identified") };
+  };
+  const held = fields(t.contacts, "contacts");
+  return {
+    // It thinks again at once, and counts from there.
+    seed, steppedAt: -Infinity, visit: whole(t, "visit"), waypoint: whole(t, "waypoint", 5),
+    readiness: oneOf(t, "readiness", ["ready", "scrambling", "out", "turnround"] as const), since: num(t, "since", 0, time),
+    ...maybe(t, "target", () => oneOf(t, "target", [BEAR_ID])), vectored: flag(t, "vectored"), scrambles: whole(t, "scrambles"),
+    contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },
+  };
+}
+
+function read(text: string): World {
+  const save = fields(JSON.parse(text), "file");
+  if (save.version !== WORLD_VERSION) fail("version");
+  const seed = whole(save, "seed", 2 ** 32), time = num(save, "time", 0, 1e8), world = newWorld(seed);
+  const ships = fields(save.ships, "ships"), stocks = fields(save.stocks, "stocks"), aircraft = fields(save.aircraft, "aircraft");
+  world.time = time;
+  // A damaged ship falls behind the clock but never runs ahead of it.
+  for (const id of contactIds) world.ships[id] = num(ships, id, 0, time + 1);
+  const cruiser = world.cruiser!;
+  cruiser.trackTime = num(save, "cruiser", 0, time + 1);
+  cruiser.motion = shipMotion(cruiser, cruiser.trackTime);
+  world.stocks = { fuelKg: num(stocks, "fuelKg", 0, FULL_FUEL_KG), stores: num(stocks, "stores", 0, FULL_STORES) };
+  const theatre = readTheatre(fields(save.theatre, "theatre"), seed, time);
+  if (!Array.isArray(save.known)) fail("known");
+  world.saved = { theatre, known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)) };
+  for (const entry of world.aircraft) {
+    entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
+    if (entry.id === BEAR_ID) entry.state.route = bearVisit(seed, theatre.visit);
+  }
+  return world;
+}
+
+/** The saved world, or nothing if there is none or any part of it cannot be used. */
+export function restoreWorld(text: string | undefined): World | undefined {
+  if (!text) return undefined;
+  try {
+    // Fly a copy for a few seconds first, so a save that reads well but cannot run is turned down here.
+    const trial = read(text), find = (id: string) => trial.aircraft.find(a => a.id === id)?.state;
+    for (let i = 0; i < 90; i++) for (const { state } of trial.aircraft) {
+      if (state.sortie) stepSortie(state, 1 / 30, undefined, find);
+      else stepAutonomousAircraft(state, 1 / 30);
+      if (![state.north, state.east, state.altitude, state.heading, state.speed].every(Number.isFinite)) fail("motion");
+    }
+    return read(text);
+  } catch (error) {
+    console.warn("Starting a new world.", error);
+    return undefined;
+  }
+}

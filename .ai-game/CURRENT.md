@@ -5,9 +5,11 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
+E12.2/E23.1 the Moray world carries on between flights (PR pending): clock, ships, AI aircraft, the controller's picture, named contacts and Ark Royal's stocks. `src/morayWorld.ts` saves, checks and restores; `src/worldStore.ts` holds it in the browser under `buccaneer-world`. `flight.simulationTime` is now world time and no longer starts at 0. Links with `bear`, `sortie`, `seed`, `cruiser`, `inspect`, `phantom`, `traffic` or `bench` never read or write it. Change `WORLD_VERSION` when the save's meaning changes; an unusable save starts a new world. Not kept: weapon hits, the player's aircraft. The world stands still while nobody flies. Next: hits, repairs and losses with E20/E13/E19.
+
 E17.1 first Soviet warship merged in PR #60: one Sverdlov-class cruiser off the Moray Firth, found by the patrolling Nimrod, reported through Moray Radar and identified by eye within 2 NM. `src/sovietCruiser.ts` holds the track and the Nimrod's search radar; `createRadarSensor` now accepts a moving antenna. `?cruiser=close` starts it about 7 NM off the airborne start. Not a target; nobody shoots. Five new phrases are captions only (`build-radio.py --missing`). Next: user flight, then escorts, reactions or making it a target.
 
-E12.1 first theatre controller merged in PR #59: a lasting unidentified radar track scrambles the Phantom pair, which intercepts, identifies, shadows and returns. `src/theatre.ts` decides (plain-data state, radar tracks only), `src/aiIntercept.ts` flies the pair away from its planned track, `src/morayTheatre.ts` joins both to the radar and radio. Bear visits vary by seed (`?seed=<n>` repeats one; `?bear=200` brings it close at once). Four new phrases need recording. Next: saving, more squadrons.
+E12.1 first theatre controller merged in PR #59: a lasting unidentified radar track scrambles the Phantom pair, which intercepts, identifies, shadows and returns. `src/theatre.ts` decides (plain-data state, radar tracks only), `src/aiIntercept.ts` flies the pair away from its planned track, `src/morayTheatre.ts` joins both to the radar and radio. Bear visits vary by seed (`?seed=<n>` repeats one; `?bear=200` brings it close at once). Four new phrases need recording. Next: more squadrons.
 
 E16.1 first Soviet aircraft merged in PR #56: one Bear-D descends past Ark Royal, Moray Radar reports it as unidentified, and flying within 1 NM identifies it. `src/bearPatrol.ts` holds the route; `strangers` in `src/radioTraffic.ts` handles any aircraft the controller cannot name yet. `?bear=<seconds>` starts partway through (`?bear=400` is close to the ship), `?inspect=bear` follows it. The model is an original stand-in built by `scripts/build-bear.py`; five new phrases need recording (`build-radio.py --missing`). Next: a licensed Bear model.
 
@@ -19,7 +21,7 @@ E11.3 sensor radar merged in PR #54, its phrases recorded. `src/radarSensor.ts` 
 
 F11.3 merged in PR #46; CI and pre-merge browser remote/fallback tests passed. Render R2 configuration is user-reported complete; live network verification and bandwidth measurement remain open. Read [R2 delivery and agent checklist](../docs/asset-pipeline.md#f113-r2-delivery) before asset changes. Keep local copies and shared loaders. F11.4 is non-blocking; custom domain deferred.
 
-E25.2 player refuel and rearm merged in PR #51: fuel burn, a bow service bay and finite ship stocks per flight. User playtest open. See [carrier.md](../docs/carrier.md#refuel-and-rearm).
+E25.2 player refuel and rearm merged in PR #51: fuel burn, a bow service bay and finite ship stocks. User playtest open. See [carrier.md](../docs/carrier.md#refuel-and-rearm).
 
 E02 controller detection is ready for review on `codex/controller-detection`. Chrome tests with simulated devices covered startup, opening **K** setup, live axes and saved bindings. Verification on the affected HOTAS is open.
 

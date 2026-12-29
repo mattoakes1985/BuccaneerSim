@@ -46,6 +46,8 @@ export interface RadioTrafficOptions {
   surfaceSearch?: string;
   /** Contacts the controller cannot name until the listener has seen them: the listener's report, the reply, and the name from then on. */
   strangers?: Readonly<Record<string, { report: string; reply: string; identity: string; name: string; sightNm?: number }>>;
+  /** Strangers already named on an earlier flight. */
+  known?: readonly string[];
   /** Stations worked by a player are never spoken for. */
   isAi?: (stationId: string) => boolean;
 }
@@ -85,7 +87,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
   const seen = new Map<string, Seen>(), reported = new Map<string, number>(), held = new Set<string>();
   const partner = new Map(options.flights.flatMap(f => [[f.leader, f.wingman], [f.wingman, f.leader]]));
-  const sighted = new Map<string, number>(), known = new Set<string>(), trackedAt = new Map<string, number>(), updatedNm = new Map<string, number>();
+  const sighted = new Map<string, number>(), known = new Set<string>(options.known), trackedAt = new Map<string, number>(), updatedNm = new Map<string, number>();
   const pending: TheatreEvent[] = [];
   let observedAt = -Infinity, identified = false;
   let world: RadioWorld;
@@ -276,6 +278,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },
     /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
+    known: () => [...known],
     strangerName: (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified"),
     report(events: readonly TheatreEvent[]): void { pending.push(...events); },
     next: (now: number, channel: Channel) => network.next(now, channel),
