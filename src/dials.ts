@@ -1,6 +1,7 @@
 import { FITTED_PANEL_Z, fitsInstrumentPlate } from "./cockpitLayout";
 import { POWDER_COAT, SHROUD, TOP_MOUNTS, TOP_Z, mountY } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -105,8 +106,8 @@ const jpt = (x: number, y: number): Gauge =>
 
 const GAUGES: Gauge[] = [
   { x: TOP_MOUNTS.asi.x, y: mountY(TOP_MOUNTS.asi), radius: TOP_MOUNTS.asi.r, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots },
-  { x: -0.21, y: 0.764, radius: 0.027, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true },
-  { x: -0.21, y: 0.713, radius: 0.025, title: "VSI", max: 60, step: 10, minorPerStep: 2, from: -150, to: 150, label: v => String(v / 10 - 3 < 0 ? 3 - v / 10 : v / 10 - 3), value: s => 30 + s.verticalSpeedMps * 196.85 / 100 },
+  { x: -0.21, y: 0.764, radius: 0.0244, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true },
+  { x: -0.21, y: 0.713, radius: 0.0225, title: "VSI", max: 60, step: 10, minorPerStep: 2, from: -150, to: 150, label: v => String(v / 10 - 3 < 0 ? 3 - v / 10 : v / 10 - 3), value: s => 30 + s.verticalSpeedMps * 196.85 / 100 },
   jpt(0.177, 0.745), jpt(0.238, 0.745),
   rpm(0.181, 0.793, "engineSpool", "RPM"), rpm(0.238, 0.793, "engineSpool", "RPM"),
   rpm(0.177, 0.69, "engineSpool", "RPM"), rpm(0.238, 0.69, "engineSpool", "RPM"),
@@ -249,11 +250,6 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
   const updaters: Array<(s: FlightState) => void> = [];
   const housing = new PBRMaterial("dial-housing", scene);
   housing.backFaceCulling = false; housing.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); housing.metallic = POWDER_COAT.metallic; housing.roughness = POWDER_COAT.roughness;
-  const glassMat = new PBRMaterial("dial-glass-3d", scene);
-  glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0;
-  glassMat.roughness = authored ? .22 : .03;
-  glassMat.alpha = authored ? .035 : .08;
-  if (authored) glassMat.specularIntensity = .09;
   const bezel = new PBRMaterial("cockpit-bezel", scene);
   bezel.albedoColor = new Color3(0.32, 0.33, 0.34);
   bezel.metallic = 0.65;
@@ -282,9 +278,10 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
     }
     meshes.push(root);
     const at = (m: Mesh, z: number): Mesh => { m.parent = root; m.position.set(0, 0, z); meshes.push(m); return m; };
-    // A short can behind the glass, so the face is recessed rather than printed flat.
-    const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
-    can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
+    // Model metres from the mount. The back, print, markings and hands have distinct depths.
+    const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2, height: .006, tessellation: 40 }, scene);
+    can.rotation.x = Math.PI / 2; can.material = housing; at(can, -.003);
+    const faceRadius = dial.radius * .96;
     const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: dial.window ? 1024 : 512 }, scene, true);
     const print = texture.getContext() as unknown as CanvasRenderingContext2D;
     dial.face(print);
@@ -304,48 +301,61 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
     if (dial.window) texture.vScale = dial.window;
     if (dial.drive) texture.hasAlpha = false;
     const faceMat = new StandardMaterial(`dial-face-mat-${index}`, scene);
-    faceMat.diffuseTexture = texture; faceMat.emissiveTexture = texture;
-    const faceFill = authored ? .27 : .55;
+    // The sealed face is opaque. Perimeter shading in the print gives a glassed-in
+    // look without a second disc intersecting the bezel or sitting above the hands.
+    faceMat.diffuseTexture = texture;
+    faceMat.disableLighting = true;
+    const faceFill = authored ? .65 : .78;
     faceMat.emissiveColor = new Color3(faceFill, faceFill, faceFill);
     faceMat.specularColor = Color3.Black(); faceMat.backFaceCulling = false;
-    const face = MeshBuilder.CreateDisc(`dial-face-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
-    face.rotation.y = Math.PI; face.material = faceMat; at(face, authored ? .001 : .003);
+    const face = MeshBuilder.CreateDisc(`dial-face-disc-${index}`, { radius: faceRadius, tessellation: 48 }, scene);
+    face.rotation.y = Math.PI; face.material = faceMat; at(face, .003);
     if (dial.drive) updaters.push(s => (dial.drive as NonNullable<Dial["drive"]>)(face, texture, s));
     if (dial.overlay) {
       const lay = new DynamicTexture(`dial-overlay-${index}`, { width: 512, height: 512 }, scene, true);
       dial.overlay(lay.getContext() as unknown as CanvasRenderingContext2D); lay.hasAlpha = true; lay.update();
       lay.uScale = -1; lay.uOffset = 1;
       const lm = new StandardMaterial(`dial-overlay-mat-${index}`, scene);
-      lm.diffuseTexture = lay; lm.emissiveTexture = lay;
-      const overlayFill = authored ? .37 : .80;
-      lm.emissiveColor = new Color3(overlayFill, overlayFill, overlayFill);
+      lm.diffuseTexture = lay;
+      lm.disableLighting = true;
+      lm.emissiveColor = new Color3(.8, .8, .8);
       lm.useAlphaFromDiffuseTexture = true; lm.specularColor = Color3.Black(); lm.backFaceCulling = false;
-      const over = MeshBuilder.CreateDisc(`dial-overlay-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
-      over.rotation.y = Math.PI; over.material = lm; at(over, 0.0045);
+      const over = MeshBuilder.CreateDisc(`dial-overlay-disc-${index}`, { radius: faceRadius, tessellation: 48 }, scene);
+      over.rotation.y = Math.PI; over.material = lm; at(over, .0055);
     }
     if (dial.card) updaters.push(s => { face.rotation.z = (dial.card as (s: FlightState) => number)(s) * DEG; });
     dial.hands.forEach((hand, n) => {
       const pivot = new Mesh(`dial-hand-pivot-${index}-${n}`, scene);
-      pivot.parent = root; pivot.position.set(0, 0, 0.0058 + n * 0.0011); meshes.push(pivot);
+      pivot.parent = root; pivot.position.set(0, 0, .0055 + n * .0016); meshes.push(pivot);
       const length = dial.radius * hand.length, tail = dial.radius * (hand.tail ?? 0);
       const bar = MeshBuilder.CreateBox(`dial-hand-${index}-${n}`, { width: hand.width / 512 * dial.radius * 2, height: length + tail, depth: 0.0008 }, scene);
       bar.parent = pivot; bar.position.y = (length - tail) / 2; meshes.push(bar);
       const m = new StandardMaterial(`dial-hand-mat-${index}-${n}`, scene);
-      m.diffuseColor = hand.colour; m.emissiveColor = hand.colour.scale(authored ? .28 : .50); m.specularColor = Color3.Black(); m.backFaceCulling = false;
+      m.disableLighting = true;
+      m.emissiveColor = hand.colour.scale(authored ? .70 : .78);
+      m.specularColor = Color3.Black(); m.backFaceCulling = false;
       bar.material = m;
       updaters.push(s => { pivot.rotation.z = -hand.angle(s) * DEG; });
     });
-    const glass = MeshBuilder.CreateDisc(`dial-glass-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 40 }, scene);
-    glass.rotation.y = Math.PI; glass.material = glassMat; at(glass, 0.009);
     const exposedLip = authored && (dial.x === TOP_MOUNTS.asi.x || (dial.x > .15 && dial.z !== TOP_Z));
-    const ring = MeshBuilder.CreateTorus(`dial-ring-${index}`, {
-      diameter: dial.radius * (authored ? 1.97 : 2.05),
-      thickness: authored ? (exposedLip ? .0022 : .0032) : .004,
-      tessellation: 40,
+    // The inside wall overlaps the artwork only in
+    // projection. Its nearest surface over the print is 1.2 mm away.
+    const lip = authored && exposedLip ? .0012 : .0018;
+    const ring = MeshBuilder.CreateLathe(`dial-ring-${index}`, {
+      shape: [
+        new Vector3(faceRadius - .00045, .0042, 0),
+        new Vector3(faceRadius - .00045, .0088, 0),
+        new Vector3(faceRadius + .0005, .010, 0),
+        new Vector3(faceRadius + lip, .010, 0),
+        new Vector3(faceRadius + lip + .0006, .0085, 0),
+        new Vector3(faceRadius + lip + .0006, .001, 0),
+      ],
+      sideOrientation: Mesh.DOUBLESIDE,
+      tessellation: 48,
     }, scene);
     ring.rotation.x = Math.PI / 2;
     ring.material = exposedLip ? workedBezel : bezel;
-    at(ring, authored ? .0098 : .0085);
+    at(ring, 0);
   }
   return { meshes, update: s => { for (const u of updaters) u(s); } };
 }

@@ -658,7 +658,14 @@ function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture)
   shadows.usePercentageCloserFiltering = true;
   shadows.bias = 0.002;
   shadows.normalBias = 0.02;
+  const glow = scene.getGlowLayerByName("glow");
   for (const mesh of meshes) {
+    // The shallow instrument layers use controlled print lighting. They should
+    // neither pick up shadow-map noise nor be treated as luminous objects.
+    if (mesh.name.startsWith("dial-")) {
+      glow?.addExcludedMesh(mesh);
+      continue;
+    }
     const material = mesh.material as PBRMaterial;
     if (material.alpha < 1 || material.needAlphaBlending()) {
       if (material instanceof PBRMaterial && material.name === "sight-combiner") {
@@ -675,8 +682,7 @@ function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture)
       material.reflectionTexture = environment;
       material.environmentIntensity = 0.28;
     }
-    // The fine dial layers use baked contact shading. Keep canopy and panel shadows on them.
-    if (!mesh.name.startsWith("dial-")) shadows.addShadowCaster(mesh, false);
+    shadows.addShadowCaster(mesh, false);
     mesh.receiveShadows = true;
   }
 }

@@ -9,7 +9,7 @@ E02 controller detection is ready for review on `codex/controller-detection`. Ch
 
 Main includes E06.4a radar picture (9524915) and the follow-on role requirements (92336ca). The radar report is a text readout of simulation truth. Radio playback, mobile validation, model rigging and HOTAS menu navigation remain open.
 
-The user accepted the VIS9 sight and rebuilt gauge panels at the lower pilot eye position. Straight-ahead and oblique views and a head-tracking sweep are in the VIS9 evidence. Testing with a physical webcam remains open.
+The VIS9 cockpit is live at the lower pilot eye position. The user then reported severe instrument flicker. VIS10 separates overlapping dial hardware and removes the instrument layers from cockpit shadows and glow. Review on the affected setup is open.
 
 ## Existing baseline
 TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz flight simulation; modular terrain, carrier, fleet, navigator, input and cockpit code. Existing test command: npm run test; also npm run typecheck and npm run build.
