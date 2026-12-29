@@ -71,7 +71,7 @@ In deck practice the navigator watches the same line and slope as the carrier re
 
 ## Finding the Soviet cruiser
 
-In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. You can attack her, but she does not shoot back.
+In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. She shoots back only if you attack her.
 
 1. Open `?region=moray&start=airborne&objective=free` and climb to about 5,000 ft. Moray Radar can only give you positions while it can see you.
 2. Fly the bearing you are given. Calls repeat as you close, and the radar picture in **Comms** lists the ship.
@@ -97,6 +97,8 @@ In an ordinary flight, **Strike ▾** offers **Cruiser** (or press 8) once she h
 
 Ships lose way over half a minute, list towards the side that was hit and go down by whichever end was hit. Fires die down over 20 minutes. To watch, add `&hits=6&inspect=cruiser` to a `cruiser` link: the camera then stays beside her while your aircraft flies on.
 
+**She shoots back only if you attack her.** Watching and shadowing are always safe, however close, and so is a later flight, even while the alert is high. A few seconds after a bomb hits or lands within 500 m, she opens fire at up to about 4 NM and keeps it up until five minutes after your last attack. Dark puffs show the bursts and **UNDER FIRE** appears. She aims where a steady course would take you, so keep turning. Each hit slows her fire, and four silence her. `RETURN_FIRE` in `src/shipGuns.ts` is the single setting: `attacked` or `off`.
+
 Moray's alert state is normal, raised or high, and heads the air picture in **Comms → Radar**.
 
 | What you do | Effect |
@@ -112,10 +114,11 @@ All of these figures, the wording and the reactions are game choices, not histor
 
 ## Damage to your own aircraft
 
-Nobody shoots at you yet, so damage comes from how you fly:
+Damage comes from the cruiser's guns, if you attack her, and from how you fly:
 
 | Cause | When |
 |---|---|
+| The cruiser's shells | They burst within 30 m of you |
 | Your own bombs | They go off within 150 m of you, so do not release below about 500 ft |
 | Overstress | Beyond +6.5 or -4 G |
 | A very hard landing | Touching down at more than 7 m/s (about 1,400 ft/min) |
