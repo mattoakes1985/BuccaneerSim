@@ -7,6 +7,7 @@ import { fetchAsset, loadAsset } from "./assetUrls";
 import { addCreviceDirt, addMottle, bodyLuma, normaliseToPaint } from "./weather";
 import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, outerY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -85,11 +86,50 @@ export const READINGS: Record<string, (s: FlightState, part: string) => number> 
 
 const flapFraction = (s: FlightState): number => s.flapPosition / (FLAP_SETTINGS.length - 1);
 
+/** Drawn over the world, so terrain can never poke through. Nothing but the cockpit uses this group. */
+const COCKPIT_GROUP = 1;
+
 export interface PilotCockpit {
+  /** Stays at the scene origin and only turns with the airframe. */
   root: TransformNode;
+  /** The pilot's eye relative to the root. Draws the cockpit in place of the world camera. */
+  eye: FreeCamera;
   /** The sight's combining glass, whose screen outline clips the sight symbology. */
   glass: Mesh;
   update: (state: FlightState, seconds: number) => void;
+}
+
+/**
+ * Draw the cockpit around the origin instead of at the aircraft's place on the map.
+ * GPU positions are single precision, good to only a millimetre or two 16 km out. At arm's
+ * length that shifts edges, print and shadows by visible amounts as the aircraft moves.
+ */
+function createCockpitEye(scene: Scene): FreeCamera {
+  const eye = new FreeCamera("cockpit-eye", Vector3.Zero(), scene, false);
+  let world: Scene["activeCamera"] = null;
+  const use = (camera: Scene["activeCamera"]): void => {
+    scene.activeCamera = camera;
+    scene.updateTransformMatrix();
+    // Some WebGL2 drivers have no shared scene buffer and bind the view with each material.
+    if (scene.getSceneUniformBuffer().useUbo) scene.finalizeSceneUbo();
+    scene.resetCachedMaterial();
+  };
+  scene.onBeforeRenderingGroupObservable.add(() => {
+    const camera = scene.activeCamera;
+    // The shadow pass draws this group too, from the light rather than the camera.
+    if (!camera || scene.getViewMatrix() !== camera.getViewMatrix()) return;
+    world = camera;
+    eye.fov = camera.fov;
+    eye.minZ = camera.minZ;
+    eye.maxZ = camera.maxZ;
+    use(eye);
+  }, 1 << COCKPIT_GROUP);
+  scene.onAfterRenderingGroupObservable.add(() => {
+    if (!world) return;
+    use(world);
+    world = null;
+  }, 1 << COCKPIT_GROUP);
+  return eye;
 }
 
 /** The rear edge of the windscreen glass, port to starboard: the bow frame rises from it (metres, model frame). */
@@ -825,7 +865,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
 
     for (const mesh of result.meshes) {
       if (mesh.isDisposed()) continue;
-      mesh.renderingGroupId = 1; // drawn over the world, so terrain can never poke through
+      mesh.renderingGroupId = COCKPIT_GROUP;
       mesh.alwaysSelectAsActiveMesh = true;
       mesh.isPickable = false;
     }
@@ -903,7 +943,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     const dials = buildDials(scene, model, mounts, layout, authored);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
-    for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }
+    for (const frame of frames) { frame.renderingGroupId = COCKPIT_GROUP; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }
     lightCockpit(scene, [...frames, ...result.meshes.filter((m): m is Mesh => m instanceof Mesh && !m.isDisposed() && m.getTotalVertices() > 0)], environment);
     const nodes = [...result.meshes, ...result.transformNodes].filter(n => !n.isDisposed());
     for (const node of nodes.filter(n => n.name.startsWith("speed_display/scale_background"))) {
@@ -959,6 +999,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
   let sinceUpdate = 1;
   return {
     root,
+    eye: createCockpitEye(scene),
     glass: quad,
     update: (state, seconds) => {
       sinceUpdate += seconds;

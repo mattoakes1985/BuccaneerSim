@@ -17,7 +17,7 @@ export interface SightData {
   cue: string;
 }
 
-export function createSight(): { draw: (camera: Camera, glass: Mesh, state: FlightState, data: SightData) => void; hide: () => void } {
+export function createSight(): { draw: (camera: Camera, cockpitEye: Camera, glass: Mesh, state: FlightState, data: SightData) => void; hide: () => void } {
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none";
   document.body.append(canvas);
@@ -25,24 +25,25 @@ export function createSight(): { draw: (camera: Camera, glass: Mesh, state: Flig
 
   return {
     hide: () => { canvas.style.display = "none"; },
-    draw: (camera, glass, state, data) => {
+    draw: (camera, cockpitEye, glass, state, data) => {
       canvas.style.display = "block";
       const width = canvas.clientWidth, height = canvas.clientHeight;
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
       ctx.clearRect(0, 0, width, height);
       const viewport = camera.viewport.toGlobal(width, height);
       const transform = camera.getViewMatrix().multiply(camera.getProjectionMatrix());
-      const screen = (point: Vector3): Vector3 | null => {
-        const projected = Vector3.Project(point, Matrix.IdentityReadOnly, transform, viewport);
+      const screen = (point: Vector3, through = transform): Vector3 | null => {
+        const projected = Vector3.Project(point, Matrix.IdentityReadOnly, through, viewport);
         return projected.z > 0 && projected.z < 1 ? projected : null;
       };
       // Directions are taken from the eye out to a distant point.
       const ahead = (x: number, y: number, z: number): Vector3 | null => screen(camera.globalPosition.add(new Vector3(x, y, z).normalize().scale(5_000)));
 
       glass.computeWorldMatrix(true);
+      const fromSeat = cockpitEye.getViewMatrix().multiply(camera.getProjectionMatrix());
       const positions = glass.getVerticesData(VertexBuffer.PositionKind)!;
       const corners = Array.from({ length: positions.length / 3 }, (_, n) =>
-        screen(Vector3.TransformCoordinates(Vector3.FromArray(positions, n * 3), glass.getWorldMatrix())));
+        screen(Vector3.TransformCoordinates(Vector3.FromArray(positions, n * 3), glass.getWorldMatrix()), fromSeat));
       if (corners.some(c => !c)) return;
       ctx.save();
       ctx.beginPath();
