@@ -3,12 +3,13 @@
  * buttons at the edges. Trim and stick contacts are independent. Styled after Gremlin Hunter.
  */
 import { STICK_RADIUS, stickDemand, throttleRate, trimSwitch } from "./touchMap";
+import { commandForCode, type CommandSink } from "./inputCommands";
 import type { FlightState } from "./simulation";
 import "./touch.css";
 
 export interface TouchControls {
   /** Analogue demands that replace the keyboard's while a thumb is using them. */
-  read: (throttle: number, seconds: number) => { pitch?: number; roll?: number; throttle?: number; pitchTrim?: number };
+  read: (throttle: number, seconds: number) => { pitch?: number; roll?: number; throttle?: number; pitchTrim?: number; brakes?: number };
   update: (state: FlightState) => void;
   reset: () => void;
 }
@@ -16,9 +17,8 @@ export interface TouchControls {
 export const isTouchDevice = (): boolean =>
   window.matchMedia("(pointer: coarse)").matches || new URLSearchParams(location.search).has("touch");
 
-const key = (type: "keydown" | "keyup", code: string): void => { window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true })); };
 
-export function createTouchControls(): TouchControls {
+export function createTouchControls(command: CommandSink): TouchControls {
   document.body.classList.add("is-touch");
   const root = document.createElement("div");
   root.className = "touch";
@@ -53,11 +53,12 @@ export function createTouchControls(): TouchControls {
   for (const button of root.querySelectorAll<HTMLButtonElement>("[data-tap]")) {
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
-      key("keydown", button.dataset.tap!);
-      key("keyup", button.dataset.tap!);
+      const action = commandForCode(button.dataset.tap!);
+      if (action) command(action);
       if (menu.contains(button)) menu.hidden = true;
     });
   }
+  let brakeHeld = false;
   const trim = { up: trimSwitch(), down: trimSwitch() };
   for (const button of root.querySelectorAll<HTMLButtonElement>("[data-hold], [data-trim]")) {
     const control = trim[button.dataset.trim as keyof typeof trim];
@@ -68,7 +69,7 @@ export function createTouchControls(): TouchControls {
       pointer = null;
       button.classList.remove("is-held");
       if (control) control.release();
-      else key("keyup", button.dataset.hold!);
+      else brakeHeld = false;
     };
     button.addEventListener("pointerdown", (event) => {
       event.preventDefault();
@@ -77,7 +78,7 @@ export function createTouchControls(): TouchControls {
       button.setPointerCapture(pointer);
       button.classList.add("is-held");
       if (control) control.press();
-      else key("keydown", button.dataset.hold!);
+      else brakeHeld = true;
     });
     for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
       button.addEventListener(end, event => { if (pointer === event.pointerId) release(end !== "pointerup"); });
@@ -134,6 +135,7 @@ export function createTouchControls(): TouchControls {
         ...(stick ? { pitch: stick.pitch, roll: stick.roll } : {}),
         ...(target === null ? {} : { throttle: throttleRate(target, throttle) }),
         ...(pitchTrim ? { pitchTrim } : {}),
+        ...(brakeHeld ? { brakes: 1 } : {}),
       };
     },
     reset: () => { target = null; releaseStick(); trim.up.cancel(); trim.down.cancel(); },
