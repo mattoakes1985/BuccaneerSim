@@ -1,3 +1,4 @@
+import type { CommandSink } from "./inputCommands";
 import { canToggleWingFold, deckTaxiStatus, wingsExtended } from "./carrier";
 import { toggleBay, travelTicks } from "./bombBay";
 import { contacts, contactIds } from "./fleet";
@@ -12,6 +13,7 @@ import "./crewPanel.css";
 export function createCrewPanel(
   audio: ReturnType<typeof createFlightAudio>,
   fields: readonly Airfield[],
+  command: CommandSink,
   base?: Airfield,
 ) {
   let stores: Stores,
@@ -39,13 +41,12 @@ export function createCrewPanel(
   hook.onclick = () => {
     if (holding) return;
     const phase = flight.carrier?.phase;
-    const code = phase === "ready" || phase === "taxi" ? "Space" : "KeyO";
-    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    command(phase === "ready" || phase === "taxi" ? "release" : "hook");
   };
   const wing = panel.querySelector<HTMLButtonElement>("[data-wing-fold]")!;
   wing.onclick = () => {
     if (holding || wing.disabled) return;
-    window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyZ" }));
+    command("wingFold");
   };
   const short = { ark: "ARK", lossiemouth: "LOSSIE", target: "STRIKE", free: "FREE" };
   const options = (Object.keys(objectives) as Objective[]).map((id, index) => {
