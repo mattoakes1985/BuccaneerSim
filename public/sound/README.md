@@ -8,7 +8,7 @@ Install piper-tts 1.9.2, NumPy, SciPy and ffmpeg. Download the model and its mat
 
 ## Radio stations
 
-Calls are listed per station voice in `src/radioPhrases.json`. `scripts/build-radio.py` speaks them offline with Piper's [en_GB VCTK voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/vctk/medium), a different speaker for each station, and writes `radio.mp3` with `src/radioClips.json`. Commit both together. Until they exist the game shows captions only. The game adds the radio band, compression and switch noise at playback. No model weights ship with the game.
+Calls are listed per station voice in `src/radioPhrases.json`. `scripts/build-radio.py` speaks them offline with Piper's [en_GB VCTK voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/vctk/medium), a different speaker for each station, and writes `radio.mp3` with `src/radioClips.json`. Commit both together. Add `--missing` to record only new phrases and leave the approved takes alone. A call with an unrecorded phrase shows its caption only. The game adds the radio band, compression and switch noise at playback. No model weights ship with the game.
 
 The [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/vctk/medium/MODEL_CARD) credits the [CSTR VCTK Corpus 0.92](https://datashare.ed.ac.uk/handle/10283/3443) (University of Edinburgh, Centre for Speech Technology Research), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and says the voice was fine-tuned from a US English base model named hifi_tts_92, without stating that model's licence. Changes: synthetic speech generated from the voices, trimmed and levelled. No speaker took part in or endorses the game.
 
