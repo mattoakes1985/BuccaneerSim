@@ -16,7 +16,7 @@ TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz fligh
 VIS7 and VIS8 are deployed milestones. Typecheck, production build and 221 tests passed on the VIS9 review branch. Rear observer station and shared carrier occupancy remain open.
 
 ## User-reported priorities
-HOTAS mapping; cockpit completion; less repetitive navigator with position/altitude/approach guidance; Kinloss and Inverness; shoreline and cloud jitter; outer terrain, vegetation, buildings, water and canopy spray. See plans/northern-spear-roadmap.md.
+HOTAS mapping; cockpit completion; less repetitive navigator with position/altitude/approach guidance; Kinloss and Inverness; shoreline and cloud jitter; outer terrain, vegetation, buildings, water and canopy spray. Carrier operations (E25): player deck marshalling, refuel/rearm, autonomous carrier sorties, shared deck occupancy and persistent readiness. E25.1–2 alongside E10.4b; reuse existing carrier physics and shared lifecycle. See [Roadmap II](plans/northern-spear-roadmap.md) and [existing carrier baseline](../docs/carrier.md).
 
 ## Invariants
 Simulation truth independent of rendering; preserve existing behaviour during refactors; licensed assets with provenance; evidence before claiming quality; commit verified milestones. Existing quality bars and K1 stalled-method rule remain in force.
