@@ -761,3 +761,9 @@ The cruiser joins the targets the bombs are resolved against, with the same slow
 Pass condition: a ship's speed, fire, list, trim and depth follow from how many bombs hit her and where; more hits than her pumps can handle sink her; a sunk ship leaves the radar picture and stays gone in later flights until replaced.
 
 Damage is plain state stepped with the ship, so it saves and does not depend on drawing. Tests cover each stage, the report, and saving a sunk ship. Loss of way, fire and settling were seen once in software WebGL2; the final plunge was not watched. All figures are provisional. User verdict pending.
+
+## E13.1 · Damage to the player's aircraft · 2026-12-29
+
+Pass condition: damage has causes the player can understand and avoid, changes how the aircraft flies, never makes it impossible to hold level, and leaves an undamaged aircraft's flight exactly as it was.
+
+The flight model reads five numbers: wing, drag, engine, controls and leak. Tests cover each effect, the worst case held level, bombs dropped from 200 and 1,000 ft in a real session, overstress and hard landings. Feel in the hand is unchecked. All figures are provisional. User verdict pending.

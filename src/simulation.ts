@@ -1,3 +1,4 @@
+import type { AirframeDamage } from "./airframeDamage.ts";
 import { buccaneerDefinition } from "./aircraftDefinitions/buccaneer.ts";
 import type { AircraftDefinition } from "./aircraftDefinitions/types.ts";
 export { FLAP_SETTINGS, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG } from "./aircraftDefinitions/buccaneer.ts";
@@ -63,6 +64,8 @@ export interface WheelState {
 
 export interface FlightState extends Configuration {
   carrier?: CarrierState;
+  /** Absent while the aircraft is sound. */
+  airframe?: AirframeDamage;
   simulationTime: number;
   massKg: number;
   /** Usable fuel, included in massKg. */
@@ -654,7 +657,8 @@ export function createFlightModel(definition: AircraftDefinition) {
 
   /** Advances exactly one 120 Hz physics tick. */
   function stepFlight(previous: FlightState, controls: FlightControls, environment: FlightEnvironment = flatFlightEnvironment): FlightState {
-    const input = boundedControls(controls);
+    const input = boundedControls(controls), hurt = previous.airframe;
+    if (hurt) { input.pitch *= 1 - hurt.controls; input.roll *= 1 - hurt.controls; input.yaw *= 1 - hurt.controls; }
     const step = SIMULATION_STEP_SECONDS;
     let carrier = previous.carrier;
     const fold = carrier?.wingFold;
@@ -679,6 +683,7 @@ export function createFlightModel(definition: AircraftDefinition) {
     const flapPosition = travel(previous.flapPosition, previous.flapSetting, 0.35);
     const airbrakePosition = travel(previous.airbrakePosition, previous.airbrake ? 1 : 0, 0.7);
     const configuration = aeroConfiguration({ flapPosition, blow: previous.blow, gearPosition, airbrakePosition });
+    if (hurt) configuration.dragIncrement += 0.03 * hurt.drag;
     // Keep the power compensation continuous through stick and trim inputs.
     // Resetting its reference when the pilot pulled or pushed could cancel
     // a small correction, then leave the opposite bias after release.
@@ -698,13 +703,16 @@ export function createFlightModel(definition: AircraftDefinition) {
     const clearance = surfaceClearance(previous.positionNed, surface);
     const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration, clearance);
     const ground = groundReaction(previous, input, surface);
-    const thrust = previous.fuelKg > 0 ? engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody)) : 0;
-    const fuelKg = burn(previous.fuelKg, thrust, step);
+    const thrust = previous.fuelKg > 0 ? engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody)) * (1 - (hurt?.engine ?? 0)) : 0;
+    const fuelKg = Math.max(0, burn(previous.fuelKg, thrust, step) - (hurt?.leak ?? 0) * step);
     const forceBody = add(add(aero.forceBody, { x: thrust, y: 0, z: 0 }), ground.forceBody);
     const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: previous.massKg * gravity });
     const velocityNed = add(previous.velocityNed, scale(forceNed, step / previous.massKg));
     const positionNed = add(previous.positionNed, scale(velocityNed, step));
     const momentBody = add(aero.momentBody, ground.momentBody);
+    // A damaged wing lifts less, so the aircraft wants to roll towards it. Opposite stick can always hold it.
+    if (hurt && !previous.onGround) momentBody.x += 0.3 * aileronPower * hurt.wing * clamp(aero.liftNewtons / (previous.massKg * gravity), -1, 1)
+      * 0.5 * airDensity(-previous.positionNed.z) * length(velocityBody) ** 2 * wingAreaSquareMetres * wingSpanMetres;
     const angularMomentum = {
       x: inertiaKgM2.x * previous.angularVelocityBody.x,
       y: inertiaKgM2.y * previous.angularVelocityBody.y,
@@ -749,6 +757,7 @@ export function createFlightModel(definition: AircraftDefinition) {
       rotateInverse(orientation, resolved.velocityNed), angularVelocityBody, elevator, aileron, rudder, -resolved.positionNed.z, configuration,
       surfaceClearance(resolved.positionNed, environment),
     ), environment);
+    if (hurt) next.airframe = hurt;
     if (carrier) next.carrier = recovery(previous, next, { ...carrier,
       hookPosition: travel(carrier.hookPosition, Number(carrier.hook), 0.85) });
     return next;

@@ -75,6 +75,7 @@ import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, strikeName } from "./fleet";
+import { damagedFrom, damageReport } from "./airframeDamage";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
@@ -628,7 +629,8 @@ async function start(): Promise<void> {
   const startFlight = (start: Start): FlightState => {
     repairShips(world);
     if (remembers) clearTheStart(world, time => flightAt(start, time));
-    return flightAt(start, world.time);
+    const flight = flightAt(start, world.time), airframe = damagedFrom(params.get("damage") ?? "");
+    return airframe ? { ...flight, airframe } : flight;
   };
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
@@ -899,6 +901,8 @@ async function start(): Promise<void> {
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling) : "";
+    const damage = damageReport(session.flight);
+    if (guide && damage) missionElement.textContent += "\n" + damage;
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
     panel?.update(session.flight, stores, guide, holding, warming);
