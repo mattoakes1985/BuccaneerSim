@@ -20,7 +20,7 @@ export const soundAirframe = (): AirframeDamage => ({ wing: 0, drag: 0, engine: 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
 
 /** `side` is -1 for port and 1 for starboard. Repeated knocks add up. */
-function knock(state: FlightState, amount: Partial<AirframeDamage>) {
+export function knock(state: FlightState, amount: Partial<AirframeDamage>) {
   const was = state.airframe ?? soundAirframe(), { wing = 0, drag = 0, engine = 0, controls = 0, leak = 0 } = amount;
   // One engine always keeps running, and some control is always left, so a careful pilot can get home.
   state.airframe = { wing: clamp(was.wing + wing, -1, 1), drag: clamp(was.drag + drag, 0, 1), engine: clamp(was.engine + engine, 0, 0.6),

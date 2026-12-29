@@ -76,6 +76,7 @@ import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, strikeName } from "./fleet";
 import { damagedFrom, damageReport } from "./airframeDamage";
+import { createFlakView } from "./flakView";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
@@ -669,6 +670,7 @@ async function start(): Promise<void> {
   const patrolViews = traffic.map((a,i) => a.id === ARK_BUCCANEER_ID && arkView ? (state: AutonomousAircraft | undefined, eye: Vector3) => arkView(state, eye, session.flight.simulationTime) : createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const { cruiser } = world;
   const already = scene.materials.length;
+  const drawFlak = createFlakView(scene);
   const cruiserView = cruiser && createShip(scene, cruiser.kind, cruiser.id, air, cruiser.speedMps);
   shadeScenery(scene.materials.slice(already), air);
   const surfaceShips = () => { const state = session.registry.get(CRUISER_ID)?.state as SurfaceShip | undefined; return state ? [{ id: CRUISER_ID, state }] : []; };
@@ -902,7 +904,7 @@ async function start(): Promise<void> {
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling) : "";
-    const damage = damageReport(session.flight);
+    const damage = [session.guns.some(g => g.bursts.length) && "UNDER FIRE", damageReport(session.flight)].filter(Boolean).join("\n");
     if (guide && damage) missionElement.textContent += "\n" + damage;
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
@@ -921,6 +923,7 @@ async function start(): Promise<void> {
       camera.position.copyFromFloats(motion.east + 260, 60, motion.north - 160);
       camera.setTarget(new Vector3(motion.east, 10, motion.north));
     }
+    drawFlak(session.guns.flatMap(g => g.bursts), session.clock.seconds);
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();
     updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined), i => !!traffic[i].unidentified && !radioTraffic?.recognised(traffic[i].id));
