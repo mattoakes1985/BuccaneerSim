@@ -50,10 +50,15 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
       const time = now = flight.simulationTime;
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
       radar.observe(time, () => [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
-        ...aircraft().map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
+        // A stranger comes next, so escorts flying beside it do not hide it.
+        ...[...aircraft()].sort((a, b) => Number(b.id === BEAR_ID) - Number(a.id === BEAR_ID)).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
       traffic.observe(time, () => ({ time, listener: listen(flight), aircraft: aircraft(), tracks: radar.tracks(time) }));
     },
     next: traffic.next,
+    /** What the radar holds now, for the controller's decisions. */
+    tracks: () => radar.tracks(now),
+    /** Orders and reports to put on the air. */
+    report: traffic.report,
     /** Air picture on request, from the radar's tracks. */
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", radar.tracks(now), now, traffic.strangerName),
     /** False while this aircraft is still a stranger to the player. */

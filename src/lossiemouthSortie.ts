@@ -104,6 +104,7 @@ export function createLossiemouthSortie(stand: number, breakDelayMetres = 0): So
   };
   return {
     elevation: e, runway: cross, crossingRunways: [main], taxiOut, taxiIn, turnaroundSeconds: 45,
-    air: { track: air, limits, heights, liftoff, overhead, breakTurn, downwind, touchdown, decision: touchdown - 900 },
+    air: { track: air, limits, heights, liftoff, overhead, breakTurn, downwind, touchdown, decision: touchdown - 900,
+      divert: overhead - 17_000, rejoin: overhead - 10_500 },
   };
 }

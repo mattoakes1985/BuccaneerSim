@@ -9,6 +9,7 @@ import { runwayBusy } from "./aiSortie.ts";
 import type { Runway } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import type { RadarTrack } from "./radarSensor.ts";
+import type { TheatreEvent } from "./theatre.ts";
 import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
 import { radioStation, type RadioTransmission } from "./radioStations.ts";
@@ -81,6 +82,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const seen = new Map<string, Seen>(), reported = new Map<string, number>(), held = new Set<string>();
   const partner = new Map(options.flights.flatMap(f => [[f.leader, f.wingman], [f.wingman, f.leader]]));
   const sighted = new Map<string, number>(), known = new Set<string>(), trackedAt = new Map<string, number>(), updatedNm = new Map<string, number>();
+  const pending: TheatreEvent[] = [];
   let observedAt = -Infinity, identified = false;
   let world: RadioWorld;
 
@@ -126,7 +128,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         held.delete(leader);
         call(tower, leader + ":departure", [line(tower, leader, "takeoff")], 6);
       }
-      if (lead.phase === "patrol" && was.phase === "climb" && goArounds === 0)
+      if (lead.phase === "patrol" && was.phase === "climb" && goArounds === 0 && !lead.sortie.mission)
         call(radar, leader + ":patrol", [line(leader, radar, "patrol"), line(radar, leader, "patrol")], 40);
       if (leg === "air" && goArounds === 0 && passed(plan.air.breakTurn - 6000))
         call(tower, leader + ":inbound", [line(leader, tower, "inbound"), line(tower, leader, "join")]);
@@ -143,6 +145,27 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         call(tower, id + ":final", [line(id, tower, "final"), line(tower, id, clearance)], 14);
       if (s.sortie.goArounds > before.goArounds) call(tower, id + ":final", [line(id, tower, "around")], 8);
     }
+  }
+
+  /** What the controller orders and what the crew sent reports back. */
+  function orders({ type, target }: TheatreEvent) {
+    const { leader, radar } = options.flights[0], { time, tracks } = world;
+    if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 25);
+    if (type === "vector") {
+      const own = tracks.find(t => t.id === leader), contact = tracks.find(t => t.id === target);
+      if (!own || !contact || known.has(target)) return;
+      const { bearing, rangeNm, differenceFt } = airContact({ ...own, heading: 0 }, contact), miles = Math.max(1, Math.round(rangeNm));
+      call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "unknownAt", ...digits(Math.round(bearing) % 360, 3), "range",
+        ...digits(miles), miles === 1 ? "mile" : "miles", vertical(differenceFt))], 20);
+    }
+    if (type === "identified") {
+      call(radar, leader + ":mission", [line(leader, radar, "bear"), line(radar, leader, "patrol")], 60);
+      // The controller knows from now on, whether or not the listener was in range to hear it.
+      known.add(target);
+      reported.set(target, time);
+      trackedAt.set(target, time);
+    }
+    if (type === "home") call(radar, leader + ":mission", [line(leader, radar, "home"), line(radar, leader, "patrol")], 60);
   }
 
   function warnings() {
@@ -233,6 +256,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       observedAt = time;
       world = read();
       for (const flight of options.flights) formation(flight);
+      for (const event of pending.splice(0)) orders(event);
       for (const { id, radar: controller } of options.patrols) {
         const s = state(id), before = seen.get(id);
         if (s && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
@@ -246,6 +270,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     },
     /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
     strangerName: (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified"),
+    report(events: readonly TheatreEvent[]): void { pending.push(...events); },
     next: (now: number, channel: Channel) => network.next(now, channel),
   };
 }

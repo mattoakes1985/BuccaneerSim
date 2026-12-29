@@ -28,7 +28,7 @@ import {
 } from "./simulation";
 import { createAirContactOverlay } from "./airContactOverlay";
 import { createMorayAirTraffic } from "./morayAirTraffic";
-import { createMorayRadio } from "./morayRadio";
+import { createMorayTheatre } from "./morayTheatre";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -628,14 +628,16 @@ async function start(): Promise<void> {
   let stores = createStores(plan.objective, plan.target, plan.loadout);
   let service = createDeckService();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
-  const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic(Number(params.get("sortie")) || 0, Number(params.get("bear")) || 0) : [];
+  // Each flight has its own pattern of intruders. `?seed=` repeats one.
+  const seed = Number(params.get("seed")) || 1 + Math.floor(Math.random() * 1e6);
+  const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic(Number(params.get("sortie")) || 0, params.has("bear") ? Number(params.get("bear")) || 0 : undefined, seed) : [];
   const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear"].indexOf(params.get("inspect") ?? "");
   const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
   const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); };
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
-  const createRadio = () => traffic.length && lossie ? createMorayRadio(lossie, (north, east) => terrain.coarseHeight(east, north)) : undefined;
+  const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), seed) : undefined;
   let radioTraffic = createRadio();
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
