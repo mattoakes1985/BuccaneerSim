@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultSea, readPlan, seaStates, setPlan } from "./missions.ts";
-import { bowHeight, oceanGrid, seas, seaSize, waves } from "./sea.ts";
+import { bowHeight, carriedTo, derivedWaterFrame, inlandUv, interpolatedNormal, oceanGrid, seas, seaSize, waves } from "./sea.ts";
 import { SEABED_METRES } from "./terrain.ts";
 
 test("sea choice round trips without changing the rest of the sortie", () => {
@@ -51,4 +51,47 @@ test("bow sampling uses simulation time and retains phase when changing preset",
     assert.equal(bowHeight(-13000, 21043, 0, sea), initial * seas[sea].height);
   }
   assert.equal(at(0), initial);
+});
+
+test("sea texture coordinates are finest under the camera", () => {
+  const { positions, uvs } = oceanGrid();
+  const centre = (positions.length / 3 - 1) / 2;
+  assert.equal(uvs[centre * 2], 0);
+  assert.equal(uvs[centre * 2 + 1], 0);
+  // Single-precision spacing of the 37 m ripple coordinate 60 m away, in metres.
+  const u = uvs[(centre + 40) * 2];
+  assert.ok(Math.abs(Math.fround(u * (1 + 2 ** -23)) - u) * seaSize < .0001);
+});
+
+test("inland chunks keep small coordinates without moving any wave tile", () => {
+  for (const origin of [-31250, 0, 16554, 47000]) for (const tile of [220, 10, 6]) {
+    const uv = inlandUv(origin, 25);
+    assert.ok(uv >= 0 && uv < 660 + 25);
+    const repeats = (origin + 25 - uv) / tile;
+    assert.ok(Math.abs(repeats - Math.round(repeats)) < 1e-9);
+  }
+});
+
+test("displaced waves keep at least six grid vertices per wavelength", () => {
+  const { positions } = oceanGrid();
+  const centre = (positions.length / 3 - 1) / 2;
+  for (const { length } of waves) {
+    const end = carriedTo(length, 6);
+    for (let i = 0; positions[(centre + i + 1) * 3] < end; i++) {
+      assert.ok(positions[(centre + i + 1) * 3] - positions[(centre + i) * 3] <= length / 6 + .05);
+    }
+  }
+});
+
+// The water shading replaces two expressions inside Babylon's shaders. An engine
+// update that rewords them would silently bring the grain back.
+test("the installed engine still contains the expressions that water shading replaces", async () => {
+  const at = "../node_modules/@babylonjs/core/";
+  const load = async (path: string) => Object.values(await import(at + path) as Record<string, { shader: string }>)[0].shader;
+  for (const folder of ["Shaders", "ShadersWGSL"]) {
+    const bump = await load(`${folder}/ShadersInclude/bumpFragment.js`);
+    const normal = await load(`${folder}/ShadersInclude/pbrBlockNormalGeometric.js`);
+    assert.equal(bump.match(new RegExp(derivedWaterFrame, "g"))?.length, 2);
+    assert.equal(normal.match(new RegExp(interpolatedNormal, "g"))?.length, 1);
+  }
 });
