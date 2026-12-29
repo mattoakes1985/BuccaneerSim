@@ -1,0 +1,26 @@
+.crew-panel button.map-button[data-map] { visibility: visible; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#nav-map { position: fixed; z-index: 7; left: max(16px, 2.2vw); top: 12.4rem; bottom: 16px; width: min(41vw, 620px); display: flex; flex-direction: column;
+  padding: 6px; gap: 6px; box-sizing: border-box; border-radius: 6px; background: #d9d3bb; color: #26313a; box-shadow: 0 8px 24px #0006;
+  font: 600 12px/1.2 "Gill Sans", "Gill Sans MT", Optima, system-ui, sans-serif; }
+#nav-map[hidden] { display: none; }
+#nav-map canvas { flex: 1; min-height: 0; width: 100%; border: 1px solid #26313a; box-sizing: border-box; touch-action: none; cursor: crosshair; }
+.map-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.map-tools button { flex: 1 0 auto; min-width: 40px; min-height: 40px; padding: 0 6px; border: 1px solid #26313a80; border-radius: 4px; background: #efebd9; color: inherit; font: inherit;
+  letter-spacing: .03em; cursor: pointer; touch-action: manipulation; }
+.map-tools button:disabled { opacity: .45; cursor: default; }
+.map-tools button:is(:focus-visible, :active) { background: #fff; outline: 2px solid #1f4e8c; }
+.map-line { margin: 0; min-height: 1.2em; font-variant-numeric: tabular-nums; font-size: 13px; }
+/* Usable while paused, to plan a route in peace. */
+body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
+/* Calls stay readable beside the open map. */
+.has-map:not(.is-touch) :is(.radio-caption, .nav-caption) { left: 72%; max-width: 40vw; }
+.has-map .hud__hint { visibility: hidden; }
+.is-touch #nav-map { top: calc(env(safe-area-inset-top) + 94px); bottom: calc(env(safe-area-inset-bottom) + 8px); left: calc(env(safe-area-inset-left) + 166px);
+  right: calc(env(safe-area-inset-right) + 236px); width: auto; padding: 4px; gap: 4px; }
+.is-touch.has-map :is(.radio-caption, .nav-caption) { z-index: 9; }
+.is-touch .map-tools { gap: 3px; }
+.is-touch .map-tools button { font-size: 9.5px; letter-spacing: 0; min-width: 33px; padding: 0 2px; }
+@media (orientation: portrait) {
+  .is-touch #nav-map { top: calc(env(safe-area-inset-top) + 182px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 280px); }
+  .is-touch.has-map :is(.radio-caption, .nav-caption) { top: auto; bottom: calc(env(safe-area-inset-bottom) + 306px); }
+}

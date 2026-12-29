@@ -39,6 +39,8 @@ export const PAD_ACTIONS: ReadonlyArray<PadAction> = [
   { id: "pause", label: "Pause", code: "KeyP", mode: "tap" },
   { id: "flapDown", label: "Flaps down", code: "KeyF", mode: "tap" },
   { id: "flapUp", label: "Flaps up", code: "KeyV", mode: "tap" },
+  { id: "map", label: "Map", code: "KeyT", mode: "tap" },
+  { id: "nextPoint", label: "Next map point", code: "KeyE", mode: "tap" },
   { id: "brake", label: "Wheel brake (hold)", code: "KeyW", mode: "hold" },
   { id: "trimDown", label: "Trim nose down (hold)", code: "BracketLeft", mode: "hold" },
   { id: "trimUp", label: "Trim nose up (hold)", code: "BracketRight", mode: "hold" },
@@ -56,7 +58,7 @@ export function standardProfile(): PadProfile {
     lookY: { index: 3, invert: false },
     buttons: {
       release: 5, airbrake: 4, brake: 2, gear: 3, blow: 10, view: 11, pause: 9,
-      flapDown: 12, flapUp: 13, trimDown: 14, trimUp: 15,
+      flapDown: 12, flapUp: 13, trimDown: 14, trimUp: 15, map: 8, nextPoint: null,
     },
   };
 }
@@ -70,6 +72,7 @@ export const PAD_LEGEND = [
   "CROSS  throttle up   CIRCLE  throttle down   L2 / R2  rudder left / right",
   "TRIANGLE  gear   SQUARE  brake   L1  airbrake   R1  release   L3  blow   R3  view",
   "D-PAD ↑↓  flaps   ←→  trim   OPTIONS  pause   K  setup",
+  "CREATE  map (RIGHT STICK  move it   R3  add waypoint)",
 ].join("\n");
 
 const button = (pad: PadSnapshot, index: number): number => pad.buttons[index]?.value ?? 0;

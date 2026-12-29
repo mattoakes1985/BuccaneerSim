@@ -44,6 +44,7 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
   let replies: RadioTransmission[] = [], current: SentRadio | undefined, until = -Infinity;
   const send = (message: RadioTransmission, priority: QueuedRadio["priority"], now: number): SentRadio => {
     current = { stationId: message.stationId, recipientId: message.recipientId, text: message.text, clips: message.clips,
+      ...(message.contact ? { contact: message.contact } : {}),
       simulationTime: now, priority, seconds: seconds(message) };
     until = now + current.seconds;
     return current;
