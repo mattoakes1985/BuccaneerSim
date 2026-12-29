@@ -148,7 +148,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     const fresh = tracks.find(t => !reported.has(t.id) && !reported.has(t.state.sortie?.partnerId ?? "") && t.rangeNm <= CONTACT_NM && options.identities[t.id]);
     if (!fresh) return;
     const miles = Math.max(1, Math.round(fresh.rangeNm));
-    if (call(station, "contact", [line(station, listener.stationId, "player", "contact", ...digits(Math.round(fresh.bearing) % 360, 3),
+    if (call(station, "contact", [line(station, listener.stationId, "player", "contact", ...digits(Math.round(fresh.bearing) % 360, 3), "range",
       ...digits(miles), miles === 1 ? "mile" : "miles", vertical(fresh.differenceFt), options.identities[fresh.id])], 15)) reported.add(fresh.id);
   }
 
