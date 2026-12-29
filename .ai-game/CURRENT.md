@@ -5,7 +5,9 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E10.4b Phantom pair is in review on `claude/project-thread-rwybpo`: leader and wingman fly complete sorties from Lossiemouth runway 28 and repeat. `src/aiSortie.ts` is the shared lifecycle for E25.3; `src/lossiemouthSortie.ts` holds the base plan. `?sortie=<seconds>` starts partway through, `?inspect=phantom|wingman` follows one. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear; flaps are not modelled. Next: a better British Phantom model, then E06.5 radio calls from these phases.
+E10.4b Phantom pair is in review on `claude/project-thread-rwybpo`: leader and wingman fly complete sorties from Lossiemouth runway 28 and repeat. `src/aiSortie.ts` is the shared lifecycle for E25.3; `src/lossiemouthSortie.ts` holds the base plan. `?sortie=<seconds>` starts partway through, `?inspect=phantom|wingman` follows one. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear; flaps are not modelled. Next: a better British Phantom model.
+
+E06.5 event radio is in review on `claude/project-thread-3wxc5t`. `src/radioTraffic.ts` turns simulation events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations). Radar calls still use simulation truth; next is E11.3 sensor-limited tracks.
 
 F11.3 merged in PR #46; CI and pre-merge browser remote/fallback tests passed. Render R2 configuration is user-reported complete; live network verification and bandwidth measurement remain open. Read [R2 delivery and agent checklist](../docs/asset-pipeline.md#f113-r2-delivery) before asset changes. Keep local copies and shared loaders. F11.4 is non-blocking; custom domain deferred.
 

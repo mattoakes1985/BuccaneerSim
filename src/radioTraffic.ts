@@ -1,0 +1,188 @@
+/**
+ * Turns simulation events into radio calls. Reads state only; it never changes the aircraft it describes.
+ * The listener is any station, so the same traffic can serve a different player aircraft or crew position.
+ * Ranges, cooldowns and wording are provisional game values. Radar reports use simulation truth until E11.3.
+ */
+import { airContact } from "./airContact.ts";
+import { runwayBusy } from "./aiSortie.ts";
+import type { Runway } from "./airfieldGeometry.ts";
+import type { AutonomousAircraft } from "./autonomousAircraft.ts";
+import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } from "./radioNetwork.ts";
+import type { QueuedRadio } from "./radioQueue.ts";
+import { radioStation, type RadioTransmission } from "./radioStations.ts";
+
+export interface RadioListener {
+  stationId: string;
+  north: number; east: number; altitude: number; heading: number;
+  northMps: number; eastMps: number;
+  onGround: boolean;
+  /** Metres to the aiming point while on final to `runway`. */
+  finalRange?: number;
+}
+export interface RadioWorld {
+  time: number;
+  listener: RadioListener;
+  aircraft: readonly { id: string; state: AutonomousAircraft }[];
+}
+/** Which stations a formation talks to, and where it calls. */
+export interface RadioFlight { leader: string; wingman: string; ground: string; tower: string; radar: string }
+export interface RadioTrafficOptions {
+  flights: readonly RadioFlight[];
+  /** Aircraft that check in with radar as they patrol. */
+  patrols: readonly { id: string; radar: string }[];
+  /** Runway the listener's `finalRange` refers to, its tower, and the runways that cross it. */
+  landing?: { tower: string; runway: Runway; crossing: readonly Runway[]; elevation: number };
+  radar: string;
+  /** Names the radar controller can speak. */
+  identities: Readonly<Record<string, string>>;
+  /** Stations worked by a player are never spoken for. */
+  isAi?: (stationId: string) => boolean;
+}
+
+const OBSERVE_SECONDS = 0.25, SETTLE_SECONDS = 6;
+const CONTACT_NM = 20, CONTACT_LOST_NM = 26, CONTACT_COOLDOWN = 45, CHECK_IN_COOLDOWN = 420;
+const TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500;
+const NM = 1852, FEET = 0.3048;
+
+/** Closest approach within 40 s, passing within 1 km and 1,000 ft. Slow closure, as when joining formation, is ignored. */
+export function trafficConflict(own: RadioListener, other: AutonomousAircraft): boolean {
+  const n = other.north - own.north, e = other.east - own.east;
+  const vn = Math.cos(other.heading) * other.speed - own.northMps, ve = Math.sin(other.heading) * other.speed - own.eastMps;
+  const range = Math.hypot(n, e), closing = -(n * vn + e * ve) / Math.max(1, range), speed = vn * vn + ve * ve;
+  if (closing < 40 || range > 4 * NM || Math.abs(other.altitude - own.altitude) > 1000 * FEET) return false;
+  const t = -(n * vn + e * ve) / speed;
+  return t < 40 && Math.hypot(n + vn * t, e + ve * t) < 1000;
+}
+
+const horizonNm = (a: number, b: number) => 1.23 * (Math.sqrt(Math.max(0, a) / FEET) + Math.sqrt(Math.max(0, b) / FEET));
+const airborne = (s: AutonomousAircraft) => s.phase === undefined || ["climb", "patrol", "approach"].includes(s.phase);
+const digits = (value: number, width = 1) => [...String(value).padStart(width, "0")].map(d => "digit" + d);
+
+interface Seen { phase?: string; leg?: string; along: number; joined: number; goArounds: number; waypoint: number }
+const snapshot = (s: AutonomousAircraft): Seen => ({ phase: s.phase, leg: s.sortie?.leg, along: s.sortie?.along ?? 0,
+  joined: s.sortie?.joined ?? 0, goArounds: s.sortie?.goArounds ?? 0, waypoint: s.waypoint });
+
+export function createRadioTraffic(options: RadioTrafficOptions) {
+  const { isAi = () => true } = options;
+  const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
+  const seen = new Map<string, Seen>(), reported = new Set<string>(), held = new Set<string>();
+  let started: number | undefined, observedAt = -Infinity;
+  let world: RadioWorld;
+
+  const state = (id: string) => world.aircraft.find(a => a.id === id)?.state;
+  const distanceNm = (p: { north: number; east: number }) => Math.hypot(p.north - world.listener.north, p.east - world.listener.east) / NM;
+  /** Within radio line of sight of the speaker. */
+  const audible = (stationId: string) => {
+    const from = radioStation(stationId)?.site ?? state(stationId);
+    return !!from && distanceNm(from) <= horizonNm(from.altitude, world.listener.altitude);
+  };
+  /** The listener is close enough to a controller to be on its frequency. */
+  const inService = (controller: string) => {
+    const station = radioStation(controller);
+    return !!station?.site && distanceNm(station.site) <= (station.serviceNm ?? Infinity);
+  };
+  const line = (stationId: string, recipientId: string, ...clips: string[]): RadioTransmission =>
+    ({ stationId, recipientId, clips, simulationTime: world.time, text: phraseText(radioStation(stationId)!.voiceId, clips) });
+  function call(controller: string, topic: string, lines: RadioTransmission[], expires = 20, priority: QueuedRadio["priority"] = "routine"): boolean {
+    if (!inService(controller)) return false;
+    const [first, ...replies] = lines.filter(l => isAi(l.stationId) && audible(l.stationId));
+    return !!first && network.submit({ ...first, replies, topic, priority, expiresAt: world.time + expires }, world.time);
+  }
+
+  function formation(flight: RadioFlight) {
+    const { leader, wingman, ground, tower, radar } = flight;
+    const lead = state(leader), wing = state(wingman), was = seen.get(leader), wingWas = seen.get(wingman);
+    if (lead?.sortie && was) {
+      const { plan, leg, along, goArounds } = lead.sortie;
+      const passed = (s: number) => leg === was.leg && was.along < s && along >= s;
+      if (leg === "taxiOut" && was.leg === "parked")
+        call(ground, leader + ":taxi", [line(leader, ground, "taxi"), line(ground, leader, "taxi")]);
+      if (leg === "taxiOut" && passed(plan.taxiOut.runwayHold - 150)) {
+        const { listener } = world;
+        const other = { north: listener.north, east: listener.east, altitude: listener.altitude, speed: Math.hypot(listener.northMps, listener.eastMps) };
+        const busy = runwayBusy(plan.runway, plan.elevation, other) || plan.crossingRunways.some(r => runwayBusy(r, plan.elevation, other, true));
+        if (busy) held.add(leader);
+        call(tower, leader + ":departure", [line(leader, tower, "ready"), line(tower, leader, busy ? "hold" : "takeoff")]);
+      }
+      if (held.has(leader) && (leg !== "taxiOut" || along > plan.taxiOut.runwayHold + 1)) {
+        held.delete(leader);
+        call(tower, leader + ":departure", [line(tower, leader, "takeoff")], 6);
+      }
+      if (lead.phase === "patrol" && was.phase === "climb" && goArounds === 0)
+        call(radar, leader + ":patrol", [line(leader, radar, "patrol"), line(radar, leader, "patrol")], 40);
+      if (leg === "air" && goArounds === 0 && passed(plan.air.breakTurn - 6000))
+        call(tower, leader + ":inbound", [line(leader, tower, "inbound"), line(tower, leader, "join")]);
+    }
+    if (wing?.sortie && wingWas) {
+      if (wing.phase === "climb" && wingWas.phase === "takeoff") call(tower, wingman + ":airborne", [line(wingman, tower, "airborne")]);
+      if (wing.sortie.joined === 1 && wingWas.joined < 1) call(tower, wingman + ":joined", [line(wingman, leader, "joined")]);
+      if (wing.sortie.leg === "taxiIn" && wingWas.leg === "air") call(tower, wingman + ":vacated", [line(wingman, tower, "vacated")]);
+    }
+    for (const [id, s, before, clearance] of [[leader, lead, was, "landOne"], [wingman, wing, wingWas, "landTwo"]] as const) {
+      if (!s?.sortie || !before || s.sortie.leg !== "air") continue;
+      const finals = s.sortie.plan.air.touchdown - 3500;
+      if (before.leg === "air" && before.along < finals && s.sortie.along >= finals)
+        call(tower, id + ":final", [line(id, tower, "final"), line(tower, id, clearance)], 14);
+      if (s.sortie.goArounds > before.goArounds) call(tower, id + ":final", [line(id, tower, "around")], 8);
+    }
+  }
+
+  function radar() {
+    const { listener, time } = world, station = options.radar;
+    for (const { id, state: s } of world.aircraft)
+      if (!airborne(s) || distanceNm(s) > CONTACT_LOST_NM) reported.delete(id);
+    if (listener.onGround) return;
+    // A joined wingman is part of its leader's contact.
+    const tracks = world.aircraft.filter(a => airborne(a.state) && !(a.state.sortie?.formation && a.state.sortie.joined > 0.5))
+      .map(a => ({ ...a, ...airContact(listener, a.state) })).sort((a, b) => a.rangeNm - b.rangeNm);
+    const vertical = (feet: number) => feet > 500 ? "above" : feet < -500 ? "below" : "level";
+    for (const t of tracks) {
+      const topic = t.id + ":conflict";
+      if (!trafficConflict(listener, t.state) || !network.ready(topic, TRAFFIC_COOLDOWN, time)) continue;
+      const clock = Math.round(((t.relative + 360) % 360) / 30) || 12, miles = Math.round(t.rangeNm);
+      call(station, topic, [line(station, listener.stationId, "player", "traffic", "clock" + clock,
+        ...(miles < 1 ? ["close"] : [...digits(miles), miles === 1 ? "mile" : "miles"]), vertical(t.differenceFt))], 6, "urgent");
+    }
+    if (time - started! < SETTLE_SECONDS || !network.ready("contact", CONTACT_COOLDOWN, time)) return;
+    // One report covers a pair, even before it has joined up.
+    const fresh = tracks.find(t => !reported.has(t.id) && !reported.has(t.state.sortie?.partnerId ?? "") && t.rangeNm <= CONTACT_NM && options.identities[t.id]);
+    if (!fresh) return;
+    const miles = Math.max(1, Math.round(fresh.rangeNm));
+    if (call(station, "contact", [line(station, listener.stationId, "player", "contact", ...digits(Math.round(fresh.bearing) % 360, 3), "range",
+      ...digits(miles), miles === 1 ? "mile" : "miles", vertical(fresh.differenceFt), options.identities[fresh.id])], 15)) reported.add(fresh.id);
+  }
+
+  function landing() {
+    const { landing } = options, { listener, time } = world;
+    if (!landing || listener.finalRange === undefined || listener.finalRange > GO_AROUND_METRES) return;
+    const { runway: r, elevation } = landing;
+    const blocked = world.aircraft.some(({ state: s }) => {
+      if (s.altitude > elevation + 30) return false;
+      const x = s.east - r.centre[0], z = s.north - r.centre[1], sin = Math.sin(r.heading), cos = Math.cos(r.heading);
+      const onRunway = Math.abs(x * cos - z * sin) < r.width / 2 + 15 && Math.abs(x * sin + z * cos) < r.length / 2;
+      return onRunway || ((s.phase === "takeoff" || s.phase === "landing") && landing.crossing.some(c => runwayBusy(c, elevation, s, true)));
+    });
+    if (blocked && network.ready("runway", GO_AROUND_COOLDOWN, time))
+      call(landing.tower, "runway", [line(landing.tower, listener.stationId, "playerAround")], 4, "urgent");
+  }
+
+  return {
+    /** Call every simulation tick. The world is only read four times a second. */
+    observe(time: number, read: () => RadioWorld): void {
+      if (time - observedAt < OBSERVE_SECONDS) return;
+      observedAt = time;
+      started ??= time;
+      world = read();
+      for (const flight of options.flights) formation(flight);
+      for (const { id, radar: controller } of options.patrols) {
+        const s = state(id), before = seen.get(id);
+        if (s && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
+          call(controller, id + ":normal", [line(id, controller, "normal")], 40);
+      }
+      radar();
+      landing();
+      for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
+    },
+    next: (now: number, channel: Channel) => network.next(now, channel),
+  };
+}

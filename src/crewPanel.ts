@@ -8,7 +8,8 @@ import type { Airfield } from "./airfieldGeometry";
 import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./navRadio";
 import type { createFlightAudio } from "./flightAudio";
 import { objectives, type Objective } from "./missions";
-import { morayRadioStations, type RadioRole } from "./radioStations";
+import { morayRadioStations, radioStation, transmissionCaption, type RadioRole } from "./radioStations";
+import { radioClips, type Channel, type SentRadio } from "./radioNetwork";
 import "./crewPanel.css";
 
 export function createCrewPanel(
@@ -17,11 +18,13 @@ export function createCrewPanel(
   command: CommandSink,
   base?: Airfield,
   requestPicture?: () => string,
+  nextTransmission?: (now: number, channel: Channel) => SentRadio | undefined,
 ) {
   let stores: Stores,
     flight: FlightState,
     radio = createNavRadio(fields, base),
     until = 0,
+    radioUntil = 0,
     holding = true,
     navAvailable = false;
   const panel = document.createElement("div");
@@ -94,7 +97,11 @@ export function createCrewPanel(
   caption.className = "nav-caption";
   caption.setAttribute("role", "status");
   caption.hidden = true;
-  document.body.append(panel, menu, caption);
+  const traffic = document.createElement("div");
+  traffic.className = "radio-caption";
+  traffic.setAttribute("role", "status");
+  traffic.hidden = true;
+  document.body.append(panel, menu, traffic, caption);
   const picture = document.createElement("section");
   picture.className = "radar-picture";
   picture.hidden = true;
@@ -114,6 +121,22 @@ export function createCrewPanel(
     audio.stop();
     caption.hidden = true;
     until = 0;
+  };
+  const clearRadio = () => {
+    audio.stopRadio();
+    traffic.hidden = true;
+    radioUntil = 0;
+  };
+  const receive = (message: SentRadio) => {
+    const urgent = message.priority === "urgent";
+    if (urgent) clear();
+    traffic.textContent = transmissionCaption(message);
+    traffic.classList.toggle("urgent", urgent);
+    traffic.hidden = false;
+    radioUntil = flight.simulationTime + message.seconds + 1.2;
+    const takes = radioClips(radioStation(message.stationId)?.voiceId ?? "", message.clips);
+    if (takes) audio.transmit(takes, urgent);
+    else audio.stopRadio();
   };
   const deliver = (message: Reply) => {
     caption.textContent = message.caption;
@@ -310,10 +333,12 @@ export function createCrewPanel(
       picture.hidden = true;
       showMenu(false);
       clear();
+      clearRadio();
     },
     reset() {
       picture.hidden = true;
       clear();
+      clearRadio();
       radio = createNavRadio(fields, base, radio.mode);
       showMenu(false);
     },
@@ -376,6 +401,9 @@ export function createCrewPanel(
       const message = radio.update(state, stores, guide);
       if (message) deliver(message);
       else if (!caption.hidden && state.simulationTime >= until) clear();
+      const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" });
+      if (call) receive(call);
+      else if (!traffic.hidden && state.simulationTime >= radioUntil) traffic.hidden = true;
     },
   };
 }

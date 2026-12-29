@@ -4,30 +4,39 @@ export interface RadioStation {
   readonly role: RadioRole;
   readonly callsign: string;
   readonly voiceId: string;
+  /** Aerial of a fixed station, metres. Aircraft transmit from wherever they are. */
+  readonly site?: { readonly north: number; readonly east: number; readonly altitude: number };
+  /** Beyond this range a listener is assumed to be on another frequency. Provisional. */
+  readonly serviceNm?: number;
 }
+const LOSSIEMOUTH = { north: 0, east: 0, altitude: 35 };
 /** Fictional working callsigns; historical allocations and frequencies are not asserted. */
 export const morayRadioStations: readonly RadioStation[] = [
   {id:"navigator",role:"navigator",callsign:"Navigator",voiceId:"navigator-recorded"},
-  {id:"lossiemouth-ground",role:"ground",callsign:"Lossie Ground",voiceId:"ground-lossie"},
-  {id:"lossiemouth-tower",role:"tower",callsign:"Lossie Tower",voiceId:"tower-lossie"},
+  {id:"lossiemouth-ground",role:"ground",callsign:"Lossie Ground",voiceId:"ground-lossie",site:LOSSIEMOUTH,serviceNm:5},
+  {id:"lossiemouth-tower",role:"tower",callsign:"Lossie Tower",voiceId:"tower-lossie",site:LOSSIEMOUTH,serviceNm:15},
   {id:"kinloss-ground",role:"ground",callsign:"Kinloss Ground",voiceId:"ground-kinloss"},
   {id:"kinloss-tower",role:"tower",callsign:"Kinloss Tower",voiceId:"tower-kinloss"},
   {id:"moray-approach",role:"approach",callsign:"Moray Approach",voiceId:"approach-moray"},
-  {id:"moray-radar",role:"radar",callsign:"Moray Radar",voiceId:"radar-moray"},
+  {id:"moray-radar",role:"radar",callsign:"Moray Radar",voiceId:"radar-moray",site:LOSSIEMOUTH,serviceNm:60},
   {id:"aircraft:phantom-patrol-1",role:"aircraft",callsign:"Sabre One",voiceId:"pilot-sabre"},
   {id:"aircraft:phantom-patrol-2",role:"aircraft",callsign:"Sabre Two",voiceId:"pilot-sabre-two"},
   {id:"aircraft:nimrod-patrol-1",role:"aircraft",callsign:"Mariner One",voiceId:"pilot-mariner"},
   {id:"aircraft:shackleton-patrol-1",role:"aircraft",callsign:"Watchman One",voiceId:"pilot-watchman"},
   {id:"ark-royal",role:"maritime",callsign:"Ark Royal",voiceId:"maritime-ark"},
 ];
+/** The player's own station. Kept out of the list above, which is the stations a player can call. */
+export const playerRadioStation: RadioStation = {id:"aircraft:player",role:"aircraft",callsign:"Jackal One",voiceId:"pilot-jackal"};
 export function radioStation(id: string): RadioStation | undefined {
-  return morayRadioStations.find(station=>station.id===id);
+  return id===playerRadioStation.id ? playerRadioStation : morayRadioStations.find(station=>station.id===id);
 }
 export interface RadioTransmission {
   readonly stationId: string;
   readonly recipientId: string;
   readonly text: string;
   readonly simulationTime: number;
+  /** Keys into the station voice's phrases, in spoken order. Captions still work without them. */
+  readonly clips?: readonly string[];
 }
 export function transmissionCaption(message: RadioTransmission): string {
   return (radioStation(message.stationId)?.callsign ?? message.stationId)+": "+message.text;

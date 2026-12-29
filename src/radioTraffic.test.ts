@@ -1,0 +1,126 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import type { Airfield } from "./airfieldGeometry.ts";
+import { stepSortie } from "./aiSortie.ts";
+import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAircraft.ts";
+import { createMorayAirTraffic } from "./morayAirTraffic.ts";
+import { createRadioNetwork, type SentRadio } from "./radioNetwork.ts";
+import type { QueuedRadio } from "./radioQueue.ts";
+import { morayRadioStations, radioStation, transmissionCaption } from "./radioStations.ts";
+import { createRadioTraffic, trafficConflict, type RadioListener, type RadioTrafficOptions } from "./radioTraffic.ts";
+import phrases from "./radioPhrases.json" with { type: "json" };
+
+const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8"));
+const [main, ...crossing] = field.runways;
+const LEAD = "aircraft:phantom-patrol-1", WING = "aircraft:phantom-patrol-2", NIMROD = "aircraft:nimrod-patrol-1", SHACK = "aircraft:shackleton-patrol-1";
+const options: RadioTrafficOptions = {
+  flights: [{ leader: LEAD, wingman: WING, ground: "lossiemouth-ground", tower: "lossiemouth-tower", radar: "moray-radar" }],
+  patrols: [{ id: NIMROD, radar: "moray-radar" }, { id: SHACK, radar: "moray-radar" }],
+  landing: { tower: "lossiemouth-tower", runway: main, crossing, elevation: field.elevation },
+  radar: "moray-radar", identities: { [LEAD]: "sabre", [WING]: "sabre", [NIMROD]: "mariner", [SHACK]: "watchman" },
+};
+const parked: RadioListener = { stationId: "aircraft:player", north: -800, east: -800, altitude: 15, heading: 0, northMps: 0, eastMps: 0, onGround: true };
+const STEP = 1 / 30;
+function run(seconds: number, listener: (t: number) => RadioListener, extra: Partial<RadioTrafficOptions> = {}, channel = { busy: false, routine: true }) {
+  const aircraft = createMorayAirTraffic().map(({ id, state }) => ({ id, state }));
+  const find = (id: string) => aircraft.find(a => a.id === id)?.state;
+  const radio = createRadioTraffic({ ...options, ...extra });
+  const heard: SentRadio[] = [];
+  for (let i = 1; i <= seconds / STEP; i++) {
+    const time = i * STEP, own = listener(time);
+    const other = { north: own.north, east: own.east, altitude: own.altitude, speed: Math.hypot(own.northMps, own.eastMps) };
+    for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, other, find) : stepAutonomousAircraft(state, STEP);
+    radio.observe(time, () => ({ time, listener: own, aircraft }));
+    const call = radio.next(time, channel);
+    if (call) heard.push(call);
+  }
+  return heard;
+}
+const said = (calls: SentRadio[]) => calls.map(transmissionCaption);
+
+test("a Phantom sortie is heard in order from the ground, without overlaps or chatter", () => {
+  const calls = run(1050, () => parked), lines = said(calls);
+  if (process.env.SHOW) for (const c of calls) console.log(c.simulationTime.toFixed(0).padStart(5), transmissionCaption(c));
+  const order = ["Lossie Ground, Sabre, two Phantoms, taxi", "Sabre, Lossie Ground, taxi", "ready for departure", "clear take-off", "Sabre Two, airborne",
+    "Sabre, on patrol", "Moray Radar, roger", "Sabre Two, in formation", "inbound to land", "clear to join", "Sabre One, finals", "Sabre One, clear to land",
+    "Sabre Two, finals", "Sabre Two, clear to land", "runway vacated"];
+  let at = -1;
+  for (const text of order) {
+    const next = lines.findIndex((l, i) => i > at && l.includes(text));
+    assert.ok(next > at, `"${text}" missing or out of order in:\n${lines.join("\n")}`);
+    at = next;
+  }
+  for (let i = 1; i < calls.length; i++) assert.ok(calls[i].simulationTime >= calls[i - 1].simulationTime + calls[i - 1].seconds);
+  assert.ok(calls.length < 24, `${calls.length} calls in 17 minutes`);
+  assert.ok(!lines.some(l => l.includes("Jackal One")), "no radar service on the ground");
+});
+
+test("an airborne listener gets each radar contact once, spaced apart, addressed to its own station", () => {
+  const air = { ...parked, north: 4500, east: 6000, altitude: 305, onGround: false };
+  const calls = run(300, () => air).filter(c => c.text.includes("New contact"));
+  const names = calls.map(c => /Friendly, (\w+)/.exec(c.text)?.[1]);
+  assert.deepEqual([...names].sort(), ["Mariner", "Sabre", "Watchman"]);
+  for (const c of calls) assert.equal(c.recipientId, "aircraft:player");
+  assert.match(calls[0].text, /bearing \d{3} range \d+ miles?, (above|below) you\. Friendly/);
+  for (let i = 1; i < calls.length; i++) assert.ok(calls[i].simulationTime - calls[i - 1].simulationTime >= 45);
+});
+
+test("calls out of range or out of service are not heard, and a player-operated station is not spoken for", () => {
+  assert.deepEqual(run(120, () => ({ ...parked, north: 90_000 })), []);
+  const offshore = said(run(120, () => ({ ...parked, north: 20_000 })));
+  assert.ok(offshore.some(l => l.includes("clear take-off")) && !offshore.some(l => l.includes("Ground")));
+  const lines = said(run(120, () => parked, { isAi: id => id !== "lossiemouth-ground" }));
+  assert.ok(lines.some(l => l.startsWith("Sabre One: Lossie Ground")) && !lines.some(l => l.startsWith("Lossie Ground:")));
+});
+
+test("quiet keeps routine calls off the air but not safety calls", () => {
+  assert.deepEqual(run(200, () => parked, {}, { busy: false, routine: false }), []);
+  // On short final to 05 while a Phantom is on the crossing runway.
+  const r = crossing[0];
+  const phantom: AutonomousAircraft = { aircraftId: "phantom-fgr2", phase: "takeoff", north: r.centre[1], east: r.centre[0], altitude: field.elevation, heading: r.heading + Math.PI, speed: 60, route: [], waypoint: 0 };
+  const radio = createRadioTraffic(options), own = { ...parked, altitude: 90, onGround: false, finalRange: 1500 };
+  const heard: SentRadio[] = [];
+  for (let time = 0; time < 10; time += 0.25) {
+    radio.observe(time, () => ({ time, listener: own, aircraft: [{ id: LEAD, state: phantom }] }));
+    const call = radio.next(time, { busy: true, routine: false });
+    if (call) heard.push(call);
+  }
+  assert.equal(heard.length, 1);
+  assert.match(heard[0].text, /Jackal One, Lossie Tower, go around/);
+  assert.equal(heard[0].priority, "urgent");
+});
+
+test("traffic warnings need a fast, close convergence", () => {
+  const own = { ...parked, north: 0, east: 0, altitude: 500, northMps: 120, eastMps: 0, onGround: false };
+  const other = { aircraftId: "x", north: 6000, east: 100, altitude: 550, heading: Math.PI, speed: 150, route: [], waypoint: 0 };
+  assert.equal(trafficConflict(own, other), true);
+  assert.equal(trafficConflict(own, { ...other, altitude: 1200 }), false);
+  assert.equal(trafficConflict(own, { ...other, east: 3000 }), false);
+  assert.equal(trafficConflict(own, { ...other, heading: 0 }), false, "opening");
+  assert.equal(trafficConflict(own, { ...other, north: 300, heading: 0, speed: 100 }), false, "slow join");
+});
+
+test("the network sends urgent calls over routine ones, and expired or repeated calls are dropped", () => {
+  const net = createRadioNetwork(() => 5), clear = { busy: false, routine: true };
+  const msg = (text: string, more: Partial<QueuedRadio> = {}): QueuedRadio => ({ stationId: "moray-radar", recipientId: "x", text, simulationTime: 0, priority: "routine", expiresAt: 30, ...more });
+  net.submit(msg("old", { topic: "t" }), 0);
+  net.submit(msg("new", { topic: "t", replies: [msg("reply")] }), 0);
+  assert.equal(net.next(0, clear)?.text, "new");
+  assert.equal(net.ready("t", 60, 10), false);
+  assert.equal(net.next(3, clear), undefined);
+  assert.equal(net.next(5.7, clear)?.text, "reply");
+  net.submit(msg("late", { expiresAt: 12 }), 6);
+  net.submit(msg("break", { priority: "urgent" }), 6);
+  assert.equal(net.next(6.1, { busy: true, routine: false })?.text, "break");
+  assert.equal(net.next(30, clear), undefined);
+  assert.equal(net.ready("t", 60, 61), true);
+});
+
+test("every phrase belongs to a station voice, and runway calls match the sortie plan", () => {
+  const voices = new Set(morayRadioStations.map(s => s.voiceId));
+  for (const voice of Object.keys(phrases)) assert.ok(voices.has(voice), voice);
+  assert.ok(createMorayAirTraffic()[0].state.sortie!.plan.runway.numbers.includes("28"));
+  const player = radioStation("aircraft:player")!.callsign;
+  assert.ok(phrases["radar-moray"].player.startsWith(player) && phrases["tower-lossie"].playerAround.startsWith(player));
+});

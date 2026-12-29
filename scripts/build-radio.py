@@ -1,0 +1,56 @@
+"""Build the radio voice bank from src/radioPhrases.json. See public/sound/README.md.
+
+Usage: python3 scripts/build-radio.py /path/to/en_GB-vctk-medium.onnx
+Needs piper-tts, numpy and ffmpeg. Voices are left unfiltered: the game applies the radio band and squelch.
+"""
+from pathlib import Path
+import json
+import re
+import subprocess
+import sys
+
+import numpy as np
+from piper import PiperVoice, SynthesisConfig
+
+root = Path(__file__).resolve().parents[1]
+model = Path(sys.argv[1])
+voice = PiperVoice.load(model)
+speakers = json.loads(Path(str(model) + ".json").read_text())["speaker_id_map"]
+# VCTK speakers. Change one here and rebuild to recast a station.
+cast = {
+    "pilot-sabre": "p254",       # Surrey
+    "pilot-sabre-two": "p286",   # Newcastle
+    "pilot-mariner": "p273",     # Suffolk
+    "pilot-watchman": "p270",    # Yorkshire
+    "ground-lossie": "p272",     # Edinburgh
+    "tower-lossie": "p275",      # Midlothian
+    "radar-moray": "p225",       # Southern England, female
+}
+rate = voice.config.sample_rate
+phrases = json.loads((root / "src/radioPhrases.json").read_text())
+index, track, cursor = {}, [], 0
+for station, lines in phrases.items():
+    index[station] = {}
+    for key, line in lines.items():
+        urgent = key in {"playerAround", "traffic", "around"}
+        fragment = re.match(r"digit|clock|mile", key)
+        spoken = line.replace("Lossie", "Lossy").replace("nine", "niner" if key == "digit9" else "nine")
+        if key.startswith("digit"):
+            spoken += "."
+        config = SynthesisConfig(speaker_id=speakers[cast[station]], length_scale=.84 if urgent else .92,
+                                 noise_scale=.4 if fragment else .6, noise_w_scale=.3 if fragment else .5)
+        audio = np.concatenate([c.audio_float_array for c in voice.synthesize(spoken, syn_config=config)])
+        loud = np.flatnonzero(abs(audio) > .012)
+        audio = audio[max(0, loud[0] - 500):loud[-1] + 1100].copy()
+        audio *= .12 / np.sqrt(np.mean(audio[abs(audio) > .012] ** 2))
+        audio = np.tanh(audio * 1.2)
+        audio[:120] *= np.linspace(0, 1, 120)
+        audio[-400:] *= np.linspace(1, 0, 400)
+        index[station][key] = dict(at=round(cursor / rate, 5), seconds=round(len(audio) / rate, 5))
+        track.extend([audio, np.zeros(2400)])
+        cursor += len(audio) + 2400
+        print(station, key, round(len(audio) / rate, 2), flush=True)
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-",
+                "-b:a", "64k", str(root / "public/sound/radio.mp3")],
+               input=np.concatenate(track).astype("<f4").tobytes(), check=True)
+(root / "src/radioClips.json").write_text(json.dumps(index, indent=1) + "\n")

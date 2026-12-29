@@ -649,3 +649,11 @@ Simulated cycle about 17 minutes, about four in formation, closest approach 21 m
 Pass condition: stopped in a valid deck position, the player selects fuel and stores; quantities change in the same flight, respect aircraft capacity and ship inventory, and servicing is impossible in flight. The simulator had no fuel system, so thrust now burns fuel and the weight falls with it. Hands-off approach trim uses the mid-descent weight, which keeps wires 1 to 4 for the same height offsets as main.
 
 A deterministic run recovers on wire 3, taxis to the bay, fills to full fuel and 8 bombs, taxis to the shuttle, launches and climbs away in one session. Other tests cover eligibility, short stocks, partial loads and navigator hit reports after a reload. In Chrome with software WebGL2 the menu loaded fuel and bombs on desktop and phone layouts, with the aircraft placed in the bay by a test hook. The whole circuit was not driven by hand in a browser. [Service bay and menu](evidence/E25.2-service.jpg). User verdict pending.
+
+## E06.5 · Event-driven radio · 2026-12-29
+
+Pass condition: stations transmit when something happens in the simulation, one at a time, without constant chatter; request and response calls still work.
+
+The Phantom pair, Lossiemouth Ground and Tower, Moray Radar, the Nimrod and the Shackleton now call from state transitions. Urgent calls (converging traffic, occupied runway on final) interrupt routine ones. Calls expire, replace stale calls on the same topic, and respect cooldowns, radio line of sight and a service range per controller. Quiet keeps urgent calls only. The listener is a station id, and stations worked by a player are not spoken for.
+
+A 17-minute sortie produces fewer than 24 transmissions from the ground. Tests cover order, overlap, range, quiet, urgent calls and conflicts. Callsigns, wording, ranges and cooldowns are provisional. Radar uses simulation truth until E11.3. User verdict pending.
