@@ -6,7 +6,7 @@ import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { radarPicture, radarReports } from "./radarPicture.ts";
 import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
 import { radioStation } from "./radioStations.ts";
-import { createRadioTraffic, type RadioListener } from "./radioTraffic.ts";
+import { createRadioTraffic, type RadioListener, type RadioMemory } from "./radioTraffic.ts";
 import { PLAYER_ENTITY_ID } from "./sessionEntities.ts";
 import { CRUISER_ID, SURFACE_TARGET_HEIGHT, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
 import type { FlightState } from "./simulation.ts";
@@ -26,7 +26,7 @@ export const morayRadarSpec: RadarSpec = {
 };
 
 /** Who talks to whom in the Moray area, heard from the player's cockpit. `ground` takes north, east. */
-export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number, known: readonly string[] = []) {
+export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number, memory?: RadioMemory) {
   const [main, ...crossing] = lossiemouth.runways, tower = "lossiemouth-tower";
   const radar = createRadarSensor(morayRadarSpec, ground);
   // The Nimrod reports ships to Moray Radar, which knows where the player is.
@@ -40,7 +40,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     landing: { tower, runway: main, crossing, elevation: lossiemouth.elevation },
     radar: RADAR,
     identities: { [PHANTOM_PATROL_ID]: "sabre", [PHANTOM_WINGMAN_ID]: "sabre", [NIMROD]: "mariner", [SHACKLETON]: "watchman" },
-    known,
+    memory,
     surfaceSearch: NIMROD,
     strangers: {
       [BEAR_ID]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" },
@@ -78,8 +78,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
     /** The same picture as figures, for the navigator to plot. */
     reports: () => radarReports(PLAYER_ENTITY_ID, morayRadarSpec.site, tracks(now), now, traffic.strangerName).contacts,
-    /** Strangers named so far, to carry into the next flight. */
-    known: traffic.known,
+    /** What the player has been told so far, to carry into the next flight. */
+    memory: traffic.memory,
     /** False while this aircraft is still a stranger to the player. */
     recognised: (id: string) => traffic.strangerName(id) !== "Unidentified",
   };
