@@ -1,3 +1,4 @@
+import type { AircraftDefinition } from "./types.ts";
 /** Existing S.2B parameters, extracted without recalibration.
  * Published, calibrated and estimated values retain their original provenance.
  * This is not a generic aircraft model or flight-test dataset.
@@ -62,3 +63,5 @@ export const liftCurve: ReadonlyArray<readonly [degrees: number, coefficient: nu
   [10, 0.95], [14, 1.20], [17, 1.31], [20, 1.22], [25, 0.90], [32, 0.55], [40, 0.22],
 ];
 
+
+export const buccaneerDefinition: AircraftDefinition = Object.freeze({ id: "buccaneer-s2b", FLAP_SETTINGS, wingAreaSquareMetres, wingSpanMetres, meanChordMetres, maxThrustNewtons, TAKEOFF_MASS_KG, CRUISE_MASS_KG, inertiaAtTakeoffKgM2, throttleRatePerSecond, pitchTrimRatePerSecond, trimLimits, pitchStiffness, elevatorPower, maximumStickGearing, gearingExponent, aileronPower, gearStaticDeflection, gearHeight, mainGearX, gearContacts, bellyContacts, gearStiffness, gearDamping, maximumGearTravel, rollingResistance, brakingGrip, tyreSideGrip, maximumSteeringRadians, steeringWashoutMps, liftCurve });
