@@ -7,7 +7,7 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 E16.1 first Soviet aircraft is in review on `claude/project-thread-6z251a`: one Bear-D descends past Ark Royal, Moray Radar reports it as unidentified, and flying within 1 NM identifies it. `src/bearPatrol.ts` holds the route; `strangers` in `src/radioTraffic.ts` handles any aircraft the controller cannot name yet. `?bear=<seconds>` starts partway through (`?bear=400` is close to the ship), `?inspect=bear` follows it. The model is an original stand-in built by `scripts/build-bear.py`; five new phrases need recording (`build-radio.py --missing`). Next: a licensed Bear model, then the Phantom pair responding.
 
-E10.4b Phantom pair merged in PR #50: `src/aiSortie.ts` is the shared lifecycle for E25.3, `src/lossiemouthSortie.ts` the base plan. `?sortie=<seconds>`, `?inspect=phantom|wingman`. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear.
+E10.4b Phantom pair merged in PR #50: `src/aiSortie.ts` is the shared lifecycle for E25.3, `src/lossiemouthSortie.ts` the base plan. `?sortie=<seconds>`, `?inspect=phantom|wingman`. Nimrod and Shackleton still circle. `src/propellers.ts` spins any model with `prop_front_*`/`prop_rear_*` nodes (Shackleton, Bear); parked aircraft stay still. The Phantom is a US-painted stand-in with simple added gear.
 
 E06.5 event radio merged in PRs #52, #53 and #55. `src/radioTraffic.ts` turns events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations).
 

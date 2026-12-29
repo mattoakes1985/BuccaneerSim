@@ -1,11 +1,14 @@
 import { loadAsset } from "./assetUrls";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
 import { shadeScenery, type Atmosphere } from "./atmosphere";
 import type { AutonomousAircraft } from "./autonomousAircraft";
+import { createPropellers } from "./propellers";
 import { createAircraftShadow } from "./shadow";
 import { SUN_TOWARD } from "./sun";
 
@@ -17,8 +20,21 @@ const LEGS: Record<string, { axis: Vector3; turn: number }> = {
   gear_nose: { axis: new Vector3(1, 0, 0), turn: 1.5 },
 };
 
-/** About 750 rpm, provisional. */
-const PROP_AXIS = new Vector3(0, 0, 1), PROP_RATE = 750 * 2 * Math.PI / 60;
+/** Faint disc swept by turning propellers, shared by every aircraft. */
+const blurs = new WeakMap<Scene, StandardMaterial>();
+function blurMaterial(scene: Scene, air: Atmosphere): StandardMaterial {
+  let blur = blurs.get(scene);
+  if (!blur) {
+    blur = new StandardMaterial("propeller-blur", scene);
+    blur.diffuseColor = new Color3(.12, .12, .13);
+    blur.specularColor = Color3.Black();
+    blur.alpha = .1;
+    blur.backFaceCulling = false;
+    shadeScenery([blur], air);
+    blurs.set(scene, blur);
+  }
+  return blur;
+}
 
 /** Aircraft of one type share a single download, geometry and materials. */
 const shared = new WeakMap<Scene, Map<string, Promise<AssetContainer>>>();
@@ -43,7 +59,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
   let drawShadow: ((aircraft: TransformNode) => void) | undefined;
   let started = false;
   const legs: { node: TransformNode; axis: Vector3; turn: number }[] = [];
-  const props: { node: TransformNode; hand: number }[] = [];
+  let turnPropellers: ((seconds: number) => void) | undefined;
   const status = inspect ? document.createElement("div") : undefined;
   if (status) {
     status.style.cssText = "position:fixed;top:12px;left:12px;z-index:9999;background:#111;color:white;padding:10px;font:14px monospace;pointer-events:none";
@@ -63,9 +79,8 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
           // Cloning prefixes each part with its parent's name.
           const leg = LEGS[node.name.split(".").pop()!];
           if (leg) legs.push({ node, ...leg });
-          const prop = /(?:^|\.)prop_(front|rear)_\w+$/.exec(node.name);
-          if (prop) props.push({ node, hand: prop[1] === "front" ? 1 : -1 });
         }
+        turnPropellers = createPropellers(body, scene, () => blurMaterial(scene, air));
         // The shared outline is a close stand-in for a Phantom's soft shadow; its origin is the airframe centre.
         shade = new TransformNode(label + "-shadow-origin", scene);
         shade.parent = body;
@@ -86,8 +101,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
     }
     body.position.copyFromFloats(state.east, state.altitude, state.north);
     body.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, -(state.pitch ?? 0), -(state.bank ?? 0));
-    // Contra-rotating pairs. Taken from wall time: propeller angle means nothing to the simulation.
-    for (const { node, hand } of props) node.rotationQuaternion = Quaternion.RotationAxis(PROP_AXIS, hand * performance.now() / 1000 * PROP_RATE % (2 * Math.PI));
+    turnPropellers?.(performance.now() / 1000);
     for (const { node, axis, turn } of legs) {
       const gear = state.gear ?? 1;
       node.setEnabled(gear > 0);
