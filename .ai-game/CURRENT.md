@@ -5,7 +5,7 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-F03.2: registry-backed player state and live patrol references; CI pending. F03.1 merged after successful CI (52421554679). Legacy sortie reset and update ownership preserved. Next F05/F04 clock and world updates, F20 asset pipeline, E10 AI Phantom. User confirms candidate aircraft assets are Creative Commons; record exact licences and attribution before distribution. Physical playtest and hardware baseline pending.
+F05.1: integer-tick shared simulation clock, driven by existing fixed-step callback; CI pending. F03.2 merged after successful CI (52422011667). Legacy sortie reset retained; clock scheduling remains coupled to player until F04.1. Next F04 independent world updates, F20 asset pipeline, E10 AI Phantom. Record exact asset licences and attribution before distribution. Physical playtest and hardware baseline pending.
 
 ## Existing baseline
 TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz flight simulation; modular terrain, carrier, fleet, navigator, input and cockpit code. Existing test command: npm run test; also npm run typecheck and npm run build.
