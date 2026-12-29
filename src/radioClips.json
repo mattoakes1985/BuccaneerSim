@@ -1,1 +1,240 @@
-{}
+{
+ "pilot-sabre": {
+  "taxi": {
+   "at": 0.0,
+   "seconds": 2.45311
+  },
+  "ready": {
+   "at": 2.56195,
+   "seconds": 2.35333
+  },
+  "patrol": {
+   "at": 5.02413,
+   "seconds": 2.21279
+  },
+  "inbound": {
+   "at": 7.34576,
+   "seconds": 2.83492
+  },
+  "final": {
+   "at": 10.28952,
+   "seconds": 2.02014
+  },
+  "around": {
+   "at": 12.4185,
+   "seconds": 1.35837
+  }
+ },
+ "pilot-sabre-two": {
+  "airborne": {
+   "at": 13.88571,
+   "seconds": 1.49016
+  },
+  "joined": {
+   "at": 15.48472,
+   "seconds": 1.6537
+  },
+  "final": {
+   "at": 17.24726,
+   "seconds": 2.1024
+  },
+  "around": {
+   "at": 19.4585,
+   "seconds": 1.51637
+  },
+  "vacated": {
+   "at": 21.08372,
+   "seconds": 1.73946
+  }
+ },
+ "pilot-mariner": {
+  "normal": {
+   "at": 22.93202,
+   "seconds": 3.42494
+  }
+ },
+ "pilot-watchman": {
+  "normal": {
+   "at": 26.4658,
+   "seconds": 4.38857
+  }
+ },
+ "ground-lossie": {
+  "taxi": {
+   "at": 30.96322,
+   "seconds": 3.2624
+  }
+ },
+ "tower-lossie": {
+  "takeoff": {
+   "at": 34.33447,
+   "seconds": 2.9141
+  },
+  "hold": {
+   "at": 37.35741,
+   "seconds": 3.32045
+  },
+  "join": {
+   "at": 40.78671,
+   "seconds": 2.82122
+  },
+  "landOne": {
+   "at": 43.71678,
+   "seconds": 1.60218
+  },
+  "landTwo": {
+   "at": 45.4278,
+   "seconds": 1.6254
+  },
+  "playerAround": {
+   "at": 47.16204,
+   "seconds": 3.73841
+  }
+ },
+ "radar-moray": {
+  "patrol": {
+   "at": 51.0093,
+   "seconds": 2.63442
+  },
+  "player": {
+   "at": 53.75256,
+   "seconds": 1.80476
+  },
+  "contact": {
+   "at": 55.66617,
+   "seconds": 1.67184
+  },
+  "traffic": {
+   "at": 57.44685,
+   "seconds": 0.70381
+  },
+  "range": {
+   "at": 58.2595,
+   "seconds": 0.8463
+  },
+  "miles": {
+   "at": 59.21465,
+   "seconds": 0.73224
+  },
+  "mile": {
+   "at": 60.05574,
+   "seconds": 0.72118
+  },
+  "close": {
+   "at": 60.88576,
+   "seconds": 0.95161
+  },
+  "above": {
+   "at": 61.94621,
+   "seconds": 0.42481
+  },
+  "below": {
+   "at": 62.47986,
+   "seconds": 0.82195
+  },
+  "level": {
+   "at": 63.41066,
+   "seconds": 0.75333
+  },
+  "sabre": {
+   "at": 64.27283,
+   "seconds": 1.68132
+  },
+  "mariner": {
+   "at": 66.06299,
+   "seconds": 2.16535
+  },
+  "watchman": {
+   "at": 68.33719,
+   "seconds": 2.23678
+  },
+  "digit0": {
+   "at": 70.68281,
+   "seconds": 0.92145
+  },
+  "digit1": {
+   "at": 71.71311,
+   "seconds": 0.77451
+  },
+  "digit2": {
+   "at": 72.59646,
+   "seconds": 0.70499
+  },
+  "digit3": {
+   "at": 73.41029,
+   "seconds": 0.77193
+  },
+  "digit4": {
+   "at": 74.29107,
+   "seconds": 0.78367
+  },
+  "digit5": {
+   "at": 75.18358,
+   "seconds": 0.79819
+  },
+  "digit6": {
+   "at": 76.09061,
+   "seconds": 0.78993
+  },
+  "digit7": {
+   "at": 76.98939,
+   "seconds": 0.58989
+  },
+  "digit8": {
+   "at": 77.68812,
+   "seconds": 0.70821
+  },
+  "digit9": {
+   "at": 78.50517,
+   "seconds": 0.88141
+  },
+  "clock1": {
+   "at": 79.49542,
+   "seconds": 0.73973
+  },
+  "clock2": {
+   "at": 80.34399,
+   "seconds": 0.98272
+  },
+  "clock3": {
+   "at": 81.43556,
+   "seconds": 0.94667
+  },
+  "clock4": {
+   "at": 82.49107,
+   "seconds": 0.92739
+  },
+  "clock5": {
+   "at": 83.5273,
+   "seconds": 0.95224
+  },
+  "clock6": {
+   "at": 84.58839,
+   "seconds": 0.96095
+  },
+  "clock7": {
+   "at": 85.65819,
+   "seconds": 0.85265
+  },
+  "clock8": {
+   "at": 86.61968,
+   "seconds": 0.87914
+  },
+  "clock9": {
+   "at": 87.60766,
+   "seconds": 0.87152
+  },
+  "clock10": {
+   "at": 88.58803,
+   "seconds": 0.94349
+  },
+  "clock11": {
+   "at": 89.64036,
+   "seconds": 0.8293
+  },
+  "clock12": {
+   "at": 90.5785,
+   "seconds": 0.88222
+  }
+ }
+}
