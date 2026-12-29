@@ -24,6 +24,7 @@ import {
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
+import { createAirContactOverlay } from "./airContactOverlay";
 import { createMorayAirTraffic } from "./morayAirTraffic";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
@@ -613,6 +614,7 @@ async function start(): Promise<void> {
   let session = createSimulationSession(initialFlight, stores, missionsEnabled);
   const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic() : [];
   const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","nimrod","shackleton"].indexOf(params.get("inspect") ?? "");
+  const updateAirContacts = traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
   const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex));
   const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); };
   spawnTraffic();
@@ -818,6 +820,7 @@ async function start(): Promise<void> {
     }
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();
+    updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined));
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.glass, session.flight, {
