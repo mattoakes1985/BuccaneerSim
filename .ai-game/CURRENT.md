@@ -15,6 +15,9 @@ The detailed cockpit includes the VIS10 instrument flicker fix and the VIS11 low
 TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz flight simulation; modular terrain, carrier, fleet, navigator, input and cockpit code. Existing test command: npm run test; also npm run typecheck and npm run build.
 VIS7 and VIS8 are deployed milestones. Typecheck, production build and 221 tests passed on the VIS9 review branch. Rear observer station and shared carrier occupancy remain open.
 
+## Urgent user-reported visual regressions (2026-12-29)
+Cockpit gauges and surfaces still jitter; HUD combiner glass appears to have lost thickness; water jitter remains severe. Prioritise investigation before new feature expansion. See urgent visual regressions in [Roadmap II](plans/northern-spear-roadmap.md). Previous fixes/tests do not establish closure; require matched visual evidence and user confirmation.
+
 ## User-reported priorities
 HOTAS mapping; cockpit completion; less repetitive navigator with position/altitude/approach guidance; Kinloss and Inverness; shoreline and cloud jitter; outer terrain, vegetation, buildings, water and canopy spray. Carrier operations (E25): player deck marshalling, refuel/rearm, autonomous carrier sorties, shared deck occupancy and persistent readiness. E25.1–2 alongside E10.4b; reuse existing carrier physics and shared lifecycle. See [Roadmap II](plans/northern-spear-roadmap.md) and [existing carrier baseline](../docs/carrier.md).
 
