@@ -36,6 +36,14 @@ export interface RadioWorld {
 }
 /** Which stations a formation talks to, and where it calls. */
 export interface RadioFlight { leader: string; wingman: string; ground: string; tower: string; radar: string }
+/** What the listener has already been told, so a new flight does not start the introductions again. */
+export interface RadioMemory {
+  /** Strangers named so far. */
+  known: readonly string[];
+  /** When each reported contact was last held, and how far off each stranger was when last called, in nautical miles. */
+  reported: Readonly<Record<string, number>>;
+  calledNm: Readonly<Record<string, number>>;
+}
 export interface RadioTrafficOptions {
   flights: readonly RadioFlight[];
   /** Aircraft that check in with radar as they patrol. */
@@ -51,8 +59,8 @@ export interface RadioTrafficOptions {
   surfaceSearch?: string;
   /** Contacts the controller cannot name until the listener has seen them: the listener's report, the reply, and the name from then on. */
   strangers?: Readonly<Record<string, { report: string; reply: string; identity: string; name: string; sightNm?: number }>>;
-  /** Strangers already named on an earlier flight. */
-  known?: readonly string[];
+  /** What was heard on earlier flights. */
+  memory?: RadioMemory;
   /** Stations worked by a player are never spoken for. */
   isAi?: (stationId: string) => boolean;
 }
@@ -90,9 +98,9 @@ const snapshot = (s: AutonomousAircraft): Seen => ({ phase: s.phase, leg: s.sort
 export function createRadioTraffic(options: RadioTrafficOptions) {
   const { isAi = () => true } = options;
   const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
-  const seen = new Map<string, Seen>(), reported = new Map<string, number>(), held = new Set<string>();
+  const seen = new Map<string, Seen>(), reported = new Map<string, number>(Object.entries(options.memory?.reported ?? {})), held = new Set<string>();
   const partner = new Map(options.flights.flatMap(f => [[f.leader, f.wingman], [f.wingman, f.leader]]));
-  const sighted = new Map<string, number>(), known = new Set<string>(options.known), trackedAt = new Map<string, number>(), updatedNm = new Map<string, number>();
+  const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>(), updatedNm = new Map<string, number>(Object.entries(options.memory?.calledNm ?? {}));
   const pending: TheatreEvent[] = [];
   let observedAt = -Infinity, identified = false;
   let world: RadioWorld;
@@ -242,6 +250,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     const contacts = !own ? [] : tracks.filter(t => t.id !== listener.stationId).map(t => ({ ...t, ...airContact({ ...own, heading: 0 }, t) })).sort((a, b) => a.rangeNm - b.rangeNm);
     for (const t of contacts) if (reported.has(t.id) && t.live && (t.rangeNm <= CONTACT_LOST_NM || stranger(t.id))) reported.set(t.id, time);
     for (const t of contacts) if (updatedNm.has(t.id)) updatedNm.set(t.id, Math.max(updatedNm.get(t.id)!, t.rangeNm));
+    // While the listener is off the radar nobody is counting ranges, but a contact still held is not a new one.
+    if (!own) for (const t of tracks) if (reported.has(t.id) && t.live) reported.set(t.id, time);
     for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) reported.delete(id);
     if (!identified || !network.ready("contact", STRANGER_COOLDOWN, time)) return;
     // An unknown does not wait its turn behind friendly traffic. One report covers a pair, even before it has joined up.
@@ -301,7 +311,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },
-    known: () => [...known],
+    memory: (): RadioMemory => ({ known: [...known], reported: Object.fromEntries(reported), calledNm: Object.fromEntries(updatedNm) }),
     /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
     strangerName,
     report(events: readonly TheatreEvent[]): void { pending.push(...events); },
