@@ -90,3 +90,13 @@ SHA-256 is `e1de74b01ca36837a2c3a626d9ea89cbfb76e7d1ea3d962d453ccb44d31bacd1`.
 `scripts/build-deck-crew.py` removes the tool and modern cap, reduces the skinned mesh and
 exports it without the bundled motions. Buccaneer Sim drives the resulting rig from its own
 deck poses and supplies role colours and headgear. The clothing and equipment are approximations informed by [1970s Ark Royal deck photographs](https://www.history.navy.mil/research/histories/naval-aviation-history/naval-aviation-news/back-issues/1970/1971/january.html#page=41).
+
+## `phantom-patrol.glb`
+
+Adapted from [McDonnell Douglas F-4 Phantom II](https://sketchfab.com/3d-models/mcdonnell-douglas-f-4-phantom-ii-1ea38a66a59048529d27b24a570c5e07)
+by [andertan](https://sketchfab.com/andertan), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Licence and author are as embedded in the file. `assets/phantom-andertan-aligned.glb` keeps the aligned source.
+
+`scripts/build-phantom-patrol.py` scales the airframe to an 11.77 m span (the source was about 17.5% oversize), removes the
+bomb clusters, sets the ground origin under the main wheels and adds simple original landing gear, since the source has none.
+The paint is still a US Air Force scheme and the shape is not an FGR.2. It is a stand-in for the British aircraft.

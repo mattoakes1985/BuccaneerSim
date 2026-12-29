@@ -1,0 +1,216 @@
+/**
+ * Reusable AI sortie cycle: parked, taxi, take-off, climb, patrol, approach, landing, taxi in, turn round, repeat.
+ * Aircraft follow precomputed tracks, so a sortie is deterministic and has no rendering dependency. A wingman flies the
+ * same tracks as its leader at a formation offset, and separates for take-off and landing.
+ * Plans hold base-local positions only; a carrier can supply its own plan and base transform (E25.3).
+ */
+import { configurationForPhase } from "./aiAircraftConfiguration.ts";
+import { type Point, type Runway, offset } from "./airfieldGeometry.ts";
+import type { AutonomousAircraft } from "./autonomousAircraft.ts";
+import { type Track, poseAt, sample } from "./sortiePath.ts";
+
+export interface SortieLeg { track: Track; limits: number[] }
+export interface SortiePlan {
+  elevation: number;
+  runway: Runway;
+  crossingRunways: readonly Runway[];
+  taxiOut: SortieLeg & { holds: number[]; runwayHold: number };
+  air: SortieLeg & {
+    heights: number[];
+    liftoff: number;
+    /** Overhead the runway at circuit height, where a go-around rejoins. */
+    overhead: number;
+    breakTurn: number;
+    downwind: number;
+    /** Last point at which a blocked runway sends the aircraft round again. */
+    decision: number;
+    touchdown: number;
+  };
+  taxiIn: SortieLeg & { holds: number[] };
+  turnaroundSeconds: number;
+}
+export interface FormationSlot { right: number; back: number; down: number }
+export interface Sortie {
+  readonly plan: SortiePlan;
+  leg: "parked" | "taxiOut" | "air" | "taxiIn";
+  /** Metres along the current leg's track. */
+  along: number;
+  wait: number;
+  /** Height above the planned profile, worked off after a go-around. */
+  heightError: number;
+  /** The other aircraft of the pair: a leader waits for it to be parked before the next sortie. */
+  partnerId?: string;
+  /** Set on the wingman only. */
+  formation?: FormationSlot;
+  /** 0 on the track, 1 in the formation slot. */
+  joined: number;
+  sorties: number;
+  goArounds: number;
+}
+export interface OtherTraffic { north: number; east: number; altitude: number; speed: number }
+
+const TAXI_ACCELERATION = 1.2, TAKEOFF_ACCELERATION = 3.6, AIR_ACCELERATION = 2.5, BRAKES = 3;
+const LEADER_ROLL_GAP = 250, TAXI_GAP = 60, JOIN_OVERTAKE = 45;
+const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x));
+const approach = (from: number, to: number, step: number) => from + clamp(to - from, -step, step);
+const SECONDS_GEAR_TRAVEL = 6;
+const GRAVITY = 9.81;
+
+export function createSortie(plan: SortiePlan, wait: number, partnerId?: string, formation?: FormationSlot): Sortie {
+  return { plan, leg: "parked", along: 0, wait, heightError: 0, partnerId, formation, joined: 0, sorties: 0, goArounds: 0 };
+}
+
+export function createSortieAircraft(aircraftId: string, sortie: Sortie): AutonomousAircraft {
+  const { plan } = sortie, stand = poseAt(plan.taxiOut.track, 0);
+  return { aircraftId, phase: "parked", north: stand.north, east: stand.east, heading: stand.heading, altitude: plan.elevation,
+    speed: 0, pitch: 0, bank: 0, gear: 1, route: [], waypoint: 0, sortie };
+}
+
+/** Runway-relative position: metres from the centre along the heading, and to its right. */
+function relative(r: Runway, east: number, north: number) {
+  const x = east - r.centre[0], z = north - r.centre[1], s = Math.sin(r.heading), c = Math.cos(r.heading);
+  return { along: x * s + z * c, across: x * c - z * s };
+}
+/** Something is on this runway, or moving fast along it or its approaches. */
+export function runwayBusy(r: Runway, elevation: number, other: OtherTraffic | undefined, movingOnly = false): boolean {
+  if (!other || other.altitude > elevation + 250) return false;
+  const { along, across } = relative(r, other.east, other.north), beyond = Math.abs(along) - r.length / 2;
+  if (Math.abs(across) > r.width / 2 + 40) return false;
+  return other.speed > 15 ? beyond < 3000 : !movingOnly && beyond < 60 && other.altitude < elevation + 30;
+}
+const runwayClear = (plan: SortiePlan, other?: OtherTraffic) =>
+  !runwayBusy(plan.runway, plan.elevation, other) && !plan.crossingRunways.some(r => runwayBusy(r, plan.elevation, other, true));
+
+const stoppedOnRunway = (partner?: AutonomousAircraft) => Boolean(partner?.sortie?.leg === "air"
+  && partner.sortie.along > partner.sortie.plan.air.touchdown && partner.speed < 10);
+
+/** True when the other aircraft is on the ground on the next `reach` metres of the route. */
+function inTheWay(state: AutonomousAircraft, sortie: Sortie, track: Track, other: OtherTraffic | undefined, reach: number): boolean {
+  if (!other || other.altitude > sortie.plan.elevation + 15) return false;
+  const x = other.east - state.east, z = other.north - state.north;
+  if (Math.hypot(x, z) > reach + 20 || x * Math.sin(state.heading) + z * Math.cos(state.heading) < 0) return false;
+  for (let d = 5; d <= reach; d += 10) {
+    const s = sortie.along + d;
+    if (s > track.length) break;
+    if (Math.hypot(other.east - sample(track.east, track.spacing, s), other.north - sample(track.north, track.spacing, s)) < 18) return true;
+  }
+  return false;
+}
+
+/** Follow a leg at up to its speed limit, holding short of `stop` when given. */
+function roll(state: AutonomousAircraft, sortie: Sortie, leg: SortieLeg, acceleration: number, dt: number, stop = Infinity, halted = false) {
+  const room = Math.max(0, stop - sortie.along);
+  const wanted = halted ? 0 : Math.min(sample(leg.limits, leg.track.spacing, sortie.along), Math.sqrt(2 * 1.2 * room));
+  state.speed = wanted > state.speed ? Math.min(wanted, state.speed + acceleration * dt) : Math.max(wanted, state.speed - BRAKES * dt);
+  sortie.along = Math.min(sortie.along + state.speed * dt, leg.track.length, Math.max(stop, sortie.along));
+}
+
+function place(state: AutonomousAircraft, sortie: Sortie, track: Track, dt: number, airborne: boolean) {
+  const pose = poseAt(track, sortie.along);
+  const bank = airborne ? Math.atan(state.speed ** 2 * pose.curvature / GRAVITY) : 0;
+  state.bank = approach(state.bank ?? 0, bank, 0.7 * dt);
+  state.heading = pose.heading;
+  state.east = pose.east;
+  state.north = pose.north;
+}
+
+export function stepSortie(state: AutonomousAircraft, dt: number, other?: OtherTraffic, find: (id: string) => AutonomousAircraft | undefined = () => undefined): void {
+  const sortie = state.sortie;
+  if (!sortie || !Number.isFinite(dt) || dt <= 0) return;
+  const { plan } = sortie;
+  const partner = sortie.partnerId ? find(sortie.partnerId) : undefined;
+  const lead = sortie.formation && partner?.sortie;
+  if (sortie.leg === "parked") parked(state, sortie, dt, partner?.sortie);
+  else if (sortie.leg === "air") fly(state, sortie, dt, partner, other);
+  else {
+    const out = sortie.leg === "taxiOut", leg = out ? plan.taxiOut : plan.taxiIn;
+    const halted = inTheWay(state, sortie, leg.track, other, 45) || inTheWay(state, sortie, leg.track, partner, TAXI_GAP);
+    let stop = leg.holds.find(s => s > sortie.along && plan.crossingRunways.some(r => runwayBusy(r, plan.elevation, other, true))) ?? Infinity;
+    if (out && sortie.along <= plan.taxiOut.runwayHold) {
+      const leaderGone = !lead || (lead.leg === "air" && lead.along > LEADER_ROLL_GAP);
+      if (!leaderGone || !runwayClear(plan, other)) stop = Math.min(stop, plan.taxiOut.runwayHold);
+    }
+    roll(state, sortie, leg, TAXI_ACCELERATION, dt, stop, halted);
+    place(state, sortie, leg.track, dt, false);
+    state.altitude = plan.elevation;
+    state.pitch = approach(state.pitch ?? 0, 0, 0.1 * dt);
+    if (sortie.along >= leg.track.length - 0.05) {
+      sortie.along = 0;
+      if (out) { sortie.leg = "air"; state.phase = "takeoff"; }
+      else { sortie.leg = "parked"; sortie.wait = plan.turnaroundSeconds; sortie.sorties++; state.phase = "parked"; state.speed = 0; }
+    }
+  }
+  const gear = configurationForPhase(state.phase ?? "patrol").gearDown ? 1 : 0;
+  state.gear = approach(state.gear ?? gear, gear, dt / SECONDS_GEAR_TRAVEL);
+}
+
+function parked(state: AutonomousAircraft, sortie: Sortie, dt: number, partner?: Sortie) {
+  sortie.wait = Math.max(0, sortie.wait - dt);
+  const ready = !partner || (sortie.formation ? partner.leg === "taxiOut" && partner.along > TAXI_GAP
+    : partner.leg === "parked" && partner.wait === 0);
+  if (sortie.wait > 0 || !ready) return;
+  sortie.leg = "taxiOut";
+  sortie.along = 0;
+  sortie.goArounds = 0;
+  state.phase = "taxi";
+}
+
+function fly(state: AutonomousAircraft, sortie: Sortie, dt: number, partner: AutonomousAircraft | undefined, other?: OtherTraffic) {
+  const { plan } = sortie, { air } = plan, slot = sortie.formation;
+  const leader = slot && partner, lead = leader?.sortie;
+  const before = sortie.along;
+  // Formation runs from the climb until the leader reaches the break.
+  const together = Boolean(slot && leader && lead && lead.leg === "air" && sortie.goArounds === 0 && lead.goArounds === 0
+    && lead.along > air.liftoff + 1500 && sortie.along > air.liftoff + 1500
+    && lead.along < lead.plan.air.breakTurn && sortie.along < air.breakTurn);
+  if (together) {
+    const error = lead!.along - slot!.back - sortie.along;
+    const wanted = leader!.speed + clamp(error * 0.08, -25, JOIN_OVERTAKE);
+    state.speed = approach(state.speed, wanted, 4 * dt);
+    sortie.along += state.speed * dt;
+    sortie.joined = approach(sortie.joined, Math.abs(error) < 60 ? 1 : 0, dt / 12);
+  } else {
+    const halted = sortie.along > air.touchdown && (inTheWay(state, sortie, air.track, other, 200) || inTheWay(state, sortie, air.track, partner, 90));
+    roll(state, sortie, air, sortie.along < air.liftoff ? TAKEOFF_ACCELERATION : AIR_ACCELERATION, dt, Infinity, halted);
+    // Keep the slot after the leader breaks until there is room to slide onto the track.
+    const near = partner && Math.hypot(partner.east - state.east, partner.north - state.north) < 200;
+    if (!near) sortie.joined = approach(sortie.joined, 0, dt / 12);
+  }
+  if (before < air.decision && sortie.along >= air.decision
+    && (!runwayClear(plan, other) || stoppedOnRunway(partner))) {
+    // The circuit starts with a run along this same runway, so only the height differs.
+    const low = sample(air.heights, air.track.spacing, sortie.along);
+    sortie.along = air.overhead + (sortie.along - air.touchdown);
+    sortie.heightError += low - sample(air.heights, air.track.spacing, sortie.along);
+    sortie.goArounds++;
+  }
+  const airborne = sortie.along > air.liftoff && sortie.along < air.touchdown;
+  place(state, sortie, air.track, dt, airborne);
+  const height = (s: number) => sample(air.heights, air.track.spacing, s);
+  sortie.heightError = approach(sortie.heightError, 0, 11 * dt);
+  state.altitude = height(sortie.along) + sortie.heightError;
+  if (slot && sortie.joined > 0) {
+    // Hold the slot in the leader's banked plane, with a little drift so the pair is not locked together.
+    const blend = sortie.joined * sortie.joined * (3 - 2 * sortie.joined), bank = state.bank ?? 0;
+    const right = slot.right * blend + 0.5 * blend * Math.sin(sortie.along / 900);
+    const down = slot.down * blend + 0.4 * blend * Math.sin(sortie.along / 640);
+    [state.east, state.north] = offset([state.east, state.north] as Point, state.heading, 0, right * Math.cos(bank) - down * Math.sin(bank));
+    state.altitude -= right * Math.sin(bank) + down * Math.cos(bank);
+  }
+  let pitch = 0;
+  if (airborne) {
+    const slope = (height(sortie.along + 20) - height(sortie.along - 20)) / 40 + (sortie.heightError < 0 ? 11 / Math.max(70, state.speed) : 0);
+    pitch = Math.atan(slope) + 0.02 + 0.15 * Math.min(1, (75 / Math.max(75, state.speed)) ** 2);
+  } else if (sortie.along <= air.liftoff && sortie.along > air.liftoff - 170) pitch = 0.16;
+  state.pitch = approach(state.pitch ?? 0, pitch, 0.09 * dt);
+  const above = state.altitude - plan.elevation;
+  state.phase = sortie.along >= air.touchdown ? "landing" : sortie.along >= air.downwind ? "approach"
+    : sortie.along < air.liftoff || (sortie.goArounds === 0 && sortie.along < air.liftoff + 2000 && above < 12) ? "takeoff"
+    : sortie.along < air.track.length / 2 && above < height(air.track.length / 3) - plan.elevation - 60 ? "climb" : "patrol";
+  if (sortie.along >= air.track.length - 0.05) {
+    sortie.leg = "taxiIn";
+    sortie.along = 0;
+    sortie.joined = 0;
+    state.phase = "taxi";
+  }
+}
