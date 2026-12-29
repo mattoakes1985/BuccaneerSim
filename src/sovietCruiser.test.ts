@@ -101,6 +101,25 @@ for (const close of [false, true]) test(`flying out to it identifies it, and rep
   assert.match(pictures.at(-1)!, /Soviet cruiser: \d{3}° true, (less than )?1 NM, on the surface/);
 });
 
+test("a fast pass hears what the ship is before reaching it, however busy the radio", () => {
+  // 220 m/s straight over the ship from 8 NM out, starting at different points in the radio traffic.
+  for (const wait of [60, 80, 100, 120, 140, 160]) {
+    const aircraft = createMorayAirTraffic(0, 200, 1), ship = createCruiser(), theatre = createMorayTheatre(field, ground, 1), base = createFlightState("airborne", 0);
+    const find = (id: string) => aircraft.find(a => a.id === id)?.state;
+    let heard: number | undefined;
+    for (let i = 1; i <= (wait + 130) / STEP; i++) {
+      const time = i * STEP, { motion } = ship;
+      for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, undefined, find) : stepAutonomousAircraft(state, STEP);
+      stepSurfaceShip(ship, STEP);
+      const away = Math.max(0, time - wait) * 220 - 8 * NM;
+      const flight: FlightState = { ...base, simulationTime: time, positionNed: { x: motion.north + away, y: motion.east, z: -1500 }, velocityNed: { x: 220, y: 0, z: 0 }, altitudeMeters: 1500, heightAboveGroundMeters: 1500, onGround: false };
+      theatre.observe(flight, () => aircraft, () => [{ id: CRUISER_ID, state: ship }]);
+      if (theatre.next(time, { busy: false, routine: true })?.text.includes("One Soviet cruiser")) heard ??= away / NM;
+    }
+    assert.ok(heard !== undefined && heard < 0, `started at ${wait} s, heard ${heard} NM past the ship`);
+  }
+});
+
 test("the cruiser is a session entity that steams with the clock, is no strike target and starts afresh", () => {
   const cruiser = createCruiser(), start = cruiser.motion, stores = createStores("free");
   const session = createSimulationSession(createFlightState("airborne", 0), stores, true);

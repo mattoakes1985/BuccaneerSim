@@ -204,7 +204,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       if (!sighted.has(id)) sighted.set(id, time);
       if (time - sighted.get(id)! < SIGHT_SECONDS) continue;
       // Everyone on the channel has now heard what it is, so it needs no further introduction.
-      if (call(station, "contact", [line(listener.stationId, station, report), line(station, listener.stationId, "player", reply)], 60)) { known.add(id); reported.set(id, time); }
+      if (call(station, "contact", [line(listener.stationId, station, report), line(station, listener.stationId, "player", reply)], 60, "prompt")) { known.add(id); reported.set(id, time); }
     }
   }
 

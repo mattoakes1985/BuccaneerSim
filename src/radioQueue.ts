@@ -1,6 +1,7 @@
 import type { RadioTransmission } from "./radioStations.ts";
 export interface QueuedRadio extends RadioTransmission {
-  readonly priority: "routine" | "urgent";
+  /** A prompt call goes ahead of waiting routine ones without cutting anyone off. */
+  readonly priority: "routine" | "prompt" | "urgent";
   readonly expiresAt: number;
   /** A newer call on the same topic replaces one still waiting. */
   readonly topic?: string;
@@ -19,7 +20,7 @@ export function createRadioQueue(capacity = 12) {
       const stale=message.topic ? waiting.findIndex(m=>m.topic===message.topic) : -1;
       if(stale>=0) waiting.splice(stale,1);
       if(waiting.length>=capacity) {
-        if(message.priority!=="urgent") return false;
+        if(message.priority==="routine") return false;
         const index=waiting.findIndex(m=>m.priority==="routine");
         if(index<0) return false;
         waiting.splice(index,1);
@@ -31,8 +32,9 @@ export function createRadioQueue(capacity = 12) {
       prune(now);
       const urgent=waiting.findIndex(m=>m.priority==="urgent");
       if(urgentOnly && urgent<0) return undefined;
-      return waiting.splice(urgent>=0?urgent:0,1)[0];
+      return waiting.splice(urgent>=0?urgent:Math.max(0,waiting.findIndex(m=>m.priority==="prompt")),1)[0];
     },
+    hasPrompt(now: number){prune(now);return waiting.some(m=>m.priority==="prompt");},
     has(topic: string, now: number){prune(now);return waiting.some(m=>m.topic===topic);},
     clear(){waiting.length=0;},
     get size(){return waiting.length;}

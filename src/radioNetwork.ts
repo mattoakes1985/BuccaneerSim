@@ -54,12 +54,12 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
     ready: (topic: string, cooldown: number, now: number) => !queue.has(topic, now) && now - (sentAt.get(topic) ?? -Infinity) >= cooldown,
     next(now: number, channel: Channel): SentRadio | undefined {
       const talking = now < until;
-      let message = !talking || current?.priority === "routine" ? queue.next(now, true) : undefined;
+      let message = !talking || current?.priority !== "urgent" ? queue.next(now, true) : undefined;
       if (!message) {
         if (!channel.routine) { replies = []; return undefined; }
         if (channel.busy || talking) return undefined;
         if (replies.length) return now >= until + REPLY_GAP ? send(replies.shift()!, "routine", now) : undefined;
-        if (now < until + ROUTINE_GAP) return undefined;
+        if (now < until + (queue.hasPrompt(now) ? REPLY_GAP : ROUTINE_GAP)) return undefined;
         message = queue.next(now);
       }
       if (!message) return undefined;

@@ -386,7 +386,7 @@ const SPECS: Record<ShipKind, Spec> = {
         k.box(8, 3.4, 11, 0, 13.8, z, C.navy);
         funnel(k, 7, 15.2, z, C.navy);
       }
-      mast(k, 16.5, 16, 1.9);
+      mast(k, 12.2, 16, 2.2);
       mast(k, 12.3, -9, 2);
       // Six twin 100 mm mountings, three on each side.
       for (const side of sides) for (const z of [11, -4, -18]) {
@@ -394,7 +394,8 @@ const SPECS: Record<ShipKind, Spec> = {
         k.dome(4.2, side*8.4, 9.9, z, C.navy).scaling.set(1, .85, 1.1);
         for (const x of [-.5, .5]) k.spar([side*8.4 + x, 10.3, z + 1.5], [side*9.4 + x, 11.7, z + 6.5], .27, C.navyDark);
       }
-      boats(k, 9, 13.2, -31);
+      // Davits stand on the casing sides.
+      boats(k, 6.3, 13.2, -30);
       // After superstructure and second director.
       k.box(10, 5, 17, 0, 7.9, -42, C.navy);
       k.box(7, 4, 8, 0, 12.2, -41, C.navy);
