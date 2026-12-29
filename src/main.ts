@@ -27,6 +27,7 @@ import {
 } from "./simulation";
 import { createAirContactOverlay } from "./airContactOverlay";
 import { createMorayAirTraffic } from "./morayAirTraffic";
+import { createMorayRadio } from "./morayRadio";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -620,6 +621,9 @@ async function start(): Promise<void> {
   const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); };
   spawnTraffic();
+  const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
+  const createRadio = () => traffic.length && lossie ? createMorayRadio(lossie) : undefined;
+  let radioTraffic = createRadio();
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   const hint = document.querySelector(".hud__hint")!;
@@ -645,7 +649,7 @@ async function start(): Promise<void> {
   const pauseText = document.createElement("div");
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
-  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => radarPicture({north:session.flight.positionNed.x,east:session.flight.positionNed.y,altitude:session.flight.altitudeMeters,heading:session.flight.headingRadians},traffic.flatMap(a=>{const state=session.registry.get(a.id)?.state as AutonomousAircraft | undefined;return state?[{id:a.id,state}]:[];})) : undefined) : undefined;
+  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => radarPicture({north:session.flight.positionNed.x,east:session.flight.positionNed.y,altitude:session.flight.altitudeMeters,heading:session.flight.headingRadians},trafficStates()) : undefined, (now, channel) => radioTraffic?.next(now, channel)) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
@@ -756,6 +760,7 @@ async function start(): Promise<void> {
       stores = createStores(plan.objective, plan.target, plan.loadout);
       session = createSimulationSession(restartedFlight, stores, missionsEnabled);
       spawnTraffic();
+      radioTraffic = createRadio();
       panel?.reset();
       chase.state = undefined;
       head.state = createHead();
@@ -793,7 +798,7 @@ async function start(): Promise<void> {
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
-      (state, seconds) => vapour.step(state, seconds));
+      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates); });
     updateStores?.(stores);
     updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, session.clock.seconds, missionsEnabled ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);

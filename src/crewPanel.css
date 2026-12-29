@@ -1,4 +1,5 @@
 .crew-panel,
+.radio-caption,
 .nav-caption {
   position: fixed;
   color: #f1f6f5;
@@ -22,6 +23,7 @@ body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
   z-index: 57;
 }
 .crew-panel button,
+.radio-caption,
 .nav-caption {
   background: rgba(9, 19, 26, 0.8);
   border: 1px solid #ffffff40;
@@ -68,6 +70,40 @@ body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
     monospace;
   white-space: pre;
 }
+.radio-caption {
+  pointer-events: none;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 12.6rem;
+  max-width: 45vw;
+  padding: 8px 12px;
+  font-size: 0.94rem;
+  text-align: center;
+  text-wrap: balance;
+}
+.radio-caption::before {
+  content: "RADIO  ";
+  color: #7fd0c0;
+  font:
+    750 0.78em ui-monospace,
+    monospace;
+  white-space: pre;
+}
+.radio-caption.urgent {
+  border-color: #ff9d6b;
+}
+.radio-caption.urgent::before {
+  color: #ff9d6b;
+}
+.is-pilot-view .radio-caption {
+  bottom: 5.6rem;
+}
+.is-touch .radio-caption {
+  bottom: calc(env(safe-area-inset-bottom) + 112px);
+  font-size: 0.82rem;
+  left: calc(50% - 40px + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+  max-width: min(44vw, calc(100vw - 392px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+}
 .is-pilot-view .nav-caption {
   bottom: 2rem;
 }
@@ -96,6 +132,13 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   .is-touch .crew-panel {
     flex-wrap: wrap;
     max-width: calc(100vw - 20px);
+  }
+  .is-touch .radio-caption {
+    left: 50%;
+    bottom: auto;
+    top: 25%;
+    width: 80vw;
+    max-width: none;
   }
   .is-touch .nav-caption {
     left: 50%;

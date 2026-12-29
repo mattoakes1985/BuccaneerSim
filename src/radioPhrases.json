@@ -1,0 +1,48 @@
+{
+  "pilot-sabre": {
+    "taxi": "Lossie Ground, Sabre, two Phantoms, taxi.",
+    "ready": "Lossie Tower, Sabre, ready for departure.",
+    "patrol": "Moray Radar, Sabre, on patrol.",
+    "inbound": "Lossie Tower, Sabre, two Phantoms, inbound to land.",
+    "final": "Sabre One, finals, three greens.",
+    "around": "Sabre One, going around."
+  },
+  "pilot-sabre-two": {
+    "airborne": "Sabre Two, airborne.",
+    "joined": "Sabre Two, in formation.",
+    "final": "Sabre Two, finals, three greens.",
+    "around": "Sabre Two, going around.",
+    "vacated": "Sabre Two, runway vacated."
+  },
+  "pilot-mariner": { "normal": "Moray Radar, Mariner One, operations normal, continuing patrol." },
+  "pilot-watchman": { "normal": "Moray Radar, Watchman One, operations normal, continuing patrol." },
+  "ground-lossie": { "taxi": "Sabre, Lossie Ground, taxi, runway two eight." },
+  "tower-lossie": {
+    "takeoff": "Sabre, Lossie Tower, clear take-off, runway two eight.",
+    "hold": "Sabre, Lossie Tower, hold position. Runway in use.",
+    "join": "Sabre, Lossie Tower, clear to join, runway two eight.",
+    "landOne": "Sabre One, clear to land.",
+    "landTwo": "Sabre Two, clear to land.",
+    "playerAround": "Jackal One, Lossie Tower, go around, go around. Runway occupied."
+  },
+  "radar-moray": {
+    "patrol": "Sabre, Moray Radar, roger.",
+    "player": "Jackal One, Moray Radar.",
+    "contact": "New contact, bearing",
+    "traffic": "Traffic,",
+    "miles": "miles,",
+    "mile": "mile,",
+    "close": "less than a mile,",
+    "above": "above you.",
+    "below": "below you.",
+    "level": "same level.",
+    "sabre": "Friendly, Sabre, Phantom.",
+    "mariner": "Friendly, Mariner One, Nimrod.",
+    "watchman": "Friendly, Watchman One, Shackleton.",
+    "digit0": "zero", "digit1": "one", "digit2": "two", "digit3": "three", "digit4": "four",
+    "digit5": "five", "digit6": "six", "digit7": "seven", "digit8": "eight", "digit9": "nine",
+    "clock1": "one o'clock,", "clock2": "two o'clock,", "clock3": "three o'clock,", "clock4": "four o'clock,",
+    "clock5": "five o'clock,", "clock6": "six o'clock,", "clock7": "seven o'clock,", "clock8": "eight o'clock,",
+    "clock9": "nine o'clock,", "clock10": "ten o'clock,", "clock11": "eleven o'clock,", "clock12": "twelve o'clock,"
+  }
+}

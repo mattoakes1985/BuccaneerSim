@@ -2,6 +2,8 @@ import { fetchAsset } from "./assetUrls";
 import type { FlightState } from "./simulation";
 import type { Call } from "./navigator";
 import clips from "./intercom.json" with { type: "json" };
+import { createRadioAudioBus } from "./radioAudio";
+import { radioBankAvailable, type RadioClip } from "./radioNetwork";
 import "./flightAudio.css";
 
 function saved(key: string, fallback: number) {
@@ -125,6 +127,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   }
   const aircraft = slider("Aircraft", "buc-aircraft-volume", 58);
   const nav = crew ? slider("Intercom", "buc-intercom-volume", 86) : null;
+  const radio = crew ? slider("Radio", "buc-radio-volume", 74) : null;
   const test = document.createElement("button");
   test.textContent = "CHECK INTERCOM";
   if (crew) settings.append(test);
@@ -139,6 +142,35 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     muted = localStorage.getItem("buccaneer-nav-muted") === "yes";
   } catch {}
   const level = () => Number(nav?.value ?? 0) / 100;
+  // Other stations: their own player set, so an intercom call does not cut them off.
+  const radioPlayers = new Set<AudioBufferSourceNode>();
+  let radioVoice: GainNode | undefined, radioBank: AudioBuffer | undefined, squelch: AudioBuffer | undefined;
+  /** The navigator talks over a routine radio call, which drops back so both can be followed. */
+  const radioLevel = () => (Number(radio?.value ?? 0) / 100) * (players.size && !radioUrgent ? 0.3 : 1);
+  let radioUrgent = false;
+  const stopRadio = () => {
+    for (const player of radioPlayers) player.stop();
+    radioPlayers.clear();
+  };
+  const transmit = (takes: readonly RadioClip[], urgent: boolean) => {
+    stopRadio();
+    radioUrgent = urgent;
+    if (!ctx || !radioBank || !radioVoice || ctx.state !== "running" || document.hidden || muted || paused) return;
+    radioVoice.gain.setValueAtTime(radioLevel(), ctx.currentTime);
+    let at = ctx.currentTime + 0.01;
+    const play = (buffer: AudioBuffer, offset: number, seconds: number) => {
+      const player = ctx!.createBufferSource();
+      player.buffer = buffer;
+      player.connect(radioVoice!);
+      player.onended = () => radioPlayers.delete(player);
+      radioPlayers.add(player);
+      player.start(at, offset, seconds);
+      at += seconds;
+    };
+    play(squelch!, 0, 0.07);
+    for (const take of takes) play(radioBank, take.at, take.seconds);
+    play(squelch!, 0, 0.13);
+  };
   const stop = () => {
     pending = undefined;
     for (const player of players) player.stop();
@@ -184,6 +216,11 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       ? fetchAsset("/sound/navigator.mp3", r => r.arrayBuffer())
           .catch(() => null)
       : null;
+  const radioBytes =
+    crew && available && radioBankAvailable
+      ? fetchAsset("/sound/radio.mp3", r => r.arrayBuffer())
+          .catch(() => null)
+      : null;
   function attach(active: AudioContext) {
     ctx = active;
     active.addEventListener("statechange", ready);
@@ -200,6 +237,22 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     voice = active.createGain();
     voice.gain.value = level();
     voice.connect(active.destination);
+    if (radioBytes) {
+      radioVoice = active.createGain();
+      radioVoice.connect(createRadioAudioBus(active).input);
+      // Open-carrier hiss for the press and release of the transmit switch.
+      squelch = active.createBuffer(1, Math.ceil(active.sampleRate * 0.13), active.sampleRate);
+      const hiss = squelch.getChannelData(0);
+      for (let i = 0; i < hiss.length; i++) hiss[i] = (Math.random() * 2 - 1) * 0.12 * (1 - i / hiss.length);
+      void radioBytes
+        .then(async (data) => {
+          if (data) radioBank = await active.decodeAudioData(data);
+        })
+        .catch(() => {
+          radio!.disabled = true;
+          radio!.title = "Radio voices unavailable, captions only";
+        });
+    }
     if (bytes)
       void bytes
         .then(async (data) => {
@@ -229,6 +282,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stop();
+      stopRadio();
       void ctx?.suspend().catch(ready);
     } else restore();
   });
@@ -241,26 +295,33 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     available,
     say,
     stop,
+    transmit,
+    stopRadio,
     get muted() {
       return muted;
     },
     toggle() {
       muted = !muted;
       remember("buccaneer-nav-muted", muted ? "yes" : "no");
-      if (muted) stop();
+      if (muted) {
+        stop();
+        stopRadio();
+      }
       else say(["check"]);
     },
     pause(value: boolean) {
       paused = value;
       stop();
+      stopRadio();
     },
     update(state: FlightState, mode: number, holding: boolean) {
+      if (ctx && radioVoice) radioVoice.gain.setTargetAtTime(radioLevel(), ctx.currentTime, 0.05);
       const amount = holding ? 0 : Number(aircraft.value) / 100;
       mix?.(
         state.engineSpool,
         state.airspeedKnots * 0.51444,
         mode,
-        amount * (players.size && !muted && level() > 0 ? 0.48 : 1),
+        amount * ((players.size && !muted && level() > 0) || (radioPlayers.size && radioLevel() > 0) ? 0.48 : 1),
       );
     },
   };
