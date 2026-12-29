@@ -35,6 +35,7 @@ import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer";
 import { createArkBuccaneerView } from "./arkBuccaneerView";
 import { catapultFree, deckAdvice, deckUse, foulDeck, type DeckUse } from "./deckTraffic";
+import { createMarshal, type Marshalling } from "./deckMarshal";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -269,7 +270,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshalling?: Marshalling) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -305,10 +306,10 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   const shadow = createAircraftShadow(scene, missionsEnabled ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
     : terrain.groundHeight, sun.direction, missionsEnabled ? air : undefined);
   const carrier = missionsEnabled ? createCarrierView(scene, aircraft, air) : undefined;
-  const updateShadow = (state: FlightState) => {
+  const updateShadow = (state: FlightState, marshalling?: Marshalling) => {
     if (carrier) {
       ship = carrierPose(state.simulationTime);
-      carrier(state);
+      carrier(state, marshalling);
     }
     shadow(aircraft);
   };
@@ -382,14 +383,15 @@ function updateFlightReadout(state: FlightState): void {
   baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
-function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse): string {
+function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling): string {
   if (state.fuelKg <= 0 && !state.onGround) {
     missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
     return "NO FUEL";
   }
   if (state.carrier && (state.carrier.phase !== "flying" || stores.objective === "ark")) {
     const service = serviceGuidance(state), traffic = deckAdvice(state, deck);
-    missionElement.textContent = guidance(state) + (service && "\n" + service) + (traffic && "\n" + traffic);
+    missionElement.textContent = marshalling ? marshalling.text + (traffic && "\n" + traffic)
+      : guidance(state) + (service && "\n" + service) + (traffic && "\n" + traffic);
     return foulDeck(state, deck) ? "GO AROUND" : carrierCue(state);
   }
   if (stores.objective === "free") {
@@ -669,6 +671,8 @@ async function start(): Promise<void> {
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
   const arkUse = () => deckUse(session.registry.get(ARK_BUCCANEER_ID)?.state as AutonomousAircraft | undefined, session.flight.simulationTime);
+  const marshal = createMarshal();
+  let marshalling: Marshalling | undefined;
   const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved) : undefined;
   let radioTraffic = createRadio();
   let keptAt = world.time;
@@ -881,7 +885,8 @@ async function start(): Promise<void> {
     updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
     updateAirframe(session.flight, stores.bay.ticks / travelTicks);
-    updateShadow(session.flight);
+    marshalling = missionsEnabled ? marshal.update(session.flight, stores.remaining, service, arkUse()) : undefined;
+    updateShadow(session.flight, marshalling);
     vapour.draw(cameraMode !== PILOT);
     updateExhaust(session.clock.seconds, session.flight.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds);
@@ -889,7 +894,7 @@ async function start(): Promise<void> {
     updateFlightReadout(session.flight);
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
-    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse()) : "";
+    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling) : "";
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
     panel?.update(session.flight, stores, guide, holding, warming);

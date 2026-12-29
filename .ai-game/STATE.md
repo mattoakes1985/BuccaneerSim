@@ -738,6 +738,12 @@ Pass condition: in flight, on a desktop or phone-sized screen, the player can op
 
 The chart is drawn from the terrain overview. Radio calls carry the figures they speak, and those are what gets plotted. Checked in headless Chromium (WebGL2, software rendering) at 1280x720, 844x390 and 390x844, with keys, taps and a simulated standard controller, and that a route survives a reload. Not checked on a real phone, a real HOTAS or for frame rate on real hardware. User verdict pending. Details in docs/navigation.md.
 
+## E25.1 · Deck marshals · 2026-12-29
+
+Pass condition: from the wires, visible signals and one line of guidance lead to the service bay and then the working catapult, using the aircraft's real position and the real state of the deck.
+
+A simulated pilot that obeys only the signals lands, services and attaches to the shuttle. The first route swung too wide and hit the island volume, so the turn moved to port. Signals use hysteresis so they do not flicker. The marshals hold the player for the ship's own aircraft unless it has already stopped for them. Not checked: the figures at full speed on real hardware, or 1970s Royal Navy signals. User verdict pending.
+
 ## E09.2 · Stopwatch and dead reckoning · 2026-12-29
 
 Pass condition: the position on the map is an estimate that drifts noticeably but nearly always stays inside the navigator's stated allowance; a fix over a charted place or from Moray Radar corrects it; a one-button stopwatch counts simulation time.
