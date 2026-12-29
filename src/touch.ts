@@ -4,7 +4,7 @@
  */
 import { STICK_RADIUS, stickDemand, throttleRate, trimSwitch } from "./touchMap";
 import { commandForCode, type CommandSink } from "./inputCommands";
-import type { FlightState } from "./simulation";
+import { FUEL_CAPACITY_KG, type FlightState } from "./simulation";
 import "./touch.css";
 
 export interface TouchControls {
@@ -23,7 +23,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
   const root = document.createElement("div");
   root.className = "touch";
   root.innerHTML = `
-    <div class="t-strip"><span><b data-r="ias">0</b>KT</span><span><b data-r="alt">0</b>FT</span><span><b data-r="hdg">000</b>HDG</span><span><b data-r="g">1.0</b>G</span></div>
+    <div class="t-strip"><span><b data-r="ias">0</b>KT</span><span><b data-r="alt">0</b>FT</span><span><b data-r="hdg">000</b>HDG</span><span><b data-r="g">1.0</b>G</span><span><b data-r="fuel">0</b>% FUEL</span></div>
     <div class="t-top"><button data-tap="KeyC">VIEW</button><button data-menu>•••</button></div>
     <div class="t-menu" hidden>
       <button data-tap="KeyB">BLOW</button>
@@ -144,6 +144,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
       text(readout("alt"), String(Math.round(state.heightAboveGroundMeters * 3.28084 / 10) * 10));
       text(readout("hdg"), String(Math.round(state.headingRadians * 180 / Math.PI + 360) % 360).padStart(3, "0"));
       text(readout("g"), state.loadFactor.toFixed(1));
+      text(readout("fuel"), String(Math.round(100 * state.fuelKg / FUEL_CAPACITY_KG)));
       const trim = Math.round(state.pitchTrim * 1000) / 10;
       text(readout("trim"), `${trim > 0 ? "+" : ""}${trim.toFixed(1)}%`);
       const shown = target ?? state.throttle;
@@ -154,7 +155,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
       text(readout("flap"), `FLAP ▼ ${state.flapSetting}`);
       readout("flap").classList.toggle("is-on", state.flapSetting > 0);
       readout("airbrake").classList.toggle("is-on", state.airbrake);
-      get(".t-brake").hidden = !state.onGround || (!!state.carrier && state.carrier.phase !== "flying");
+      get(".t-brake").hidden = !state.onGround || (!!state.carrier && state.carrier.phase !== "flying" && state.carrier.phase !== "taxi");
     },
   };
 }

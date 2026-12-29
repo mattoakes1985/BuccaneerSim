@@ -6,6 +6,10 @@ Original dialogue for a fictional navigator, synthesised offline using [Piper No
 
 Install piper-tts 1.9.2, NumPy, SciPy and ffmpeg. Download the model and its matching .onnx.json sidecar. Run `python3 scripts/build-intercom.py /path/to/model.onnx`. Commit navigator.mp3 and src/intercom.json together. The latter maps each take to its caption and position. Performance and duration may vary on regeneration.
 
+## Radio stations
+
+Calls are listed per station voice in `src/radioPhrases.json`. `scripts/build-radio.py` speaks them offline with Piper's [en_GB VCTK voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/vctk/medium), a different speaker for each station, and writes `radio.mp3` with `src/radioClips.json`. Commit both together. Until they exist the game shows captions only. The game adds the radio band, compression and switch noise at playback. No model weights ship with the game.
+
 ## Engines
 
 [Idle F-22 Jet Plane](https://freesound.org/people/qubodup/sounds/187734/) by qubodup, sourced from US Government footage, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The simulator uses a high-pass filtered, crossfaded mono loop of the [HQ preview](https://cdn.freesound.org/previews/187/187734_71257-hq.mp3). Run `python3 scripts/build-turbine.py /path/to/187734_71257-hq.mp3` with NumPy, SciPy and ffmpeg. The two engines have distinct positions, pitches and spool responses. Cockpit filtering, intake emphasis, exhaust bass and synthetic airflow are tuned by ear. This is a stand-in for a Spey recording.

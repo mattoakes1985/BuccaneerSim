@@ -628,6 +628,14 @@ The cockpit now stays at the scene origin and is drawn by its own eye, swapped i
 
 Mean luma change of the panel for aircraft moves of 0.14, 0.41 and 1.97 m at 1920x1080, main then fix: level 0.322/0.149/0.221 to 0/0/0; about 40 degrees of bank 0.154/0.224/0.148 to 0/0/0. WebGPU and WebGL2 agree. The outside view changed as expected in the same frames. For a 0.09 degree turn, main moved print and edges on every gauge; with the fix only the sun's shadow edges move. [Stills and change maps](evidence/VIS13-cockpit-stability.jpg) and [gauge motion](evidence/VIS13-gauges.mp4), main on the left. Uncapped pilot benchmark, two alternating runs each: median 7.0-7.3 ms on main and 5.7-6.4 ms with the fix, characterisation only. Carrier deck pilot and profile views were inspected. Typecheck, build and 230 tests passed; no automated test covers this rendering path. Live head tracking and phones were not tested. User verdict pending.
 
+## WT3 · Steady waterline · 2026-12-29
+
+E03.1 on `claude/shoreline-wobble`, after the user reported "a little wobble at the edges" where water meets land. Pass condition: with the camera fixed near a beach and only wave time advancing, the water's edge must hold still, with open sea unchanged.
+
+Cause: the open-sea swell displaced the sea mesh by up to about a metre right up to the land, so on a shallow beach its crossing with the ground swept in and out. Sliding the sea grid by 0.6 m or moving the camera by 2 mm barely moved the edge. The swell's displacement now falls to zero in every terrain cell that touches land and returns to full height by 250 m offshore. A 32 by 32 map of the terrain posts around the aircraft carries this to the sea, wakes and aircraft shadow. Per-pixel wave shading is unchanged.
+
+Mean movement of the water's edge over 2 s, in pixels at 1600x900 from 17 m up, main then fix: beach at 100 m 16.80 to 0.16, at 200 m 5.45 to 0.15, at 350 m 0.70 to 0.11; steeper coast 4.91 to 0.06, 1.90 to 0.05, 0.16 to 0.04. WebGL2 agrees. Part of the remainder is glint confusing the land and sea mask. Settled open-sea and Glens loch frames match main. Uncapped 55 ft open-sea benchmark, two alternating runs each: median 2.0-2.5 ms on main, 2.0-2.6 ms with the fix. [Matched views](evidence/WT3-shoreline.jpg): each row is one camera at two moments a second apart; rows 1 and 3 are main, 2 and 4 the fix. Typecheck, build and 233 tests passed. Phones and ship wakes close inshore were not tested. User verdict pending.
+
 ## E10.4b · Phantom pair sorties · 2026-12-29
 
 On `claude/project-thread-rwybpo`. Pass condition: a leader and wingman complete parking, taxi, take-off, join-up, formation patrol, approach, landing and turnaround at least twice, on mapped pavement, without jumps or near misses, and without depending on rendering.
@@ -635,3 +643,17 @@ On `claude/project-thread-rwybpo`. Pass condition: a leader and wingman complete
 Aircraft follow precomputed smooth tracks with height and speed profiles. The wingman flies the leader's track at an echelon offset, and has its own later break for landing. The pair holds short, stops or goes around when the player blocks the way. The source Phantom had no landing gear, was about 17.5% oversize and carried bombs; `scripts/build-phantom-patrol.py` corrects scale, removes the bombs and adds simple retractable legs.
 
 Simulated cycle about 17 minutes, about four in formation, closest approach 21 m between centres. Tests cover two full cycles, pavement, terrain clearance, gear, hold short, go-around and taxiway blocking. [Stages in the running game](evidence/E10.4b-phantom-pair.jpg), WebGL2 software rendering only. WebGPU, frame rate and motion on real hardware were not checked. Speeds, circuit, patrol line, spacing, stands, callsigns and Lossiemouth basing are provisional. User verdict pending.
+
+## E25.2 · Player refuel and rearm · 2026-12-29
+
+Pass condition: stopped in a valid deck position, the player selects fuel and stores; quantities change in the same flight, respect aircraft capacity and ship inventory, and servicing is impossible in flight. The simulator had no fuel system, so thrust now burns fuel and the weight falls with it. Hands-off approach trim uses the mid-descent weight, which keeps wires 1 to 4 for the same height offsets as main.
+
+A deterministic run recovers on wire 3, taxis to the bay, fills to full fuel and 8 bombs, taxis to the shuttle, launches and climbs away in one session. Other tests cover eligibility, short stocks, partial loads and navigator hit reports after a reload. In Chrome with software WebGL2 the menu loaded fuel and bombs on desktop and phone layouts, with the aircraft placed in the bay by a test hook. The whole circuit was not driven by hand in a browser. [Service bay and menu](evidence/E25.2-service.jpg). User verdict pending.
+
+## E06.5 · Event-driven radio · 2026-12-29
+
+Pass condition: stations transmit when something happens in the simulation, one at a time, without constant chatter; request and response calls still work.
+
+The Phantom pair, Lossiemouth Ground and Tower, Moray Radar, the Nimrod and the Shackleton now call from state transitions. Urgent calls (converging traffic, occupied runway on final) interrupt routine ones. Calls expire, replace stale calls on the same topic, and respect cooldowns, radio line of sight and a service range per controller. Quiet keeps urgent calls only. The listener is a station id, and stations worked by a player are not spoken for.
+
+A 17-minute sortie produces fewer than 24 transmissions from the ground. Tests cover order, overlap, range, quiet, urgent calls and conflicts. Callsigns, wording, ranges and cooldowns are provisional. Radar uses simulation truth until E11.3. User verdict pending.

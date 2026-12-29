@@ -31,6 +31,7 @@ import {
   hookTip,
   landingPoint,
   LANDING_LANE,
+  SERVICE_BAY,
 } from "./carrier";
 import type { FlightState } from "./simulation";
 
@@ -132,6 +133,14 @@ function flightDeck(scene: Scene): Mesh {
   }
   line(CAT_X, CAT_START - 6, CAT_X, 152, 0.95, "#adb2af");
   line(CAT_X, CAT_START - 6, CAT_X, 152, 0.32, ink);
+  // Service bay corners. The working limits are in carrier.ts.
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const x = SERVICE_BAY.x + sx * SERVICE_BAY.halfWidth,
+        z = SERVICE_BAY.z + sz * SERVICE_BAY.halfLength;
+      line(x, z, x - sx * 2.6, z, 0.6, "#ff8a2b");
+      line(x, z, x, z - sz * 5, 0.6, "#ff8a2b");
+    }
   for (let i = 0; i < FOOTPRINT.length; i++) {
     const [x, z] = FOOTPRINT[i],
       [b, d] = FOOTPRINT[(i + 1) % FOOTPRINT.length];

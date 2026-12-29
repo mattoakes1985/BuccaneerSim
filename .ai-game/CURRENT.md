@@ -5,9 +5,13 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E10.4b Phantom pair is in review on `claude/project-thread-rwybpo`: leader and wingman fly complete sorties from Lossiemouth runway 28 and repeat. `src/aiSortie.ts` is the shared lifecycle for E25.3; `src/lossiemouthSortie.ts` holds the base plan. `?sortie=<seconds>` starts partway through, `?inspect=phantom|wingman` follows one. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear; flaps are not modelled. Next: a better British Phantom model, then E06.5 radio calls from these phases.
+E10.4b Phantom pair is in review on `claude/project-thread-rwybpo`: leader and wingman fly complete sorties from Lossiemouth runway 28 and repeat. `src/aiSortie.ts` is the shared lifecycle for E25.3; `src/lossiemouthSortie.ts` holds the base plan. `?sortie=<seconds>` starts partway through, `?inspect=phantom|wingman` follows one. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear; flaps are not modelled. Next: a better British Phantom model.
+
+E06.5 event radio is in review on `claude/project-thread-3wxc5t`. `src/radioTraffic.ts` turns simulation events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations). Radar calls still use simulation truth; next is E11.3 sensor-limited tracks.
 
 F11.3 merged in PR #46; CI and pre-merge browser remote/fallback tests passed. Render R2 configuration is user-reported complete; live network verification and bandwidth measurement remain open. Read [R2 delivery and agent checklist](../docs/asset-pipeline.md#f113-r2-delivery) before asset changes. Keep local copies and shared loaders. F11.4 is non-blocking; custom domain deferred.
+
+E25.2 player refuel and rearm merged in PR #51: fuel burn, a bow service bay and finite ship stocks per flight. User playtest open. See [carrier.md](../docs/carrier.md#refuel-and-rearm).
 
 E02 controller detection is ready for review on `codex/controller-detection`. Chrome tests with simulated devices covered startup, opening **K** setup, live axes and saved bindings. Verification on the affected HOTAS is open.
 
@@ -20,7 +24,7 @@ TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz fligh
 VIS7 and VIS8 are deployed milestones. Typecheck, production build and 221 tests passed on the VIS9 review branch. Rear observer station and shared carrier occupancy remain open.
 
 ## Urgent user-reported visual regressions (2026-12-29)
-Cockpit gauge and surface jitter (VIS13, E01.1) has a fix in review on `claude/cockpit-jitter`. The water fix (WT2, E03.1) merged in PR #47. Both stay open until the user confirms them in flight. HUD combiner glass appears to have lost thickness (E01.2): next. Prioritise investigation before new feature expansion. See urgent visual regressions in [Roadmap II](plans/northern-spear-roadmap.md). Previous fixes/tests do not establish closure; require matched visual evidence and user confirmation.
+Cockpit jitter (VIS13, E01.1) merged in PR #48; the user reports it "seems to have gone", head tracking unconfirmed. Open water (WT2, E03.1) merged in PR #47 and reported better. The remaining coastline wobble (WT3) has a fix in review on `claude/shoreline-wobble`, open until the user confirms it. HUD combiner glass appears to have lost thickness (E01.2): deferred by the user. Prioritise investigation before new feature expansion. See urgent visual regressions in [Roadmap II](plans/northern-spear-roadmap.md). Previous fixes/tests do not establish closure; require matched visual evidence and user confirmation.
 
 ## User-reported priorities
 HOTAS mapping; cockpit completion; less repetitive navigator with position/altitude/approach guidance; Kinloss and Inverness; shoreline and cloud jitter; outer terrain, vegetation, buildings, water and canopy spray. Carrier operations (E25): player deck marshalling, refuel/rearm, autonomous carrier sorties, shared deck occupancy and persistent readiness. E25.1–2 alongside E10.4b; reuse existing carrier physics and shared lifecycle. See [Roadmap II](plans/northern-spear-roadmap.md) and [existing carrier baseline](../docs/carrier.md).

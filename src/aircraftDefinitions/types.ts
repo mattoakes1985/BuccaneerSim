@@ -10,6 +10,9 @@ export interface AircraftDefinition {
   readonly maxThrustNewtons: number;
   readonly TAKEOFF_MASS_KG: number;
   readonly CRUISE_MASS_KG: number;
+  readonly FUEL_CAPACITY_KG: number;
+  readonly ZERO_FUEL_MASS_KG: number;
+  readonly fuelKgPerNewtonSecond: number;
   readonly inertiaAtTakeoffKgM2: Readonly<{ x: number; y: number; z: number }>;
   readonly throttleRatePerSecond: number;
   readonly pitchTrimRatePerSecond: number;
