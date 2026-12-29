@@ -1,0 +1,33 @@
+name: R2 smoke test
+on:
+  push:
+    branches: [infra/r2-smoke-test]
+    paths: [.github/workflows/r2-smoke-test.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Upload and verify
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          : "${AWS_ACCESS_KEY_ID:?Missing R2 access key}"
+          : "${AWS_SECRET_ACCESS_KEY:?Missing R2 secret key}"
+          : "${R2_ACCOUNT_ID:?Missing R2 account ID}"
+          printf 'Northern Spear R2 smoke test %s\n' "$GITHUB_RUN_ID" > /tmp/r2-test.txt
+          key="_diagnostics/smoke-$GITHUB_RUN_ID.txt"
+          aws s3 cp /tmp/r2-test.txt "s3://northern-spear-assets/$key" --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --content-type text/plain --cache-control no-store --only-show-errors
+          curl --fail --silent --show-error --retry 3 -H 'Origin: https://buccaneer-sim.onrender.com' -D /tmp/r2-headers -o /tmp/r2-download.txt "https://pub-dbf8fa67bb0e44279952965421f880d7.r2.dev/$key"
+          cmp /tmp/r2-test.txt /tmp/r2-download.txt
+          grep -qiE '^access-control-allow-origin: https://buccaneer-sim\.onrender\.com[[:space:]]*$' /tmp/r2-headers
+          echo 'R2 upload, public download and CORS verified.'
