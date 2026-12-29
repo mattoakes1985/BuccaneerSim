@@ -24,12 +24,11 @@ import {
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
-import { createSimulationClock } from "./simulationClock";
-import { createSessionEntities } from "./sessionEntities";
+import { createSimulationSession } from "./simulationSession";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry";
 import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
 import { keyboardAxisTargets } from "./controlMap";
-import { selectedShip, shipsHit, createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
+import { selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
 import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
@@ -71,7 +70,7 @@ import { showAreaSelect } from "./areaSelect";
 import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 
 // Presentation and sortie systems still target the Buccaneer; do not expose arbitrary selection yet.
-const { advanceFixedStep, createFlightState, selectConfiguration } = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
+const { createFlightState, selectConfiguration } = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
 const params = new URLSearchParams(location.search);
 const missionsEnabled = !params.has("bench");
 const pilotEyeOffset = cockpitEyeOffset(params);
@@ -605,11 +604,10 @@ async function start(): Promise<void> {
   const initialFlight = bench
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
     : startFlight(plan.start);
-  let remainingSimulationSeconds = 0;
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
   let stores = createStores(plan.objective, plan.target, plan.loadout);
-  let session = createSessionEntities(initialFlight, missionsEnabled ? stores.ships : []);
+  let session = createSimulationSession(initialFlight, stores, missionsEnabled);
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   const hint = document.querySelector(".hud__hint")!;
@@ -663,7 +661,6 @@ async function start(): Promise<void> {
   engagePilot.hidden = true;
 
   let warming = !bench;
-  const clock = createSimulationClock();
   let steadyFrames = 0;
   let paused = false;
   const setPaused = (value: boolean): void => {
@@ -726,11 +723,6 @@ async function start(): Promise<void> {
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
 
-  const stepWorld = (state: FlightState) => {
-    clock.advance();
-    vapour.step(state, clock.seconds);
-    if (missionsEnabled) stepStores(stores, state, groundHeight);
-  };
   engine.runRenderLoop(() => {
     if (warming) {
       steadyFrames = engine.getDeltaTime() < 70 ? steadyFrames + 1 : 0;
@@ -743,16 +735,14 @@ async function start(): Promise<void> {
     const requestedStart = input.consumeStart();
     if (requestedStart) {
       setCruisePilot(false);
-      remainingSimulationSeconds = 0;
       const restartedFlight = startFlight(requestedStart);
-      clock.reset();
       vapour.reset();
       if (requestedStart !== plan.start && (requestedStart === "deck" || requestedStart === "approach")) {
         plan.start = requestedStart;
         plan.objective = "ark";
       }
       stores = createStores(plan.objective, plan.target, plan.loadout);
-      session = createSessionEntities(restartedFlight, missionsEnabled ? stores.ships : []);
+      session = createSimulationSession(restartedFlight, stores, missionsEnabled);
       panel?.reset();
       chase.state = undefined;
       head.state = createHead();
@@ -789,19 +779,17 @@ async function start(): Promise<void> {
     const frameSeconds = engine.getDeltaTime() / 1000;
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
-    const advanced = advanceFixedStep(session.flight, cruisePilot ?? pilotControls,
-      remainingSimulationSeconds, holding ? 0 : frameSeconds, terrainEnvironment, stepWorld);
-    session.flight = advanced.state;
-    remainingSimulationSeconds = advanced.remainingSeconds;
+    session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
+      (state, seconds) => vapour.step(state, seconds));
     updateStores?.(stores);
-    updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, clock.seconds, missionsEnabled ? stores.ships : undefined);
+    updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, session.clock.seconds, missionsEnabled ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);
     updateFlightPresentation(aircraft, camera, pilotCockpit.root, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
     updateAirframe(session.flight, stores.bay.ticks / travelTicks);
     updateShadow(session.flight);
     vapour.draw(cameraMode !== PILOT);
-    updateExhaust(clock.seconds, session.flight.engineSpool);
+    updateExhaust(session.clock.seconds, session.flight.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(session.flight);
