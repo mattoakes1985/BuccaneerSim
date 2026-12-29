@@ -10,6 +10,8 @@ export const GLIDE = Math.tan((3.5 * Math.PI) / 180);
 export const CAT_X = 6 * SCALE,
   CAT_START = 16 * SCALE,
   CAT_END = 103 * SCALE;
+/** Refuelling and rearming position on the bow, clear of the landing area. Placement is game tuning. */
+export const SERVICE_BAY = { x: 9, z: 68, halfWidth: 5, halfLength: 14 };
 export const ISLAND = { x: 22, z: 6, width: 9, length: 55 };
 export const CLOSURE = 55;
 export const EXIT_SPEED = 69; // relative to deck

@@ -9,6 +9,8 @@ E10.4b Phantom pair is in review on `claude/project-thread-rwybpo`: leader and w
 
 F11.3 merged in PR #46; CI and pre-merge browser remote/fallback tests passed. Render R2 configuration is user-reported complete; live network verification and bandwidth measurement remain open. Read [R2 delivery and agent checklist](../docs/asset-pipeline.md#f113-r2-delivery) before asset changes. Keep local copies and shared loaders. F11.4 is non-blocking; custom domain deferred.
 
+E25.2 player refuel and rearm merged in PR #51: fuel burn, a bow service bay and finite ship stocks per flight. User playtest open. See [carrier.md](../docs/carrier.md#refuel-and-rearm).
+
 E02 controller detection is ready for review on `codex/controller-detection`. Chrome tests with simulated devices covered startup, opening **K** setup, live axes and saved bindings. Verification on the affected HOTAS is open.
 
 Main includes E06.4a radar picture (9524915) and the follow-on role requirements (92336ca). The radar report is a text readout of simulation truth. Radio playback, mobile validation, model rigging and HOTAS menu navigation remain open.

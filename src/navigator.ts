@@ -107,8 +107,11 @@ export function createNavigator() {
     }
     if (guide) {
       const away = stores.remaining < (remaining ?? stores.rounds.length);
+      const rearmed = remaining !== undefined && stores.remaining > remaining;
       remaining = stores.remaining;
       const landed = stores.rounds.length - remaining - guide.falling;
+      // Rearming replaces spent rounds, so count impacts afresh from the new load.
+      if (rearmed) impacts = reported = landed;
       const result = landed > impacts;
       impacts = landed;
 

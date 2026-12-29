@@ -9,7 +9,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
-import type { FlightState } from "./simulation";
+import { FUEL_CAPACITY_KG, type FlightState } from "./simulation";
 
 /** Panel plane (model frame): dials face the pilot, towards +z. */
 const PANEL_Z = SHROUD.panelZ;
@@ -111,7 +111,7 @@ const GAUGES: Gauge[] = [
   jpt(0.177, 0.745), jpt(0.238, 0.745),
   rpm(0.181, 0.793, "engineSpool", "RPM"), rpm(0.238, 0.793, "engineSpool", "RPM"),
   rpm(0.177, 0.69, "engineSpool", "RPM"), rpm(0.238, 0.69, "engineSpool", "RPM"),
-  { x: 0.238, y: 0.86, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: () => 35 },
+  { x: 0.238, y: 0.86, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: s => 100 * s.fuelKg / FUEL_CAPACITY_KG },
 ];
 
 const DIALS: Dial[] = GAUGES.map(gauge => {

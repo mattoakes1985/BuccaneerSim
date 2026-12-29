@@ -9,6 +9,7 @@ Choose **Moray → Ark Royal · catapult** and any objective or open `/?region=m
 | Release wire | O after stopping | Frees the aircraft to taxi and raises the hook. |
 | Taxi | Left/right arrows, +/−, W | Steer with the nose wheel, adjust power and hold W for wheel brakes. |
 | Attach to catapult | Space while taxiing | Couples to the bow shuttle when the aircraft is on the track, nearly stopped and facing the bow. |
+| Refuel or rearm | R in the service bay | Opens the deck service menu. Keys 1–3 choose fuel, 4–6 choose bombs. |
 | Fold or extend wings | Z on deck | Stop and bring the power to idle, then select **Fold wings** or **Extend wings**. |
 | Final | L | Restarts on a trimmed 24-second approach with gear, flaps, blow and hook set. |
 | Deck | U | Resets on the catapult. |
@@ -18,6 +19,16 @@ Choose **Moray → Ark Royal · catapult** and any objective or open `/?region=m
 After the aircraft stops on the wire, use **Release wire** and taxi clear. The guidance shows your landing-area clearance and the distance and direction to the bow catapult. Line up on the yellow track facing the bow and brake at the shuttle. **Attach cat** couples the aircraft and aligns it to the track. The next press of **Launch** starts the catapult run.
 
 The fold mechanism holds the wheel brakes and idle power during travel. Power is limited to taxi while folded. Both catapult attachment and launch require the wings fully extended. Use the chase camera to see the fold.
+
+## Refuel and rearm
+
+After a recovery, release the wire and follow **SERVICE BAY** in the guidance to the orange corner marks on the bow. Stop inside them with power at idle, then press **R** or select **Service**. Choose 50%, 75% or full fuel and a load of 4, 6 or 8 bombs. Both run together on simulation time and stop if you add power or roll. Bombs already hung stay on. Then loop to port, line up on the shuttle and attach as usual. The flight continues with the same ships, damage and clock.
+
+The engines now burn fuel, shown as **FUEL** in the readout and on the cockpit gauge, and the weight falls with it. They stop when it runs out. A carrier start has about a third of a tank.
+
+Capacity (5,600 kg), zero-fuel weight (13,600 kg) and fuel use (0.63 lb/lbf/h) are estimates to check against a manual. Pumping speed (100 kg/s), three seconds per bomb, the ship's stock (20,000 kg and 24 bombs per flight) and the bay position are game tuning. Bombs do not yet change the aircraft's weight or drag. Deck crew do not react to servicing, and the bay is not reserved against other aircraft (E25.4).
+
+![Service bay and menu](../.ai-game/evidence/E25.2-service.jpg)
 
 ![Reference alongside the simulator](../.ai-game/evidence/CV1-compare.jpg)
 

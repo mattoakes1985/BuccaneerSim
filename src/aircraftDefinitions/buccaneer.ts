@@ -23,6 +23,12 @@ export const maxThrustNewtons = 100_100;
 export const TAKEOFF_MASS_KG = 20_865;
 /** Estimated mid-sortie weight for the air start. */
 export const CRUISE_MASS_KG = 18_000;
+/** Estimates for the game, pending an Aircrew Manual figure: internal fuel, and weight with no usable fuel.
+ * Scenario weights above the latter count as fuel. Stores are not weighed separately. */
+export const FUEL_CAPACITY_KG = 5_600;
+export const ZERO_FUEL_MASS_KG = 13_600;
+/** Estimated dry Spey fuel use, about 0.63 lb per lbf of thrust per hour. */
+export const fuelKgPerNewtonSecond = 1.78e-5;
 // Estimated inertias at take-off weight; scaled linearly with mass.
 export const inertiaAtTakeoffKgM2 = { x: 65_000, y: 250_000, z: 295_000 };
 export const throttleRatePerSecond = 0.38;
@@ -64,4 +70,4 @@ export const liftCurve: ReadonlyArray<readonly [degrees: number, coefficient: nu
 ];
 
 
-export const buccaneerDefinition: AircraftDefinition = Object.freeze({ id: "buccaneer-s2b", FLAP_SETTINGS, wingAreaSquareMetres, wingSpanMetres, meanChordMetres, maxThrustNewtons, TAKEOFF_MASS_KG, CRUISE_MASS_KG, inertiaAtTakeoffKgM2, throttleRatePerSecond, pitchTrimRatePerSecond, trimLimits, pitchStiffness, elevatorPower, maximumStickGearing, gearingExponent, aileronPower, gearStaticDeflection, gearHeight, mainGearX, gearContacts, bellyContacts, gearStiffness, gearDamping, maximumGearTravel, rollingResistance, brakingGrip, tyreSideGrip, maximumSteeringRadians, steeringWashoutMps, liftCurve });
+export const buccaneerDefinition: AircraftDefinition = Object.freeze({ id: "buccaneer-s2b", FLAP_SETTINGS, wingAreaSquareMetres, wingSpanMetres, meanChordMetres, maxThrustNewtons, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG, ZERO_FUEL_MASS_KG, fuelKgPerNewtonSecond, inertiaAtTakeoffKgM2, throttleRatePerSecond, pitchTrimRatePerSecond, trimLimits, pitchStiffness, elevatorPower, maximumStickGearing, gearingExponent, aileronPower, gearStaticDeflection, gearHeight, mainGearX, gearContacts, bellyContacts, gearStiffness, gearDamping, maximumGearTravel, rollingResistance, brakingGrip, tyreSideGrip, maximumSteeringRadians, steeringWashoutMps, liftCurve });

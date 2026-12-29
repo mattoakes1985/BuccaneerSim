@@ -77,6 +77,21 @@ export function releaseStores(stores: Stores, flight: FlightState, ground: Groun
   if (stores.ripple && stores.remaining) stores.next = Math.round(0.2 / SIMULATION_STEP_SECONDS);
 }
 
+/** Hang one more store, rebuilding the load to the given size. Loaded stations are always the last ones. */
+export function mountStore(stores: Stores, loadout: Loadout) {
+  if (stores.remaining >= loadout) return;
+  const loaded = stores.rounds.slice(stores.rounds.length - stores.remaining);
+  const spent = stores.rounds.slice(0, stores.rounds.length - stores.remaining);
+  stores.remaining++;
+  const empty = loadout - stores.remaining;
+  stores.rounds = [
+    ...Array.from({ length: empty }, (_, i) => spent[i] ?? { ...createStrikeMission(), phase: "miss" as const }),
+    createStrikeMission(),
+    ...loaded,
+  ];
+  stores.stations = stations.slice(-loadout);
+}
+
 export function stepStores(stores: Stores, flight: FlightState, ground: Ground) {
   stores.seconds += SIMULATION_STEP_SECONDS;
   advancePatrol(stores.ships, SIMULATION_STEP_SECONDS);
