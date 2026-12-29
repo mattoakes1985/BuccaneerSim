@@ -743,3 +743,9 @@ The chart is drawn from the terrain overview. Radio calls carry the figures they
 Pass condition: from the wires, visible signals and one line of guidance lead to the service bay and then the working catapult, using the aircraft's real position and the real state of the deck.
 
 A simulated pilot that obeys only the signals lands, services and attaches to the shuttle. The first route swung too wide and hit the island volume, so the turn moved to port. Signals use hysteresis so they do not flicker. The marshals hold the player for the ship's own aircraft unless it has already stopped for them. Not checked: the figures at full speed on real hardware, or 1970s Royal Navy signals. User verdict pending.
+
+## E09.2 · Stopwatch and dead reckoning · 2026-12-29
+
+Pass condition: the position on the map is an estimate that drifts noticeably but nearly always stays inside the navigator's stated allowance; a fix over a charted place or from Moray Radar corrects it; a one-button stopwatch counts simulation time.
+
+Thirty seeded 15-minute flights at 200 m/s stayed inside the allowance more than 95% of the time and never beyond one and a half times it. All error sizes are provisional. User verdict pending.

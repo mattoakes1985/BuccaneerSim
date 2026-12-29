@@ -689,7 +689,7 @@ async function start(): Promise<void> {
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · T MAP · E NEXT POINT · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · T MAP · E NEXT POINT · 0 FIX POSITION · S STOPWATCH · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -708,7 +708,7 @@ async function start(): Promise<void> {
   const pauseText = document.createElement("div");
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
-  const askRadar = () => map?.plot(radioTraffic?.reports() ?? []);
+  const askRadar = () => map?.radar(radioTraffic?.reports());
   const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => { askRadar(); return radioTraffic?.picture() ?? "No radar contacts."; } : undefined, (now, channel) => {
     const call = radioTraffic?.next(now, channel);
     if (call?.contact) map?.plot([call.contact]);
@@ -717,7 +717,7 @@ async function start(): Promise<void> {
   // Targets are marked where they were briefed to be, not where they have since steamed.
   const brief = () => stores.ships.map(({ id, motion: { north, east } }) => ({ id, name: contacts[id].name + " (briefed)", kind: "target" as const, north, east }));
   let briefed = brief();
-  if (panel) map = createMapPanel({ terrain, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
+  if (panel) map = createMapPanel({ terrain, seed: world.seed + world.time, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
     places: () => [{ id: "ark-royal", name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...(stores.objective === "target" ? briefed : [])] });
   map?.reset(world.navigation);
   const servicePanel = panel && createDeckServicePanel();
