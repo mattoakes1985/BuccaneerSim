@@ -1,9 +1,11 @@
 import { fetchAsset } from "./assetUrls";
 import { defaultSea, seaStates, skies, defaultWeather, readPlan, type Weather, defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
 import "./areaSelect.css";
-import { contacts, contactIds, strikeHeading } from "./fleet";
+import { contacts, contactIds, shipMotion, strikeHeading } from "./fleet";
 import { regionFor } from "./regions";
 import { trainingShore } from "./outerTerrain";
+import { carrierPose } from "./carrier";
+import { forgetWorld, isSceneLink, readWorld, worldAge, worldSummary } from "./worldStore";
 type Area = "moray" | "glens";
 
 export const needsAreaChoice = () => {
@@ -13,7 +15,6 @@ export const needsAreaChoice = () => {
 
 const px = 0.006;
 const plot = (east: number, north: number) => [205 + east * px, 247 - north * px];
-const point = (id: keyof typeof contacts) => plot(contacts[id].east0, contacts[id].north0);
 // Local grid, 6 px/km, origin near the runway midpoint. Draw the coast from
 // the same overview used in flight. No additional map tiles or web services.
 async function terrain(canvas: HTMLCanvasElement, area: Area) {
@@ -57,6 +58,12 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       if (localStorage.getItem("buccaneer-area") === "glens") area = "glens";
     } catch {}
   const plan: Plan = { start: "airborne", objective: "target", loadout: defaultLoadout, weather: readPlan(new URLSearchParams(location.search)).weather, ...current };
+  // Offered only when there is a world to carry on with.
+  const saved = isSceneLink(new URLSearchParams(location.search)) ? undefined : worldSummary(readWorld());
+  let fresh = false;
+  const shown = () => area === "moray" && !fresh ? saved : undefined;
+  const point = (id: keyof typeof contacts) => { const at = shipMotion(contacts[id], shown()?.ships[id] ?? 0); return plot(at.east, at.north); };
+  const ark = () => { const at = carrierPose(shown()?.time ?? 0); return { at: plot(at.east, at.north), angle: at.heading * 180 / Math.PI }; };
   const overlay = document.createElement("dialog");
   overlay.className = "area-select";
   overlay.setAttribute("aria-label", "Plan flight");
@@ -74,11 +81,10 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
             <circle cx="283" cy="109" r="72" stroke="#86aeba" opacity=".46" fill="none" stroke-dasharray="3 5"/>
             <path d="M199 253l12 -12m-9 5l12 2M118 285l13 -4" stroke="#deebea" stroke-width="3"/>
             <text x="91" y="273">Kinloss</text><text x="222" y="266">Lossiemouth</text>
-            <path d="M207 120V100L211 94L215 100V120Z" fill="#deebea"/>
-            <text x="160" y="151">HMS Ark Royal</text>
+            <g class="ark"><path d="M-4 11V-9L0 -15L4 -9V11Z" fill="#deebea"/><text text-anchor="middle" y="42">HMS Ark Royal</text></g>
             ${contactIds
               .map(
-                (id) => `<g transform="translate(${point(id).join(" ")})">
+                (id) => `<g data-ship="${id}">
             <text text-anchor="middle" y="-21">${contacts[id].name}</text><path d="M-3 7V-4L0 -8L3 -4V7Z" fill="#eca763"/></g>`,
               )
               .join("")}
@@ -97,6 +103,8 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
         <section><h3 id="loadout-label">Loadout · 1,000 lb bombs</h3>
           <div class="loadouts" role="group" aria-labelledby="loadout-label"></div>
         </section>
+        ${saved ? `<section class="world"><h3 id="world-label">World</h3><div data-list="world" role="group" aria-labelledby="world-label">
+          <button data-world="saved">Carry on · ${worldAge(saved.time)}</button><button data-world="fresh">Start a new world</button></div></section>` : ""}
       </div>
     </div>
     <footer><span>${current ? "<button data-back>Cancel</button>" : "Change objective in flight with <b>N</b> or the objective menu."}</span>
@@ -137,7 +145,16 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
     };
     get(".loadouts").append(button);
   }
+  for (const b of overlay.querySelectorAll<HTMLButtonElement>("button[data-world]"))
+    b.onclick = () => { fresh = b.dataset.world === "fresh"; paint(); };
   function paint() {
+    for (const b of overlay.querySelectorAll<HTMLElement>("button[data-world]"))
+      b.setAttribute("aria-pressed", String((b.dataset.world === "fresh") === fresh));
+    if (saved) get(".world").hidden = area !== "moray";
+    const carrier = ark(), arkAt = carrier.at;
+    get(".ark").setAttribute("transform", `translate(${arkAt.join(" ")})`);
+    get(".ark path").setAttribute("transform", `rotate(${carrier.angle})`);
+    for (const ship of contactIds) get(`[data-ship="${ship}"]`).setAttribute("transform", `translate(${point(ship).join(" ")})`);
     for (const b of overlay.querySelectorAll<HTMLButtonElement>("button[data-loadout]"))
       b.setAttribute("aria-pressed", String(b.dataset.loadout === String(plan.loadout)));
     get("[data-fly]").textContent = (area === "moray" ? "Fly Moray" : "Fly Glens") + "   →";
@@ -159,17 +176,19 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
     get(".training-note").textContent = area === "glens" ? "Fictional training coast · " : "";
     const region = regionFor(area);
     const air = plan.objective === "target" ? region.strikeStart : region.airStart;
+    const back = (carrier.angle - 8.5) * Math.PI / 180;
+    const astern = [arkAt[0] - 14 * Math.sin(back), arkAt[1] + 14 * Math.cos(back), carrier.angle - 8.5];
     const [x, y, angle] = {
       airborne: [
         ...plot(air.eastMetres, air.northMetres),
-        (plan.objective === "target" ? strikeHeading(id, air) : air.headingRadians) * 180 / Math.PI,
+        (plan.objective === "target" ? strikeHeading(id, air, shown()?.ships[id]) : air.headingRadians) * 180 / Math.PI,
       ],
-      deck: [211, 109, 0],
-      approach: [213, 123, -8],
+      deck: [...arkAt, carrier.angle],
+      approach: astern,
       runway: [200, 252, 45],
       "lossie-final": [187, 265, 45],
     }[plan.start];
-    const goal = { ark: [211, 109], lossiemouth: plot(0, 0), target: point(id), free: null }[plan.objective];
+    const goal = { ark: arkAt, lossiemouth: plot(0, 0), target: point(id), free: null }[plan.objective];
     const beyondChart = y > 360;
     get(".jet").setAttribute("transform", beyondChart ? "scale(0)" : `translate(${x} ${y})rotate(${angle})`);
     if (beyondChart) get(".training-note").textContent = "Highland start south of chart · ";
@@ -207,6 +226,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
     try {
       localStorage.setItem("buccaneer-area", area);
     } catch {}
+    if (fresh && area === "moray") forgetWorld();
     close();
     onSelect(area, plan);
   };

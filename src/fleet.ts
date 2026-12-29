@@ -62,7 +62,7 @@ export function advancePatrol(ships: PatrolShip[], dt: number) {
     ship.motion.eastMps *= speed;
   }
 }
-export function strikeHeading(id: Contact, start: { northMetres: number; eastMetres: number }) {
-  const ship = contacts[id];
-  return Math.atan2(ship.east0 - start.eastMetres, ship.north0 - start.northMetres);
+export function strikeHeading(id: Contact, start: { northMetres: number; eastMetres: number }, trackTime = 0) {
+  const ship = shipMotion(contacts[id], trackTime);
+  return Math.atan2(ship.east - start.eastMetres, ship.north - start.northMetres);
 }

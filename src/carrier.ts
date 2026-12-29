@@ -166,15 +166,16 @@ export function carrierAction(state: FlightState): FlightState {
 }
 
 // Aim ahead of the moving ship. Fly a constant inertial heading during the initial descent.
-export function finalApproach() {
+export function finalApproach(simulationTime = 0) {
   const seconds = 24;
-  const ship = carrierPose(seconds);
+  const ship = carrierPose(simulationTime + seconds);
   const target = deckPoint(ship, AIM.x, AIM.z);
   const heading = ship.heading - ANGLE;
   const vx = ship.northMps + CLOSURE * Math.cos(heading),
     vy = ship.eastMps + CLOSURE * Math.sin(heading);
   const sink = CLOSURE * GLIDE;
   return {
+    simulationTime,
     northMetres: target.x - vx * seconds,
     eastMetres: target.y - vy * seconds,
     altitudeMetres: DECK + 2.58 + seconds * sink,

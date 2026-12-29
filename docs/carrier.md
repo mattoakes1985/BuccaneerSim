@@ -26,7 +26,7 @@ After a recovery, release the wire and follow **SERVICE BAY** in the guidance to
 
 The engines now burn fuel, shown as **FUEL** in the readout and on the cockpit gauge, and the weight falls with it. They stop when it runs out. A carrier start has about a third of a tank.
 
-Capacity (5,600 kg), zero-fuel weight (13,600 kg) and fuel use (0.63 lb/lbf/h) are estimates to check against a manual. Pumping speed (100 kg/s), three seconds per bomb, the ship's stock (20,000 kg and 24 bombs per flight) and the bay position are game tuning. Bombs do not yet change the aircraft's weight or drag. Deck crew do not react to servicing, and the bay is not reserved against other aircraft (E25.4).
+Capacity (5,600 kg), zero-fuel weight (13,600 kg) and fuel use (0.63 lb/lbf/h) are estimates to check against a manual. Pumping speed (100 kg/s), three seconds per bomb, the ship's stock (20,000 kg and 24 bombs, refilled at 10,000 kg and 12 bombs an hour and kept between flights in Moray) and the bay position are game tuning. Bombs do not yet change the aircraft's weight or drag. Deck crew do not react to servicing, and the bay is not reserved against other aircraft (E25.4).
 
 ![Service bay and menu](../.ai-game/evidence/E25.2-service.jpg)
 

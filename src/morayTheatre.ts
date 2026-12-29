@@ -5,7 +5,7 @@ import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
-import { createTheatreState, stepTheatre, type TheatreOptions } from "./theatre.ts";
+import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
 
 const options: TheatreOptions = {
   base: morayRadarSpec.site, leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, intruder: BEAR_ID,
@@ -14,8 +14,9 @@ const options: TheatreOptions = {
 };
 
 /** The Moray area: its radar and radio, and the controller who sends the Phantoms after contacts. */
-export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0) {
-  const radio = createMorayRadio(lossiemouth, ground), state = createTheatreState(seed);
+export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0,
+  saved?: { theatre: TheatreState; known: readonly string[] }) {
+  const radio = createMorayRadio(lossiemouth, ground, saved?.known), state = saved?.theatre ?? createTheatreState(seed);
   return {
     ...radio,
     state,

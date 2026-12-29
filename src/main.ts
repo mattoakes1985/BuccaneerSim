@@ -27,10 +27,11 @@ import {
   type FlightState,
 } from "./simulation";
 import { createAirContactOverlay } from "./airContactOverlay";
-import { createMorayAirTraffic } from "./morayAirTraffic";
 import { createMorayTheatre } from "./morayTheatre";
+import { clearTheStart, newWorld, placeShips, restoreWorld, saveWorld } from "./morayWorld";
+import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
-import { CRUISER_ID, createCruiser, type SurfaceShip } from "./sovietCruiser";
+import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -567,8 +568,17 @@ async function start(): Promise<void> {
     else engine.resize();
   };
   refit();
+  // The Moray world carries on from flight to flight. Each new one has its own pattern of intruders; `?seed=` repeats one.
+  const hasTraffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off";
+  const remembers = hasTraffic && !isSceneLink(params);
+  const pageSeed = Number(params.get("seed")) || 1 + Math.floor(Math.random() * 1e6);
+  const openWorld = (seed = pageSeed) => (remembers ? restoreWorld(readWorld()) : undefined) ?? newWorld(seed, {
+    sortie: Number(params.get("sortie")) || 0, bear: params.has("bear") ? Number(params.get("bear")) || 0 : undefined,
+    closeCruiser: params.get("cruiser") === "close", traffic: hasTraffic });
+  takeForgotten();
+  let world = openWorld();
   const terrain = await loadTerrain([
-    ...(missionsEnabled ? [{ x: carrierPose(0).east, z: carrierPose(0).north }] : []),
+    ...(missionsEnabled ? [{ x: carrierPose(world.time).east, z: carrierPose(world.time).north }] : []),
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
@@ -593,13 +603,17 @@ async function start(): Promise<void> {
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
-  const startFlight = (start: Start): FlightState => {
+  const flightAt = (start: Start, time: number): FlightState => {
     if (!missionsEnabled || !lossie) return createFlightState("airborne", 0, AIR_START);
     const field = start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie;
     const air = plan.objective === "target"
-      ? { ...region.strikeStart, headingRadians: strikeHeading(plan.target ?? "alpha", region.strikeStart) }
+      ? { ...region.strikeStart, headingRadians: strikeHeading(plan.target ?? "alpha", region.strikeStart, world.ships[plan.target ?? "alpha"]) }
       : AIR_START;
-    return startMoray(start, field, air, air.altitudeMetres);
+    return startMoray(start, field, air, air.altitudeMetres, time);
+  };
+  const startFlight = (start: Start): FlightState => {
+    if (remembers) clearTheStart(world, time => flightAt(start, time));
+    return flightAt(start, world.time);
   };
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
@@ -627,25 +641,33 @@ async function start(): Promise<void> {
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
-  let stores = createStores(plan.objective, plan.target, plan.loadout);
-  let service = createDeckService();
+  const createLoad = () => { const load = createStores(plan.objective, plan.target, plan.loadout); placeShips(world, load); return load; };
+  const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
+  let stores = createLoad();
+  let service = createSupplies();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
-  // Each flight has its own pattern of intruders. `?seed=` repeats one.
-  const seed = Number(params.get("seed")) || 1 + Math.floor(Math.random() * 1e6);
-  const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic(Number(params.get("sortie")) || 0, params.has("bear") ? Number(params.get("bear")) || 0 : undefined, seed) : [];
+  const traffic = world.aircraft;
   const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear"].indexOf(params.get("inspect") ?? "");
   const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
   const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
-  const cruiser = traffic.length ? createCruiser(params.get("cruiser") === "close") : undefined;
+  const { cruiser } = world;
   const already = scene.materials.length;
   const cruiserView = cruiser && createShip(scene, cruiser.kind, cruiser.id, air, cruiser.speedMps);
   shadeScenery(scene.materials.slice(already), air);
   const surfaceShips = () => { const state = session.registry.get(CRUISER_ID)?.state as SurfaceShip | undefined; return state ? [{ id: CRUISER_ID, state }] : []; };
-  const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); if (cruiser) session.addShip(CRUISER_ID, cruiser); };
+  const spawnTraffic = () => { for (const a of world.aircraft) session.addAircraft(a.id, a.state); if (world.cruiser) session.addShip(CRUISER_ID, world.cruiser); };
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
-  const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), seed) : undefined;
+  const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved) : undefined;
   let radioTraffic = createRadio();
+  let keptAt = world.time;
+  const keepWorld = () => {
+    const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
+    if (!remembers || !radioTraffic || !cruiser || time === keptAt) return;
+    keptAt = time;
+    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, known: radioTraffic.known() }));
+  };
+  window.addEventListener("pagehide", keepWorld);
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   const hint = document.querySelector(".hud__hint")!;
@@ -705,7 +727,7 @@ async function start(): Promise<void> {
   const setPaused = (value: boolean): void => {
     if (warming) return;
     paused = value;
-    if (paused) panel?.clear();
+    if (paused) { panel?.clear(); keepWorld(); }
     engagePilot.hidden = !cruiseEligible() && !cruisePilot;
     engagePilot.textContent = cruisePilot ? "TAKE CONTROL" : "ENGAGE AI PILOT";
     pauseButton.textContent = paused ? "▶" : "II";
@@ -774,17 +796,20 @@ async function start(): Promise<void> {
     const requestedStart = input.consumeStart();
     if (requestedStart) {
       setCruisePilot(false);
+      if (takeForgotten()) world = openWorld(1 + Math.floor(Math.random() * 1e6));
+      else { keepWorld(); world = openWorld(); }
       const restartedFlight = startFlight(requestedStart);
       vapour.reset();
       if (requestedStart !== plan.start && (requestedStart === "deck" || requestedStart === "approach")) {
         plan.start = requestedStart;
         plan.objective = "ark";
       }
-      stores = createStores(plan.objective, plan.target, plan.loadout);
-      service = createDeckService();
+      stores = createLoad();
+      service = createSupplies();
       session = createSimulationSession(restartedFlight, stores, missionsEnabled, service);
       spawnTraffic();
       radioTraffic = createRadio();
+      keptAt = world.time;
       panel?.reset();
       chase.state = undefined;
       head.state = createHead();
@@ -823,6 +848,7 @@ async function start(): Promise<void> {
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
       (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips); });
+    if (session.flight.simulationTime - keptAt >= 5) keepWorld();
     updateStores?.(stores);
     updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, session.clock.seconds, missionsEnabled ? stores.ships : undefined);
     for (const { state: { motion } } of surfaceShips()) cruiserView?.place(motion.north, motion.east, motion.heading, session.clock.seconds);

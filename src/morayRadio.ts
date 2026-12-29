@@ -26,7 +26,7 @@ export const morayRadarSpec: RadarSpec = {
 };
 
 /** Who talks to whom in the Moray area, heard from the player's cockpit. `ground` takes north, east. */
-export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number) {
+export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number, known: readonly string[] = []) {
   const [main, ...crossing] = lossiemouth.runways, tower = "lossiemouth-tower";
   const radar = createRadarSensor(morayRadarSpec, ground);
   // The Nimrod reports ships to Moray Radar, which knows where the player is.
@@ -40,6 +40,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     landing: { tower, runway: main, crossing, elevation: lossiemouth.elevation },
     radar: RADAR,
     identities: { [PHANTOM_PATROL_ID]: "sabre", [PHANTOM_WINGMAN_ID]: "sabre", [NIMROD]: "mariner", [SHACKLETON]: "watchman" },
+    known,
     surfaceSearch: NIMROD,
     strangers: {
       [BEAR_ID]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" },
@@ -75,6 +76,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     report: traffic.report,
     /** Air picture on request, from the radar's tracks and the ships the Nimrod reports. */
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
+    /** Strangers named so far, to carry into the next flight. */
+    known: traffic.known,
     /** False while this aircraft is still a stranger to the player. */
     recognised: (id: string) => traffic.strangerName(id) !== "Unidentified",
   };

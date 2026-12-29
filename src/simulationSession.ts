@@ -11,7 +11,7 @@ import type { FlightState, FlightControls, FlightEnvironment } from "./simulatio
 
 export function createSimulationSession(initialFlight: FlightState, stores: Stores, missionsEnabled: boolean, service?: DeckService) {
   const entities = createSessionEntities(initialFlight, missionsEnabled ? stores.ships : []);
-  const clock = createSimulationClock();
+  const clock = createSimulationClock(initialFlight.simulationTime);
   const model = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
   let remainder = 0;
   const autonomous = new Map<string, AutonomousAircraft>();
