@@ -1,6 +1,6 @@
 import { buccaneerDefinition } from "./aircraftDefinitions/buccaneer.ts";
 import type { AircraftDefinition } from "./aircraftDefinitions/types.ts";
-export { FLAP_SETTINGS, TAKEOFF_MASS_KG, CRUISE_MASS_KG } from "./aircraftDefinitions/buccaneer.ts";
+export { FLAP_SETTINGS, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG } from "./aircraftDefinitions/buccaneer.ts";
 import { ANGLE, CAT_END, CAT_START, CAT_X, DECK, EXIT_SPEED, carrierPose, deckPoint, deckVelocity,
   finalApproach, landingPoint, overDeck, recovery, yawRate, type CarrierStart, type CarrierState } from "./carrier.ts";
 
@@ -63,6 +63,8 @@ export interface FlightState extends Configuration {
   carrier?: CarrierState;
   simulationTime: number;
   massKg: number;
+  /** Usable fuel, included in massKg. */
+  fuelKg: number;
   /** Actual positions, which lag the selections. Gear and airbrake are 0..1. */
   gearPosition: number;
   /** Ground contact telemetry in nose, port, starboard order. */
@@ -128,7 +130,7 @@ export const flatFlightEnvironment: FlightEnvironment = Object.freeze({ groundHe
 
 /** Create once per aircraft definition, not per frame. Keep states with their originating model. */
 export function createFlightModel(definition: AircraftDefinition) {
-  const { FLAP_SETTINGS, wingAreaSquareMetres, wingSpanMetres, meanChordMetres, maxThrustNewtons, TAKEOFF_MASS_KG, CRUISE_MASS_KG, inertiaAtTakeoffKgM2, throttleRatePerSecond, pitchTrimRatePerSecond, trimLimits, pitchStiffness, elevatorPower, maximumStickGearing, gearingExponent, aileronPower, gearStaticDeflection, gearHeight, mainGearX, gearContacts, bellyContacts, gearStiffness, gearDamping, maximumGearTravel, rollingResistance, brakingGrip, tyreSideGrip, maximumSteeringRadians, steeringWashoutMps, liftCurve } = definition;
+  const { FLAP_SETTINGS, wingAreaSquareMetres, wingSpanMetres, meanChordMetres, maxThrustNewtons, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG, ZERO_FUEL_MASS_KG, fuelKgPerNewtonSecond, inertiaAtTakeoffKgM2, throttleRatePerSecond, pitchTrimRatePerSecond, trimLimits, pitchStiffness, elevatorPower, maximumStickGearing, gearingExponent, aileronPower, gearStaticDeflection, gearHeight, mainGearX, gearContacts, bellyContacts, gearStiffness, gearDamping, maximumGearTravel, rollingResistance, brakingGrip, tyreSideGrip, maximumSteeringRadians, steeringWashoutMps, liftCurve } = definition;
   const gravity = 9.80665;
   const seaLevelDensityKgM3 = 1.225;
   const seaLevelPressurePascals = 101_325;
@@ -346,6 +348,10 @@ export function createFlightModel(definition: AircraftDefinition) {
   const engineThrust = (engineSpool: number, altitudeMeters: number, speedMps: number): number =>
     availableThrust(altitudeMeters, speedMps) * thrustFraction(engineSpool);
 
+  /** Fuel left after one tick at the given thrust. Never below empty. */
+  const burn = (fuelKg: number, thrustNewtons: number, seconds: number): number =>
+    Math.max(0, fuelKg - thrustNewtons * fuelKgPerNewtonSecond * seconds);
+
   /** Steady flight, level by default for a given speed, weight and configuration. */
   function levelTrim(speedMps: number, altitudeMetres: number, massKg: number, selection: Pick<Configuration, "flapSetting" | "blow" | "gearDown">, descent = 0): {
     angleOfAttackRadians: number; pitchTrim: number; throttle: number;
@@ -503,6 +509,7 @@ export function createFlightModel(definition: AircraftDefinition) {
     return withTelemetry({
       simulationTime: 0,
       massKg,
+      fuelKg: clamp(massKg - ZERO_FUEL_MASS_KG, 0, FUEL_CAPACITY_KG),
       gearDown,
       flapSetting,
       blow,
@@ -561,7 +568,12 @@ export function createFlightModel(definition: AircraftDefinition) {
     const massKg = 15_500;
     const state = createFlightState("airborne", 0, { ...final, massKg, gearDown: true, blow: true, flapSetting: 4 });
     // Trim near mid-descent density to offset lift increasing towards sea level. No corrections after spawn.
-    const trim = levelTrim(final.speedMps, elevation + 0.56 * (final.altitudeMetres - elevation), massKg, state, final.descent);
+    // Weight is taken at mid-descent too, as fuel burns off on the way down.
+    const midAltitude = elevation + 0.56 * (final.altitudeMetres - elevation);
+    const seconds = (final.altitudeMetres - elevation) / (final.speedMps * Math.sin(final.descent));
+    const approachThrust = engineThrust(levelTrim(final.speedMps, midAltitude, massKg, state, final.descent).throttle, midAltitude, final.speedMps);
+    const midMassKg = massKg - approachThrust * fuelKgPerNewtonSecond * seconds / 2;
+    const trim = levelTrim(final.speedMps, midAltitude, midMassKg, state, final.descent);
     const velocityNed = scale(state.velocityNed, Math.cos(final.descent));
     velocityNed.z = final.speedMps * Math.sin(final.descent);
     return withTelemetry({ ...state, velocityNed, throttle: trim.throttle, engineSpool: trim.throttle,
@@ -612,9 +624,11 @@ export function createFlightModel(definition: AircraftDefinition) {
     const position = deckPoint(ship, x, z);
     const deck = deckVelocity(ship, position);
     const track = ship.heading - (c.run ? ANGLE : 0);
+    const fuelKg = burn(state.fuelKg, engineThrust(engineSpool, DECK, speed), step);
+    const massKg = state.massKg - (state.fuelKg - fuelKg);
     const wheels = state.wheels.map((wheel, i) => ({ ...wheel, rollingMetres: wheel.rollingMetres + speed * step,
       compression: Math.max(0, gearHeight - height - gearContacts[i].x * Math.sin(pitch)) }));
-    return withTelemetry({ ...state, simulationTime, carrier: { ...c, phase, elapsed }, throttle, engineSpool, wheels,
+    return withTelemetry({ ...state, simulationTime, massKg, fuelKg, carrier: { ...c, phase, elapsed }, throttle, engineSpool, wheels,
       positionNed: { ...position, z: -(DECK + height) }, orientation: deckOrientation(heading, pitch, roll),
       angularVelocityBody: { x: 0, y: 0, z: yawRate }, onGround: phase !== "flying",
       elevator: trim, pitchTrim: trim, trimReferenceMps: speed + Math.hypot(ship.northMps, ship.eastMps),
@@ -655,7 +669,7 @@ export function createFlightModel(definition: AircraftDefinition) {
     }
     const throttleLimit = folding ? 0 : (fold?.position ? 0.30 : 1);
     const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, throttleLimit);
-    const engineSpool = approach(previous.engineSpool, throttle, throttle > previous.engineSpool ? 2.25 : 0.82, step);
+    const engineSpool = approach(previous.engineSpool, previous.fuelKg > 0 ? throttle : 0, previous.fuelKg > 0 && throttle > previous.engineSpool ? 2.25 : 0.82, step);
     const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
     const gearing = stickGearing(length(velocityBody), -previous.positionNed.z);
     const pitchTrim = clamp(previous.pitchTrim + input.pitchTrim * pitchTrimRatePerSecond * Math.max(0.2, gearing) * step, ...trimLimits);
@@ -682,7 +696,8 @@ export function createFlightModel(definition: AircraftDefinition) {
     const clearance = surfaceClearance(previous.positionNed, surface);
     const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration, clearance);
     const ground = groundReaction(previous, input, surface);
-    const thrust = engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody));
+    const thrust = previous.fuelKg > 0 ? engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody)) : 0;
+    const fuelKg = burn(previous.fuelKg, thrust, step);
     const forceBody = add(add(aero.forceBody, { x: thrust, y: 0, z: 0 }), ground.forceBody);
     const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: previous.massKg * gravity });
     const velocityNed = add(previous.velocityNed, scale(forceNed, step / previous.massKg));
@@ -703,7 +718,8 @@ export function createFlightModel(definition: AircraftDefinition) {
     const orientation = integrateOrientation(previous.orientation, angularVelocityBody, step);
     const unresolved = {
       simulationTime: previous.simulationTime + step,
-      massKg: previous.massKg,
+      massKg: previous.massKg - (previous.fuelKg - fuelKg),
+      fuelKg,
       gearDown: previous.gearDown,
       flapSetting: previous.flapSetting,
       blow: previous.blow,

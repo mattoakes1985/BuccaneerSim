@@ -162,7 +162,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   color: #d5ee55;
   border-color: currentColor;
 }
-:is(#nav-menu, #objectives) {
+:is(#nav-menu, #objectives, #deck-service) {
   position: fixed;
   top: 12rem;
   left: max(16px, 2.2vw);
@@ -181,10 +181,10 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
     600 0.78rem/1.1 system-ui,
     sans-serif;
 }
-:is(#nav-menu, #objectives)[hidden] {
+:is(#nav-menu, #objectives, #deck-service)[hidden] {
   display: none;
 }
-:is(#nav-menu, #objectives) header {
+:is(#nav-menu, #objectives, #deck-service) header {
   grid-column: 1/-1;
   padding: 4px 3px 8px;
   display: flex;
@@ -192,13 +192,13 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   font-size: 0.68rem;
   letter-spacing: 0.1em;
 }
-:is(#nav-menu, #objectives) strong {
+:is(#nav-menu, #objectives, #deck-service) strong {
   color: #e9ac59;
 }
-:is(#nav-menu, #objectives) header span {
+:is(#nav-menu, #objectives, #deck-service) header span {
   color: #afc2c9;
 }
-:is(#nav-menu, #objectives) button {
+:is(#nav-menu, #objectives, #deck-service) button {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -212,36 +212,36 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   cursor: pointer;
   touch-action: manipulation;
 }
-:is(#nav-menu, #objectives) button:is(:focus-visible, :active) {
+:is(#nav-menu, #objectives, #deck-service) button:is(:focus-visible, :active) {
   color: #d5ee55;
   border-color: currentColor;
 }
 @media (hover: hover) {
-  :is(#nav-menu, #objectives) button:hover {
+  :is(#nav-menu, #objectives, #deck-service) button:hover {
     background: #e1f3ff24;
   }
 }
-:is(#nav-menu, #objectives) button:disabled {
+:is(#nav-menu, #objectives, #deck-service) button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-:is(#nav-menu, #objectives) kbd {
+:is(#nav-menu, #objectives, #deck-service) kbd {
   color: #a0b6be;
 }
-.is-touch :is(#nav-menu, #objectives) {
+.is-touch :is(#nav-menu, #objectives, #deck-service) {
   gap: 4px;
   padding: 5px;
   font-size: clamp(10px, 1.55vw, 12px);
 }
-.is-touch :is(#nav-menu, #objectives) button {
+.is-touch :is(#nav-menu, #objectives, #deck-service) button {
   justify-content: center;
   padding: 0 2px;
 }
-.is-touch :is(#nav-menu, #objectives) kbd {
+.is-touch :is(#nav-menu, #objectives, #deck-service) kbd {
   display: none;
 }
 @media (orientation: landscape) {
-  .is-touch :is(#nav-menu, #objectives) {
+  .is-touch :is(#nav-menu, #objectives, #deck-service) {
     top: calc(env(safe-area-inset-top) + 54px);
     left: auto;
     right: calc(env(safe-area-inset-right) + 10px);
@@ -251,19 +251,19 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   .is-touch #nav-menu header {
     display: none;
   }
-  .is-touch :is(#nav-menu, #objectives) button {
+  .is-touch :is(#nav-menu, #objectives, #deck-service) button {
     min-height: clamp(32px, calc((100dvh - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 216px) / 3), 44px);
   }
 }
 @media (max-height: 510px) {
-  body:not(.is-touch) :is(#nav-menu, #objectives) {
+  body:not(.is-touch) :is(#nav-menu, #objectives, #deck-service) {
     top: auto;
     bottom: 10px;
     left: calc(2.2vw + 15rem);
   }
 }
 @media (orientation: portrait) {
-  .is-touch :is(#nav-menu, #objectives) {
+  .is-touch :is(#nav-menu, #objectives, #deck-service) {
     top: calc(env(safe-area-inset-top) + 184px);
     left: 50%;
     transform: translateX(-50%);
@@ -376,3 +376,12 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 .radar-picture { position: fixed; z-index: 58; right: 10px; top: 24%; width: min(290px, 75vw); max-height: 42dvh; overflow: auto; background: #09131aee; color: #f1f6f5; border: 1px solid #ffffff40; border-radius: 10px; padding: 10px; font: 12px/1.6 system-ui; white-space: pre-line; }
 .radar-picture[hidden] { display: none; }
 .radar-picture button { margin-top: 6px; color: inherit; background: #ffffff18; border: 1px solid #ffffff40; border-radius: 5px; padding: 5px 12px; }
+
+#deck-service p { grid-column: 1/-1; margin: 0; padding: 2px 4px 4px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+#deck-service button { justify-content: center; padding: 0 2px; }
+#deck-service, .is-touch #deck-service { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#deck-service [data-stop] { grid-column: 1/-1; }
+#deck-service [aria-pressed="true"], .crew-panel [data-service].lit { color: #d5ee55; border-color: currentColor; }
+.crew-panel button[hidden] { display: none; }
+/* The bomb bay can't be worked on the ground, so its slot makes room for the service button. */
+.crew-panel:has([data-service]:not([hidden])) [data-bay] { display: none; }

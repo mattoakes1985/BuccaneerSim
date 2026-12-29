@@ -21,6 +21,7 @@ import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPi
 import {
   flightPresentation,
   FLAP_SETTINGS,
+  FUEL_CAPACITY_KG,
   type FlightControls,
   type FlightEnvironment,
   type FlightState,
@@ -36,6 +37,8 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
+import { createDeckService, serviceGuidance } from "./deckService";
+import { createDeckServicePanel } from "./deckServicePanel";
 import { radarPicture } from "./radarPicture";
 import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
@@ -97,10 +100,11 @@ const missionReadout = document.querySelector<HTMLElement>("#mission");
 const startup = document.querySelector<HTMLElement>("#startup");
 const configurationReadout = document.querySelector<HTMLElement>("#configuration");
 const massReadout = document.querySelector<HTMLElement>("#mass");
+const fuelReadout = document.querySelector<HTMLElement>("#fuel");
 const headingReadout = document.querySelector<HTMLElement>("#heading");
 const baseReadout = document.querySelector<HTMLElement>("#base");
 
-if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup || !configurationReadout || !massReadout || !headingReadout || !baseReadout) {
+if (!canvas || !backendReadout || !medianReadout || !onePercentReadout || !airspeedReadout || !altitudeReadout || !loadFactorReadout || !throttleReadout || !pitchReadout || !bankReadout || !angleOfAttackReadout || !trimReadout || !missionReadout || !startup || !configurationReadout || !massReadout || !fuelReadout || !headingReadout || !baseReadout) {
   throw new Error("P0.1 HUD markup is incomplete.");
 }
 
@@ -120,6 +124,7 @@ const missionElement = missionReadout;
 const startupElement = startup;
 const configurationElement = configurationReadout;
 const massElement = massReadout;
+const fuelElement = fuelReadout;
 const headingElement = headingReadout;
 const baseElement = baseReadout;
 
@@ -358,6 +363,9 @@ function updateFlightReadout(state: FlightState): void {
     `BRAKE ${state.airbrake ? "OUT" : "IN"}`,
   ].join(" · ");
   massElement.textContent = `${Math.round(state.massKg * 2.20462 / 100) * 100} LB`;
+  const fuelPercent = Math.round(100 * state.fuelKg / FUEL_CAPACITY_KG);
+  fuelElement.textContent = `${fuelPercent}% · ${Math.round(state.fuelKg * 2.20462 / 100) * 100} LB`;
+  fuelElement.classList.toggle("is-warning", fuelPercent <= 10);
   const bearing = (radians: number): string => String(Math.round((radians * 180 / Math.PI + 360) % 360)).padStart(3, "0");
   headingElement.textContent = `${bearing(state.headingRadians)}°`;
   const { x: north, y: east } = state.positionNed;
@@ -367,8 +375,13 @@ function updateFlightReadout(state: FlightState): void {
 }
 
 function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide): string {
+  if (state.fuelKg <= 0 && !state.onGround) {
+    missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
+    return "NO FUEL";
+  }
   if (state.carrier && (state.carrier.phase !== "flying" || stores.objective === "ark")) {
-    missionElement.textContent = guidance(state);
+    const service = serviceGuidance(state);
+    missionElement.textContent = guidance(state) + (service && "\n" + service);
     return carrierCue(state);
   }
   if (stores.objective === "free") {
@@ -613,7 +626,8 @@ async function start(): Promise<void> {
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
   let stores = createStores(plan.objective, plan.target, plan.loadout);
-  let session = createSimulationSession(initialFlight, stores, missionsEnabled);
+  let service = createDeckService();
+  let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic() : [];
   const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","nimrod","shackleton"].indexOf(params.get("inspect") ?? "");
   const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
@@ -626,7 +640,7 @@ async function start(): Promise<void> {
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -646,6 +660,7 @@ async function start(): Promise<void> {
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
   const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => radarPicture({north:session.flight.positionNed.x,east:session.flight.positionNed.y,altitude:session.flight.altitudeMeters,heading:session.flight.headingRadians},traffic.flatMap(a=>{const state=session.registry.get(a.id)?.state as AutonomousAircraft | undefined;return state?[{id:a.id,state}]:[];})) : undefined) : undefined;
+  const servicePanel = panel && createDeckServicePanel();
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
@@ -754,7 +769,8 @@ async function start(): Promise<void> {
         plan.objective = "ark";
       }
       stores = createStores(plan.objective, plan.target, plan.loadout);
-      session = createSimulationSession(restartedFlight, stores, missionsEnabled);
+      service = createDeckService();
+      session = createSimulationSession(restartedFlight, stores, missionsEnabled, service);
       spawnTraffic();
       panel?.reset();
       chase.state = undefined;
@@ -812,6 +828,7 @@ async function start(): Promise<void> {
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
     panel?.update(session.flight, stores, guide, holding, warming);
+    servicePanel?.(session.flight, stores, service, holding);
     for (let i=0;i<traffic.length;i++) {
       const contact = session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined;
       if (i === inspectIndex && contact) {

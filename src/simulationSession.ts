@@ -4,9 +4,10 @@ import { createSessionEntities } from "./sessionEntities.ts";
 import { createSimulationClock } from "./simulationClock.ts";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry.ts";
 import { stepStores, type Stores } from "./stores.ts";
+import { stepDeckService, type DeckService } from "./deckService.ts";
 import type { FlightState, FlightControls, FlightEnvironment } from "./simulation.ts";
 
-export function createSimulationSession(initialFlight: FlightState, stores: Stores, missionsEnabled: boolean) {
+export function createSimulationSession(initialFlight: FlightState, stores: Stores, missionsEnabled: boolean, service?: DeckService) {
   const entities = createSessionEntities(initialFlight, missionsEnabled ? stores.ships : []);
   const clock = createSimulationClock();
   const model = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
@@ -37,7 +38,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
         if (missionsEnabled) stepStores(stores, state, ground);
         observeTick?.(state, clock.seconds);
       });
-      entities.flight = result.state;
+      entities.flight = service ? stepDeckService(service, result.state, stores, result.steps * SIMULATION_STEP_SECONDS) : result.state;
       remainder = result.remainingSeconds;
       return result.steps;
     },
