@@ -703,3 +703,11 @@ A Bear waypoint inside its own turning circle made it circle for ever on some va
 All ranges, times and speeds are provisional. The Bear does not react. The player's radar still hears of the contact at the same time. User verdict pending.
 
 Follow-up: when a fast player flew through the Bear while the pair was still far off, the mixed-up tracks could make it turn in too soon and fly on for ever in front of the Bear. It now comes round again.
+
+## E01.2 · Sight glass edge · 2026-12-29
+
+Pass condition: from the pilot's seat the combining glass shows a continuous cut edge like the [museum photograph](references/cockpit-reference-3.png), with the faces as clear as before and the symbology readable.
+
+The edge was lost in 5d5f2a1 (new sight and panels). The detailed cockpit dropped the separate bright edge strip, cut the glass from 14 to 4.8 mm and used one 6.5% tint for faces and edge, with normals shared round the rim. `src/sightGlass.ts` now builds a 10 mm slab with its own edge faces, a denser green edge and a small far-side bevel that keeps the cut corners from breaking into dots. It is still one mesh in the cockpit frame, so nothing new needs sorting or placing relative to the world. Classic and fallback cockpits are unchanged.
+
+Thickness, bevel and tint are fitted by eye. [Matched view](evidence/E01.2-sight-glass.jpg), before on the left, WebGL2 software rendering at 1280x720. 284 tests, typecheck and build passed. Head tracking, WebGPU and motion were not checked. User verdict pending.

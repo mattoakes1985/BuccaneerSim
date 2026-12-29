@@ -93,7 +93,7 @@ Verification: targeted deterministic tests for service eligibility, inventory bo
 ## Urgent player-reported visual regressions (2026-12-29)
 Priority: urgent, ahead of new feature expansion; open, not verified fixed.
 - E01.1 / E03: cockpit gauges and cockpit surfaces still visibly jitter. Investigate depth conflicts, transform/update ordering and camera-relative precision using reproducible cockpit views; do not assume a cause. Acceptance: stable gauges and surfaces in stationary and manoeuvring flight, without sacrificing instrument readability.
-- E01.2: cockpit HUD combiner glass has lost visible thickness (interpretation of user wording “huddle glass”; confirm component if ambiguous). Restore convincing edge thickness while preserving transparency and HUD readability. Compare against prior accepted cockpit views and references.
+- E01.2: cockpit HUD combiner glass has lost visible thickness (interpretation of user wording “huddle glass”; confirm component if ambiguous). Restore convincing edge thickness while preserving transparency and HUD readability. Compare against prior accepted cockpit views and references. Status: edge restored 2026-12-29, open until the user confirms it.
 - E03.1 / E05: severe persistent water jitter. Reproduce at low altitude and during turns; isolate water geometry, depth, shader and camera-relative precision as applicable. Acceptance: no distracting water flicker/jitter in representative low-level flight; preserve shoreline and performance.
 Evidence: capture before/after matched browser views or video, run targeted regression checks, typecheck/test/build, and obtain user visual confirmation. Previous visual fixes do not close these reports. Apply K1 stalled-method rule where applicable.
 

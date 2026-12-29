@@ -15,6 +15,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
 import { FITTED_PANEL_Z, buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
 import { WINDSCREEN_PROFILE } from "./windscreenProfile";
+import { SIGHT_GLASS_ALPHA, sightGlassSlab } from "./sightGlass";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -456,7 +457,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   // The combining glass: a flip-up pane with cut top corners, leaning towards the pilot, with no frame.
   const g = SIGHT_GLASS, outline = sightGlassOutline();
   const pane = new Mesh("hud-pane", scene);
-  const nrm = new Vector3(0, g.bottomZ - g.topZ, g.top - g.bottom).normalize().scale(authored ? .0024 : .007);
+  const facing = new Vector3(0, g.bottomZ - g.topZ, g.top - g.bottom).normalize(), nrm = facing.scale(.007);
   const front = outline.map(p => [p[0] + nrm.x, p[1] + nrm.y, p[2] + nrm.z]), back = outline.map(p => [p[0] - nrm.x, p[1] - nrm.y, p[2] - nrm.z]);
   const vd = new VertexData();
   const verts = [...front, ...back];
@@ -468,6 +469,10 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   const outNormals: number[] = [];
   VertexData.ComputeNormals(vd.positions, idx, outNormals);
   vd.normals = outNormals;
+  if (authored) {
+    Object.assign(vd, sightGlassSlab(outline, facing.asArray()));
+    pane.hasVertexAlpha = true;
+  }
   vd.applyToMesh(pane);
   if (!authored) {
     const crt = MeshBuilder.CreatePlane("hud-crt", { width: 0.075, height: 0.05 }, scene);
@@ -489,8 +494,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   const tint = new PBRMaterial(authored ? "sight-combiner" : "hud-pane-tint", scene);
   tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = layout ? .13 : .22; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
   if (authored) {
-    tint.albedoColor = new Color3(.44, .66, .61);
-    tint.alpha = .065;
+    tint.albedoColor = Color3.White(); // tinted per vertex, so the cut edge can be denser than the faces
+    tint.alpha = SIGHT_GLASS_ALPHA;
     tint.roughness = .19;
     tint.specularIntensity = .15;
   }
