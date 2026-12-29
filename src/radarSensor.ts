@@ -24,6 +24,8 @@ export interface RadarTrack extends RadarTarget {
   seenAt: number;
   /** False once several sweeps have missed it: the position is now a guess. */
   live: boolean;
+  /** A ship, reported without a height. */
+  surface?: boolean;
 }
 
 export const CONFIRM_HITS = 3, STALE_MISSES = 3, DROP_MISSES = 10;
@@ -55,9 +57,10 @@ function jitter(id: string, sweep: number, axis: number): number {
   return ((h ^ h >>> 15) >>> 0) / 2 ** 31 - 1;
 }
 
-export function createRadarSensor(spec: RadarSpec, ground: (north: number, east: number) => number) {
+/** `carrier` gives the antenna's position at each sweep when an aircraft carries it. */
+export function createRadarSensor(spec: RadarSpec, ground: (north: number, east: number) => number, carrier?: () => Site) {
   const held = new Map<string, RadarTrack & { hits: number; misses: number }>();
-  const { site } = spec;
+  let { site } = spec;
   let sweep = 0, sweptAt = -Infinity;
 
   const polar = (t: RadarTarget) => ({ range: Math.hypot(t.north - site.north, t.east - site.east), bearing: Math.atan2(t.east - site.east, t.north - site.north) });
@@ -77,10 +80,11 @@ export function createRadarSensor(spec: RadarSpec, ground: (north: number, east:
       if (time - sweptAt < spec.sweepSeconds) return;
       const seconds = sweep ? time - sweptAt : 0;
       sweptAt = time;
+      if (carrier) site = carrier();
       sweep++;
       const plots: RadarTarget[] = [], hidden = new Set<string>();
       for (const target of read()) {
-        if (!radarSees(spec, target, ground)) continue;
+        if (!radarSees({ ...spec, site }, target, ground)) continue;
         if (plots.some(other => merged(other, target))) hidden.add(target.id);
         else plots.push(target);
       }

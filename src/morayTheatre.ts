@@ -4,6 +4,7 @@ import { BEAR_ID } from "./bearPatrol.ts";
 import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import type { FlightState } from "./simulation.ts";
+import type { SurfaceShip } from "./sovietCruiser.ts";
 import { createTheatreState, stepTheatre, type TheatreOptions } from "./theatre.ts";
 
 const options: TheatreOptions = {
@@ -18,8 +19,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   return {
     ...radio,
     state,
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[]) {
-      radio.observe(flight, aircraft);
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[]) {
+      radio.observe(flight, aircraft, ships);
       const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(),
         aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised });
       if (events.length) radio.report(events);

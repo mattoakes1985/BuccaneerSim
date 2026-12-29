@@ -10,6 +10,7 @@ const liveries = {
   coaster: ["#425769", "#a43f27", "MORVEN"],
   frigate: ["#879aa4", "#303b40", "F 83"],
   tanker: ["#26333b", "#a34530", "FIRTH STAR"],
+  cruiser: ["#7d8a90", "#5f2c26", "850"],
   trawler: ["#24608c", "#ad4329", "INS 42"],
 };
 
@@ -30,12 +31,13 @@ export function hullPaint(scene: Scene, kind: ShipKind) {
   const [paint, bottom, marking] = liveries[kind];
   ctx.fillStyle = paint;
   ctx.fillRect(0, 0, w, h);
+  const naval = kind === "frigate" || kind === "cruiser";
   const boot = kind === "tanker" ? 81 : 100;
   ctx.fillStyle = bottom;
   ctx.fillRect(0, boot, w, h - boot);
   ctx.fillStyle = "#1d2529";
   ctx.fillRect(0, boot - 6, w, 6);
-  ctx.fillStyle = kind === "frigate" ? "#697883" : "#e1d6b7";
+  ctx.fillStyle = naval ? "#697883" : "#e1d6b7";
   ctx.fillRect(0, 4, w, 3);
   for (let x = 0; x < w; x += 42) {
     ctx.fillStyle = "#0912192c";

@@ -1,5 +1,5 @@
 /** Ship movement, kept free of the renderer so it can be tested. Ships steam on circles, so they never leave the sea or turn sharply. */
-export type ShipKind = "coaster" | "frigate" | "tanker" | "trawler";
+export type ShipKind = "coaster" | "frigate" | "tanker" | "trawler" | "cruiser";
 
 export interface FleetShip {
   id: string;

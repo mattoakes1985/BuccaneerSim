@@ -69,6 +69,18 @@ Each store uses the existing game impact model. The aiming mark follows the next
 
 In deck practice the navigator watches the same line and slope as the carrier readout, warns about the gear and hook and calls the wire or go-around. Audio uses [locally generated intercom clips](../public/sound/README.md) and a twin jet recording and airflow mix that follows the camera, throttle response and speed.
 
+## Finding the Soviet cruiser
+
+In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. It is not a strike target and nobody shoots.
+
+1. Open `?region=moray&start=airborne&objective=free` and climb to about 5,000 ft. Moray Radar can only give you positions while it can see you.
+2. Fly the bearing you are given. Calls repeat as you close, and the radar picture in **Comms** lists the ship.
+3. Pass within 2 NM for five seconds. Your crew report a Soviet cruiser, and Moray Radar and the radar picture use that name from then on.
+
+For a short version add `&cruiser=close`. The ship then starts about 7 NM away, 45° to the right of your nose.
+
+The ship's size, gun numbers and 18-knot cruising speed are [published](https://en.wikipedia.org/wiki/Sverdlov-class_cruiser). Its visit, track, pennant number and deck layout are game choices. The Nimrod's 40 NM limit borrows the [published range](https://en.wikipedia.org/wiki/ASV_radar) of the earlier ASV 13 radar against a destroyer in a calm sea.
+
 ## Runway practice
 
 Choose **Land at Lossiemouth** for runway 05 guidance. The navigator gives a bearing and distance for each leg of the approach. When returning from over the firth, follow **DOWNWIND**, **BASE** and **JOIN 05** to line up. Starting on **Lossiemouth · final** puts you straight onto the practice descent. Asking for Lossiemouth with another objective active still gives a direct fix to the airfield.

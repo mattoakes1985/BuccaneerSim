@@ -711,3 +711,13 @@ Pass condition: from the pilot's seat the combining glass shows a continuous cut
 The edge was lost in 5d5f2a1 (new sight and panels). The detailed cockpit dropped the separate bright edge strip, cut the glass from 14 to 4.8 mm and used one 6.5% tint for faces and edge, with normals shared round the rim. `src/sightGlass.ts` now builds a 10 mm slab with its own edge faces, a denser green edge and a small far-side bevel that keeps the cut corners from breaking into dots. It is still one mesh in the cockpit frame, so nothing new needs sorting or placing relative to the world. Classic and fallback cockpits are unchanged.
 
 Thickness, bevel and tint are fitted by eye. [Matched view](evidence/E01.2-sight-glass.jpg), before on the left, WebGL2 software rendering at 1280x720. 284 tests, typecheck and build passed. Head tracking, WebGPU and motion were not checked. User verdict pending.
+
+## E17.1 · First Soviet warship · 2026-12-29
+
+Pass condition: a recognisable Soviet warship steams offshore, the Nimrod finds it only when its radar could, the player gets an unidentified contact with bearing and range, and seeing the ship up close changes what the radio and radar picture call it. No combat.
+
+The Nimrod's search reuses `radarSensor.ts` with a moving antenna, so height sets the horizon and land hides ships. It reports to Moray Radar, which gives the position from the player while it can see the player. Unknown contacts now wait 12 s after another contact call instead of 45, so friendly traffic does not delay them; this applies to the Bear too. The ship is a session entity stepped by the simulation, outside the strike targets.
+
+Sourced: dimensions, gun numbers and 18-knot cruise for the [Sverdlov class](https://en.wikipedia.org/wiki/Sverdlov-class_cruiser); [27 Soviet warships within 50 miles of the UK in 1977](https://api.parliament.uk/historic-hansard/written-answers/1978/jun/22/ussr-naval-activity); [40 NM for the ASV 13 radar against a destroyer](https://en.wikipedia.org/wiki/ASV_radar). Provisional: this ship's visit and track, the same range for a later radar, superstructure layout by eye, 2 NM identification range, wording. Not modelled: sea state, other ships on the Nimrod's radar, cloud when identifying.
+
+Tests cover the track against land and other ships, horizon, range and hills, the reports, both starts through to identification, and restart. The game loaded in software WebGL2 and the model was viewed on its own; the flight to the ship has not been flown by hand. User verdict pending.
