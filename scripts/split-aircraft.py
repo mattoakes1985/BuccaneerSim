@@ -1,19 +1,30 @@
-"""Split the Shackleton's propeller blades and undercarriage out of its single body mesh, in place.
+"""Split propeller blades and undercarriage out of an aircraft's single body mesh, in place.
 
-Python 3 with numpy. These are already loose pieces in the source mesh, so this only moves triangles between
-nodes: nothing is remodelled, and the aircraft looks the same until something turns or hides the new nodes.
+Usage: python3 scripts/split-aircraft.py shackleton-mr3   (or nimrod-mr2). Needs numpy.
+These are already loose pieces in the source meshes, so this only moves triangles between nodes: nothing is
+remodelled, and the aircraft looks the same until something turns or hides the new nodes.
 Adds prop_front_* and prop_rear_* nodes, whose origins sit on the shaft with the shaft along z, and
 gear_left, gear_right and gear_nose nodes, which hold each leg with its wheels and doors.
 """
 import json
 import struct
+import sys
 from pathlib import Path
 
 import numpy as np
 
-MODEL = Path(__file__).resolve().parents[1] / "public/models/shackleton-mr3.glb"
-# Propeller centres: distance out, height, and the point between the two rows.
-HUBS = {"inner": (3.56, 2.70, 5.22), "outer": (7.96, 3.11, 4.77)}
+AIRCRAFT = {
+    # Propeller centres: distance out, height, and the point between the two rows.
+    # Legs: box (low x, high x, low z, high z) in distance out and position along the fuselage, highest point, and leg centre.
+    "shackleton-mr3": {"hubs": {"inner": (3.56, 2.70, 5.22), "outer": (7.96, 3.11, 4.77)},
+                       "main": ((2.7, 4.4, -1.6, 1.4), 2.11, (3.56, 2.05, 0)), "nose": ((0, .5, 5.8, 8.05), 2.11, (0, 2.05, 7))},
+    "nimrod-mr2": {"hubs": {},
+                   "main": ((2.9, 4.6, -1.1, 1.1), 1.85, (4.07, 1.8, 0)), "nose": ((0, .4, 13.2, 14.8), 1.2, (0, 1.15, 14.3))},
+}
+if len(sys.argv) != 2 or sys.argv[1] not in AIRCRAFT:
+    raise SystemExit(f"Name one of: {', '.join(AIRCRAFT)}")
+LAYOUT = AIRCRAFT[sys.argv[1]]
+MODEL = Path(__file__).resolve().parents[1] / f"public/models/{sys.argv[1]}.glb"
 TYPES = {5123: "<u2", 5126: "<f4"}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
 
@@ -65,14 +76,14 @@ def part_of(used):
     low, high = used.min(0), used.max(0)
     x, _, z = (low + high) / 2
     side = "left" if x < 0 else "right"
-    for place, (out, height, middle) in HUBS.items():
+    for place, (out, height, middle) in LAYOUT["hubs"].items():
         reach = np.hypot(used[:, 0] - np.sign(x) * out, used[:, 1] - height).max()
         if 1.8 < reach < 2.2 and high[2] - low[2] < .25 and abs(z - middle) < .3:
             return f"prop_{'front' if z > middle else 'rear'}_{side}_{place}", (np.sign(x) * out, height, z)
-    if high[1] < 2.11 and low[2] > -1.6 and high[2] < 1.4 and 2.7 < abs(x) < 4.4:
-        return f"gear_{side}", (np.sign(x) * 3.56, 2.05, 0)
-    if high[1] < 2.11 and low[2] > 5.8 and high[2] < 8.05 and abs(x) < .5:
-        return "gear_nose", (0, 2.05, 7)
+    for leg in ("main", "nose"):
+        (near, far, aft, fore), top, (out, height, along) = LAYOUT[leg]
+        if high[1] < top and low[2] > aft and high[2] < fore and near <= abs(x) < far and np.abs(used[:, 0]).max() < far + .05:
+            return ("gear_nose", (0, height, along)) if leg == "nose" else (f"gear_{side}", (np.sign(x) * out, height, along))
     return None
 
 
@@ -108,8 +119,8 @@ for name, (origin, count, primitives) in sorted(parts.items()):
     gltf["meshes"].append({"name": name, "primitives": primitives})
     gltf["nodes"].append({"name": name, "mesh": len(gltf["meshes"]) - 1, "translation": origin.tolist()})
     gltf["scenes"][0]["nodes"].append(len(gltf["nodes"]) - 1)
-if len(parts) != 11:
-    raise SystemExit(f"Expected eight propeller rows and three legs, found {sorted(parts)}")
+if len(parts) != 3 + 4 * len(LAYOUT["hubs"]):
+    raise SystemExit(f"Expected two propeller rows per engine and three legs, found {sorted(parts)}")
 
 packed = b""
 for view, data in zip(gltf["bufferViews"], views):
