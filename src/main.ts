@@ -55,7 +55,7 @@ import { createSky, skyReflection, lightAirframe } from "./sky";
 import { createAtmosphere, shadeScenery } from "./atmosphere";
 import { HORIZON_COLOUR } from "./airLight";
 import { pilotViewSettings } from "./cockpitLayout";
-import { createPilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
+import { createPilotCockpit, type PilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
 import { ZERO_POSE, type TrackedPose } from "./headTracking";
@@ -444,7 +444,7 @@ function aim(camera: FreeCamera, forward: Vector3, above: Vector3, yaw: number, 
 }
 
 function updateFlightPresentation(
-  aircraft: TransformNode, camera: FreeCamera, cockpit: TransformNode, state: FlightState, cameraMode: number,
+  aircraft: TransformNode, camera: FreeCamera, cockpit: PilotCockpit, state: FlightState, cameraMode: number,
   look: { yaw: number; pitch: number }, chase: { state?: ChaseState }, head: { state: HeadState }, tracked: TrackedPose, seconds: number, ground: number,
 ): void {
   const presentation = flightPresentation(state);
@@ -455,7 +455,7 @@ function updateFlightPresentation(
   // The airframe's radome is local +Z; Babylon's helper faces local -Z at its argument.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
   aircraft.setEnabled(cameraMode !== PILOT);
-  cockpit.setEnabled(cameraMode === PILOT);
+  cockpit.root.setEnabled(cameraMode === PILOT);
 
   const target: ChaseTarget = {
     position: presentation.position, forward: presentation.forward, up: presentation.up,
@@ -478,18 +478,19 @@ function updateFlightPresentation(
     // The cockpit stays with the airframe and the eye moves within it, in the cockpit's enlarged units.
     const h = head.state;
     // Eye = seat + head springs + tracked head offsets, scaled once into cockpit units. The tracked offsets are already bounded.
-    camera.position.copyFrom(eye
-      .add(right.scale((h.right.value + tracked.right) * COCKPIT_SCALE))
+    const lean = right.scale((h.right.value + tracked.right) * COCKPIT_SCALE)
       .add(up.scale((h.up.value + tracked.up + pilotView.eyeOffset) * COCKPIT_SCALE))
-      .add(forward.scale((h.forward.value + tracked.forward) * COCKPIT_SCALE)));
-    cockpit.position.copyFrom(eye);
-    cockpit.rotationQuaternion = aircraft.rotationQuaternion.clone();
+      .add(forward.scale((h.forward.value + tracked.forward) * COCKPIT_SCALE));
+    camera.position.copyFrom(eye.add(lean));
+    cockpit.eye.position.copyFrom(lean);
+    cockpit.root.rotationQuaternion = aircraft.rotationQuaternion.clone();
     const roll = h.roll.value + tracked.roll;
     const tilted = up.scale(Math.cos(roll)).add(right.scale(Math.sin(roll)));
     // Mouse look, head springs and tracked head turn add up; the total is held inside the cockpit's view limits.
     const yaw = Math.max(-2.7, Math.min(2.7, look.yaw + h.yaw.value + tracked.yaw));
     const pitch = Math.max(-1.1, Math.min(1.1, look.pitch + h.pitch.value + tracked.pitch)) + pilotView.lookPitch;
     aim(camera, forward, tilted, yaw, pitch);
+    aim(cockpit.eye, forward, tilted, yaw, pitch);
     return;
   }
   const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
@@ -796,7 +797,7 @@ async function start(): Promise<void> {
     updateStores?.(stores);
     updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, session.clock.seconds, missionsEnabled ? stores.ships : undefined);
     updateVisitors(camera.globalPosition);
-    updateFlightPresentation(aircraft, camera, pilotCockpit.root, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
+    updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
     updateAirframe(session.flight, stores.bay.ticks / travelTicks);
     updateShadow(session.flight);
@@ -824,7 +825,7 @@ async function start(): Promise<void> {
     updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined));
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
-      sight.draw(camera, pilotCockpit.glass, session.flight, {
+      sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {
         impact: impact ? { x: impact.y, y: -impact.z, z: impact.x } : null,
         cue,
       });
