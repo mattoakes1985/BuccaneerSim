@@ -57,11 +57,13 @@ export interface Sortie {
   /** Leader only: a contact to intercept once both aircraft are clear of the runway. */
   mission?: Mission;
   /** Wingman's place in the leader's frame while away. */
-  beside?: { right: number; back: number; down: number };
+  beside?: { right: number; back: number; down: number; rate: { right: number; back: number; down: number } };
   /** Offset from the planned track after rejoining, worked off smoothly. */
   residual?: { north: number; east: number; altitude: number };
 }
-export interface OtherTraffic { north: number; east: number; altitude: number; speed: number }
+export interface OtherTraffic { north: number; east: number; altitude: number; speed: number;
+  /** Movement, for keeping clear in the air. */
+  northMps?: number; eastMps?: number; climbMps?: number }
 
 const TAXI_ACCELERATION = 1.2, TAKEOFF_ACCELERATION = 3.6, AIR_ACCELERATION = 2.5, BRAKES = 3;
 const LEADER_ROLL_GAP = 250, TAXI_GAP = 60, JOIN_OVERTAKE = 45;

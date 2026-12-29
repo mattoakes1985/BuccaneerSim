@@ -14,7 +14,7 @@ import { createTheatreState, stepTheatre } from "./theatre.ts";
 const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8"));
 const STEP = 1 / 30, NM = 1852;
 const base = createFlightState("runway", 0);
-interface Tick { t: number; leader: AutonomousAircraft; wingman: AutonomousAircraft; bear: AutonomousAircraft; theatre: MorayTheatre }
+interface Tick { t: number; leader: AutonomousAircraft; wingman: AutonomousAircraft; bear: AutonomousAircraft; theatre: MorayTheatre; flight?: FlightState }
 const apart = (a: AutonomousAircraft, b: AutonomousAircraft) => Math.hypot(a.north - b.north, a.east - b.east, a.altitude - b.altitude);
 
 /** Runs the whole Moray area. The player stays parked unless `player` says otherwise. */
@@ -24,12 +24,13 @@ function run(seconds: number, seed: number, observe: (tick: Tick) => void = () =
   const leader = aircraft[0].state, wingman = aircraft[1].state, bear = find(BEAR_ID)!, lines: string[] = [];
   for (let i = 1; i <= seconds / STEP; i++) {
     const t = i * STEP, flight = { ...base, ...start.player?.(t, bear), simulationTime: t };
-    const other = { north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters, speed: 0 };
+    const other = { north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters, speed: Math.hypot(flight.velocityNed.x, flight.velocityNed.y),
+      northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, climbMps: -flight.velocityNed.z };
     for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, start.player && other, find) : stepAutonomousAircraft(state, STEP);
     theatre.observe(flight, () => aircraft);
     const call = theatre.next(t, { busy: false, routine: true });
     if (call) lines.push(transmissionCaption(call));
-    observe({ t, leader, wingman, bear, theatre });
+    observe({ t, leader, wingman, bear, theatre, flight: start.player && flight });
   }
   return { theatre, lines, leader, wingman, bear };
 }
@@ -129,4 +130,47 @@ test("the player can identify it first; the pair still comes, does not repeat th
   assert.ok(lines.some(l => l.startsWith("Jackal One: Moray Radar, Jackal One, visual")), lines.join("\n"));
   assert.ok(!lines.some(l => l.startsWith("Sabre One") && l.includes("Soviet Bear")));
   assert.ok(right > 200 && right < 400 && apart(leader, bear) < 600, `${right} m right, ${apart(leader, bear)} m away`);
+});
+
+/** A player who flies to the Bear at `speed`, then holds a place beside it (`side` metres right) or, with none, keeps flying through. */
+function visitor(speed: number, side?: number) {
+  const at = { north: 4500, east: 6000, altitude: 600, heading: 0.6, speed };
+  return (_t: number, bear: AutonomousAircraft): Partial<FlightState> => {
+    const s = Math.sin(bear.heading), c = Math.cos(bear.heading), north = bear.north - (side ?? 0) * s, east = bear.east + (side ?? 0) * c;
+    const n = north - at.north, e = east - at.east, along = n * c + e * s, range = Math.hypot(n, e);
+    const beside = side !== undefined && range < 2500 && Math.cos(at.heading - bear.heading) > 0.5, lead = side === undefined ? 0 : range / at.speed * 0.7;
+    const course = beside ? Math.atan2(e + s * (1200 - along), n + c * (1200 - along)) : Math.atan2(e + s * bear.speed * lead, n + c * bear.speed * lead);
+    const wanted = beside ? bear.speed + Math.sign(along) * Math.min(speed - bear.speed, 0.08 * Math.abs(along)) : speed;
+    at.speed += Math.max(-8, Math.min(8, (wanted - at.speed) / STEP)) * STEP;
+    at.heading += Math.max(-0.08, Math.min(0.08, 2.4 * Math.atan2(Math.sin(course - at.heading), Math.cos(course - at.heading)))) * STEP;
+    const climb = Math.max(-40, Math.min(40, (bear.altitude - at.altitude) * 0.15));
+    at.north += Math.cos(at.heading) * at.speed * STEP;
+    at.east += Math.sin(at.heading) * at.speed * STEP;
+    at.altitude += climb * STEP;
+    return { positionNed: { x: at.north, y: at.east, z: -at.altitude }, altitudeMeters: at.altitude, onGround: false,
+      velocityNed: { x: Math.cos(at.heading) * at.speed, y: Math.sin(at.heading) * at.speed, z: -climb } };
+  };
+}
+
+test("the pair joins from astern and settles, well clear of the Bear and of a player who gets there too", () => {
+  const KNOTS = 0.5144;
+  const players: [string, (() => ReturnType<typeof visitor>) | undefined][] = [["nobody", undefined], ["on the left", () => visitor(450 * KNOTS, -200)],
+    ["on the right", () => visitor(450 * KNOTS, 200)], ["fast, on the left", () => visitor(640 * KNOTS, -200)], ["flying through", () => visitor(640 * KNOTS)]];
+  for (const [who, player] of players) for (const seed of [1, 4, 5, 10]) {
+    let bearGap = Infinity, playerGap = Infinity, wingGap = 0, near = 0, good = 0, settled = Infinity;
+    run(600, seed, ({ t, leader, wingman, bear, flight }) => {
+      if (leader.sortie!.leg !== "away") return;
+      const gap = apart(leader, bear);
+      bearGap = Math.min(bearGap, gap, apart(wingman, bear));
+      if (flight) for (const a of [leader, wingman]) playerGap = Math.min(playerGap, Math.hypot(a.north - flight.positionNed.x, a.east - flight.positionNed.y, a.altitude - flight.altitudeMeters));
+      if (gap < 5000) near ||= t;
+      if (!near) return;
+      wingGap = Math.max(wingGap, apart(leader, wingman));
+      good = gap < 450 && Math.abs(leader.altitude - bear.altitude) < 50 ? good + STEP : 0;
+      if (good > 10) settled = Math.min(settled, t - 10 - near);
+    }, { sortie: 200, bear: 250, player: player?.() });
+    const what = `player ${who}, seed ${seed}: Bear ${bearGap.toFixed(0)} m, player ${playerGap.toFixed(0)} m, wingman ${wingGap.toFixed(0)} m, settled after ${settled.toFixed(0)} s`;
+    // Characterisation limits: the Bear is about 50 m across.
+    assert.ok(bearGap > 250 && playerGap > 300 && wingGap < 60 && settled < 270, what);
+  }
 });
