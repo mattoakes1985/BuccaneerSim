@@ -16,6 +16,7 @@ export function createCrewPanel(
   fields: readonly Airfield[],
   command: CommandSink,
   base?: Airfield,
+  requestPicture?: () => string,
 ) {
   let stores: Stores,
     flight: FlightState,
@@ -94,6 +95,16 @@ export function createCrewPanel(
   caption.setAttribute("role", "status");
   caption.hidden = true;
   document.body.append(panel, menu, caption);
+  const picture = document.createElement("section");
+  picture.className = "radar-picture";
+  picture.hidden = true;
+  picture.setAttribute("aria-label","Moray Radar report");
+  const pictureText = document.createElement("div");
+  const dismiss = document.createElement("button");
+  dismiss.textContent = "Close";
+  dismiss.onclick = () => { picture.hidden = true; };
+  picture.append(pictureText,dismiss);
+  document.body.append(picture);
   const nav = panel.querySelector<HTMLButtonElement>("[data-nav]")!;
   const mode = panel.querySelector<HTMLButtonElement>("[data-mode]")!;
   const route = panel.querySelector<HTMLButtonElement>("[data-route]")!;
@@ -188,6 +199,16 @@ export function createCrewPanel(
       const b=document.createElement("button");
       b.textContent=station.callsign+" · pending";
       b.disabled=true;
+      if(station.id==="moray-radar" && requestPicture){
+        b.textContent="Request air picture";
+        b.disabled=false;
+        b.onclick=()=>{
+          if(!navAvailable) return;
+          pictureText.textContent="MORAY RADAR · simulated picture\n"+requestPicture();
+          picture.hidden=false;
+          showMenu(false);
+        };
+      }
       menu.append(b);
       stationButtons.push(b);
     }
@@ -286,10 +307,12 @@ export function createCrewPanel(
   return {
     clear() {
       holding = true;
+      picture.hidden = true;
       showMenu(false);
       clear();
     },
     reset() {
+      picture.hidden = true;
       clear();
       radio = createNavRadio(fields, base, radio.mode);
       showMenu(false);
