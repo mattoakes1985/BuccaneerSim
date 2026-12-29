@@ -26,6 +26,7 @@ Working roadmap, 2026-12-28. Proposed sequencing; no implementation implied.
 - E22 Historical era configuration
 - E23 Persistent theatre saves and recovery
 - E24 Performance and simulation optimisation
+- E25 Carrier operations: player deck guidance, servicing and autonomous carrier sorties
 
 ## Foundations
 - F01 Architecture audit
@@ -71,3 +72,18 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 - E06.4b: role-specific station capabilities and menus, shared transmission contract, player or AI ownership independent of station identity. Pilot, navigator, ground/tower, radar controller, airborne early warning and maritime mission crew roles. Do not hardcode the player as a Buccaneer recipient.
 - E06.5: proactive AI transmissions triggered by meaningful simulation events, including routine station activity, contact changes and relevant safety advisories. Use priority, expiry, deduplication, cooldowns and relevance filtering; avoid constant chatter. Preserve request/response and allow player-controlled stations to receive requests and issue reports.
 - E06.3b: integrate audio playback, distinct licensed voice banks, shared arbitration with existing intercom; captions fallback. E11.3: separate sensor-derived tracks from simulation truth and expose only information available to each station. E14/E15/E20/E21 reuse the same station network for playable crew and multiplayer.
+
+## E25 Carrier operations (2026-12-29)
+Status: planned; existing launch/recovery and decorative deck activity are documented in [carrier.md](../../docs/carrier.md). Do not treat scenery aircraft or crew as operational entities.
+
+| Milestone | Scope | Acceptance condition |
+|---|---|---|
+| E25.1 | Player deck marshal and contextual carrier controller | From recovery or parking, follow visible signals and concise guidance to the working bow catapult or a parking position; alignment and clearance reflect actual deck state. |
+| E25.2 | Player refuel and rearm | At a valid parked servicing position, select fuel and available stores; quantities update without restarting, respect capacity and inventory, and servicing cannot occur in flight. |
+| E25.3 | Autonomous carrier aircraft | At least one AI aircraft completes parking, departure, independent sortie, recovery and turnaround using the shared E10 lifecycle; carrier-relative positions follow ship motion. |
+| E25.4 | Shared deck occupancy and scheduling | Player and AI reserve parking, taxi and launch/recovery resources; conflicting movements wait or reroute; no overlapping reservations. |
+| E25.5 | Carrier readiness and persistence | Track aircraft complement, readiness, fuel/stores, servicing and sortie allocation; save/restore with E12/E23. |
+
+Sequence: E25.1–2 alongside E10.4b; E25.3 after shared lifecycle and suitable aircraft rigging; E25.4–5 incrementally with E17, E12 and E23. Reuse E06 station communications and existing carrier physics; do not create a second aircraft lifecycle. Keep controls accessible and avoid paperwork-heavy gameplay. Historical crew signals and aircraft variants require reference checks; use free licensed assets with provenance.
+
+Verification: targeted deterministic tests for service eligibility, inventory bounds, lifecycle transitions, moving-deck coordinates and resource reservations; run typecheck, tests and build. Browser scenario: recover, clear deck, park, refuel/rearm, follow marshal, launch again without reset; later repeat with autonomous traffic. User judges visual guidance and gameplay quality. Inspect current code before choosing implementation files.
