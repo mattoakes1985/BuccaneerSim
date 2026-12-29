@@ -1,20 +1,20 @@
 /** Game controllers through the browser's Gamepad API: PS5 DualSense and Xbox pads out of the box, HOTAS and other devices by binding (press K). */
 import { PAD_ACTIONS, PAD_LEGEND, bindButton, emptyProfile, movedAxis, padDemands, parseProfile, pressedEdges, standardProfile } from "./gamepadMap";
 import type { AxisBinding, PadProfile } from "./gamepadMap";
+import { heldDemands, type CommandSink, type InputCommand } from "./inputCommands";
 import { throttleRate } from "./touchMap";
 
 export interface GamepadControls {
   /** Analogue demands for this frame; empty when nothing is bound or moving so the keyboard still works. */
-  read: (throttle: number) => { pitch?: number; roll?: number; yaw?: number; throttle?: number; look?: { yaw: number; pitch: number } };
+  read: (throttle: number) => { pitch?: number; roll?: number; yaw?: number; throttle?: number; brakes?: number; pitchTrim?: number; look?: { yaw: number; pitch: number } };
   connected: () => boolean;
   legend: string;
 }
 
-const key = (type: "keydown" | "keyup", code: string): void => { window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true })); };
 const storageKey = (id: string): string => `buccaneer.pad.v2.${id}`;
 const AXES = [["pitch", "Pitch"], ["roll", "Roll"], ["yaw", "Rudder"]] as const;
 
-export function createGamepadControls(): GamepadControls {
+export function createGamepadControls(command: CommandSink): GamepadControls {
   let active: number | undefined;
   let deviceId = "";
   let standard = false;
@@ -108,7 +108,6 @@ export function createGamepadControls(): GamepadControls {
     active = undefined;
     document.body.classList.remove("has-gamepad");
     close();
-    for (const a of PAD_ACTIONS) if (a.mode === "hold") key("keyup", a.code);
     say("Controller disconnected");
   });
 
@@ -150,18 +149,15 @@ export function createGamepadControls(): GamepadControls {
       for (const a of PAD_ACTIONS) { const i = profile.buttons[a.id]; if (i !== null && i !== undefined) byIndex.set(i, a); }
       for (const index of pressedEdges(previous, down)) {
         const a = byIndex.get(index);
-        if (!a) continue;
-        if (a.mode === "tap") { key("keydown", a.code); key("keyup", a.code); }
-        if (a.mode === "hold") key("keydown", a.code);
+        if (a?.mode === "tap") command(a.id as InputCommand);
       }
-      down.forEach((isDown, index) => {
-        const a = byIndex.get(index);
-        if (!a) return;
-        if (a.mode === "hold" && !isDown && previous[index]) key("keyup", a.code);
-      });
+      const held = (id: string) => {
+        const index = profile.buttons[id];
+        return index != null && byIndex.get(index)?.id === id && !!down[index];
+      };
       previous = down;
       const d = padDemands(p, profile, invertPitch);
-      const out: { pitch?: number; roll?: number; yaw?: number; throttle?: number; look?: { yaw: number; pitch: number } } = {};
+      const out: ReturnType<GamepadControls["read"]> = heldDemands(held("brake"), held("trimDown"), held("trimUp"));
       if (d.lookYaw || d.lookPitch) out.look = { yaw: d.lookYaw, pitch: d.lookPitch };
       if (d.pitch) out.pitch = d.pitch;
       if (d.roll) out.roll = d.roll;
