@@ -28,6 +28,8 @@
   "radar-moray": {
     "patrol": "Sabre, Moray Radar, roger.",
     "player": "Jackal One, Moray Radar.",
+    "identified": "Identified.",
+    "lost": "Radar contact lost.",
     "contact": "New contact, bearing",
     "traffic": "Traffic,",
     "range": "range",

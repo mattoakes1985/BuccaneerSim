@@ -8,6 +8,8 @@ import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createRadioNetwork, type SentRadio } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
 import { morayRadioStations, radioStation, transmissionCaption } from "./radioStations.ts";
+import { morayRadarSpec } from "./morayRadio.ts";
+import { createRadarSensor } from "./radarSensor.ts";
 import { createRadioTraffic, trafficConflict, type RadioListener, type RadioTrafficOptions } from "./radioTraffic.ts";
 import phrases from "./radioPhrases.json" with { type: "json" };
 
@@ -26,12 +28,14 @@ function run(seconds: number, listener: (t: number) => RadioListener, extra: Par
   const aircraft = createMorayAirTraffic().map(({ id, state }) => ({ id, state }));
   const find = (id: string) => aircraft.find(a => a.id === id)?.state;
   const radio = createRadioTraffic({ ...options, ...extra });
+  const radar = createRadarSensor(morayRadarSpec, () => 0);
   const heard: SentRadio[] = [];
   for (let i = 1; i <= seconds / STEP; i++) {
     const time = i * STEP, own = listener(time);
     const other = { north: own.north, east: own.east, altitude: own.altitude, speed: Math.hypot(own.northMps, own.eastMps) };
     for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, other, find) : stepAutonomousAircraft(state, STEP);
-    radio.observe(time, () => ({ time, listener: own, aircraft }));
+    radar.observe(time, () => [{ id: own.stationId, north: own.north, east: own.east, altitude: own.altitude }, ...aircraft.map(({ id, state: s }) => ({ id, north: s.north, east: s.east, altitude: s.altitude }))]);
+    radio.observe(time, () => ({ time, listener: own, aircraft, tracks: radar.tracks(time) }));
     const call = radio.next(time, channel);
     if (call) heard.push(call);
   }
@@ -66,6 +70,25 @@ test("an airborne listener gets each radar contact once, spaced apart, addressed
   for (let i = 1; i < calls.length; i++) assert.ok(calls[i].simulationTime - calls[i - 1].simulationTime >= 45);
 });
 
+test("the radar controller identifies the listener at height, loses it at low level and then stops giving contacts", () => {
+  // 10 NM out to sea: 2,000 ft, then 200 ft from 100 s, then 2,000 ft again from 200 s.
+  const at = (t: number) => ({ ...parked, north: 18_520, east: 0, altitude: t > 100 && t < 200 ? 61 : 610, onGround: false });
+  const calls = run(260, at).filter(c => c.recipientId === "aircraft:player");
+  const service = calls.filter(c => /Identified|lost/.test(c.text));
+  assert.deepEqual(service.map(c => c.text), ["Identified.", "Radar contact lost.", "Identified."].map(t => "Jackal One, Moray Radar. " + t));
+  const [first, lost, again] = service.map(c => c.simulationTime);
+  assert.ok(first < 20 && lost > 108 && lost < 130 && again > 206 && again < 230, `${first} ${lost} ${again}`);
+  assert.ok(calls.some(c => c.text.includes("New contact") && c.simulationTime < lost));
+  assert.ok(!calls.some(c => c.text.includes("New contact") && c.simulationTime > lost && c.simulationTime < again));
+});
+
+test("a collision warning does not depend on radar", () => {
+  const radio = createRadioTraffic(options), own = { ...parked, north: 20_000, altitude: 60, northMps: 150, onGround: false };
+  const other: AutonomousAircraft = { aircraftId: "x", north: 24_000, east: own.east, altitude: 60, heading: Math.PI, speed: 150, route: [], waypoint: 0 };
+  radio.observe(0, () => ({ time: 0, listener: own, aircraft: [{ id: NIMROD, state: other }], tracks: [] }));
+  assert.match(radio.next(0, { busy: true, routine: false })?.text ?? "", /Traffic, twelve o'clock/);
+});
+
 test("calls out of range or out of service are not heard, and a player-operated station is not spoken for", () => {
   assert.deepEqual(run(120, () => ({ ...parked, north: 90_000 })), []);
   const offshore = said(run(120, () => ({ ...parked, north: 20_000 })));
@@ -82,7 +105,7 @@ test("quiet keeps routine calls off the air but not safety calls", () => {
   const radio = createRadioTraffic(options), own = { ...parked, altitude: 90, onGround: false, finalRange: 1500 };
   const heard: SentRadio[] = [];
   for (let time = 0; time < 10; time += 0.25) {
-    radio.observe(time, () => ({ time, listener: own, aircraft: [{ id: LEAD, state: phantom }] }));
+    radio.observe(time, () => ({ time, listener: own, aircraft: [{ id: LEAD, state: phantom }], tracks: [] }));
     const call = radio.next(time, { busy: true, routine: false });
     if (call) heard.push(call);
   }
