@@ -18,16 +18,14 @@ import { renderDensity } from "./framePacing";
 import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import {
-  advanceFixedStep,
-  createFlightState,
   flightPresentation,
   FLAP_SETTINGS,
   SIMULATION_STEP_SECONDS,
-  selectConfiguration,
   type FlightControls,
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
+import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry";
 import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
 import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, stepStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
@@ -71,6 +69,8 @@ import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 
+// Presentation and sortie systems still target the Buccaneer; do not expose arbitrary selection yet.
+const { advanceFixedStep, createFlightState, selectConfiguration } = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
 const params = new URLSearchParams(location.search);
 const missionsEnabled = !params.has("bench");
 const pilotEyeOffset = cockpitEyeOffset(params);
