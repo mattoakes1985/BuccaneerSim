@@ -1,6 +1,7 @@
 """Build the radio voice bank from src/radioPhrases.json. See public/sound/README.md.
 
-Usage: python3 scripts/build-radio.py /path/to/en_GB-vctk-medium.onnx
+Usage: python3 scripts/build-radio.py /path/to/en_GB-vctk-medium.onnx [--missing]
+--missing records only phrases without a take and adds them to the end, so approved takes keep their delivery.
 Needs piper-tts, numpy and ffmpeg. Voices are left unfiltered: the game applies the radio band and squelch.
 """
 from pathlib import Path
@@ -29,9 +30,18 @@ cast = {
 rate = voice.config.sample_rate
 phrases = json.loads((root / "src/radioPhrases.json").read_text())
 index, track, cursor = {}, [], 0
+bank, clips = root / "public/sound/radio.mp3", root / "src/radioClips.json"
+if "--missing" in sys.argv:
+    index = json.loads(clips.read_text())
+    pcm = subprocess.run(["ffmpeg", "-v", "error", "-i", str(bank), "-f", "f32le", "-ar", str(rate), "-ac", "1", "-"],
+                         capture_output=True, check=True).stdout
+    track = [np.frombuffer(pcm, "<f4")]
+    cursor = len(track[0])
 for station, lines in phrases.items():
-    index[station] = {}
+    takes = index.setdefault(station, {})
     for key, line in lines.items():
+        if key in takes:
+            continue
         urgent = key in {"playerAround", "traffic", "around"}
         fragment = re.match(r"digit|clock|mile", key)
         spoken = line.replace("Lossie", "Lossy").replace("nine", "niner" if key == "digit9" else "nine")
@@ -46,11 +56,11 @@ for station, lines in phrases.items():
         audio = np.tanh(audio * 1.2)
         audio[:120] *= np.linspace(0, 1, 120)
         audio[-400:] *= np.linspace(1, 0, 400)
-        index[station][key] = dict(at=round(cursor / rate, 5), seconds=round(len(audio) / rate, 5))
+        takes[key] = dict(at=round(cursor / rate, 5), seconds=round(len(audio) / rate, 5))
         track.extend([audio, np.zeros(2400)])
         cursor += len(audio) + 2400
         print(station, key, round(len(audio) / rate, 2), flush=True)
 subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", "1", "-i", "-",
-                "-b:a", "64k", str(root / "public/sound/radio.mp3")],
+                "-b:a", "64k", str(bank)],
                input=np.concatenate(track).astype("<f4").tobytes(), check=True)
-(root / "src/radioClips.json").write_text(json.dumps(index, indent=1) + "\n")
+clips.write_text(json.dumps(index, indent=1) + "\n")

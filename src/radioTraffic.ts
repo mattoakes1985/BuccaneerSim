@@ -1,12 +1,14 @@
 /**
  * Turns simulation events into radio calls. Reads state only; it never changes the aircraft it describes.
  * The listener is any station, so the same traffic can serve a different player aircraft or crew position.
- * Ranges, cooldowns and wording are provisional game values. Radar reports use simulation truth until E11.3.
+ * Ranges, cooldowns and wording are provisional game values. Contact reports use only the radar station's own tracks (E11.3).
+ * Collision and runway warnings use true positions on purpose: a missed sweep must never silence a safety call.
  */
 import { airContact } from "./airContact.ts";
 import { runwayBusy } from "./aiSortie.ts";
 import type { Runway } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
+import type { RadarTrack } from "./radarSensor.ts";
 import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
 import { radioStation, type RadioTransmission } from "./radioStations.ts";
@@ -23,6 +25,8 @@ export interface RadioWorld {
   time: number;
   listener: RadioListener;
   aircraft: readonly { id: string; state: AutonomousAircraft }[];
+  /** What the radar station holds, including the listener when it can see them. */
+  tracks: readonly RadarTrack[];
 }
 /** Which stations a formation talks to, and where it calls. */
 export interface RadioFlight { leader: string; wingman: string; ground: string; tower: string; radar: string }
@@ -39,8 +43,10 @@ export interface RadioTrafficOptions {
   isAi?: (stationId: string) => boolean;
 }
 
-const OBSERVE_SECONDS = 0.25, SETTLE_SECONDS = 6;
-const CONTACT_NM = 20, CONTACT_LOST_NM = 26, CONTACT_COOLDOWN = 45, CHECK_IN_COOLDOWN = 420;
+const OBSERVE_SECONDS = 0.25;
+const CONTACT_NM = 20, CONTACT_LOST_NM = 26, CONTACT_COOLDOWN = 45, CONTACT_MEMORY = 120, CHECK_IN_COOLDOWN = 420;
+/** Close to the field the tower has the aircraft, so losing it from radar is not worth a call. */
+const SERVICE_COOLDOWN = 30, TOWER_NM = 5;
 const TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500;
 const NM = 1852, FEET = 0.3048;
 
@@ -56,6 +62,7 @@ export function trafficConflict(own: RadioListener, other: AutonomousAircraft): 
 
 const horizonNm = (a: number, b: number) => 1.23 * (Math.sqrt(Math.max(0, a) / FEET) + Math.sqrt(Math.max(0, b) / FEET));
 const airborne = (s: AutonomousAircraft) => s.phase === undefined || ["climb", "patrol", "approach"].includes(s.phase);
+const vertical = (feet: number) => feet > 500 ? "above" : feet < -500 ? "below" : "level";
 const digits = (value: number, width = 1) => [...String(value).padStart(width, "0")].map(d => "digit" + d);
 
 interface Seen { phase?: string; leg?: string; along: number; joined: number; goArounds: number; waypoint: number }
@@ -65,8 +72,9 @@ const snapshot = (s: AutonomousAircraft): Seen => ({ phase: s.phase, leg: s.sort
 export function createRadioTraffic(options: RadioTrafficOptions) {
   const { isAi = () => true } = options;
   const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
-  const seen = new Map<string, Seen>(), reported = new Set<string>(), held = new Set<string>();
-  let started: number | undefined, observedAt = -Infinity;
+  const seen = new Map<string, Seen>(), reported = new Map<string, number>(), held = new Set<string>();
+  const partner = new Map(options.flights.flatMap(f => [[f.leader, f.wingman], [f.wingman, f.leader]]));
+  let observedAt = -Infinity, identified = false;
   let world: RadioWorld;
 
   const state = (id: string) => world.aircraft.find(a => a.id === id)?.state;
@@ -127,29 +135,38 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     }
   }
 
-  function radar() {
+  function warnings() {
     const { listener, time } = world, station = options.radar;
-    for (const { id, state: s } of world.aircraft)
-      if (!airborne(s) || distanceNm(s) > CONTACT_LOST_NM) reported.delete(id);
     if (listener.onGround) return;
     // A joined wingman is part of its leader's contact.
-    const tracks = world.aircraft.filter(a => airborne(a.state) && !(a.state.sortie?.formation && a.state.sortie.joined > 0.5))
+    const others = world.aircraft.filter(a => airborne(a.state) && !(a.state.sortie?.formation && a.state.sortie.joined > 0.5))
       .map(a => ({ ...a, ...airContact(listener, a.state) })).sort((a, b) => a.rangeNm - b.rangeNm);
-    const vertical = (feet: number) => feet > 500 ? "above" : feet < -500 ? "below" : "level";
-    for (const t of tracks) {
+    for (const t of others) {
       const topic = t.id + ":conflict";
       if (!trafficConflict(listener, t.state) || !network.ready(topic, TRAFFIC_COOLDOWN, time)) continue;
       const clock = Math.round(((t.relative + 360) % 360) / 30) || 12, miles = Math.round(t.rangeNm);
       call(station, topic, [line(station, listener.stationId, "player", "traffic", "clock" + clock,
         ...(miles < 1 ? ["close"] : [...digits(miles), miles === 1 ? "mile" : "miles"]), vertical(t.differenceFt))], 6, "urgent");
     }
-    if (time - started! < SETTLE_SECONDS || !network.ready("contact", CONTACT_COOLDOWN, time)) return;
+  }
+
+  function radar() {
+    const { listener, time, tracks } = world, station = options.radar, site = radioStation(station)?.site;
+    const own = tracks.find(t => t.id === listener.stationId && t.live);
+    if (listener.onGround || (!own && site && distanceNm(site) < TOWER_NM)) identified = false;
+    else if (!!own !== identified && network.ready("service", SERVICE_COOLDOWN, time)
+      && call(station, "service", [line(station, listener.stationId, "player", own ? "identified" : "lost")], 15)) identified = !!own;
+    // Positions can only be given to an aircraft the radar can see.
+    const contacts = !own ? [] : tracks.filter(t => t.id !== listener.stationId).map(t => ({ ...t, ...airContact({ ...own, heading: 0 }, t) })).sort((a, b) => a.rangeNm - b.rangeNm);
+    for (const t of contacts) if (reported.has(t.id) && t.live && t.rangeNm <= CONTACT_LOST_NM) reported.set(t.id, time);
+    for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) reported.delete(id);
+    if (!identified || !network.ready("contact", CONTACT_COOLDOWN, time)) return;
     // One report covers a pair, even before it has joined up.
-    const fresh = tracks.find(t => !reported.has(t.id) && !reported.has(t.state.sortie?.partnerId ?? "") && t.rangeNm <= CONTACT_NM && options.identities[t.id]);
+    const fresh = contacts.find(t => t.live && !reported.has(t.id) && !reported.has(partner.get(t.id) ?? "") && t.rangeNm <= CONTACT_NM && options.identities[t.id]);
     if (!fresh) return;
     const miles = Math.max(1, Math.round(fresh.rangeNm));
     if (call(station, "contact", [line(station, listener.stationId, "player", "contact", ...digits(Math.round(fresh.bearing) % 360, 3), "range",
-      ...digits(miles), miles === 1 ? "mile" : "miles", vertical(fresh.differenceFt), options.identities[fresh.id])], 15)) reported.add(fresh.id);
+      ...digits(miles), miles === 1 ? "mile" : "miles", vertical(fresh.differenceFt), options.identities[fresh.id])], 15)) reported.set(fresh.id, time);
   }
 
   function landing() {
@@ -171,7 +188,6 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     observe(time: number, read: () => RadioWorld): void {
       if (time - observedAt < OBSERVE_SECONDS) return;
       observedAt = time;
-      started ??= time;
       world = read();
       for (const flight of options.flights) formation(flight);
       for (const { id, radar: controller } of options.patrols) {
@@ -179,6 +195,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         if (s && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
           call(controller, id + ":normal", [line(id, controller, "normal")], 40);
       }
+      warnings();
       radar();
       landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));

@@ -1,5 +1,4 @@
-import type { AutonomousAircraft } from "./autonomousAircraft.ts";
-export function airContact(own: { north: number; east: number; altitude: number; heading: number }, target: AutonomousAircraft) {
+export function airContact(own: { north: number; east: number; altitude: number; heading: number }, target: { north: number; east: number; altitude: number }) {
   const dn = target.north - own.north, de = target.east - own.east;
   const angle = Math.atan2(de,dn);
   const degrees = (r: number) => r * 180 / Math.PI;

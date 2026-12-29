@@ -2,15 +2,32 @@ import { runwayApproach } from "./sortie.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
+import { radarPicture } from "./radarPicture.ts";
+import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
+import { radioStation } from "./radioStations.ts";
 import { createRadioTraffic, type RadioListener } from "./radioTraffic.ts";
 import { PLAYER_ENTITY_ID } from "./sessionEntities.ts";
 import type { FlightState } from "./simulation.ts";
 
 const NIMROD = "aircraft:nimrod-patrol-1", SHACKLETON = "aircraft:shackleton-patrol-1", RADAR = "moray-radar";
 
-/** Who talks to whom in the Moray area, heard from the player's cockpit. */
-export function createMorayRadio(lossiemouth: Airfield) {
+/**
+ * Moray Radar. Range, ceiling and turning rate are published for the Plessey (Decca) AR-1 supplied to RAF and Navy
+ * airfields: https://woottonbridgeiow.org.uk/decca-legacy/chapter6.php. That Lossiemouth had one is an assumption.
+ * The lowest beam angle, resolution and errors are provisional game values, and height is a simplification.
+ */
+export const morayRadarSpec: RadarSpec = {
+  site: radioStation(RADAR)!.site!,
+  rangeNm: 70, ceilingFt: 40_000, sweepSeconds: 4,
+  minElevation: 0.25 * Math.PI / 180, beamWidth: 1.5 * Math.PI / 180, rangeResolution: 300,
+  rangeError: 100, bearingError: 0.3 * Math.PI / 180, heightError: 100,
+};
+
+/** Who talks to whom in the Moray area, heard from the player's cockpit. `ground` takes north, east. */
+export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number) {
   const [main, ...crossing] = lossiemouth.runways, tower = "lossiemouth-tower";
+  const radar = createRadarSensor(morayRadarSpec, ground);
+  let now = 0;
   const traffic = createRadioTraffic({
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
     patrols: [{ id: NIMROD, radar: RADAR }, { id: SHACKLETON, radar: RADAR }],
@@ -28,10 +45,15 @@ export function createMorayRadio(lossiemouth: Airfield) {
   };
   return {
     observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[]) {
-      const time = flight.simulationTime;
-      traffic.observe(time, () => ({ time, listener: listen(flight), aircraft: aircraft() }));
+      const time = now = flight.simulationTime;
+      // The player is listed first, so an aircraft flying alongside merges into the player's contact.
+      radar.observe(time, () => [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
+        ...aircraft().map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
+      traffic.observe(time, () => ({ time, listener: listen(flight), aircraft: aircraft(), tracks: radar.tracks(time) }));
     },
     next: traffic.next,
+    /** Air picture on request, from the radar's tracks. */
+    picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", radar.tracks(now), now),
   };
 }
 export type MorayRadio = ReturnType<typeof createMorayRadio>;

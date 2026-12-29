@@ -7,7 +7,9 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 E10.4b Phantom pair is in review on `claude/project-thread-rwybpo`: leader and wingman fly complete sorties from Lossiemouth runway 28 and repeat. `src/aiSortie.ts` is the shared lifecycle for E25.3; `src/lossiemouthSortie.ts` holds the base plan. `?sortie=<seconds>` starts partway through, `?inspect=phantom|wingman` follows one. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear; flaps are not modelled. Next: a better British Phantom model.
 
-E06.5 event radio is in review on `claude/project-thread-3wxc5t`. `src/radioTraffic.ts` turns simulation events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations). Radar calls still use simulation truth; next is E11.3 sensor-limited tracks.
+E06.5 event radio merged in PR #52. `src/radioTraffic.ts` turns simulation events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations).
+
+E11.3 sensor radar is in review on `claude/project-thread-2tdy4j`. `src/radarSensor.ts` is a reusable sensor (cover, terrain masking, tracks that go stale and drop); `morayRadarSpec` in `src/morayRadio.ts` holds Moray Radar's figures. Contact calls and the air picture read its tracks only. Collision and occupied-runway warnings keep true positions on purpose. New phrases `identified` and `lost` need recording (`build-radio.py --missing`).
 
 F11.3 merged in PR #46; CI and pre-merge browser remote/fallback tests passed. Render R2 configuration is user-reported complete; live network verification and bandwidth measurement remain open. Read [R2 delivery and agent checklist](../docs/asset-pipeline.md#f113-r2-delivery) before asset changes. Keep local copies and shared loaders. F11.4 is non-blocking; custom domain deferred.
 
@@ -15,7 +17,7 @@ E25.2 player refuel and rearm merged in PR #51: fuel burn, a bow service bay and
 
 E02 controller detection is ready for review on `codex/controller-detection`. Chrome tests with simulated devices covered startup, opening **K** setup, live axes and saved bindings. Verification on the affected HOTAS is open.
 
-Main includes E06.4a radar picture (9524915) and the follow-on role requirements (92336ca). The radar report is a text readout of simulation truth. Radio playback, mobile validation, model rigging and HOTAS menu navigation remain open.
+Main includes E06.4a radar picture (9524915) and the follow-on role requirements (92336ca). Radio playback, mobile validation, model rigging and HOTAS menu navigation remain open.
 
 The detailed cockpit includes the VIS10 instrument flicker fix and the VIS11 lower seat and raised resting gaze. The user approved the VIS12 curved front windscreen traced from the exterior model. Matched cockpit views are in the VIS11 and VIS12 evidence.
 

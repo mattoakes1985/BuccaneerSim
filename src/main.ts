@@ -40,7 +40,6 @@ import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
 import { createDeckService, serviceGuidance } from "./deckService";
 import { createDeckServicePanel } from "./deckServicePanel";
-import { radarPicture } from "./radarPicture";
 import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
 import { headingText } from "./navigator";
@@ -636,7 +635,7 @@ async function start(): Promise<void> {
   const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); };
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
-  const createRadio = () => traffic.length && lossie ? createMorayRadio(lossie) : undefined;
+  const createRadio = () => traffic.length && lossie ? createMorayRadio(lossie, (north, east) => terrain.coarseHeight(east, north)) : undefined;
   let radioTraffic = createRadio();
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
@@ -663,7 +662,7 @@ async function start(): Promise<void> {
   const pauseText = document.createElement("div");
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
-  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => radarPicture({north:session.flight.positionNed.x,east:session.flight.positionNed.y,altitude:session.flight.altitudeMeters,heading:session.flight.headingRadians},trafficStates()) : undefined, (now, channel) => radioTraffic?.next(now, channel)) : undefined;
+  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => radioTraffic?.picture() ?? "No radar contacts." : undefined, (now, channel) => radioTraffic?.next(now, channel)) : undefined;
   const servicePanel = panel && createDeckServicePanel();
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";

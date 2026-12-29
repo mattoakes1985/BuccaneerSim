@@ -657,3 +657,15 @@ Pass condition: stations transmit when something happens in the simulation, one 
 The Phantom pair, Lossiemouth Ground and Tower, Moray Radar, the Nimrod and the Shackleton now call from state transitions. Urgent calls (converging traffic, occupied runway on final) interrupt routine ones. Calls expire, replace stale calls on the same topic, and respect cooldowns, radio line of sight and a service range per controller. Quiet keeps urgent calls only. The listener is a station id, and stations worked by a player are not spoken for.
 
 A 17-minute sortie produces fewer than 24 transmissions from the ground. Tests cover order, overlap, range, quiet, urgent calls and conflicts. Callsigns, wording, ranges and cooldowns are provisional. Radar uses simulation truth until E11.3. User verdict pending.
+
+## E11.3 · Sensor-derived radar tracks · 2026-12-29
+
+Pass condition: Moray Radar reports only what it could detect. An aircraft is picked up at height, lost at low level or behind hills, and its track shows error, goes stale and drops. Safety warnings stay dependable.
+
+`radarSensor.ts` turns true positions into one station's tracks, once per sweep. Detection needs range, height above the lowest beam angle and a clear line over terrain, using the overview heights so loaded scenery cannot change the answer. Three hits confirm a track, three misses make it stale, ten drop it. Aircraft in close formation merge. The air picture and contact calls read tracks only, and contacts are given only to a caller the radar can see.
+
+Lowest height seen over the sea: 270 ft at 5 NM, 450 at 10, 920 at 20. 20 NM south of Lossiemouth it is 2,070 ft because of hills.
+
+Sourced: 70 NM, 40,000 ft and 15 rpm for the [Plessey (Decca) AR-1](https://woottonbridgeiow.org.uk/decca-legacy/chapter6.php), supplied to RAF and Navy airfields. Assumed: that Lossiemouth used one. Provisional: lowest beam angle, beam width, errors, and controllers knowing height and identity. Not modelled: weather, sea state, target size, the gap overhead.
+
+Collision and occupied-runway warnings still use true positions, so a missed sweep cannot silence them. The AI contacts overlay also shows truth, as a player aid. User verdict pending.

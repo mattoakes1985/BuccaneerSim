@@ -227,7 +227,7 @@ export function createCrewPanel(
         b.disabled=false;
         b.onclick=()=>{
           if(!navAvailable) return;
-          pictureText.textContent="MORAY RADAR · simulated picture\n"+requestPicture();
+          pictureText.textContent="MORAY RADAR\n"+requestPicture();
           picture.hidden=false;
           showMenu(false);
         };

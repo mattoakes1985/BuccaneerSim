@@ -54,6 +54,11 @@ export function createTerrainStore(manifest: TerrainManifest, overview: Int16Arr
     return land.has(key) ? interpolate(overview, overviewSide, u / OVERVIEW_STRIDE, v / OVERVIEW_STRIDE) : 0;
   };
 
+  /** Ground from the overview alone, about 200 m apart. Same answer whatever has loaded, so sensors can use it. */
+  const coarseHeight = (x: number, z: number): number => Math.max(0, x < box.west || z < box.south || x >= box.east || z >= box.north
+    ? outer ? outerHeight(x, z, box, outer, edgeHeight, fields) : 0
+    : edgeHeight(x, z));
+
   const terrainHeight = (x: number, z: number): number => {
     const u = (x - westMetres) / cellMetres;
     const v = (z - southMetres) / cellMetres;
@@ -93,7 +98,7 @@ export function createTerrainStore(manifest: TerrainManifest, overview: Int16Arr
   };
 
   return {
-    manifest, overview, overviewSide, detail, land, terrainHeight, isWood, isLand, box, airfields,
+    manifest, overview, overviewSide, detail, land, terrainHeight, coarseHeight, isWood, isLand, box, airfields,
     groundHeight: (x: number, z: number) => Math.max(0, terrainHeight(x, z)),
   };
 }
