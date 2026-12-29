@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
-import { BEAR_ID, createBearPatrol } from "./bearPatrol.ts";
+import { BEAR_ID, createBearPatrol, planBearVisits } from "./bearPatrol.ts";
 import { carrierPose } from "./carrier.ts";
 import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import type { SentRadio } from "./radioNetwork.ts";
@@ -13,17 +13,20 @@ import { createFlightState, type FlightState } from "./simulation.ts";
 const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8"));
 const STEP = 1 / 30, FEET = 0.3048, NM = 1852;
 
-test("the Bear descends to pass near Ark Royal, turns smoothly and leaves radar range before coming back", () => {
-  const bear = createBearPatrol();
-  let nearest = Infinity, passHeight = 0, farthest = 0, passes = 0, was = 0;
-  for (let i = 1; i <= 4200 / STEP; i++) {
+test("every visit descends to pass near Ark Royal, turns smoothly and leaves radar range before coming back", () => {
+ for (const seed of [0, 1, 2, 3, 4, 5]) {
+  const bear = createBearPatrol(0, seed);
+  let visit = 0;
+  let nearest = Infinity, passHeight = 0, farthest = 0, passes = 0, was = bear.waypoint;
+  for (let i = 1; i <= 6000 / STEP; i++) {
     const { heading, altitude, bank, pitch } = bear;
     stepAutonomousAircraft(bear, STEP);
     const turned = Math.atan2(Math.sin(bear.heading - heading), Math.cos(bear.heading - heading));
     assert.ok(Math.abs(turned) / STEP < 0.04 && Math.abs(bear.altitude - altitude) / STEP < 12.5);
     assert.ok(Math.abs(bear.bank! - bank!) / STEP < 0.061 && Math.abs(bear.pitch! - pitch!) / STEP < 0.011 && Math.abs(bear.bank!) <= bear.maxBank! + 1e-9);
     assert.ok(bear.altitude > 1200 * FEET);
-    if (bear.waypoint === 1 && was === 0) passes++;
+    if (bear.waypoint === 3 && was === 2) passes++;
+    visit = planBearVisits(bear, seed, visit, was);
     was = bear.waypoint;
     if (i * STEP < 900) {
       const ship = carrierPose(i * STEP), range = Math.hypot(bear.north - ship.north, bear.east - ship.east);
@@ -33,7 +36,8 @@ test("the Bear descends to pass near Ark Royal, turns smoothly and leaves radar 
   }
   assert.ok(nearest < 2 * NM, `${nearest} m`);
   assert.ok(passHeight < 2200 * FEET, `${passHeight / FEET} ft`);
-  assert.ok(farthest > morayRadarSpec.rangeNm + 5 && passes >= 2, `${farthest} NM, ${passes} passes`);
+  assert.ok(farthest > morayRadarSpec.rangeNm + 5 && passes >= 2 && visit >= 1, `${farthest} NM, ${passes} passes`);
+ }
 });
 
 /** Flies a listener against the real Bear and radar, with nothing else in the air. */

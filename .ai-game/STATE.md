@@ -692,6 +692,16 @@ Pass condition: the patrolling Shackleton and Nimrod show no wheels or gear door
 
 `scripts/split-aircraft.py` (formerly `split-propellers.py`) also moves each leg, with its wheels and doors, into `gear_left`, `gear_right` and `gear_nose`. Both patrols now fly with gear 0, which hides them. Renders from below showed closed skin behind the wheels. User decision 2026-12-29: just remove the wheels once an aircraft has taken off; no folding animation is wanted. Open: the Nimrod model's bomb bay doors hang open in flight. User verdict on the look pending.
 
+## E12.1 · First theatre controller · 2026-12-29
+
+Pass condition: without the player, a lasting unidentified radar track makes Moray Radar scramble the Phantom pair, which intercepts, identifies, shadows the Bear out and lands; it cannot be sent twice at once; visits vary but repeat from a seed; decisions use radar tracks only.
+
+The controller thinks once a second. It acts on a track held for 12 seconds that is within 35 NM or closing within 65 NM. The pair flies on its vectors until within 3 km, then by eye, names the contact after five seconds within 1 NM, and breaks off once it is 45 NM out and leaving, lost for 90 seconds, or after 50 minutes. Turning round takes eight minutes. If nothing happens for seven minutes a ready pair flies its old patrol, and can be diverted from it. The pair takes the side of the Bear the player is not on. Radar lists a stranger before its escorts, so they do not hide it.
+
+A Bear waypoint inside its own turning circle made it circle for ever on some varied routes; banking aircraft now move on. Tests run the whole area for up to 108 simulated minutes and cover order of calls, separation, smooth motion, readiness, repeatability, saved state, diversion and the player arriving first. A first review on the Mac found the pair meeting the Bear head-on, passing within 100 m of it in many simulated runs and taking minutes to settle. It now stays 300 m above while it passes to one side, rolls out behind, slides up on the side the player is not on, then descends, and climbs or dives away from a converging player. Over 60 scripted runs with and without a player it stayed at least 285 m from the Bear and 398 m from the player, and settled within about four minutes of first coming within 5 km.
+
+All ranges, times and speeds are provisional. The Bear does not react. The player's radar still hears of the contact at the same time. User verdict pending.
+
 ## E17.1 · First Soviet warship · 2026-12-29
 
 Pass condition: a recognisable Soviet warship steams offshore, the Nimrod finds it only when its radar could, the player gets an unidentified contact with bearing and range, and seeing the ship up close changes what the radio and radar picture call it. No combat.

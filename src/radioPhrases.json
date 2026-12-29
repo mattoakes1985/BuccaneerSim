@@ -5,7 +5,9 @@
     "patrol": "Moray Radar, Sabre, on patrol.",
     "inbound": "Lossie Tower, Sabre, two Phantoms, inbound to land.",
     "final": "Sabre One, finals, three greens.",
-    "around": "Sabre One, going around."
+    "around": "Sabre One, going around.",
+    "bear": "Moray Radar, Sabre, visual. One Soviet Bear.",
+    "home": "Moray Radar, Sabre, returning to base."
   },
   "pilot-sabre-two": {
     "airborne": "Sabre Two, airborne.",
@@ -34,6 +36,8 @@
   },
   "radar-moray": {
     "patrol": "Sabre, Moray Radar, roger.",
+    "sabreCall": "Sabre, Moray Radar.",
+    "scramble": "Scramble, scramble.",
     "player": "Jackal One, Moray Radar.",
     "identified": "Identified.",
     "lost": "Radar contact lost.",

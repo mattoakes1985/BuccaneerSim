@@ -23,10 +23,18 @@ const GRAVITY = 9.81, BANK_PER_TURN = 2, ROLL_RATE = 0.06, PITCH_RATE = 0.01;
 const clamp = (x: number, limit: number) => Math.max(-limit, Math.min(limit, x));
 const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 
+/** Close enough, or beside a banking aircraft and inside its turning circle, where it would circle for ever. */
+function reached(state: AutonomousAircraft, target: AirWaypoint): boolean {
+  const n = target.north - state.north, e = target.east - state.east, distance = Math.hypot(n, e);
+  if (distance < 1500 || state.maxBank === undefined) return distance < 1500;
+  const radius = state.speed ** 2 / (GRAVITY * Math.tan(state.maxBank));
+  return distance < 1.3 * radius && Math.abs(wrap(Math.atan2(e, n) - state.heading)) > 75 * Math.PI / 180;
+}
+
 export function stepAutonomousAircraft(state: AutonomousAircraft, dt: number): void {
   if (!Number.isFinite(dt) || dt <= 0 || !state.route.length) return;
   let target = state.route[state.waypoint];
-  if (Math.hypot(target.north - state.north, target.east - state.east) < 1500) {
+  if (reached(state, target)) {
     state.waypoint = (state.waypoint + 1) % state.route.length;
     target = state.route[state.waypoint];
   }

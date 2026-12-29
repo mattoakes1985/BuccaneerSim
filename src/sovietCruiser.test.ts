@@ -6,6 +6,9 @@ import { carrierPose } from "./carrier.ts";
 import { FLEET, shipMotion } from "./fleet.ts";
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createMorayRadio } from "./morayRadio.ts";
+import { createMorayTheatre } from "./morayTheatre.ts";
+import { BEAR_ID } from "./bearPatrol.ts";
+import { stepSortie } from "./aiSortie.ts";
 import { radarSees } from "./radarSensor.ts";
 import { transmissionCaption } from "./radioStations.ts";
 import { createFlightState, neutralControls, type FlightState } from "./simulation.ts";
@@ -108,4 +111,27 @@ test("the cruiser is a session entity that steams with the clock, is no strike t
   assert.notDeepEqual(state.motion, start);
   assert.deepEqual(cruiser.motion, start);
   assert.ok(!stores.ships.some(s => String(s.id) === cruiser.id));
+});
+
+test("the cruiser and the Phantom scramble run together, and the Phantoms are sent only after the Bear", () => {
+  const aircraft = createMorayAirTraffic(0, 200, 1), ship = createCruiser(), theatre = createMorayTheatre(field, ground, 1);
+  const find = (id: string) => aircraft.find(a => a.id === id)?.state, base = createFlightState("airborne", 0);
+  const lines: string[] = [], targets = new Set<string>();
+  let at = offshore();
+  for (let i = 1; i <= 900 / STEP; i++) {
+    const time = i * STEP, n = ship.motion.north - at.north, e = ship.motion.east - at.east, range = Math.hypot(n, e), step = range > 1500 ? 200 * STEP / range : 0;
+    at = { north: at.north + n * step, east: at.east + e * step, altitude: 1500 };
+    for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, { ...at, speed: step ? 200 : 0 }, find) : stepAutonomousAircraft(state, STEP);
+    stepSurfaceShip(ship, STEP);
+    const flight: FlightState = { ...base, simulationTime: time, positionNed: { x: at.north, y: at.east, z: -at.altitude }, velocityNed: { x: n * step / STEP / range, y: e * step / STEP / range, z: 0 }, altitudeMeters: at.altitude, heightAboveGroundMeters: at.altitude, onGround: false };
+    theatre.observe(flight, () => aircraft, () => [{ id: CRUISER_ID, state: ship }]);
+    const call = theatre.next(time, { busy: false, routine: true });
+    if (call) lines.push(transmissionCaption(call));
+    if (theatre.state.target) targets.add(theatre.state.target);
+    assert.ok(!(CRUISER_ID in theatre.state.contacts));
+  }
+  assert.deepEqual([...targets], [BEAR_ID]);
+  for (const text of ["Scramble, scramble", "unidentified surface contact", "on the surface. Unidentified. Investigate", "One Soviet cruiser", "Roger, Soviet cruiser"])
+    assert.ok(lines.some(l => l.includes(text)), `"${text}" missing in:\n${lines.join("\n")}`);
+  if (process.env.SHOW) console.log(lines.join("\n"));
 });

@@ -59,7 +59,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
       const time = now = flight.simulationTime;
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
       radar.observe(time, () => [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
-        ...aircraft().map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
+        // A stranger comes next, so escorts flying beside it do not hide it.
+        ...[...aircraft()].sort((a, b) => Number(b.id === BEAR_ID) - Number(a.id === BEAR_ID)).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
       search.observe(time, () => {
         nimrod = aircraft().find(a => a.id === NIMROD)?.state;
         return nimrod ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
@@ -68,6 +69,10 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         ships: ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east })) }));
     },
     next: traffic.next,
+    /** What the radar itself holds, without the ships the Nimrod reports, for the controller's decisions. */
+    tracks: () => radar.tracks(now),
+    /** Orders and reports to put on the air. */
+    report: traffic.report,
     /** Air picture on request, from the radar's tracks and the ships the Nimrod reports. */
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
     /** False while this aircraft is still a stranger to the player. */

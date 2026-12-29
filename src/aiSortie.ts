@@ -4,10 +4,11 @@
  * same tracks as its leader at a formation offset, and separates for take-off and landing.
  * Plans hold base-local positions only; a carrier can supply its own plan and base transform (E25.3).
  */
+import { flyInFormation, flyMission, levelPitch, type Mission } from "./aiIntercept.ts";
 import { configurationForPhase } from "./aiAircraftConfiguration.ts";
 import { type Point, type Runway, offset } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
-import { type Track, poseAt, sample } from "./sortiePath.ts";
+import { type Track, nearestAlong, poseAt, sample } from "./sortiePath.ts";
 
 export interface SortieLeg { track: Track; limits: number[] }
 export interface SortiePlan {
@@ -25,6 +26,10 @@ export interface SortiePlan {
     /** Last point at which a blocked runway sends the aircraft round again. */
     decision: number;
     touchdown: number;
+    /** Last point at which the pair can still be sent after a contact. */
+    divert: number;
+    /** Start of the straight run towards the runway, where a pair coming home rejoins. */
+    rejoin: number;
   };
   taxiIn: SortieLeg & { holds: number[] };
   turnaroundSeconds: number;
@@ -32,7 +37,8 @@ export interface SortiePlan {
 export interface FormationSlot { right: number; back: number; down: number }
 export interface Sortie {
   readonly plan: SortiePlan;
-  leg: "parked" | "taxiOut" | "air" | "taxiIn";
+  /** "away" is free flight on a mission; `along` then keeps its last value. */
+  leg: "parked" | "taxiOut" | "air" | "away" | "taxiIn";
   /** Metres along the current leg's track. */
   along: number;
   wait: number;
@@ -46,8 +52,18 @@ export interface Sortie {
   joined: number;
   sorties: number;
   goArounds: number;
+  /** Leader only: stay on the stand until released. Unset, the pair repeats its patrol by itself. */
+  hold?: boolean;
+  /** Leader only: a contact to intercept once both aircraft are clear of the runway. */
+  mission?: Mission;
+  /** Wingman's place in the leader's frame while away. */
+  beside?: { right: number; back: number; down: number; rate: { right: number; back: number; down: number } };
+  /** Offset from the planned track after rejoining, worked off smoothly. */
+  residual?: { north: number; east: number; altitude: number };
 }
-export interface OtherTraffic { north: number; east: number; altitude: number; speed: number }
+export interface OtherTraffic { north: number; east: number; altitude: number; speed: number;
+  /** Movement, for keeping clear in the air. */
+  northMps?: number; eastMps?: number; climbMps?: number }
 
 const TAXI_ACCELERATION = 1.2, TAKEOFF_ACCELERATION = 3.6, AIR_ACCELERATION = 2.5, BRAKES = 3;
 const LEADER_ROLL_GAP = 250, TAXI_GAP = 60, JOIN_OVERTAKE = 45;
@@ -121,7 +137,11 @@ export function stepSortie(state: AutonomousAircraft, dt: number, other?: OtherT
   const partner = sortie.partnerId ? find(sortie.partnerId) : undefined;
   const lead = sortie.formation && partner?.sortie;
   if (sortie.leg === "parked") parked(state, sortie, dt, partner?.sortie);
-  else if (sortie.leg === "air") fly(state, sortie, dt, partner, other);
+  else if (sortie.leg === "away") away(state, sortie, dt, partner, other, find);
+  else if (sortie.leg === "air") {
+    if (leavesCircuit(sortie, partner)) { sortie.leg = "away"; away(state, sortie, dt, partner, other, find); }
+    else fly(state, sortie, dt, partner, other);
+  }
   else {
     const out = sortie.leg === "taxiOut", leg = out ? plan.taxiOut : plan.taxiIn;
     const halted = inTheWay(state, sortie, leg.track, other, 45) || inTheWay(state, sortie, leg.track, partner, TAXI_GAP);
@@ -148,11 +168,38 @@ function parked(state: AutonomousAircraft, sortie: Sortie, dt: number, partner?:
   sortie.wait = Math.max(0, sortie.wait - dt);
   const ready = !partner || (sortie.formation ? partner.leg === "taxiOut" && partner.along > TAXI_GAP
     : partner.leg === "parked" && partner.wait === 0);
-  if (sortie.wait > 0 || !ready) return;
+  if (sortie.wait > 0 || sortie.hold || !ready) return;
   sortie.leg = "taxiOut";
   sortie.along = 0;
   sortie.goArounds = 0;
   state.phase = "taxi";
+}
+
+/** The leader waits until its wingman is climbing away; the wingman follows it out and joins up on the way. */
+function leavesCircuit(sortie: Sortie, partner?: AutonomousAircraft): boolean {
+  if (sortie.formation) return partner?.sortie?.leg === "away";
+  const wing = partner?.sortie;
+  return Boolean(sortie.mission && !sortie.mission.recall && sortie.goArounds === 0 && wing?.leg === "air" && wing.goArounds === 0
+    && wing.along > wing.plan.air.liftoff + 2500 && sortie.along < sortie.plan.air.divert);
+}
+
+function away(state: AutonomousAircraft, sortie: Sortie, dt: number, partner: AutonomousAircraft | undefined, other: OtherTraffic | undefined,
+  find: (id: string) => AutonomousAircraft | undefined) {
+  const { air } = sortie.plan;
+  state.phase = "patrol";
+  if (sortie.formation && partner?.sortie?.leg === "away") return flyInFormation(state, sortie, partner, dt);
+  if (!sortie.formation && !flyMission(state, sortie, dt, sortie.mission && find(sortie.mission.target), other, partner?.sortie?.joined === 1)) return;
+  // Back on the planned track. Whatever is left of the difference is carried as a residual, so nothing jumps.
+  // The leader has already moved this step; the wingman has not.
+  const step = sortie.formation ? state.speed * dt : 0;
+  const from = { north: state.north + Math.cos(state.heading) * step, east: state.east + Math.sin(state.heading) * step, altitude: state.altitude };
+  sortie.leg = "air";
+  sortie.along = sortie.formation && partner?.sortie ? partner.sortie.along - sortie.formation.back
+    : nearestAlong(air.track, [state.east, state.north], air.rejoin - 500, air.overhead);
+  sortie.mission = sortie.beside = sortie.residual = undefined;
+  fly(state, sortie, dt, partner, other);
+  sortie.residual = { north: from.north - state.north, east: from.east - state.east, altitude: from.altitude - state.altitude };
+  Object.assign(state, from);
 }
 
 function fly(state: AutonomousAircraft, sortie: Sortie, dt: number, partner: AutonomousAircraft | undefined, other?: OtherTraffic) {
@@ -197,10 +244,15 @@ function fly(state: AutonomousAircraft, sortie: Sortie, dt: number, partner: Aut
     [state.east, state.north] = offset([state.east, state.north] as Point, state.heading, 0, right * Math.cos(bank) - down * Math.sin(bank));
     state.altitude -= right * Math.sin(bank) + down * Math.cos(bank);
   }
+  if (sortie.residual) {
+    const { residual } = sortie, left = Math.exp(-dt / 15);
+    for (const axis of ["north", "east", "altitude"] as const) state[axis] += residual[axis] *= left;
+    if (Math.hypot(residual.north, residual.east, residual.altitude) < 0.01) sortie.residual = undefined;
+  }
   let pitch = 0;
   if (airborne) {
     const slope = (height(sortie.along + 20) - height(sortie.along - 20)) / 40 + (sortie.heightError < 0 ? 11 / Math.max(70, state.speed) : 0);
-    pitch = Math.atan(slope) + 0.02 + 0.15 * Math.min(1, (75 / Math.max(75, state.speed)) ** 2);
+    pitch = Math.atan(slope) + levelPitch(state.speed);
   } else if (sortie.along <= air.liftoff && sortie.along > air.liftoff - 170) pitch = 0.16;
   state.pitch = approach(state.pitch ?? 0, pitch, 0.09 * dt);
   const above = state.altitude - plan.elevation;
