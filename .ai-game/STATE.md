@@ -737,3 +737,9 @@ A sortie plan can now have a moving `deck`. The step runs in the ship's frame an
 Pass condition: in flight, on a desktop or phone-sized screen, the player can open a map of the Moray coast, see the aircraft, airfields and Ark Royal, place waypoints, get bearing, distance and time to the selected one, and see contacts only where they were last reported.
 
 The chart is drawn from the terrain overview. Radio calls carry the figures they speak, and those are what gets plotted. Checked in headless Chromium (WebGL2, software rendering) at 1280x720, 844x390 and 390x844, with keys, taps and a simulated standard controller, and that a route survives a reload. Not checked on a real phone, a real HOTAS or for frame rate on real hardware. User verdict pending. Details in docs/navigation.md.
+
+## E25.1 · Deck marshals · 2026-12-29
+
+Pass condition: from the wires, visible signals and one line of guidance lead to the service bay and then the working catapult, using the aircraft's real position and the real state of the deck.
+
+A simulated pilot that obeys only the signals lands, services and attaches to the shuttle. The first route swung too wide and hit the island volume, so the turn moved to port. Signals use hysteresis so they do not flicker. The marshals hold the player for the ship's own aircraft unless it has already stopped for them. Not checked: the figures at full speed on real hardware, or 1970s Royal Navy signals. User verdict pending.

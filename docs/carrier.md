@@ -20,6 +20,12 @@ After the aircraft stops on the wire, use **Release wire** and taxi clear. The g
 
 The fold mechanism holds the wheel brakes and idle power during travel. Power is limited to taxi while folded. Both catapult attachment and launch require the wings fully extended. Use the chase camera to see the fold.
 
+## Deck marshals
+
+Once you release the wire, marshals in yellow take over. The one in charge faces you and signals, and the guidance shows the same instruction: come ahead, turn left, turn right, slow down, stop or hold. If you are below three-quarters fuel or have fewer than four bombs they bring you to the service bay first, then round to port, aft and up behind the shuttle. Otherwise they send you straight round. They hold you while Ark Royal's own Buccaneer crosses ahead. You can ignore them; they pick you up again further along the route.
+
+`src/deckMarshal.ts` decides the signals and `marshalPosts` in `src/deckLayout.ts` says where the marshals stand. A test drives an aircraft that obeys only the signals from the wires to the catapult. The arm positions for ahead, turns, slow and stop follow [standard marshalling signals](https://baatraining.com/blog/10-most-common-aircraft-marshalling-signals); hold, the marshals' places and the route are provisional, and 1970s Royal Navy practice has not been checked.
+
 ## Refuel and rearm
 
 After a recovery, release the wire and follow **SERVICE BAY** in the guidance to the orange corner marks on the bow. Stop inside them with power at idle, then press **R** or select **Service**. Choose 50%, 75% or full fuel and a load of 4, 6 or 8 bombs. Both run together on simulation time and stop if you add power or roll. Bombs already hung stay on. Then loop to port, line up on the shuttle and attach as usual. The flight continues with the same ships, damage and clock.

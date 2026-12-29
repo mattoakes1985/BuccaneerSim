@@ -5,7 +5,9 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E25.3 and first E25.4: Ark Royal's own Buccaneer lands, parks, turns round, launches and flies by itself, and waits for the player. `src/arkBuccaneer.ts` is the plan, `deck` in `src/aiSortie.ts` runs any sortie on a moving base, `src/deckTraffic.ts` holds the sharing rules. `?ark=<seconds>`, `?inspect=ark`. Four new phrases are captions only. Next: user flight, then E25.1 deck marshal.
+E25.1 deck marshals: `src/deckMarshal.ts` guides the player from the wires to the service bay and catapult; user flight pending.
+
+E25.3 and first E25.4 (merged in PR #68): Ark Royal's own Buccaneer lands, parks, turns round, launches and flies by itself, and waits for the player. `src/arkBuccaneer.ts` is the plan, `deck` in `src/aiSortie.ts` runs any sortie on a moving base, `src/deckTraffic.ts` holds the sharing rules. `?ark=<seconds>`, `?inspect=ark`. Four new phrases are captions only. Next: user flight, then collisions and the ship's fuel (E25.5).
 
 E09.1 map and waypoints: **T** opens a period-style chart with position, waypoints, airfields, Ark Royal and contacts as last reported. See [navigation.md](../docs/navigation.md). Next: E09.2 stopwatch and dead reckoning, where the shown position is an estimate until fixed.
 
