@@ -65,7 +65,7 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 - E10.4b taxi, departure, approach and recovery; E10.5 squadron activity. Phantom pair (leader and wingman) implemented for review; Nimrod and Shackleton remain. The Phantom source mesh has no landing gear and its meshes are split by paint, so gear was added and flaps are open.
 - E06.1 station identities, persistent distinct voices and callsigns; E06.2 responsive hierarchical comms with keyboard/touch/HOTAS navigation; E06.3 event-driven transmissions and radio audio effects.
 - E11.3 radar picture and radio integration (sensor-derived tracks for Moray Radar merged 2026-12-29); then E09, E16.1 and E12.1. Preserve parallel flight experience improvements.
-- E16.1 first Soviet contact: one Bear-D patrols past Ark Royal, is reported by Moray Radar as unidentified and is identified by eye. In review 2026-12-29 with an original stand-in model. Open: licensed Bear model, the Phantom pair responding, other Soviet types.
+- E16.1 first Soviet contact: one Bear-D patrols past Ark Royal, is reported by Moray Radar as unidentified and is identified by eye. Merged 2026-12-29 (PR #56) with an original stand-in model. Open: licensed Bear model, the Phantom pair responding, other Soviet types.
 - Asset acceptance: gear/doors, control surfaces, propellers where applicable, appropriate variants, geometry budgets, verified redistribution rights. Free assets only.
 
 ## Role-dependent communications (2026-12-29)
