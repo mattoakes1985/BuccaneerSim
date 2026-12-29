@@ -30,8 +30,8 @@ export function createRadioAudioBus(context: BaseAudioContext, destination: Audi
   drive.oversample = "2x";
   // Static joins after the transmitter, then the receiver narrows everything again.
   const voice = context.createGain(), noise = context.createGain();
-  voice.gain.value = 0.62;
-  noise.gain.value = 1.3;
+  voice.gain.value = 0.54;
+  noise.gain.value = 1.13;
   const receiver = [filter("highpass", 420, 0.7), filter("lowpass", 2500, 0.54), filter("lowpass", 2500, 1.3)];
   const chain: AudioNode[] = [...microphone, compressor, drive, voice, ...receiver];
   chain.reduce((from, to) => from.connect(to)).connect(destination);
