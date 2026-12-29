@@ -62,7 +62,7 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 
 ## Operational Moray refinements (2026-12-29)
 - E10.4a AI configuration and rigging: explicit flight phases, gear/flap commands, model-specific animation bindings. Existing Nimrod and Shackleton GLBs each have a single body mesh; Phantom has 22 meshes, no animation clips. Inspect and rig offline; no blind mesh hiding.
-- E10.4b taxi, departure, approach and recovery; E10.5 squadron activity.
+- E10.4b taxi, departure, approach and recovery; E10.5 squadron activity. Phantom pair (leader and wingman) implemented for review; Nimrod and Shackleton remain. The Phantom source mesh has no landing gear and its meshes are split by paint, so gear was added and flaps are open.
 - E06.1 station identities, persistent distinct voices and callsigns; E06.2 responsive hierarchical comms with keyboard/touch/HOTAS navigation; E06.3 event-driven transmissions and radio audio effects.
 - E11.3 radar picture and radio integration; then E09, E16.1 and E12.1. Preserve parallel flight experience improvements.
 - Asset acceptance: gear/doors, control surfaces, propellers where applicable, appropriate variants, geometry budgets, verified redistribution rights. Free assets only.
@@ -79,7 +79,7 @@ Status: planned; existing launch/recovery and decorative deck activity are docum
 | Milestone | Scope | Acceptance condition |
 |---|---|---|
 | E25.1 | Player deck marshal and contextual carrier controller | From recovery or parking, follow visible signals and concise guidance to the working bow catapult or a parking position; alignment and clearance reflect actual deck state. |
-| E25.2 (in review) | Player refuel and rearm | At a valid parked servicing position, select fuel and available stores; quantities update without restarting, respect capacity and inventory, and servicing cannot occur in flight. |
+| E25.2 (merged, playtest open) | Player refuel and rearm | At a valid parked servicing position, select fuel and available stores; quantities update without restarting, respect capacity and inventory, and servicing cannot occur in flight. |
 | E25.3 | Autonomous carrier aircraft | At least one AI aircraft completes parking, departure, independent sortie, recovery and turnaround using the shared E10 lifecycle; carrier-relative positions follow ship motion. |
 | E25.4 | Shared deck occupancy and scheduling | Player and AI reserve parking, taxi and launch/recovery resources; conflicting movements wait or reroute; no overlapping reservations. |
 | E25.5 | Carrier readiness and persistence | Track aircraft complement, readiness, fuel/stores, servicing and sortie allocation; save/restore with E12/E23. |

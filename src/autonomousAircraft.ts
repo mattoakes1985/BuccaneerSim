@@ -1,4 +1,5 @@
 import type { AIFlightPhase } from "./aiAircraftConfiguration.ts";
+import type { Sortie } from "./aiSortie.ts";
 /** Simplified airborne AI, not a player flight model. Metres, seconds, radians; heading clockwise from north. */
 export interface AirWaypoint { north: number; east: number; altitude: number; speed: number; }
 export interface AutonomousAircraft {
@@ -8,6 +9,12 @@ export interface AutonomousAircraft {
   north: number; east: number; altitude: number; heading: number; speed: number;
   route: readonly AirWaypoint[];
   waypoint: number;
+  /** Nose-up and right-wing-down attitude. Absent on simple waypoint aircraft. */
+  pitch?: number; bank?: number;
+  /** Undercarriage position: 0 stowed, 1 down. */
+  gear?: number;
+  /** Present on aircraft that fly complete sorties; stepped by aiSortie.ts instead of the waypoint route. */
+  sortie?: Sortie;
 }
 const clamp = (x: number, limit: number) => Math.max(-limit, Math.min(limit, x));
 const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));

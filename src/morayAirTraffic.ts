@@ -1,9 +1,12 @@
-import { createPhantomPatrol, PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
+import { createPhantomPair, PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 export interface AirTrafficEntry { id: string; label: string; model: string; state: AutonomousAircraft }
-export function createMorayAirTraffic(): AirTrafficEntry[] {
+const PHANTOM_MODEL = "/models/phantom-patrol.glb";
+export function createMorayAirTraffic(phantomSeconds = 0): AirTrafficEntry[] {
+  const [leader, wingman] = createPhantomPair(phantomSeconds);
   return [
-    { id: PHANTOM_PATROL_ID, label: "Phantom patrol", model: "/models/phantom-ai-aligned.glb", state: createPhantomPatrol() },
+    { id: PHANTOM_PATROL_ID, label: "Phantom leader", model: PHANTOM_MODEL, state: leader },
+    { id: PHANTOM_WINGMAN_ID, label: "Phantom wingman", model: PHANTOM_MODEL, state: wingman },
     { id: "aircraft:nimrod-patrol-1", label: "Nimrod maritime patrol", model: "/models/nimrod-mr2.glb",
       state: { aircraftId: "nimrod-mr2", north: 12000, east: 18000, altitude: 900, heading: 0, speed: 145, waypoint: 0,
         route: [{north:32000,east:18000,altitude:900,speed:145},{north:32000,east:35000,altitude:900,speed:145},{north:12000,east:35000,altitude:900,speed:145},{north:12000,east:18000,altitude:900,speed:145}] } },

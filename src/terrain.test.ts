@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { offset } from "./airfieldGeometry.ts";
 import { REGION_LIST } from "./regions.ts";
 import test from "node:test";
+import { createLossiemouthSortie } from "./lossiemouthSortie.ts";
 import { createTerrainStore, type TerrainManifest } from "./terrain.ts";
 
 const manifest = JSON.parse(readFileSync(new URL("./terrainManifest.json", import.meta.url), "utf8")) as TerrainManifest;
@@ -55,5 +56,15 @@ test("all three patrols stay offshore and clear of the carrier circuit", () => {
       assert.ok(Math.hypot(east,north)>20000);
       assert.ok(Math.abs(Math.hypot(east-13000,north-23000)-12000)>5000);
     }
+  }
+});
+
+test("AI sortie departures, patrols and approaches clear the terrain", () => {
+  const store = withDetail(), { air } = createLossiemouthSortie(1, 1100);
+  for (let i = 0; i < air.heights.length; i += 4) {
+    const s = i * air.track.spacing;
+    const clearance = air.heights[i] - store.groundHeight(air.track.east[i], air.track.north[i]);
+    const nearRunway = s < air.liftoff + 2000 || s > air.touchdown - 2500;
+    assert.ok(clearance > (nearRunway ? -0.3 : 60), `${clearance.toFixed(0)} m clearance at ${s.toFixed(0)}`);
   }
 });

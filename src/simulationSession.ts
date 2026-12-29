@@ -1,4 +1,5 @@
 import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAircraft.ts";
+import { stepSortie } from "./aiSortie.ts";
 import { SIMULATION_STEP_SECONDS } from "./simulation.ts";
 import { createSessionEntities } from "./sessionEntities.ts";
 import { createSimulationClock } from "./simulationClock.ts";
@@ -16,7 +17,8 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
   return {
     registry: entities.registry,
     addAircraft(id: string, state: AutonomousAircraft) {
-      const owned = { ...state, route: state.route.map(w => ({ ...w })) };
+      const owned = { ...state, route: state.route.map(w => ({ ...w })),
+        ...(state.sortie ? { sortie: { ...state.sortie } } : {}) };
       entities.registry.register({ id, kind: "aircraft", state: owned });
       autonomous.set(id, owned);
     },
@@ -34,7 +36,12 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
       const result = model.advanceFixedStep(entities.flight, controls, remainder, frameSeconds, environment, state => {
         entities.flight = state;
         clock.advance();
-        for (const aircraft of autonomous.values()) stepAutonomousAircraft(aircraft, SIMULATION_STEP_SECONDS);
+        const player = { north: state.positionNed.x, east: state.positionNed.y, altitude: -state.positionNed.z,
+          speed: Math.hypot(state.velocityNed.x, state.velocityNed.y) };
+        for (const aircraft of autonomous.values()) {
+          if (aircraft.sortie) stepSortie(aircraft, SIMULATION_STEP_SECONDS, player, id => autonomous.get(id));
+          else stepAutonomousAircraft(aircraft, SIMULATION_STEP_SECONDS);
+        }
         if (missionsEnabled) stepStores(stores, state, ground);
         observeTick?.(state, clock.seconds);
       });

@@ -1,6 +1,7 @@
 /** Renders the Moray terrain, sea, runway, woodland and vessels. Observes only; never alters flight. */
 import { fetchAsset } from "./assetUrls";
 import { inlandUv, oceanGrid, seas, seaSize as SEA_SIZE } from "./sea";
+import { shoreOrigin, shoreSide, shoreSwell } from "./shore";
 import { Swell } from "./swell";
 import { type Atmosphere, AerialPerspective } from "./atmosphere";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -957,6 +958,13 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
   const updateWoodland = createWoodland(scene, store, air);
   const updateBuildings = createBuildings(scene, store, air);
   let first = true;
+  const updateShore = (x: number, z: number, rebuilt: boolean): void => {
+    const [west, south] = shoreOrigin(store, x, z), half = manifest.cellMetres / 2;
+    if (!rebuilt && air.shore.west === west - half && air.shore.south === south - half) return;
+    air.shore.map.update(shoreSwell(store, [west, south]));
+    // Texel centres lie on the terrain posts.
+    Object.assign(air.shore, { west: west - half, south: south - half, span: shoreSide * manifest.cellMetres });
+  };
 
   return {
     update: (x, z, seconds, patrol) => {
@@ -1022,6 +1030,7 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
         chunk.mesh.material = material;
         applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, pixels, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!, imageryCache.get(chunk.key) ?? false);
       }
+      updateShore(x, z, first || stale.length > 0);
       first = false;
       updateSea(x, z, seconds);
       lochWater.update(seconds);
