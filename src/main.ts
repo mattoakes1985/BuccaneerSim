@@ -614,7 +614,7 @@ async function start(): Promise<void> {
   let session = createSimulationSession(initialFlight, stores, missionsEnabled);
   const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic() : [];
   const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","nimrod","shackleton"].indexOf(params.get("inspect") ?? "");
-  const updateAirContacts = traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
+  const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
   const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex));
   const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); };
   spawnTraffic();
