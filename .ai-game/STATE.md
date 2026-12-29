@@ -703,3 +703,13 @@ A Bear waypoint inside its own turning circle made it circle for ever on some va
 All ranges, times and speeds are provisional. The Bear does not react. The player's radar still hears of the contact at the same time. User verdict pending.
 
 Follow-up: when a fast player flew through the Bear while the pair was still far off, the mixed-up tracks could make it turn in too soon and fly on for ever in front of the Bear. It now comes round again.
+
+## E17.1 · First Soviet warship · 2026-12-29
+
+Pass condition: a recognisable Soviet warship steams offshore, the Nimrod finds it only when its radar could, the player gets an unidentified contact with bearing and range, and seeing the ship up close changes what the radio and radar picture call it. No combat.
+
+The Nimrod's search reuses `radarSensor.ts` with a moving antenna, so height sets the horizon and land hides ships. It reports to Moray Radar, which gives the position from the player while it can see the player. Unknown contacts now wait 12 s after another contact call instead of 45, so friendly traffic does not delay them; this applies to the Bear too. The ship is a session entity stepped by the simulation, outside the strike targets.
+
+Sourced: dimensions, gun numbers and 18-knot cruise for the [Sverdlov class](https://en.wikipedia.org/wiki/Sverdlov-class_cruiser); [27 Soviet warships within 50 miles of the UK in 1977](https://api.parliament.uk/historic-hansard/written-answers/1978/jun/22/ussr-naval-activity); [40 NM for the ASV 13 radar against a destroyer](https://en.wikipedia.org/wiki/ASV_radar). Provisional: this ship's visit and track, the same range for a later radar, superstructure layout by eye, 2 NM identification range, wording. Not modelled: sea state, other ships on the Nimrod's radar, cloud when identifying.
+
+Tests cover the track against land and other ships, horizon, range and hills, the reports, both starts through to identification, and restart. The game loaded in software WebGL2 and the model was viewed on its own; the flight to the ship has not been flown by hand. User verdict pending.

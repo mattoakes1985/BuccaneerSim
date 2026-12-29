@@ -16,9 +16,15 @@
     "around": "Sabre Two, going around.",
     "vacated": "Sabre Two, runway vacated."
   },
-  "pilot-mariner": { "normal": "Moray Radar, Mariner One, operations normal, continuing patrol." },
+  "pilot-mariner": {
+    "normal": "Moray Radar, Mariner One, operations normal, continuing patrol.",
+    "surface": "Moray Radar, Mariner One, unidentified surface contact."
+  },
   "pilot-watchman": { "normal": "Moray Radar, Watchman One, operations normal, continuing patrol." },
-  "pilot-jackal": { "bear": "Moray Radar, Jackal One, visual with your contact. One Soviet Bear." },
+  "pilot-jackal": {
+    "bear": "Moray Radar, Jackal One, visual with your contact. One Soviet Bear.",
+    "cruiser": "Moray Radar, Jackal One, visual with your surface contact. One Soviet cruiser, Sverdlov class."
+  },
   "ground-lossie": { "taxi": "Sabre, Lossie Ground, taxi, runway two eight." },
   "tower-lossie": {
     "takeoff": "Sabre, Lossie Tower, clear take-off, runway two eight.",
@@ -44,6 +50,7 @@
     "above": "above you.",
     "below": "below you.",
     "level": "same level.",
+    "surface": "on the surface.",
     "sabre": "Friendly, Sabre, Phantom.",
     "mariner": "Friendly, Mariner One, Nimrod.",
     "watchman": "Friendly, Watchman One, Shackleton.",
@@ -51,6 +58,8 @@
     "unknownAt": "Unidentified contact, bearing",
     "bear": "Soviet Bear.",
     "bearReply": "Roger, Soviet Bear. Stay with it.",
+    "cruiser": "Soviet cruiser.",
+    "cruiserReply": "Roger, Soviet cruiser. Keep your distance.",
     "digit0": "zero", "digit1": "one", "digit2": "two", "digit3": "three", "digit4": "four",
     "digit5": "five", "digit6": "six", "digit7": "seven", "digit8": "eight", "digit9": "nine",
     "clock1": "one o'clock,", "clock2": "two o'clock,", "clock3": "three o'clock,", "clock4": "four o'clock,",

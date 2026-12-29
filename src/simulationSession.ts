@@ -1,4 +1,5 @@
 import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAircraft.ts";
+import { stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
 import { stepSortie } from "./aiSortie.ts";
 import { SIMULATION_STEP_SECONDS } from "./simulation.ts";
 import { createSessionEntities } from "./sessionEntities.ts";
@@ -14,6 +15,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
   const model = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
   let remainder = 0;
   const autonomous = new Map<string, AutonomousAircraft>();
+  const surface: SurfaceShip[] = [];
   return {
     registry: entities.registry,
     addAircraft(id: string, state: AutonomousAircraft) {
@@ -21,6 +23,11 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
         ...(state.sortie ? { sortie: { ...state.sortie } } : {}) };
       entities.registry.register({ id, kind: "aircraft", state: owned });
       autonomous.set(id, owned);
+    },
+    addShip(id: string, state: SurfaceShip) {
+      const owned = { ...state };
+      entities.registry.register({ id, kind: "ship", state: owned });
+      surface.push(owned);
     },
     removeAircraft(id: string) {
       if (!autonomous.delete(id)) return false;
@@ -43,6 +50,7 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
           if (aircraft.sortie) stepSortie(aircraft, SIMULATION_STEP_SECONDS, player, id => autonomous.get(id));
           else stepAutonomousAircraft(aircraft, SIMULATION_STEP_SECONDS);
         }
+        for (const ship of surface) stepSurfaceShip(ship, SIMULATION_STEP_SECONDS);
         if (missionsEnabled) stepStores(stores, state, ground);
         observeTick?.(state, clock.seconds);
       });

@@ -67,6 +67,7 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 - E11.3 radar picture and radio integration (sensor-derived tracks for Moray Radar merged 2026-12-29); then E09, E16.1 and E12.1. Preserve parallel flight experience improvements.
 - E16.1 first Soviet contact: one Bear-D patrols past Ark Royal, is reported by Moray Radar as unidentified and is identified by eye. Merged 2026-12-29 (PR #56) with an original stand-in model. Open: licensed Bear model, other Soviet types.
 - E12.1 first theatre controller: Moray Radar's unidentified tracks scramble the Phantom pair, limited by readiness, with seeded Bear visits. Merged 2026-12-29 (PR #59). Open: saving, more squadrons and bases, tension, fuel and weapons for AI aircraft, the Bear reacting to being intercepted.
+- E17.1 first Soviet warship: one Sverdlov-class cruiser steams off the Moray Firth, is found by the Nimrod's own surface search, is reported as unidentified with bearing and range, and is named once the player has seen it. Merged 2026-12-29 (PR #60). Open: escorts, reactions to aircraft, damage, saving, other classes.
 - Asset acceptance: gear/doors, control surfaces, propellers where applicable, appropriate variants, geometry budgets, verified redistribution rights. Free assets only.
 
 ## Role-dependent communications (2026-12-29)
