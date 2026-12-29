@@ -613,6 +613,7 @@ async function start(): Promise<void> {
   let session = createSimulationSession(initialFlight, stores, missionsEnabled);
   const phantomEnabled = missionsEnabled && region.id === "moray" && params.has("phantom");
   const updatePhantom = createPhantomPatrolView(scene, air);
+  const inspectPhantom = phantomEnabled && params.get("phantom") === "inspect";
   if (phantomEnabled) session.addAircraft(PHANTOM_PATROL_ID, createPhantomPatrol());
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
@@ -806,7 +807,15 @@ async function start(): Promise<void> {
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
     panel?.update(session.flight, stores, guide, holding, warming);
-    if (phantomEnabled) updatePhantom(session.registry.get(PHANTOM_PATROL_ID)?.state as AutonomousAircraft | undefined, camera.position);
+    if (phantomEnabled) {
+      const contact = session.registry.get(PHANTOM_PATROL_ID)?.state as AutonomousAircraft | undefined;
+      if (inspectPhantom && contact) {
+        const target = new Vector3(contact.east, contact.altitude + 2, contact.north);
+        camera.position.copyFromFloats(contact.east + 35, contact.altitude + 12, contact.north - 45);
+        camera.setTarget(target);
+      }
+      updatePhantom(contact, camera.position);
+    }
     scene.render();
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
