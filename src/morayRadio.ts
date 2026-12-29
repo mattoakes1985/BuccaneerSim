@@ -1,6 +1,9 @@
 import { runwayApproach } from "./sortie.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
+import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
+import { DECK, carrierPose } from "./carrier.ts";
+import { deckUse, foulDeck } from "./deckTraffic.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { radarPicture, radarReports } from "./radarPicture.ts";
@@ -38,6 +41,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
     patrols: [{ id: NIMROD, radar: RADAR }, { id: SHACKLETON, radar: RADAR }],
     landing: { tower, runway: main, crossing, elevation: lossiemouth.elevation },
+    carrier: { ship: "ark-royal", aircraft: ARK_BUCCANEER_ID },
     radar: RADAR,
     identities: { [PHANTOM_PATROL_ID]: "sabre", [PHANTOM_WINGMAN_ID]: "sabre", [NIMROD]: "mariner", [SHACKLETON]: "watchman" },
     memory,
@@ -67,7 +71,9 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         return nimrod ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
       });
       traffic.observe(time, () => ({ time, listener: listen(flight), aircraft: aircraft(), tracks: tracks(time),
-        ships: ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east })) }));
+        foulDeck: foulDeck(flight, deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time)),
+        ships: [{ id: "ark-royal", ...carrierPose(time), altitude: DECK + 30 },
+          ...ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east }))] }));
     },
     next: traffic.next,
     /** What the radar itself holds, without the ships the Nimrod reports, for the controller's decisions. */

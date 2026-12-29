@@ -330,6 +330,22 @@ function structure(k: Kit) {
   k.box(5, 2.4, 1, -23, h + 0.8, -87, shade);
 }
 
+/** Returns a setter: 0 raised and hidden, 1 fully down. */
+export function createTailhook(scene: Scene, aircraft: TransformNode) {
+  const hookKit = new Kit(scene, "tailhook");
+  hookKit.barrel(0.14, 3.1, 0, 0, -1.55, black);
+  for (let i = 0; i < 5; i++) hookKit.barrel(0.15, 0.27, 0, 0, -0.4 - i * 0.52, white);
+  hookKit.box(0.26, 0.2, 0.5, 0, 0, -3.1, black);
+  hookKit.box(0.26, 0.23, 0.13, 0, 0.16, -3.3, black);
+  const hook = hookKit.finish();
+  hook.parent = aircraft;
+  hook.position.set(0, -0.68, -4.3);
+  return (position: number) => {
+    hook.setEnabled(position > 0);
+    hook.rotation.x = -0.7 * position;
+  };
+}
+
 export function createCarrierView(scene: Scene, aircraft: TransformNode, air: Atmosphere) {
   const kit = new Kit(scene, "HMS Ark Royal");
   structure(kit);
@@ -355,18 +371,11 @@ export function createCarrierView(scene: Scene, aircraft: TransformNode, air: At
       return { anchor, cable };
     }),
   );
-  const hookKit = new Kit(scene, "tailhook");
-  hookKit.barrel(0.14, 3.1, 0, 0, -1.55, black);
-  for (let i = 0; i < 5; i++) hookKit.barrel(0.15, 0.27, 0, 0, -0.4 - i * 0.52, white);
-  hookKit.box(0.26, 0.2, 0.5, 0, 0, -3.1, black);
-  hookKit.box(0.26, 0.23, 0.13, 0, 0.16, -3.3, black);
-  const hook = hookKit.finish();
-  hook.parent = aircraft;
-  hook.position.set(0, -0.68, -4.3);
+  const hook = createTailhook(scene, aircraft);
   return (state: FlightState) => {
     const c = state.carrier;
     root.setEnabled(!!c);
-    hook.setEnabled(!!c && c.hookPosition > 0);
+    hook(c?.hookPosition ?? 0);
     if (!c) return;
     const ship = carrierPose(state.simulationTime);
     root.position.set(ship.east, 0, ship.north);
@@ -374,7 +383,6 @@ export function createCarrierView(scene: Scene, aircraft: TransformNode, air: At
     spray(ship.east, ship.north, ship.heading, Math.hypot(ship.eastMps, ship.northMps));
     crew(state, ship.heading);
     shade(ship.heading);
-    hook.rotation.x = -0.7 * c.hookPosition;
     const tip = hookTip(state);
     cables.forEach((pair, i) => {
       const end = c.run?.wire === i + 1 ? landingPoint(tip.across, tip.along) : landingPoint(0, WIRES[i]);

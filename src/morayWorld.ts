@@ -7,6 +7,9 @@ import { stepSortie, runwayBusy, type Sortie } from "./aiSortie.ts";
 import type { AIFlightPhase } from "./aiAircraftConfiguration.ts";
 import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAircraft.ts";
 import { BEAR_ID, bearVisit } from "./bearPatrol.ts";
+import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
+import { DECK } from "./carrier.ts";
+import { deckBlocksStart } from "./deckTraffic.ts";
 import { contactIds, contacts, shipMotion, type Contact, type PatrolShip } from "./fleet.ts";
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
 import { readNavigation, type NavigationState } from "./navigation.ts";
@@ -36,10 +39,10 @@ export interface World {
   /** The player's chart: waypoints and reported contacts. */
   navigation?: NavigationState;
 }
-export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: boolean; traffic?: boolean }
+export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: boolean; traffic?: boolean; ark?: number }
 
-export function newWorld(seed: number, { sortie = 0, bear, closeCruiser = false, traffic = true }: WorldOptions = {}): World {
-  return { seed, time: 0, aircraft: traffic ? createMorayAirTraffic(sortie, bear, seed) : [],
+export function newWorld(seed: number, { sortie = 0, bear, closeCruiser = false, traffic = true, ark = 0 }: WorldOptions = {}): World {
+  return { seed, time: 0, aircraft: traffic ? createMorayAirTraffic(sortie, bear, seed, ark) : [],
     ships: { alpha: 0, bravo: 0, charlie: 0 }, cruiser: traffic ? createCruiser(closeCruiser) : undefined,
     stocks: { fuelKg: FULL_FUEL_KG, stores: FULL_STORES } };
 }
@@ -57,15 +60,17 @@ export function placeShips(world: World, stores: Stores): void {
 export function clearTheStart(world: World, start: (time: number) => FlightState): void {
   const dt = 1 / 30, find = (id: string) => world.aircraft.find(a => a.id === id)?.state;
   const blocked = () => {
-    const { positionNed: p, altitudeMeters, heightAboveGroundMeters, onGround } = start(world.time), room = onGround ? 250 : 2500;
+    const flight = start(world.time), ark = find(ARK_BUCCANEER_ID);
+    if (deckBlocksStart(flight, ark)) return true;
+    const { positionNed: p, altitudeMeters, heightAboveGroundMeters, onGround } = flight, room = onGround ? 250 : 2500;
     const plan = find(PHANTOM_PATROL_ID)?.sortie?.plan;
     const atField = !!plan && Math.hypot(p.x - plan.runway.centre[1], p.y - plan.runway.centre[0]) < 5000 && (onGround || heightAboveGroundMeters < 300);
-    return world.aircraft.some(({ state: s }) => (Math.hypot(s.north - p.x, s.east - p.y) < room && Math.abs(s.altitude - altitudeMeters) < 300)
+    return world.aircraft.some(({ state: s }) => (!(s === ark && s.altitude < DECK + 8) && Math.hypot(s.north - p.x, s.east - p.y) < room && Math.abs(s.altitude - altitudeMeters) < 300)
       || (atField && [plan.runway, ...plan.crossingRunways].some((r, i) => runwayBusy(r, plan.elevation, s, i > 0))));
   };
   for (let waited = 0; waited < 600 && blocked(); waited++) for (let i = 0; i < 30; i++) {
     for (const { state } of world.aircraft) {
-      if (state.sortie) stepSortie(state, dt, undefined, find);
+      if (state.sortie) stepSortie(state, dt, undefined, find, world.time);
       else stepAutonomousAircraft(state, dt);
     }
     for (const id of contactIds) world.ships[id] += dt;
@@ -139,6 +144,7 @@ function readSortie(base: Sortie, s: Fields): Sortie {
   const { plan, formation, partnerId } = base, leg = oneOf(s, "leg", LEGS);
   const track = leg === "taxiOut" || leg === "taxiIn" ? plan[leg].track : plan.air.track;
   const offset = (value: unknown, what: string) => { const o = fields(value, what); return { right: num(o, "right", -5000, 5000), back: num(o, "back", -5000, 5000), down: num(o, "down", -5000, 5000) }; };
+  if (plan.deck && leg === "away") fail("leg");
   return {
     plan, formation, partnerId, leg, along: num(s, "along", 0, leg === "parked" ? FAR : track.length), wait: num(s, "wait", -FAR, 3600),
     heightError: num(s, "heightError", -5000, 5000), joined: num(s, "joined", 0, 1), sorties: whole(s, "sorties"), goArounds: whole(s, "goArounds"),
@@ -199,6 +205,8 @@ function read(text: string): World {
     reported: heard("reported", time), calledNm: heard("calledNm", 1000) } };
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
+    // Worlds saved before Ark Royal had her own aircraft get one now.
+    if (entry.id === ARK_BUCCANEER_ID && aircraft[entry.id] === undefined) continue;
     entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
     if (entry.id === BEAR_ID) entry.state.route = bearVisit(seed, theatre.visit, theatre.sought);
   }
@@ -212,7 +220,7 @@ export function restoreWorld(text: string | undefined): World | undefined {
     // Fly a copy for a few seconds first, so a save that reads well but cannot run is turned down here.
     const trial = read(text), find = (id: string) => trial.aircraft.find(a => a.id === id)?.state;
     for (let i = 0; i < 90; i++) for (const { state } of trial.aircraft) {
-      if (state.sortie) stepSortie(state, 1 / 30, undefined, find);
+      if (state.sortie) stepSortie(state, 1 / 30, undefined, find, trial.time + i / 30);
       else stepAutonomousAircraft(state, 1 / 30);
       if (![state.north, state.east, state.altitude, state.heading, state.speed].every(Number.isFinite)) fail("motion");
     }

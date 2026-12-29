@@ -172,3 +172,11 @@ test("the store survives a browser that refuses storage, and forgetting it start
   assert.deepEqual([20, 150, 4380].map(worldAge), ["just begun", "2 min", "1 h 13 min"]);
   assert.ok(isSceneLink(new URLSearchParams("region=moray&bear=200")) && !isSceneLink(new URLSearchParams("region=moray&start=runway&objective=free")));
 });
+
+test("a world saved before Ark Royal had her own aircraft keeps everything else and gains one", () => {
+  const old = JSON.parse(saves[3].text);
+  delete old.aircraft["aircraft:ark-buccaneer-1"];
+  const world = restoreWorld(JSON.stringify(old))!;
+  assert.equal(world.time, old.time);
+  assert.ok(world.aircraft.find(a => a.id === "aircraft:ark-buccaneer-1")!.state.sortie);
+});

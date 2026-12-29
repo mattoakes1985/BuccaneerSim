@@ -26,7 +26,7 @@ After a recovery, release the wire and follow **SERVICE BAY** in the guidance to
 
 The engines now burn fuel, shown as **FUEL** in the readout and on the cockpit gauge, and the weight falls with it. They stop when it runs out. A carrier start has about a third of a tank.
 
-Capacity (5,600 kg), zero-fuel weight (13,600 kg) and fuel use (0.63 lb/lbf/h) are estimates to check against a manual. Pumping speed (100 kg/s), three seconds per bomb, the ship's stock (20,000 kg and 24 bombs, refilled at 10,000 kg and 12 bombs an hour and kept between flights in Moray) and the bay position are game tuning. Bombs do not yet change the aircraft's weight or drag. Deck crew do not react to servicing, and the bay is not reserved against other aircraft (E25.4).
+Capacity (5,600 kg), zero-fuel weight (13,600 kg) and fuel use (0.63 lb/lbf/h) are estimates to check against a manual. Pumping speed (100 kg/s), three seconds per bomb, the ship's stock (20,000 kg and 24 bombs, refilled at 10,000 kg and 12 bombs an hour and kept between flights in Moray) and the bay position are game tuning. Bombs do not yet change the aircraft's weight or drag. Deck crew do not react to servicing, and the ship's own Buccaneer keeps out of the bay while you are in it.
 
 ![Service bay and menu](../.ai-game/evidence/E25.2-service.jpg)
 
@@ -41,13 +41,24 @@ Capacity (5,600 kg), zero-fuel weight (13,600 kg) and fuel use (0.63 lb/lbf/h) a
 - **Characterisation.** The carrier steams at 12 m/s on a 12 km radius turn. The model has a level deck, a single working bow catapult, automatic launch rotation, a 69 m/s shuttle exit speed relative to the deck, a roughly 3.5° starting slope and 84 m of cable runout. The second catapult is scenery. The deck shape, island, hook geometry, capture window, trim and shuttle and cable forces are approximations for the game. The sea stays level and there is no wind. The stern and island use simple collision volumes.
 - **Assets.** The existing ship kit, wake and Babylon.js renderer are reused, with earcut for the footprint. The [FlightGear UK R09 listing](https://sites.google.com/view/fgukhangar/flightgear-uk-home-page/hangar/ai-and-multiplayer-ships/hms-ark-royal-r09) was considered. The game uses original procedural geometry and paint so the scaled deck, cables and wheel contact share the same coordinates. No third-party ship mesh or texture was imported. Existing [Buccaneer credits](../public/models/CREDITS.md) apply.
 
+## Ark Royal's own Buccaneer
+
+One Buccaneer, callsign Lance One, works from the ship by itself. It lands on the wires, folds its wings, taxies forward past the port side of the catapult to its stand on the port bow, turns round for four minutes, then taxies aft and round behind the shuttle, spreads its wings, launches and flies a ten-minute circuit of the ship. All of it is measured on the moving deck. It uses the same sortie lifecycle as the Phantoms (`src/aiSortie.ts`); `src/arkBuccaneer.ts` holds only the ship's plan. It is kept in the saved Moray world.
+
+It waits for you. It stays parked while you are on the catapult, in the service bay, taxiing, in the wires or within 5 km on final. It stops short if you are in its way, and goes round if you are on the landing area, close ahead on final or on its stand. If you are on the shuttle it can still land and taxi past to port. You cannot attach while it is at the shuttle, or launch while it is ahead of you on the track. The guidance says when to hold or go round, and Ark Royal calls a foul deck. Nothing stops you landing on a foul deck, and there are no collisions between aircraft yet. The rules are in `src/deckTraffic.ts`.
+
+- `/?region=moray&carrier=deck&ark=20` sits you on the catapult with it about a minute from landing.
+- `/?region=moray&carrier=deck&inspect=ark&ark=20` follows it instead; `ark=<seconds>` starts later in the cycle. These links do not touch the saved world.
+
+The route, circuit, timings, callsign and clearances are provisional game values. It does not draw on the ship's fuel yet.
+
 ## Deck activity
 
 Look to starboard from the shuttle. The director in yellow raises both arms during the engine run-up and gives the launch signal as the shuttle moves. Teams inspect aircraft, signal, keep watch, use radios, gesture in pairs and run or walk between stations. Their movement follows simulation time and freezes on pause. At long range individual figures are hidden.
 
 [Deck views](../.ai-game/evidence/CV2-deck.jpg) · [Historical reference and in-game layout](../.ai-game/evidence/CV2-compare.jpg)
 
-Seven folded Buccaneers, a Sea King, four tractors and five service carts ride with the ship. The aircraft and personnel are scenery. They add no collisions or changes to flight handling. The lineup, jersey colours, gestures and timing are artistic approximations. The jets share the player's paint and markings. The blue-grey helicopter is adapted from the airfield HAR.3. See the [model credits](../public/models/CREDITS.md) for attribution. Run `python3 scripts/build-deck-aircraft.py` with NumPy and Pillow after changing the source GLBs.
+Six folded Buccaneers, a Sea King, four tractors and five service carts ride with the ship. These aircraft and the personnel are scenery. They add no collisions or changes to flight handling. The lineup, jersey colours, gestures and timing are artistic approximations. The jets share the player's paint and markings. The blue-grey helicopter is adapted from the airfield HAR.3. See the [model credits](../public/models/CREDITS.md) for attribution. Run `python3 scripts/build-deck-aircraft.py` with NumPy and Pillow after changing the source GLBs.
 
 ### Parked wing fold
 

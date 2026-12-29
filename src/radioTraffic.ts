@@ -30,7 +30,9 @@ export interface RadioWorld {
   /** What the radar station holds, including the listener when it can see them. */
   tracks: readonly RadarTrack[];
   /** Ships the listener might recognise by eye. */
-  ships?: readonly { id: string; north: number; east: number }[];
+  ships?: readonly { id: string; north: number; east: number; altitude?: number }[];
+  /** The listener is about to land on a deck that is in use. */
+  foulDeck?: boolean;
 }
 /** Which stations a formation talks to, and where it calls. */
 export interface RadioFlight { leader: string; wingman: string; ground: string; tower: string; radar: string }
@@ -46,6 +48,8 @@ export interface RadioTrafficOptions {
   flights: readonly RadioFlight[];
   /** Aircraft that check in with radar as they patrol. */
   patrols: readonly { id: string; radar: string }[];
+  /** A ship that controls her own deck, and the aircraft she operates. The ship is also in `ships`. */
+  carrier?: { ship: string; aircraft: string };
   /** Runway the listener's `finalRange` refers to, its tower, and the runways that cross it. */
   landing?: { tower: string; runway: Runway; crossing: readonly Runway[]; elevation: number };
   radar: string;
@@ -69,7 +73,7 @@ const SERVICE_COOLDOWN = 30, TOWER_NM = 5;
 const UPDATE_COOLDOWN = 60, UPDATE_CLOSED_NM = 3, UPDATE_NEAREST_NM = 2;
 /** Close enough, for long enough, to recognise a large aircraft. Provisional; cloud and view direction are ignored. */
 const SIGHT_NM = 1, SIGHT_SECONDS = 5, FORGET_SECONDS = 120, FORGET_NM = 5;
-const TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500;
+const TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, WAVE_OFF_COOLDOWN = 20;
 const NM = 1852, FEET = 0.3048;
 
 /** Closest approach within 40 s, passing within 1 km and 1,000 ft. Slow closure, as when joining formation, is ignored. */
@@ -106,16 +110,21 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const strangerName = (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified");
   const state = (id: string) => world.aircraft.find(a => a.id === id)?.state;
   const distanceNm = (p: { north: number; east: number }) => Math.hypot(p.north - world.listener.north, p.east - world.listener.east) / NM;
+  /** Where a station transmits from, if it is anywhere in particular. */
+  const place = (stationId: string) => {
+    const ship = world.ships?.find(s => s.id === stationId);
+    return radioStation(stationId)?.site ?? state(stationId) ?? (ship && { ...ship, altitude: ship.altitude ?? 0 });
+  };
   /** Within radio line of sight of the speaker. */
   const audible = (stationId: string) => {
     if (stationId === world.listener.stationId) return true;
-    const from = radioStation(stationId)?.site ?? state(stationId);
+    const from = place(stationId);
     return !!from && distanceNm(from) <= horizonNm(from.altitude, world.listener.altitude);
   };
   /** The listener is close enough to a controller to be on its frequency. */
   const inService = (controller: string) => {
-    const station = radioStation(controller);
-    return !!station?.site && distanceNm(station.site) <= (station.serviceNm ?? Infinity);
+    const site = place(controller);
+    return !!site && distanceNm(site) <= (radioStation(controller)?.serviceNm ?? Infinity);
   };
   const line = (stationId: string, recipientId: string, ...clips: string[]): RadioTransmission =>
     ({ stationId, recipientId, clips, simulationTime: world.time, text: phraseText(radioStation(stationId)!.voiceId, clips) });
@@ -161,6 +170,16 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         call(tower, id + ":final", [line(id, tower, "final"), line(tower, id, clearance)], 14);
       if (s.sortie.goArounds > before.goArounds) call(tower, id + ":final", [line(id, tower, "around")], 8);
     }
+  }
+
+  function deck() {
+    if (!options.carrier) return;
+    const { ship, aircraft } = options.carrier, s = state(aircraft), before = seen.get(aircraft), { time, listener } = world;
+    if (world.foulDeck && network.ready("foul", WAVE_OFF_COOLDOWN, time)) call(ship, "foul", [line(ship, listener.stationId, "waveOff")], 4, "urgent");
+    if (!s?.sortie || before?.leg !== "air" || s.sortie.leg !== "air") return;
+    const finals = s.sortie.plan.air.touchdown - 2500;
+    if (before.along < finals && s.sortie.along >= finals) call(ship, aircraft + ":final", [line(aircraft, ship, "final"), line(ship, aircraft, "land")], 14);
+    if (s.sortie.goArounds > before.goArounds) call(ship, aircraft + ":final", [line(aircraft, ship, "around")], 8);
   }
 
   /** What the controller orders and what the crew sent reports back. */
@@ -239,7 +258,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     const unknown = contacts.find(t => t.live && !reported.has(t.id) && stranger(t.id));
     if (!unknown && !network.ready("contact", CONTACT_COOLDOWN, time)) return;
     const fresh = unknown ?? contacts.find(t => t.live && !reported.has(t.id) && !reported.has(partner.get(t.id) ?? "") && t.rangeNm <= CONTACT_NM && name(t.id));
-    const place = (t: typeof contacts[number], opening: string, ...ending: string[]) => {
+    const report = (t: typeof contacts[number], opening: string, ...ending: string[]) => {
       const miles = Math.max(1, Math.round(t.rangeNm));
       const search = options.surfaceSearch;
       const found = t.surface && search && opening === "contact" && stranger(t.id) ? [line(search, station, "surface")] : [];
@@ -248,14 +267,14 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         contact: { id: t.id, name: contactName(t.id, strangerName), friendly: !!radioStation(t.id), surface: !!t.surface, position: { bearing: Math.round(t.bearing) % 360, rangeNm: miles } } }], 15);
     };
     if (fresh) {
-      if (!place(fresh, "contact", name(fresh.id) ?? "unknown")) return;
+      if (!report(fresh, "contact", name(fresh.id) ?? "unknown")) return;
       reported.set(fresh.id, time);
       if (stranger(fresh.id)) updatedNm.set(fresh.id, fresh.rangeNm);
       return;
     }
     if (!network.ready("contact", UPDATE_COOLDOWN, time)) return;
     const chased = contacts.find(t => t.live && stranger(t.id) && t.rangeNm > UPDATE_NEAREST_NM && t.rangeNm <= (updatedNm.get(t.id) ?? 0) - UPDATE_CLOSED_NM);
-    if (chased && place(chased, "unknownAt")) updatedNm.set(chased.id, chased.rangeNm);
+    if (chased && report(chased, "unknownAt")) updatedNm.set(chased.id, chased.rangeNm);
   }
 
   function landing() {
@@ -285,6 +304,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         if (s && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
           call(controller, id + ":normal", [line(id, controller, "normal")], 40);
       }
+      deck();
       warnings();
       sightings();
       radar();
