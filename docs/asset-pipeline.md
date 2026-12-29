@@ -14,3 +14,10 @@ Listed CC BY, 62,700 triangles (not measured). British FG.1/FGR.2 adaptation req
 6. Keep existing visitor assets unchanged during initial intake implementation.
 
 F20.1 provides metadata and release checks only; automated Blender conversion, GLB inspection, attribution export and CI enforcement on published assets are follow-up work. No new mesh has been acquired.
+
+## F20.2 offline preparation
+Run Blender 4.x from the repository root:
+```sh
+blender -b --python-exit-code 1 -P scripts/prepare-asset.py -- /private/source.fbx /private/prepared/model.glb --scale 1
+```
+Supports GLB/glTF, FBX and OBJ. Scale is explicit; determine it from reference dimensions. Reports evaluated mesh triangles, Blender XYZ bounds, texture availability and output bytes. Does not infer orientation, origin, variant, rigging or rights. Output remains outside public; inspected stays false until manual review. Existing output is never overwritten. No Blender runtime test yet; run on a real candidate before relying on the report. LOD and attribution automation remain follow-ups.
