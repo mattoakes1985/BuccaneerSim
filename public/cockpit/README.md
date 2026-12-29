@@ -11,3 +11,16 @@ Changes made on 6 December 2026: converted AC3D and SGI textures to glTF/PNG; ke
 and canopy parts only; made the glass nearly clear; left out the FlightGear HUD canvas and the E2B
 standby compass and the HUD glass. The game adds the windscreen pillars, sight frame and lighting, and loads
 the control column that the original leaves commented out.
+
+## Pilot sight and instrument panels
+
+`pilot-instruments.glb` is original art for Buccaneer Sim. The reference photographs document the
+padded brow, hinge hardware, projector well and instrument panel layout. All colours, geometry and
+surface detail in the asset were authored for the simulator. The exact dimensions are fitted to the
+existing cockpit model. The FlightGear cockpit still supplies the surrounding structure and controls.
+
+Rebuild from the repository root with Blender 4.5:
+
+```sh
+blender -b -t 2 --factory-startup --python-exit-code 1 --python scripts/build-cockpit-instruments.py
+```

@@ -33,8 +33,13 @@ export const SCALE = 20;
 /** Pilot's eye in the model's own frame (x right, y up, z aft), metres. */
 // The model's cockpit centreline is a little to the left of its origin.
 const EYE = { x: -0.033, y: 1.16, z: -5.3 };
-/** The strike sight's combining glass, centred on the pilot's eye line (metres, model frame). */
+/** The sight glass and the symbology mask share the same six corners in model metres. */
 const SIGHT_GLASS = { halfWidth: 0.062, bottom: 1.03, top: 1.195, bottomZ: -5.8, topZ: -5.73 };
+function sightGlassOutline(): number[][] {
+  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth, cut = .022;
+  const at = (x: number, t: number): number[] => [x, g.bottom + (g.top - g.bottom) * t, g.bottomZ + (g.topZ - g.bottomZ) * t];
+  return [at(left, 0), at(right, 0), at(right, .8), at(right - cut, 1), at(left + cut, 1), at(left, .8)];
+}
 const DEG = 180 / Math.PI;
 const clamp = (v: number, low: number, high: number): number => Math.max(low, Math.min(high, v));
 
@@ -310,7 +315,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode, layout: boolean): 
 }
 
 /** The sight's black tube housing and its combining glass, and the shade over the instrument panel. */
-function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>, layout: boolean): Mesh[] {
+function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>, layout: boolean, authored: boolean): Mesh[] {
   const pbr = (name: string, r: number, g: number, b: number, rough: number, metallic: number): PBRMaterial => {
     const m = new PBRMaterial(name, scene); m.albedoColor = new Color3(r, g, b); m.roughness = rough; m.metallic = metallic; return m;
   };
@@ -330,8 +335,15 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     tex.update(); tex.uScale = 3; tex.vScale = 3;
     return tex;
   };
-  const wear = makeWear(11, "#6f7b94", 1.8);
-  satin.albedoTexture = wear; satin.albedoColor = new Color3(1, 1, 1);
+  const wear = authored ? null : makeWear(11, "#6f7b94", 1.8);
+  if (wear) {
+    satin.albedoTexture = wear;
+    satin.albedoColor = Color3.White();
+  } else {
+    satin.albedoColor = new Color3(.025, .029, .027);
+    satin.roughness = .64;
+    satin.specularIntensity = .23;
+  }
   const shade = pbr("panel-shade", 0.03, 0.033, 0.037, 0.6, 0.2);
   shade.unlit = true;
   shade.backFaceCulling = false;
@@ -339,71 +351,70 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   const keep = <T extends Mesh>(mesh: T, material: PBRMaterial, x: number, y: number, z: number): T => {
     mesh.material = material; mesh.position.set(x, y, z); mesh.parent = parent; out.push(mesh); return mesh;
   };
-  // The sight head, after the museum photographs: a fat black padded block facing the pilot, a steel bowl behind it
-  // that the glass rises out of, and a thin dark frame round the glass. Everything is one solid assembly on the shroud.
   const gl = SIGHT_GLASS, gx = EYE.x;
-  const steel = pbr("hud-steel", 0.9, 0.9, 0.92, 0.6, 0.6); steel.albedoTexture = wear; steel.albedoColor = new Color3(0.7, 0.72, 0.76);
-  // The big black padded block in front of the glass base, as in the museum photographs: matt black, soft rounded edges.
-  const rubber = pbr("hud-pad", layout ? .012 : .03, layout ? .014 : .031, layout ? .019 : .036, 0.88, 0);
-  // Tapered: wide where it meets the shroud, narrower at the top, with soft corners.
-  const rr = (hwBot: number, hwTop: number, hh: number, rad: number): Vector3[] => {
-    const pts: Vector3[] = [];
-    for (const [ox, oy, a0] of [[hwTop - rad, hh - rad, 0], [-hwTop + rad, hh - rad, 90], [-hwBot + rad, -hh + rad, 180], [hwBot - rad, -hh + rad, 270]] as const) {
-      for (let k = 0; k <= 6; k += 1) { const a = (a0 + 90 * k / 6) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
-    }
-    pts.push(pts[0].clone()); return pts;
-  };
-  const padTop = gl.bottom - 0.014, padBottom = layout ? 0.936 : 0.948;
-  const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.078, 0.062, (padTop - padBottom) / 2, 0.02), path: [new Vector3(0, 0, -0.04), new Vector3(0, 0, layout ? 0.087 : 0.018)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
-  keep(pad, rubber, gx, (padTop + padBottom) / 2, gl.bottomZ + 0.004);
-  // Steel bowl on top of the pad that the glass rises from, with a dark lens inside.
-  const bowl = MeshBuilder.CreateCylinder("hud-bowl", { diameter: 0.098, height: 0.016, tessellation: 28 }, scene);
-  keep(bowl, steel, gx, padTop + 0.002, gl.bottomZ + 0.004);
-  keep(MeshBuilder.CreateCylinder("hud-bowl-lens", { diameter: 0.078, height: 0.004, tessellation: 28 }, scene), pbr("hud-bowl-glass", 0.01, 0.03, 0.035, 0.1, 0.5), gx, padTop + 0.011, gl.bottomZ + 0.004);
-  // Two slim posts carry the glass; nothing surrounds it. Each stands on a small base plate on the shroud.
-  const slope = Math.atan2(gl.topZ - gl.bottomZ, gl.top - gl.bottom);
-  const bowlY = gl.bottom - 0.012;
-  for (const side of [-1, 1]) {
-    const x = gx + side * (gl.halfWidth - 0.006);
-    keep(MeshBuilder.CreateCylinder("hud-post-base", { diameter: 0.026, height: 0.008, tessellation: 14 }, scene), steel, x, gl.bottom - 0.034, gl.bottomZ + 0.004);
-    const post = keep(MeshBuilder.CreateBox("hud-post", { width: 0.008, height: 0.06, depth: 0.008 }, scene), steel, x, gl.bottom - 0.004, gl.bottomZ + 0.002);
-    post.rotation.x = -slope;
-    keep(MeshBuilder.CreateBox("hud-clamp", { width: 0.016, height: 0.022, depth: 0.014 }, scene), steel, x, gl.bottom + 0.012, gl.bottomZ + 0.004).rotation.x = -slope;
-  }
-  if (layout) {
-    const casting = pbr("sight-casting", .033, .041, .050, .83, .06);
-    const mount = pbr("sight-mounts", .073, .089, .100, .77, .12);
-    const metal = pbr("sight-fasteners", .18, .19, .18, .72, .27);
-    const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, material: PBRMaterial) =>
-      keep(MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene), material, x, y, z);
-    const bracket = box("sight-projector-base", .123, .054, .121, gx, .935, -5.756, casting);
-    bracket.rotation.x = -.12;
-    const cover = box("sight-projector-face", .103, .036, .013, gx, .944, -5.689, casting);
-    cover.rotation.x = -.12;
+  if (!authored) {
+    // The sight head, after the museum photographs: a fat black padded block facing the pilot, a steel bowl behind it
+    // that the glass rises out of, and a thin dark frame round the glass. Everything is one solid assembly on the shroud.
+    const steel = pbr("hud-steel", 0.9, 0.9, 0.92, 0.6, 0.6); steel.albedoTexture = wear; steel.albedoColor = new Color3(0.7, 0.72, 0.76);
+    // The big black padded block in front of the glass base, as in the museum photographs: matt black, soft rounded edges.
+    const rubber = pbr("hud-pad", layout ? .012 : .03, layout ? .014 : .031, layout ? .019 : .036, 0.88, 0);
+    // Tapered: wide where it meets the shroud, narrower at the top, with soft corners.
+    const rr = (hwBot: number, hwTop: number, hh: number, rad: number): Vector3[] => {
+      const pts: Vector3[] = [];
+      for (const [ox, oy, a0] of [[hwTop - rad, hh - rad, 0], [-hwTop + rad, hh - rad, 90], [-hwBot + rad, -hh + rad, 180], [hwBot - rad, -hh + rad, 270]] as const) {
+        for (let k = 0; k <= 6; k += 1) { const a = (a0 + 90 * k / 6) * Math.PI / 180; pts.push(new Vector3(ox + Math.cos(a) * rad, oy + Math.sin(a) * rad, 0)); }
+      }
+      pts.push(pts[0].clone()); return pts;
+    };
+    const padTop = gl.bottom - 0.014, padBottom = layout ? 0.936 : 0.948;
+    const pad = MeshBuilder.ExtrudeShape("hud-pad", { shape: rr(0.078, 0.062, (padTop - padBottom) / 2, 0.02), path: [new Vector3(0, 0, -0.04), new Vector3(0, 0, layout ? 0.087 : 0.018)], cap: Mesh.CAP_ALL, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    keep(pad, rubber, gx, (padTop + padBottom) / 2, gl.bottomZ + 0.004);
+    // Steel bowl on top of the pad that the glass rises from, with a dark lens inside.
+    const bowl = MeshBuilder.CreateCylinder("hud-bowl", { diameter: 0.098, height: 0.016, tessellation: 28 }, scene);
+    keep(bowl, steel, gx, padTop + 0.002, gl.bottomZ + 0.004);
+    keep(MeshBuilder.CreateCylinder("hud-bowl-lens", { diameter: 0.078, height: 0.004, tessellation: 28 }, scene), pbr("hud-bowl-glass", 0.01, 0.03, 0.035, 0.1, 0.5), gx, padTop + 0.011, gl.bottomZ + 0.004);
+    // Two slim posts carry the glass; nothing surrounds it. Each stands on a small base plate on the shroud.
+    const slope = Math.atan2(gl.topZ - gl.bottomZ, gl.top - gl.bottom);
     for (const side of [-1, 1]) {
-      const foot = gx + side * .075;
-      box("sight-mount-foot", .024, .013, .049, foot, .968, -5.711, mount);
-      box("sight-mount-upright", .010, .069, .022, foot, .997, -5.707, mount);
-      box("sight-mount-bridge", .012, .012, .091, foot, 1.037, -5.745, mount);
-      const shaft = keep(MeshBuilder.CreateCylinder("sight-pivot", { diameter: .022, height: .027, tessellation: 12 }, scene),
-        metal, foot, 1.034, -5.781);
-      shaft.rotation.z = Math.PI / 2;
-      const screw = keep(MeshBuilder.CreateCylinder("sight-face-screw", { diameter: .010, height: .005, tessellation: 8 }, scene),
-        metal, gx + side * .038, .948, -5.679);
-      screw.rotation.x = Math.PI / 2;
+      const x = gx + side * (gl.halfWidth - 0.006);
+      keep(MeshBuilder.CreateCylinder("hud-post-base", { diameter: 0.026, height: 0.008, tessellation: 14 }, scene), steel, x, gl.bottom - 0.034, gl.bottomZ + 0.004);
+      const post = keep(MeshBuilder.CreateBox("hud-post", { width: 0.008, height: 0.06, depth: 0.008 }, scene), steel, x, gl.bottom - 0.004, gl.bottomZ + 0.002);
+      post.rotation.x = -slope;
+      keep(MeshBuilder.CreateBox("hud-clamp", { width: 0.016, height: 0.022, depth: 0.014 }, scene), steel, x, gl.bottom + 0.012, gl.bottomZ + 0.004).rotation.x = -slope;
     }
-    for (const [dx, size] of [[-.023,.016],[.004,.011],[.024,.014]]) {
-      const knob = keep(MeshBuilder.CreateCylinder("sight-adjustment", { diameter: size, height: .012, tessellation: 12 }, scene),
-        mount, gx + dx, .931, -5.675);
-      knob.rotation.x = Math.PI / 2;
+    if (layout) {
+      const casting = pbr("sight-casting", .033, .041, .050, .83, .06);
+      const mount = pbr("sight-mounts", .073, .089, .100, .77, .12);
+      const metal = pbr("sight-fasteners", .18, .19, .18, .72, .27);
+      const box = (name: string, w: number, h: number, d: number, x: number, y: number, z: number, material: PBRMaterial) =>
+        keep(MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene), material, x, y, z);
+      const bracket = box("sight-projector-base", .123, .054, .121, gx, .935, -5.756, casting);
+      bracket.rotation.x = -.12;
+      const cover = box("sight-projector-face", .103, .036, .013, gx, .944, -5.689, casting);
+      cover.rotation.x = -.12;
+      for (const side of [-1, 1]) {
+        const foot = gx + side * .075;
+        box("sight-mount-foot", .024, .013, .049, foot, .968, -5.711, mount);
+        box("sight-mount-upright", .010, .069, .022, foot, .997, -5.707, mount);
+        box("sight-mount-bridge", .012, .012, .091, foot, 1.037, -5.745, mount);
+        const shaft = keep(MeshBuilder.CreateCylinder("sight-pivot", { diameter: .022, height: .027, tessellation: 12 }, scene),
+          metal, foot, 1.034, -5.781);
+        shaft.rotation.z = Math.PI / 2;
+        const screw = keep(MeshBuilder.CreateCylinder("sight-face-screw", { diameter: .010, height: .005, tessellation: 8 }, scene),
+          metal, gx + side * .038, .948, -5.679);
+        screw.rotation.x = Math.PI / 2;
+      }
+      for (const [dx, size] of [[-.023,.016],[.004,.011],[.024,.014]]) {
+        const knob = keep(MeshBuilder.CreateCylinder("sight-adjustment", { diameter: size, height: .012, tessellation: 12 }, scene),
+          mount, gx + dx, .931, -5.675);
+        knob.rotation.x = Math.PI / 2;
+      }
     }
   }
   // The combining glass: a flip-up pane with cut top corners, leaning towards the pilot, with no frame.
-  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth, cut = 0.022;
-  const at = (x: number, t: number): number[] => [x, g.bottom + (g.top - g.bottom) * t, g.bottomZ + (g.topZ - g.bottomZ) * t];
-  const outline = [at(left, 0), at(right, 0), at(right, 0.8), at(right - cut, 1), at(left + cut, 1), at(left, 0.8)];
+  const g = SIGHT_GLASS, outline = sightGlassOutline();
   const pane = new Mesh("hud-pane", scene);
-  const nrm = new Vector3(0, g.bottomZ - g.topZ, g.top - g.bottom).normalize().scale(0.007);
+  const nrm = new Vector3(0, g.bottomZ - g.topZ, g.top - g.bottom).normalize().scale(authored ? .0024 : .007);
   const front = outline.map(p => [p[0] + nrm.x, p[1] + nrm.y, p[2] + nrm.z]), back = outline.map(p => [p[0] - nrm.x, p[1] - nrm.y, p[2] - nrm.z]);
   const vd = new VertexData();
   const verts = [...front, ...back];
@@ -416,19 +427,31 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   VertexData.ComputeNormals(vd.positions, idx, outNormals);
   vd.normals = outNormals;
   vd.applyToMesh(pane);
-  const crt = MeshBuilder.CreatePlane("hud-crt", { width: 0.075, height: 0.05 }, scene);
-  const crtMat = new StandardMaterial("hud-crt-mat", scene);
-  crtMat.diffuseColor = Color3.Black(); crtMat.specularColor = Color3.Black(); crtMat.emissiveColor = new Color3(0.03, 0.2, 0.12);
-  crt.material = crtMat; crt.rotation.x = Math.PI / 2; crt.position.set(gx, bowlY - 0.008, gl.bottomZ); crt.parent = parent; out.push(crt);
-  const edgeVd = new VertexData();
-  edgeVd.positions = [front[4], front[3], back[3], back[4]].flat();
-  edgeVd.indices = [0, 1, 2, 0, 2, 3]; edgeVd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
-  const edgeMesh = new Mesh("hud-pane-edge", scene); edgeVd.applyToMesh(edgeMesh);
-  const edgeMat = new StandardMaterial("hud-pane-edge-mat", scene);
-  edgeMat.diffuseColor = Color3.Black(); edgeMat.specularColor = Color3.Black(); edgeMat.emissiveColor = layout ? new Color3(.13, .28, .24) : new Color3(0.5, 0.95, 0.8); edgeMat.backFaceCulling = false;
-  edgeMesh.material = edgeMat; edgeMesh.parent = parent; out.push(edgeMesh);
-  const tint = new PBRMaterial("hud-pane-tint", scene);
+  if (!authored) {
+    const crt = MeshBuilder.CreatePlane("hud-crt", { width: 0.075, height: 0.05 }, scene);
+    const crtMat = new StandardMaterial("hud-crt-mat", scene);
+    crtMat.diffuseColor = Color3.Black(); crtMat.specularColor = Color3.Black(); crtMat.emissiveColor = new Color3(0.03, 0.2, 0.12);
+    crt.material = crtMat; crt.rotation.x = Math.PI / 2; crt.position.set(gx, gl.bottom - .020, gl.bottomZ); crt.parent = parent; out.push(crt);
+  }
+  if (!authored) {
+    const edgeVd = new VertexData();
+    edgeVd.positions = [front[4], front[3], back[3], back[4]].flat();
+    edgeVd.indices = [0, 1, 2, 0, 2, 3]; edgeVd.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0];
+    const edgeMesh = new Mesh("hud-pane-edge", scene); edgeVd.applyToMesh(edgeMesh);
+    const edgeMat = new StandardMaterial("hud-pane-edge-mat", scene);
+    edgeMat.diffuseColor = Color3.Black(); edgeMat.specularColor = Color3.Black();
+    edgeMat.emissiveColor = layout ? new Color3(.13, .28, .24) : new Color3(.5, .95, .8);
+    edgeMat.backFaceCulling = false;
+    edgeMesh.material = edgeMat; edgeMesh.parent = parent; out.push(edgeMesh);
+  }
+  const tint = new PBRMaterial(authored ? "sight-combiner" : "hud-pane-tint", scene);
   tint.albedoColor = new Color3(0.55, 0.85, 0.8); tint.alpha = layout ? .13 : .22; tint.metallic = 0; tint.roughness = 0.03; tint.backFaceCulling = false;
+  if (authored) {
+    tint.albedoColor = new Color3(.44, .66, .61);
+    tint.alpha = .065;
+    tint.roughness = .19;
+    tint.specularIntensity = .15;
+  }
   pane.material = tint; pane.parent = parent; out.push(pane);
   // The shroud: the top arc of the barrel the nose cuts into the cockpit. A thick wall with a rounded rear edge,
   // swept round the barrel axis in two runs either side of the HUD housing; the panel sits inside its mouth.
@@ -459,6 +482,10 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   if (layout) {
     wall.diffuseColor = new Color3(.35, .37, .40);
     wall.specularColor = new Color3(.027, .029, .034);
+  }
+  if (authored) {
+    wall.diffuseColor = new Color3(.057, .065, .065);
+    wall.specularColor = new Color3(.014, .015, .015);
   }
   solidMesh.material = wall; solidMesh.receiveShadows = false; solidMesh.parent = parent;
   if (!location.search.includes("bare")) out.push(solidMesh); else solidMesh.dispose();
@@ -521,8 +548,13 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     }
     // Hardware and fittings that make each casing its own: bolts, lugs, a connector with its lead, a stepped lip.
     const fit = <T extends Mesh>(m: T, material: PBRMaterial, x: number, y: number, z: number): T => { m.material = material; m.position.set(x, y, z); m.parent = body; out.push(m); return m; };
-    const boltMat = pbr(`${name}-bolt`, 0.55, 0.56, 0.58, 0.45, 0.8);
-    const bolt = (x: number, y: number): void => { fit(MeshBuilder.CreateCylinder(`${name}-bolt`, { diameter: 0.0075, height: 0.005, tessellation: 6 }, scene), boltMat, x, y, 0.0275).rotation.x = Math.PI / 2; };
+    const boltMat = authored ? pbr("coaming-oxidised-fastener", .11, .095, .072, .69, .30)
+      : pbr(`${name}-bolt`, .55, .56, .58, .45, .8);
+    const bolt = (x: number, y: number): void => {
+      const boltHead = MeshBuilder.CreateCylinder(`${name}-bolt`,
+        { diameter: authored ? .0045 : .0075, height: authored ? .0025 : .005, tessellation: 8 }, scene);
+      fit(boltHead, boltMat, x, y, authored ? .023 : .0275).rotation.x = Math.PI / 2;
+    };
     if (name.includes("timer")) for (const sx of [-1, 1]) for (const sy of [-1, 1]) bolt(sx * (halfW - 0.007), sy * (halfH - 0.007));
     if (name.includes("radar")) {
       bolt(-halfW + 0.006, halfH - 0.007); bolt(halfW - 0.006, halfH - 0.007);
@@ -534,7 +566,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
       lead.material = plug.material; lead.parent = body; out.push(lead);
     }
     if (name.includes("psi")) for (const sx of [-0.6, 0.15]) fit(MeshBuilder.CreateCylinder(`${name}-lug`, { diameter: 0.009, height: 0.012, tessellation: 8 }, scene), boltMat, sx * halfW, halfH + 0.004, 0.005);
-    if (name.includes("radar-block")) for (let n = 0; n < 7; n += 1) bolt(-halfW + 0.012 + n * (2 * halfW - 0.024) / 6, halfH - 0.004);
+    if (!authored && name.includes("radar-block")) for (let n = 0; n < 7; n += 1) bolt(-halfW + 0.012 + n * (2 * halfW - 0.024) / 6, halfH - 0.004);
   };
   for (const [key, m] of Object.entries(TOP_MOUNTS)) {
     if (key === "psiRight" || key === "los") continue;
@@ -570,7 +602,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   return out;
 }
 
-function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>, layout: boolean): Mesh[] {
+function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, MountedDial>, layout: boolean, authored: boolean): Mesh[] {
   const paint = new PBRMaterial("cockpit-frame", scene);
   paint.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b);
   paint.metallic = 0;
@@ -586,8 +618,8 @@ function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, Mo
   const bow = buildBow(scene, parent, paint);
   return [
     ...bow,
-    ...(layout ? buildCockpitLayout(scene, parent) : buildConsole(scene, parent)),
-    ...buildHudAndHood(scene, parent, mounts, layout),
+    ...(layout ? buildCockpitLayout(scene, parent, authored) : buildConsole(scene, parent)),
+    ...buildHudAndHood(scene, parent, mounts, layout, authored),
     // Dark clamp feet where the bow meets the sill, hiding the loose grey blocks at its ends.
     ...[[-0.495, 0.7, -5.69], [0.435, 0.7, -5.688]].map(([x, y, z], n) => {
       const foot = MeshBuilder.CreateBox(`bow-foot-${n}`, { width: 0.05, height: 0.07, depth: 0.05 }, scene);
@@ -628,7 +660,13 @@ function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture)
   shadows.normalBias = 0.02;
   for (const mesh of meshes) {
     const material = mesh.material as PBRMaterial;
-    if (material.alpha < 1 || material.needAlphaBlending()) continue; // glass casts nothing
+    if (material.alpha < 1 || material.needAlphaBlending()) {
+      if (material instanceof PBRMaterial && material.name === "sight-combiner") {
+        material.reflectionTexture = environment;
+        material.environmentIntensity = .13;
+      }
+      continue;
+    }
     material.environmentIntensity = 0.5;
     // A restricted sky reflection makes bare hardware readable in shade
     // without adding the same glare to painted casings or printed dials.
@@ -670,18 +708,32 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
   model.scaling.set(SCALE, SCALE, -SCALE);
   model.position.set(-EYE.x * SCALE, -EYE.y * SCALE, EYE.z * SCALE);
 
-  const g = SIGHT_GLASS, left = EYE.x - g.halfWidth, right = EYE.x + g.halfWidth;
-  const quad = MeshBuilder.CreatePlane("sight-glass-shape", { size: 1, updatable: true }, scene);
-  quad.updateVerticesData("position", [left, g.bottom, g.bottomZ, right, g.bottom, g.bottomZ, right, g.top, g.topZ, left, g.top, g.topZ]);
+  const quad = new Mesh("sight-glass-shape", scene);
+  const mask = new VertexData();
+  mask.positions = sightGlassOutline().flat();
+  mask.indices = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5];
+  mask.applyToMesh(quad);
   quad.isVisible = false;
   quad.parent = model;
 
   const updaters: Array<(state: FlightState) => void> = [];
   const load = async (): Promise<void> => {
-    const [result, moving] = await Promise.all([
+    const [result, moving, reference] = await Promise.all([
       SceneLoader.ImportMeshAsync("", "/cockpit/", "buccaneer-cockpit.glb", scene),
       fetch("/cockpit/buccaneer-cockpit.json").then(r => r.json() as Promise<MovingPart[]>),
+      layout ? SceneLoader.ImportMeshAsync("", "/cockpit/", "pilot-instruments.glb", scene).catch(error => {
+        console.warn("Using the fitted cockpit instrument assemblies", error);
+        return null;
+      }) : null,
     ]);
+    const referenceMeshes = reference?.meshes.filter((mesh): mesh is Mesh =>
+      mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
+    if (reference) {
+      const referenceRoot = reference.meshes[0];
+      for (const child of referenceRoot.getChildren()) (child as TransformNode).parent = model;
+      referenceRoot.dispose(true);
+    }
+    const authored = referenceMeshes.length > 0;
     // The loader's own handedness node is replaced by ours.
     const loaderRoot = result.meshes[0];
     for (const child of loaderRoot.getChildren()) (child as TransformNode).parent = model;
@@ -772,8 +824,9 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
     const mounts = new Map<number, MountedDial>();
-    const frames = [...buildFrames(scene, model, mounts, layout), ...buildPanelPlate(scene, model, layout), ...buildGaugeEars(scene, model, layout)];
-    const dials = buildDials(scene, model, mounts, layout);
+    const frames = [...referenceMeshes, ...buildFrames(scene, model, mounts, layout, authored), ...buildPanelPlate(scene, model, layout)];
+    if (!authored) frames.push(...buildGaugeEars(scene, model, layout));
+    const dials = buildDials(scene, model, mounts, layout, authored);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
     for (const frame of frames) { frame.renderingGroupId = 1; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }

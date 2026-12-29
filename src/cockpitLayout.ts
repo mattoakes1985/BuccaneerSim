@@ -44,7 +44,7 @@ const port: Section[] = [
   [-4.568, .275, .512, .403, .485, .256],
 ];
 
-export function buildCockpitLayout(scene: Scene, parent: TransformNode): Mesh[] {
+export function buildCockpitLayout(scene: Scene, parent: TransformNode, authored: boolean): Mesh[] {
   const parts: Mesh[] = [];
   const finish = (name: string, r: number, g: number, b: number) => {
     const material = new PBRMaterial(name, scene);
@@ -202,7 +202,9 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode): Mesh[] 
     add(lamp, colour);
   }
 
-  // Separate shallow castings set into the front panel under the existing dial meshes.
+  if (authored) return parts;
+
+  // Fallback castings under the existing dial meshes.
   for (const [i, { bounds: [x0, x1, y0, y1], title, legend }] of fittedPlates.entries()) {
     const ring = (z: number, inset: number) => {
       const l = x0 + inset, r = x1 - inset, b = y0 + inset, t = y1 - inset, c = .008;

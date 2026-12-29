@@ -244,17 +244,31 @@ export function paintPanelDialContacts(g: CanvasRenderingContext2D, px: (x: numb
 }
 
 /** Builds raised instruments and returns the per-frame update. */
-export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>, layout: boolean): { meshes: Mesh[]; update: (s: FlightState) => void } {
+export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>, layout: boolean, authored: boolean): { meshes: Mesh[]; update: (s: FlightState) => void } {
   const meshes: Mesh[] = [];
   const updaters: Array<(s: FlightState) => void> = [];
   const housing = new PBRMaterial("dial-housing", scene);
   housing.backFaceCulling = false; housing.albedoColor = new Color3(POWDER_COAT.r, POWDER_COAT.g, POWDER_COAT.b); housing.metallic = POWDER_COAT.metallic; housing.roughness = POWDER_COAT.roughness;
   const glassMat = new PBRMaterial("dial-glass-3d", scene);
-  glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0; glassMat.roughness = 0.03; glassMat.alpha = 0.08;
+  glassMat.backFaceCulling = false; glassMat.albedoColor = new Color3(0.85, 0.92, 1); glassMat.metallic = 0;
+  glassMat.roughness = authored ? .22 : .03;
+  glassMat.alpha = authored ? .035 : .08;
+  if (authored) glassMat.specularIntensity = .09;
   const bezel = new PBRMaterial("cockpit-bezel", scene);
   bezel.albedoColor = new Color3(0.32, 0.33, 0.34);
   bezel.metallic = 0.65;
   bezel.roughness = 0.42;
+  if (authored) {
+    bezel.albedoColor = new Color3(.024, .028, .025);
+    bezel.metallic = .14;
+    bezel.roughness = .65;
+  }
+  const workedBezel = authored ? bezel.clone("cockpit-bezel-worked-edge") : bezel;
+  if (authored) {
+    workedBezel.albedoColor = new Color3(.115, .109, .087);
+    workedBezel.metallic = .38;
+    workedBezel.roughness = .52;
+  }
   for (const [index, dial] of DIALS.entries()) {
     const root = new Mesh(`dial-root-${index}`, scene);
     if (dial.z === TOP_Z) {
@@ -272,25 +286,40 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
     const can = MeshBuilder.CreateCylinder(`dial-can-${index}`, { diameter: dial.radius * 2.04, height: 0.006, tessellation: 40 }, scene);
     can.rotation.x = Math.PI / 2; can.material = housing; at(can, -0.0025);
     const texture = new DynamicTexture(`dial-face-${index}`, { width: 512, height: dial.window ? 1024 : 512 }, scene, true);
-    dial.face(texture.getContext() as unknown as CanvasRenderingContext2D);
-    age(texture.getContext() as unknown as CanvasRenderingContext2D, index + 3, dial.window ? 1024 : 512);
+    const print = texture.getContext() as unknown as CanvasRenderingContext2D;
+    dial.face(print);
+    if (authored) {
+      // The reference shows wear at the seals. Shade the perimeter while leaving the printed scale legible.
+      if (!dial.window) {
+        const shadow = print.createRadialGradient(256, 256, 188, 256, 256, 252);
+        shadow.addColorStop(0, "rgba(12,10,7,0)");
+        shadow.addColorStop(1, "rgba(12,10,7,.55)");
+        print.fillStyle = shadow;
+        print.fillRect(0, 0, 512, 512);
+      }
+    } else age(print, index + 3, dial.window ? 1024 : 512);
     texture.update();
     texture.uScale = -1; texture.uOffset = 1;
     if (!dial.window) { texture.vScale = -1; texture.vOffset = 1; } // the face was upside down: 0 at the bottom, text reversed
     if (dial.window) texture.vScale = dial.window;
     if (dial.drive) texture.hasAlpha = false;
     const faceMat = new StandardMaterial(`dial-face-mat-${index}`, scene);
-    faceMat.diffuseTexture = texture; faceMat.emissiveTexture = texture; faceMat.emissiveColor = new Color3(0.55, 0.55, 0.55);
+    faceMat.diffuseTexture = texture; faceMat.emissiveTexture = texture;
+    const faceFill = authored ? .27 : .55;
+    faceMat.emissiveColor = new Color3(faceFill, faceFill, faceFill);
     faceMat.specularColor = Color3.Black(); faceMat.backFaceCulling = false;
     const face = MeshBuilder.CreateDisc(`dial-face-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
-    face.rotation.y = Math.PI; face.material = faceMat; at(face, 0.003);
+    face.rotation.y = Math.PI; face.material = faceMat; at(face, authored ? .001 : .003);
     if (dial.drive) updaters.push(s => (dial.drive as NonNullable<Dial["drive"]>)(face, texture, s));
     if (dial.overlay) {
       const lay = new DynamicTexture(`dial-overlay-${index}`, { width: 512, height: 512 }, scene, true);
       dial.overlay(lay.getContext() as unknown as CanvasRenderingContext2D); lay.hasAlpha = true; lay.update();
       lay.uScale = -1; lay.uOffset = 1;
       const lm = new StandardMaterial(`dial-overlay-mat-${index}`, scene);
-      lm.diffuseTexture = lay; lm.emissiveTexture = lay; lm.emissiveColor = new Color3(0.8, 0.8, 0.8); lm.useAlphaFromDiffuseTexture = true; lm.specularColor = Color3.Black(); lm.backFaceCulling = false;
+      lm.diffuseTexture = lay; lm.emissiveTexture = lay;
+      const overlayFill = authored ? .37 : .80;
+      lm.emissiveColor = new Color3(overlayFill, overlayFill, overlayFill);
+      lm.useAlphaFromDiffuseTexture = true; lm.specularColor = Color3.Black(); lm.backFaceCulling = false;
       const over = MeshBuilder.CreateDisc(`dial-overlay-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 48 }, scene);
       over.rotation.y = Math.PI; over.material = lm; at(over, 0.0045);
     }
@@ -302,14 +331,21 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       const bar = MeshBuilder.CreateBox(`dial-hand-${index}-${n}`, { width: hand.width / 512 * dial.radius * 2, height: length + tail, depth: 0.0008 }, scene);
       bar.parent = pivot; bar.position.y = (length - tail) / 2; meshes.push(bar);
       const m = new StandardMaterial(`dial-hand-mat-${index}-${n}`, scene);
-      m.diffuseColor = hand.colour; m.emissiveColor = hand.colour.scale(0.5); m.specularColor = Color3.Black(); m.backFaceCulling = false;
+      m.diffuseColor = hand.colour; m.emissiveColor = hand.colour.scale(authored ? .28 : .50); m.specularColor = Color3.Black(); m.backFaceCulling = false;
       bar.material = m;
       updaters.push(s => { pivot.rotation.z = -hand.angle(s) * DEG; });
     });
     const glass = MeshBuilder.CreateDisc(`dial-glass-disc-${index}`, { radius: dial.radius * 0.96, tessellation: 40 }, scene);
     glass.rotation.y = Math.PI; glass.material = glassMat; at(glass, 0.009);
-    const ring = MeshBuilder.CreateTorus(`dial-ring-${index}`, { diameter: dial.radius * 2.05, thickness: 0.004, tessellation: 40 }, scene);
-    ring.rotation.x = Math.PI / 2; ring.material = bezel; at(ring, 0.0085);
+    const exposedLip = authored && (dial.x === TOP_MOUNTS.asi.x || (dial.x > .15 && dial.z !== TOP_Z));
+    const ring = MeshBuilder.CreateTorus(`dial-ring-${index}`, {
+      diameter: dial.radius * (authored ? 1.97 : 2.05),
+      thickness: authored ? (exposedLip ? .0022 : .0032) : .004,
+      tessellation: 40,
+    }, scene);
+    ring.rotation.x = Math.PI / 2;
+    ring.material = exposedLip ? workedBezel : bezel;
+    at(ring, authored ? .0098 : .0085);
   }
   return { meshes, update: s => { for (const u of updaters) u(s); } };
 }

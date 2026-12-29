@@ -41,7 +41,8 @@ export function createSight(): { draw: (camera: Camera, glass: Mesh, state: Flig
 
       glass.computeWorldMatrix(true);
       const positions = glass.getVerticesData(VertexBuffer.PositionKind)!;
-      const corners = [0, 1, 2, 3].map(n => screen(Vector3.TransformCoordinates(Vector3.FromArray(positions, n * 3), glass.getWorldMatrix())));
+      const corners = Array.from({ length: positions.length / 3 }, (_, n) =>
+        screen(Vector3.TransformCoordinates(Vector3.FromArray(positions, n * 3), glass.getWorldMatrix())));
       if (corners.some(c => !c)) return;
       ctx.save();
       ctx.beginPath();
