@@ -628,8 +628,8 @@ async function start(): Promise<void> {
   let stores = createStores(plan.objective, plan.target, plan.loadout);
   let service = createDeckService();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
-  const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic(Number(params.get("sortie")) || 0) : [];
-  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton"].indexOf(params.get("inspect") ?? "");
+  const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic(Number(params.get("sortie")) || 0, Number(params.get("bear")) || 0) : [];
+  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear"].indexOf(params.get("inspect") ?? "");
   const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
   const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); };
@@ -843,7 +843,7 @@ async function start(): Promise<void> {
     }
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();
-    updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined));
+    updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined), i => !!traffic[i].unidentified && !radioTraffic?.recognised(traffic[i].id));
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {

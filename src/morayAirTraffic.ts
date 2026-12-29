@@ -1,8 +1,11 @@
 import { createPhantomPair, PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
+import { BEAR_ID, createBearPatrol } from "./bearPatrol.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
-export interface AirTrafficEntry { id: string; label: string; model: string; state: AutonomousAircraft }
+export interface AirTrafficEntry { id: string; label: string; model: string; state: AutonomousAircraft;
+  /** Not shown as a known contact until someone has identified it. */
+  unidentified?: boolean }
 const PHANTOM_MODEL = "/models/phantom-patrol.glb";
-export function createMorayAirTraffic(phantomSeconds = 0): AirTrafficEntry[] {
+export function createMorayAirTraffic(phantomSeconds = 0, bearSeconds = 0): AirTrafficEntry[] {
   const [leader, wingman] = createPhantomPair(phantomSeconds);
   return [
     { id: PHANTOM_PATROL_ID, label: "Phantom leader", model: PHANTOM_MODEL, state: leader },
@@ -13,5 +16,6 @@ export function createMorayAirTraffic(phantomSeconds = 0): AirTrafficEntry[] {
     { id: "aircraft:shackleton-patrol-1", label: "Shackleton patrol", model: "/models/shackleton-mr3.glb",
       state: { aircraftId: "shackleton-mr3", north: 9000, east: 24000, altitude: 1200, heading: 0, speed: 105, waypoint: 0,
         route: [{north:27000,east:24000,altitude:1200,speed:105},{north:27000,east:41000,altitude:1200,speed:105},{north:9000,east:41000,altitude:1200,speed:105},{north:9000,east:24000,altitude:1200,speed:105}] } },
+    { id: BEAR_ID, label: "Soviet Bear", model: "/models/bear-d.glb", state: createBearPatrol(bearSeconds), unidentified: true },
   ];
 }
