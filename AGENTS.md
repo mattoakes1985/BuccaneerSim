@@ -2,6 +2,12 @@
 
 Read `.ai-game/CURRENT.md` and `.ai-game/config.yaml` before changing code. Use the roadmap, module notes, DECISIONS.md and foundation-reset plan only for relevant architectural decisions or task constraints. Search STATE.md and ITERATION_LOG.csv for relevant history; do not load them wholesale by default. If a historical constraint is uncertain, inspect its source before editing.
 
+## Task discovery
+
+- Start with [CURRENT.md](.ai-game/CURRENT.md) and [config.yaml](.ai-game/config.yaml).
+- [Northern Spear Roadmap II](.ai-game/plans/northern-spear-roadmap.md) is the canonical functional backlog. Select a milestone ID and read its acceptance conditions before implementation. For carrier work (E25), also read [carrier.md](docs/carrier.md).
+- Verify the current branch, open PRs and relevant implementation before relying on handover status. Distinguish planned, implemented, tested and user-accepted work. Record newly agreed scope in the roadmap, not only in chat or historical logs.
+
 ## Context and credit discipline
 
 * Scope one milestone; inspect relevant files and tests first, not the entire repository.
