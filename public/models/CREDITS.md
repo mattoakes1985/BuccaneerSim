@@ -43,6 +43,7 @@ with 203 Squadron markings. This MR.3 serves as a stand-in for the Lossiemouth A
 Decoded the meshopt geometry, converted positions and normals to floats, simplified the meshes
 and converted the embedded WebP textures to JPEG and PNG, resizing the paint and normal maps.
 Kept the source scale, paint and markings. Moved the origin to ground level under the main wheels.
+`scripts/split-propellers.py` moved the propeller blades into their own nodes so they can turn.
 
 ## `deck-aircraft.glb`
 

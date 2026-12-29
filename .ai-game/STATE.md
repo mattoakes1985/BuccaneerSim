@@ -679,3 +679,9 @@ The Bear starts about 53 NM out at 18,000 ft, descends to pass Ark Royal at 1,50
 Sourced: a Bear intercept near USS Forrestal descended slowly from about 20 miles, overflew at 1,500 ft and [climbed away north](https://www.smithsonianmag.com/air-space-magazine/eye-eye-bear-bomber-180953363/); 710 km/h cruise is the [published Tu-95 figure](https://en.wikipedia.org/wiki/Tupolev_Tu-95). Weaker, from [forum recollections](https://www.pprune.org/spectators-balcony-spotters-corner/printthread-204323-cold-war-question.html): cruise levels of 280 to 300 between Iceland and the UK, and Bear-Ds rarely coming south of the gaps. A visit to the Moray Firth is therefore a game choice. Provisional: track, low-level speed, identification range and wording. Identification ignores cloud and where the player looks.
 
 Tests cover the route, smooth motion, closing updates, identification and a second visit. The browser run used software WebGL2 with the flight started near the Bear; the full intercept from Lossiemouth was not flown by hand. [Views](evidence/E16.1-bear.jpg). User verdict pending.
+
+## E10.4a · Turning propellers · 2026-12-29
+
+Pass condition: airborne Shackleton and Bear propellers visibly turn, with each engine's two rows going opposite ways; parked aircraft are unchanged.
+
+The Shackleton's 24 blades were already loose pieces inside its body mesh, so `scripts/split-propellers.py` regrouped them into eight nodes without remodelling. `src/propellers.ts` turns them and the Bear's. Turn direction follows the blade pitch in both models. The rate (750 rpm) is provisional, and the turn per frame is capped at 20 degrees so blades never look frozen or backwards; at 60 frames per second that shows as 200 rpm. Tests cover both models and typecheck, build and 270 tests passed. A two-frame software-rendered check of the model showed the blades attached and turning; the full game was not flown. User verdict pending.
