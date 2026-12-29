@@ -140,6 +140,23 @@ test("the network sends urgent calls over routine ones, and expired or repeated 
   assert.equal(net.ready("t", 60, 61), true);
 });
 
+test("a prompt call waits for the exchange in progress, then goes ahead of routine calls without the usual gap", () => {
+  const net = createRadioNetwork(() => 5), clear = { busy: false, routine: true };
+  const msg = (text: string, more: Partial<QueuedRadio> = {}): QueuedRadio => ({ stationId: "moray-radar", recipientId: "x", text, simulationTime: 0, priority: "routine", expiresAt: 60, ...more });
+  net.submit(msg("first", { replies: [msg("reply")] }), 0);
+  assert.equal(net.next(0, clear)?.text, "first");
+  net.submit(msg("routine"), 1);
+  net.submit(msg("prompt", { priority: "prompt" }), 2);
+  assert.equal(net.next(3, clear), undefined);
+  assert.equal(net.next(5.7, clear)?.text, "reply");
+  assert.equal(net.next(11.4, { busy: true, routine: true }), undefined);
+  assert.equal(net.next(11.4, clear)?.text, "prompt");
+  assert.equal(net.next(17.1, clear), undefined);
+  net.submit(msg("break", { priority: "urgent" }), 17.2);
+  assert.equal(net.next(17.2, clear)?.text, "break");
+  assert.equal(net.next(26.5, clear)?.text, "routine");
+});
+
 test("every phrase belongs to a station voice, and runway calls match the sortie plan", () => {
   const voices = new Set([...morayRadioStations, playerRadioStation].map(s => s.voiceId));
   for (const voice of Object.keys(phrases)) assert.ok(voices.has(voice), voice);
