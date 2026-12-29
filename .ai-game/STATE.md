@@ -702,6 +702,8 @@ A Bear waypoint inside its own turning circle made it circle for ever on some va
 
 All ranges, times and speeds are provisional. The Bear does not react. The player's radar still hears of the contact at the same time. User verdict pending.
 
+Follow-up: when a fast player flew through the Bear while the pair was still far off, the mixed-up tracks could make it turn in too soon and fly on for ever in front of the Bear. It now comes round again.
+
 ## E17.1 · First Soviet warship · 2026-12-29
 
 Pass condition: a recognisable Soviet warship steams offshore, the Nimrod finds it only when its radar could, the player gets an unidentified contact with bearing and range, and seeing the ship up close changes what the radio and radar picture call it. No combat.
