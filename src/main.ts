@@ -24,7 +24,7 @@ import {
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
-import { createPhantomPatrol, PHANTOM_PATROL_ID } from "./phantomPatrol";
+import { createMorayAirTraffic } from "./morayAirTraffic";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -611,10 +611,11 @@ async function start(): Promise<void> {
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
   let stores = createStores(plan.objective, plan.target, plan.loadout);
   let session = createSimulationSession(initialFlight, stores, missionsEnabled);
-  const phantomEnabled = missionsEnabled && region.id === "moray" && params.has("phantom");
-  const updatePhantom = createPhantomPatrolView(scene, air);
-  const inspectPhantom = phantomEnabled && params.get("phantom") === "inspect";
-  if (phantomEnabled) session.addAircraft(PHANTOM_PATROL_ID, createPhantomPatrol());
+  const traffic = missionsEnabled && region.id === "moray" && params.get("traffic") !== "off" ? createMorayAirTraffic() : [];
+  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","nimrod","shackleton"].indexOf(params.get("inspect") ?? "");
+  const patrolViews = traffic.map((a,i) => createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex));
+  const spawnTraffic = () => { for (const a of traffic) session.addAircraft(a.id, a.state); };
+  spawnTraffic();
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   const hint = document.querySelector(".hud__hint")!;
@@ -750,7 +751,7 @@ async function start(): Promise<void> {
       }
       stores = createStores(plan.objective, plan.target, plan.loadout);
       session = createSimulationSession(restartedFlight, stores, missionsEnabled);
-      if (phantomEnabled) session.addAircraft(PHANTOM_PATROL_ID, createPhantomPatrol());
+      spawnTraffic();
       panel?.reset();
       chase.state = undefined;
       head.state = createHead();
@@ -807,15 +808,15 @@ async function start(): Promise<void> {
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     sound?.update(session.flight, cameraMode, holding);
     panel?.update(session.flight, stores, guide, holding, warming);
-    if (phantomEnabled) {
-      const contact = session.registry.get(PHANTOM_PATROL_ID)?.state as AutonomousAircraft | undefined;
-      if (inspectPhantom && contact) {
+    for (let i=0;i<traffic.length;i++) {
+      const contact = session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined;
+      if (i === inspectIndex && contact) {
         const target = new Vector3(contact.east, contact.altitude + 2, contact.north);
         camera.position.copyFromFloats(contact.east + 35, contact.altitude + 12, contact.north - 45);
         camera.setTarget(target);
       }
-      updatePhantom(contact, camera.position);
     }
+    for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
