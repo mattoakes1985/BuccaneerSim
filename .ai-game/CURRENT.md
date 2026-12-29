@@ -5,7 +5,7 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E06.1 radio identity contract in review. E11.2 merged 580ee01 (CI 52492523116); E10.4a merged df0f46f (CI 52495049596). AI gear commands exist but model rigging deferred while user sources replacement Nimrod/Shackleton. User located Nimrod in flight and reported gear down. E06.1 assigns stable station IDs, provisional callsigns and voice slots; actual audio and comms UI remain outstanding. Existing recorded navigator unchanged.
+E06.4a radar picture in review. E06.1 merged 91b6880, E06.2 merged acc8582, E06.3a merged 8f1151a; CI passed for each. Radar report uses current simulation truth, not sensor detection; caption only. Audio integration, mobile validation, model rigging and HOTAS menu navigation remain outstanding.
 
 ## Existing baseline
 TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz flight simulation; modular terrain, carrier, fleet, navigator, input and cockpit code. Existing test command: npm run test; also npm run typecheck and npm run build.

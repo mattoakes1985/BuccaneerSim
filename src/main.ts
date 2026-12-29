@@ -35,6 +35,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
+import { radarPicture } from "./radarPicture";
 import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
 import { headingText } from "./navigator";
@@ -624,7 +625,7 @@ async function start(): Promise<void> {
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · M SINGLE / RIPPLE · N OBJECTIVE · Q NAV · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -643,7 +644,7 @@ async function start(): Promise<void> {
   const pauseText = document.createElement("div");
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
-  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie) : undefined;
+  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => radarPicture({north:session.flight.positionNed.x,east:session.flight.positionNed.y,altitude:session.flight.altitudeMeters,heading:session.flight.headingRadians},traffic.flatMap(a=>{const state=session.registry.get(a.id)?.state as AutonomousAircraft | undefined;return state?[{id:a.id,state}]:[];})) : undefined) : undefined;
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
   pauseButton.type = "button";
