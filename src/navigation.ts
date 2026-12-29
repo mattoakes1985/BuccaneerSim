@@ -49,13 +49,19 @@ export function removeWaypoint(state: NavigationState, id: string): void {
   if (state.selected === id) state.selected = undefined;
 }
 
+/** Lays off a bearing and distance. */
+export function layOff(from: Place, bearing: number, rangeNm: number): Place {
+  const angle = bearing * Math.PI / 180;
+  return { north: from.north + Math.cos(angle) * rangeNm * NM, east: from.east + Math.sin(angle) * rangeNm * NM };
+}
+
 /** Marks a report on the plot. `own` is where the listener believes it is, which is what a bearing and range are laid off from. */
 export function plotContact(state: NavigationState, call: ContactCall, own: Place, now: number): void {
   const old = state.contacts.find(c => c.id === call.id);
   if (!call.position) { if (old) { old.name = call.name; old.friendly = call.friendly; } return; }
-  const { bearing, rangeNm, from = own } = call.position, angle = bearing * Math.PI / 180;
+  const { bearing, rangeNm, from = own } = call.position;
   const contact: PlottedContact = { id: call.id, name: call.name, friendly: call.friendly, time: now - (call.age ?? 0),
-    north: from.north + Math.cos(angle) * rangeNm * NM, east: from.east + Math.sin(angle) * rangeNm * NM,
+    ...layOff(from, bearing, rangeNm),
     ...(call.altitudeFt === undefined ? {} : { altitudeFt: call.altitudeFt }), ...(call.surface ? { surface: true } : {}) };
   state.contacts = [...state.contacts.filter(c => c !== old), contact];
 }

@@ -5,11 +5,13 @@
 #nav-map[hidden] { display: none; }
 #nav-map canvas { flex: 1; min-height: 0; width: 100%; border: 1px solid #26313a; box-sizing: border-box; touch-action: none; cursor: crosshair; }
 .map-tools { display: flex; flex-wrap: wrap; gap: 4px; }
-.map-tools button { flex: 1 0 auto; min-width: 40px; min-height: 40px; padding: 0 6px; border: 1px solid #26313a80; border-radius: 4px; background: #efebd9; color: inherit; font: inherit;
+.map-tools button, .map-foot button { flex: 1 0 auto; min-width: 40px; min-height: 40px; padding: 0 6px; border: 1px solid #26313a80; border-radius: 4px; background: #efebd9; color: inherit; font: inherit;
   letter-spacing: .03em; cursor: pointer; touch-action: manipulation; }
 .map-tools button:disabled { opacity: .45; cursor: default; }
-.map-tools button:is(:focus-visible, :active) { background: #fff; outline: 2px solid #1f4e8c; }
-.map-line { margin: 0; min-height: 1.2em; font-variant-numeric: tabular-nums; font-size: 13px; }
+.map-foot button { flex: none; min-width: 62px; font-variant-numeric: tabular-nums; }
+:is(.map-tools, .map-foot) button:is(:focus-visible, :active) { background: #fff; outline: 2px solid #1f4e8c; }
+.map-foot { display: flex; gap: 4px; align-items: center; }
+.map-line { flex: 1; margin: 0; min-height: 1.2em; font-variant-numeric: tabular-nums; font-size: 13px; }
 /* Usable while paused, to plan a route in peace. */
 body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
 /* Calls stay readable beside the open map. */
@@ -19,8 +21,8 @@ body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
   right: calc(env(safe-area-inset-right) + 236px); width: auto; padding: 4px; gap: 4px; }
 .is-touch.has-map :is(.radio-caption, .nav-caption) { z-index: 9; }
 .is-touch .map-tools { gap: 3px; }
-.is-touch .map-tools button { font-size: 9.5px; letter-spacing: 0; min-width: 33px; padding: 0 2px; }
+.is-touch .map-tools button, .map-foot button { font-size: 9.5px; letter-spacing: 0; min-width: 33px; padding: 0 2px; }
 @media (orientation: portrait) {
   .is-touch #nav-map { top: calc(env(safe-area-inset-top) + 182px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 280px); }
-  .is-touch.has-map :is(.radio-caption, .nav-caption) { top: auto; bottom: calc(env(safe-area-inset-bottom) + 306px); }
+  .is-touch.has-map :is(.radio-caption, .nav-caption) { top: auto; bottom: calc(env(safe-area-inset-bottom) + 350px); }
 }

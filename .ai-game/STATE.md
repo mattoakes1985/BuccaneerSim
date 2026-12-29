@@ -731,3 +731,9 @@ Follow-up from a check of the ship in the running game on the Mac: the forward m
 Pass condition: in flight, on a desktop or phone-sized screen, the player can open a map of the Moray coast, see the aircraft, airfields and Ark Royal, place waypoints, get bearing, distance and time to the selected one, and see contacts only where they were last reported.
 
 The chart is drawn from the terrain overview. Radio calls carry the figures they speak, and those are what gets plotted. Checked in headless Chromium (WebGL2, software rendering) at 1280x720, 844x390 and 390x844, with keys, taps and a simulated standard controller, and that a route survives a reload. Not checked on a real phone, a real HOTAS or for frame rate on real hardware. User verdict pending. Details in docs/navigation.md.
+
+## E09.2 · Stopwatch and dead reckoning · 2026-12-29
+
+Pass condition: the position on the map is an estimate that drifts noticeably but nearly always stays inside the navigator's stated allowance; a fix over a charted place or from Moray Radar corrects it; a one-button stopwatch counts simulation time.
+
+Thirty seeded 15-minute flights at 200 m/s stayed inside the allowance more than 95% of the time and never beyond one and a half times it. All error sizes are provisional. User verdict pending.

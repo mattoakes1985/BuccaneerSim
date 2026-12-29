@@ -77,7 +77,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     /** Air picture on request, from the radar's tracks and the ships the Nimrod reports. */
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
     /** The same picture as figures, for the navigator to plot. */
-    reports: () => radarReports(PLAYER_ENTITY_ID, morayRadarSpec.site, tracks(now), now, traffic.strangerName).contacts,
+    reports: () => radarReports(PLAYER_ENTITY_ID, morayRadarSpec.site, tracks(now), now, traffic.strangerName),
     /** Strangers named so far, to carry into the next flight. */
     known: traffic.known,
     /** False while this aircraft is still a stranger to the player. */

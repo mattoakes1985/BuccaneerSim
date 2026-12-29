@@ -1,5 +1,5 @@
 import type { FlightControls } from "./simulation.ts";
-export const commandCodes = { release:"Space", airbrake:"KeyX", gear:"KeyG", blow:"KeyB", view:"KeyC", pause:"KeyP", flapDown:"KeyF", flapUp:"KeyV", wingFold:"KeyZ", hook:"KeyO", deck:"KeyU", approach:"KeyL", map:"KeyT", nextPoint:"KeyE" } as const;
+export const commandCodes = { release:"Space", airbrake:"KeyX", gear:"KeyG", blow:"KeyB", view:"KeyC", pause:"KeyP", flapDown:"KeyF", flapUp:"KeyV", wingFold:"KeyZ", hook:"KeyO", deck:"KeyU", approach:"KeyL", map:"KeyT", nextPoint:"KeyE", onTop:"Digit0", stopwatch:"KeyS" } as const;
 export type InputCommand = keyof typeof commandCodes;
 export function commandForCode(code: string): InputCommand | undefined {
   return (Object.keys(commandCodes) as InputCommand[]).find(id => commandCodes[id] === code);
