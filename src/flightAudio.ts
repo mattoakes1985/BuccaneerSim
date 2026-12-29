@@ -1,3 +1,4 @@
+import { fetchAsset } from "./assetUrls";
 import type { FlightState } from "./simulation";
 import type { Call } from "./navigator";
 import clips from "./intercom.json" with { type: "json" };
@@ -175,14 +176,12 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     if (pending && bank && ctx?.state === "running") say(pending.keys, pending.preview);
   };
   const turbine = available
-    ? fetch("/sound/turbine.mp3")
-        .then((r) => r.arrayBuffer())
+    ? fetchAsset("/sound/turbine.mp3", r => r.arrayBuffer())
         .catch(() => null)
     : null;
   const bytes =
     crew && available
-      ? fetch("/sound/navigator.mp3")
-          .then((r) => r.arrayBuffer())
+      ? fetchAsset("/sound/navigator.mp3", r => r.arrayBuffer())
           .catch(() => null)
       : null;
   function attach(active: AudioContext) {

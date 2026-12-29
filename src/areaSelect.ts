@@ -1,3 +1,4 @@
+import { fetchAsset } from "./assetUrls";
 import { defaultSea, seaStates, skies, defaultWeather, readPlan, type Weather, defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
 import "./areaSelect.css";
 import { contacts, contactIds, strikeHeading } from "./fleet";
@@ -16,10 +17,9 @@ const point = (id: keyof typeof contacts) => plot(contacts[id].east0, contacts[i
 // Local grid, 6 px/km, origin near the runway midpoint. Draw the coast from
 // the same overview used in flight. No additional map tiles or web services.
 async function terrain(canvas: HTMLCanvasElement, area: Area) {
-  const response = await fetch(area === "moray" ? "/terrain/overview.bin" : "/terrain-glens/overview.bin");
-  if (!response.ok || !canvas.isConnected) return;
-  const samples = new Int16Array(await response.arrayBuffer());
-  if (canvas.dataset.area !== area) return;
+  const path = area === "moray" ? "/terrain/overview.bin" : "/terrain-glens/overview.bin";
+  const samples = await fetchAsset(path, async response => new Int16Array(await response.arrayBuffer()));
+  if (!canvas.isConnected || canvas.dataset.area !== area) return;
   const side = Math.round(Math.sqrt(samples.length));
   const c = canvas.getContext("2d")!;
   c.clearRect(0, 0, 440, 360);

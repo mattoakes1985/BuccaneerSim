@@ -1,4 +1,5 @@
 /** Renders the Moray terrain, sea, runway, woodland and vessels. Observes only; never alters flight. */
+import { fetchAsset } from "./assetUrls";
 import { oceanGrid, seas, seaSize as SEA_SIZE } from "./sea";
 import { Swell } from "./swell";
 import { type Atmosphere, AerialPerspective } from "./atmosphere";
@@ -36,11 +37,8 @@ const DETAIL_RADIUS = region.detailRadius;
 const MIDDLE_RADIUS = region.middleRadius;
 const SKIRT_METRES = 40;
 
-async function fetchSamples(url: string): Promise<Int16Array> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Terrain request failed: ${url} ${response.status}`);
-  return new Int16Array(await response.arrayBuffer());
-}
+const fetchSamples = (path: string) => fetchAsset(path, async response => new Int16Array(await response.arrayBuffer()));
+const fetchBuildings = (path: string) => fetchAsset(path, async response => new Float32Array(await response.arrayBuffer()));
 
 const chunkDistance = (cx: number, cz: number, x: number, z: number): number => {
   const west = manifest.westMetres + cx * chunkMetres;
@@ -72,8 +70,8 @@ export async function loadTerrain(points: ReadonlyArray<{ x: number; z: number }
   await Promise.all(wanted.map(async key => {
     await loadDetail(store, key);
     if (manifest.buildingChunks.includes(key)) {
-      const response = await fetch(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`);
-      buildingCache.set(key, store.airfields.filterBuildings(new Float32Array(await response.arrayBuffer())));
+      const buildings = await fetchBuildings(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`);
+      buildingCache.set(key, store.airfields.filterBuildings(buildings));
     }
     if (!manifest.mapChunks?.includes(key)) return;
     mapCache.set(key, await fetchSamples(`${region.path}/v_${key % side}_${Math.floor(key / side)}.bin`));
@@ -175,11 +173,9 @@ function loadImagery(key: number): void {
   if (!region.imagery) { imageryCache.set(key, false); return; }
   imageryCache.set(key, null);
   const side = manifest.chunksPerSide;
-  void fetch(`${region.path}/i_${key % side}_${Math.floor(key / side)}.jpg`)
-    .then(async response => {
-      if (!response.ok) throw new Error(`Imagery request failed: ${response.status}`);
-      imageryCache.set(key, await createImageBitmap(await response.blob()));
-    })
+  void fetchAsset(`${region.path}/i_${key % side}_${Math.floor(key / side)}.jpg`,
+    async response => createImageBitmap(await response.blob()))
+    .then(image => { imageryCache.set(key, image); })
     .catch(error => { console.warn(error); imageryCache.set(key, false); });
 }
 
@@ -189,11 +185,8 @@ function loadBuildings(store: TerrainStore, key: number): void {
   if (!manifest.buildingChunks.includes(key)) { buildingCache.set(key, new Float32Array(0)); return; }
   buildingCache.set(key, null);
   const side = manifest.chunksPerSide;
-  void fetch(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`)
-    .then(async response => {
-      if (!response.ok) throw new Error(`Building request failed: ${response.status}`);
-      buildingCache.set(key, store.airfields.filterBuildings(new Float32Array(await response.arrayBuffer())));
-    })
+  void fetchBuildings(`${region.path}/b_${key % side}_${Math.floor(key / side)}.bin`)
+    .then(buildings => { buildingCache.set(key, store.airfields.filterBuildings(buildings)); })
     .catch(error => { console.warn(error); buildingCache.set(key, new Float32Array(0)); });
 }
 

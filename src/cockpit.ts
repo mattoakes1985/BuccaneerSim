@@ -3,6 +3,7 @@
  * public/cockpit), converted by scripts/build-cockpit.py. The instruments that are driven here use
  * the calibrations from the original's animation files; the rest are static.
  */
+import { fetchAsset, loadAsset } from "./assetUrls";
 import { addCreviceDirt, addMottle, bodyLuma, normaliseToPaint } from "./weather";
 import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, outerY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -18,7 +19,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Curve3 } from "@babylonjs/core/Maths/math.path";
-import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
+import { ImportMeshAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import type { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
@@ -792,9 +793,9 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
   const updaters: Array<(state: FlightState) => void> = [];
   const load = async (): Promise<void> => {
     const [result, moving, reference] = await Promise.all([
-      SceneLoader.ImportMeshAsync("", "/cockpit/", "buccaneer-cockpit.glb", scene),
-      fetch("/cockpit/buccaneer-cockpit.json").then(r => r.json() as Promise<MovingPart[]>),
-      layout ? SceneLoader.ImportMeshAsync("", "/cockpit/", "pilot-instruments.glb", scene).catch(error => {
+      loadAsset("/cockpit/buccaneer-cockpit.glb", url => ImportMeshAsync(url, scene)),
+      fetchAsset("/cockpit/buccaneer-cockpit.json", r => r.json() as Promise<MovingPart[]>),
+      layout ? loadAsset("/cockpit/pilot-instruments.glb", url => ImportMeshAsync(url, scene)).catch(error => {
         console.warn("Using the fitted cockpit instrument assemblies", error);
         return null;
       }) : null,

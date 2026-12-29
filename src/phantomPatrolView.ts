@@ -1,3 +1,4 @@
+import { loadAsset } from "./assetUrls";
 import { configurationForPhase } from "./aiAircraftConfiguration";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -20,7 +21,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model = "
     if (nearby && !started) {
       started = true;
       if (status) status.textContent = `${label}: loading GLB`;
-      void LoadAssetContainerAsync(model, scene).then(container => {
+      void loadAsset(model, url => LoadAssetContainerAsync(url, scene)).then(container => {
         body = new TransformNode(label, scene);
         container.addAllToScene();
         for (const root of container.rootNodes) root.parent = body;
