@@ -12,6 +12,7 @@ import { DECK } from "./carrier.ts";
 import { deckBlocksStart } from "./deckTraffic.ts";
 import { contactIds, contacts, shipMotion, type Contact, type PatrolShip } from "./fleet.ts";
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
+import { readNavigation, type NavigationState } from "./navigation.ts";
 import { PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
 import type { FlightState } from "./simulation.ts";
 import { CRUISER_ID, createCruiser, stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
@@ -34,6 +35,8 @@ export interface World {
   stocks: { fuelKg: number; stores: number };
   /** Absent until the first flight has begun. */
   saved?: { theatre: TheatreState; known: string[] };
+  /** The player's chart: waypoints and reported contacts. */
+  navigation?: NavigationState;
 }
 export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: boolean; traffic?: boolean; ark?: number }
 
@@ -84,6 +87,7 @@ export interface FlownWorld {
   stocks: { fuelStockKg: number; storeStock: number };
   theatre: TheatreState;
   known: readonly string[];
+  navigation?: NavigationState;
 }
 
 /** `world` is what the flight started with, so that part-deliveries are not lost. */
@@ -95,7 +99,7 @@ export function saveWorld(world: World, now: FlownWorld): string {
     ships: Object.fromEntries(now.ships.map(s => [s.id, s.trackTime])), cruiser: now.cruiser.trackTime,
     stocks: { fuelKg: Math.min(FULL_FUEL_KG, now.stocks.fuelStockKg + flown * FUEL_PER_SECOND),
       stores: Math.min(FULL_STORES, world.stocks.stores - used + flown * STORES_PER_SECOND) },
-    theatre, known: now.known,
+    theatre, known: now.known, navigation: now.navigation,
     aircraft: Object.fromEntries(now.aircraft.map(({ id, state: { route: _route, sortie, ...state } }) => {
       if (!sortie) return [id, state];
       const { plan: _plan, formation: _formation, partnerId: _partner, ...rest } = sortie;
@@ -192,6 +196,7 @@ function read(text: string): World {
   const theatre = readTheatre(fields(save.theatre, "theatre"), seed, time);
   if (!Array.isArray(save.known)) fail("known");
   world.saved = { theatre, known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)) };
+  if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
     // Worlds saved before Ark Royal had her own aircraft get one now.
     if (entry.id === ARK_BUCCANEER_ID && aircraft[entry.id] === undefined) continue;

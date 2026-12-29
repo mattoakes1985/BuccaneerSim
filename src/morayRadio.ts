@@ -6,7 +6,7 @@ import { DECK, carrierPose } from "./carrier.ts";
 import { deckUse, foulDeck } from "./deckTraffic.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
-import { radarPicture } from "./radarPicture.ts";
+import { radarPicture, radarReports } from "./radarPicture.ts";
 import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
 import { radioStation } from "./radioStations.ts";
 import { createRadioTraffic, type RadioListener } from "./radioTraffic.ts";
@@ -82,6 +82,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     report: traffic.report,
     /** Air picture on request, from the radar's tracks and the ships the Nimrod reports. */
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
+    /** The same picture as figures, for the navigator to plot. */
+    reports: () => radarReports(PLAYER_ENTITY_ID, morayRadarSpec.site, tracks(now), now, traffic.strangerName).contacts,
     /** Strangers named so far, to carry into the next flight. */
     known: traffic.known,
     /** False while this aircraft is still a stranger to the player. */

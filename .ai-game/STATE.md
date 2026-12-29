@@ -731,3 +731,9 @@ Follow-up from a check of the ship in the running game on the Mac: the forward m
 Pass condition: one AI aircraft completes parking, taxi, catapult launch, a short sortie, an arrested landing and turn-round on the moving ship with the shared lifecycle, and never uses the catapult, landing area or parking space at the same time as the player.
 
 A sortie plan can now have a moving `deck`. The step runs in the ship's frame and is then placed in the world, so the ship's turn and speed need no special cases. Player claims come from position and movement rather than bookings: whoever reaches the catapult first has it. One parked Buccaneer became the working one, and four crew stations and a tractor moved out of its turn. Tests cover a whole cycle for jumps and deck edges, clearance from everything parked, waiting for the player in each place, going round, real-session launches at eight points of the cycle, and carrier starts. The model was seen parked and on final in software WebGL2; launch and landing were not watched at full speed. Not modelled: collisions, fuel from the ship's stock, more than one aircraft. Wording is captions only. User verdict pending.
+
+## E09.1 · Map and waypoints · 2026-12-29
+
+Pass condition: in flight, on a desktop or phone-sized screen, the player can open a map of the Moray coast, see the aircraft, airfields and Ark Royal, place waypoints, get bearing, distance and time to the selected one, and see contacts only where they were last reported.
+
+The chart is drawn from the terrain overview. Radio calls carry the figures they speak, and those are what gets plotted. Checked in headless Chromium (WebGL2, software rendering) at 1280x720, 844x390 and 390x844, with keys, taps and a simulated standard controller, and that a route survives a reload. Not checked on a real phone, a real HOTAS or for frame rate on real hardware. User verdict pending. Details in docs/navigation.md.

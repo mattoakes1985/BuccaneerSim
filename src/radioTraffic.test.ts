@@ -67,6 +67,11 @@ test("an airborne listener gets each radar contact once, spaced apart, addressed
   assert.deepEqual([...names].sort(), ["Mariner", "Sabre", "Watchman"]);
   for (const c of calls) assert.equal(c.recipientId, "aircraft:player");
   assert.match(calls[0].text, /bearing \d{3} range \d+ miles?, (above|below) you\. Friendly/);
+  for (const c of calls) {
+    const [, bearing, miles] = /bearing (\d{3}) range (\d+)/.exec(c.text)!;
+    assert.deepEqual(c.contact!.position, { bearing: Number(bearing), rangeNm: Number(miles) }, "the plot shows what was said");
+    assert.equal(c.contact!.friendly, true);
+  }
   for (let i = 1; i < calls.length; i++) assert.ok(calls[i].simulationTime - calls[i - 1].simulationTime >= 45);
 });
 

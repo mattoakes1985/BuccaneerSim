@@ -5,6 +5,7 @@
  * Collision and runway warnings use true positions on purpose: a missed sweep must never silence a safety call.
  */
 import { airContact } from "./airContact.ts";
+import { contactName } from "./radarPicture.ts";
 import { runwayBusy } from "./aiSortie.ts";
 import type { Runway } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
@@ -98,6 +99,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
 
   const stranger = (id: string) => !!options.strangers?.[id] && !known.has(id);
   const name = (id: string) => known.has(id) ? options.strangers![id].identity : options.identities[id];
+  const strangerName = (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified");
   const state = (id: string) => world.aircraft.find(a => a.id === id)?.state;
   const distanceNm = (p: { north: number; east: number }) => Math.hypot(p.north - world.listener.north, p.east - world.listener.east) / NM;
   /** Where a station transmits from, if it is anywhere in particular. */
@@ -184,7 +186,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         ...digits(miles), miles === 1 ? "mile" : "miles", vertical(differenceFt))], 20);
     }
     if (type === "identified") {
-      call(radar, leader + ":mission", [line(leader, radar, "bear"), line(radar, leader, "patrol")], 60);
+      call(radar, leader + ":mission", [{ ...line(leader, radar, "bear"), contact: { id: target, name: options.strangers?.[target]?.name ?? "Soviet Bear", friendly: false } }, line(radar, leader, "patrol")], 60);
       // The controller knows from now on, whether or not the listener was in range to hear it.
       known.add(target);
       reported.set(target, time);
@@ -211,7 +213,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** The listener recognises a stranger by eye and tells the controller, who can name it until the track is long gone. */
   function sightings() {
     const { listener, time, tracks } = world, station = options.radar;
-    for (const [id, { report, reply, sightNm = SIGHT_NM }] of Object.entries(options.strangers ?? {})) {
+    for (const [id, { report, reply, name: title, sightNm = SIGHT_NM }] of Object.entries(options.strangers ?? {})) {
       const ship = world.ships?.find(other => other.id === id), s = ship ? { ...ship, altitude: 0 } : state(id);
       if (!s) continue;
       const rangeNm = Math.hypot(distanceNm(s), (s.altitude - listener.altitude) / NM);
@@ -225,7 +227,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       if (!sighted.has(id)) sighted.set(id, time);
       if (time - sighted.get(id)! < SIGHT_SECONDS) continue;
       // Everyone on the channel has now heard what it is, so it needs no further introduction.
-      if (call(station, "contact", [line(listener.stationId, station, report), line(station, listener.stationId, "player", reply)], 60, "prompt")) { known.add(id); reported.set(id, time); }
+      if (call(station, "contact", [{ ...line(listener.stationId, station, report),
+        contact: { id, name: title, friendly: false, surface: !!ship, position: { bearing: airContact(listener, s).bearing, rangeNm: distanceNm(s) } } }, line(station, listener.stationId, "player", reply)], 60, "prompt")) { known.add(id); reported.set(id, time); }
     }
   }
 
@@ -249,8 +252,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       const miles = Math.max(1, Math.round(t.rangeNm));
       const search = options.surfaceSearch;
       const found = t.surface && search && opening === "contact" && stranger(t.id) ? [line(search, station, "surface")] : [];
-      return call(station, "contact", [...found, line(station, listener.stationId, "player", opening, ...digits(Math.round(t.bearing) % 360, 3), "range",
-        ...digits(miles), miles === 1 ? "mile" : "miles", t.surface ? "surface" : vertical(t.differenceFt), ...ending)], 15);
+      return call(station, "contact", [...found, { ...line(station, listener.stationId, "player", opening, ...digits(Math.round(t.bearing) % 360, 3), "range",
+        ...digits(miles), miles === 1 ? "mile" : "miles", t.surface ? "surface" : vertical(t.differenceFt), ...ending),
+        contact: { id: t.id, name: contactName(t.id, strangerName), friendly: !!radioStation(t.id), surface: !!t.surface, position: { bearing: Math.round(t.bearing) % 360, rangeNm: miles } } }], 15);
     };
     if (fresh) {
       if (!report(fresh, "contact", name(fresh.id) ?? "unknown")) return;
@@ -297,9 +301,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },
-    /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
     known: () => [...known],
-    strangerName: (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified"),
+    /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
+    strangerName,
     report(events: readonly TheatreEvent[]): void { pending.push(...events); },
     next: (now: number, channel: Channel) => network.next(now, channel),
   };
