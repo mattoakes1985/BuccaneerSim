@@ -41,7 +41,6 @@ export function createGamepadControls(command: CommandSink): GamepadControls {
   panel.className = "pad-panel is-hidden";
   document.body.appendChild(panel);
   const save = (): void => { try { localStorage.setItem(storageKey(deviceId), JSON.stringify(profile)); } catch { /* private mode: lasts this session */ } };
-  const pad = (): Gamepad | null => (active === undefined ? null : navigator.getGamepads()[active]);
 
   const axisLabel = (b: AxisBinding | null): string => (b ? `axis ${b.index}${b.invert ? " (inverted)" : ""}` : "not set");
   const render = (): void => {
@@ -49,7 +48,7 @@ export function createGamepadControls(command: CommandSink): GamepadControls {
       panel.innerHTML = `<h3>Controller setup</h3><p>No controller detected yet. Browsers only show a controller after you press a button or move a stick on it. Try that now, with the device plugged in (HOTAS: PC mode).</p><div class="r"><button data-close>Close</button></div>`;
       return;
     }
-    const rows: string[] = [`<h3>Controller setup</h3><p>${deviceId.slice(0, 60)}${standard ? " (standard layout)" : " (not a standard layout: bind each control)"}</p><pre class="live" id="pad-live"></pre>`];
+    const rows = ['<h3>Controller setup</h3><p data-pad-device></p><pre class="live" id="pad-live"></pre>'];
     const learningRow = (target: string): string => (learning?.target === target ? "Move it…" : "Bind");
     for (const [id, label] of AXES) {
       const b = profile[id];
@@ -63,6 +62,8 @@ export function createGamepadControls(command: CommandSink): GamepadControls {
     }
     rows.push(`<div class="r"><button data-reset>${standard ? "Reset to default" : "Clear all"}</button><button data-close>Done</button></div>`);
     panel.innerHTML = rows.join("");
+    panel.querySelector("[data-pad-device]")!.textContent =
+      deviceId.slice(0, 60) + (standard ? " (standard layout)" : " (not a standard layout: bind each control)");
   };
   const open = (): void => { panelOpen = true; panel.classList.remove("is-hidden"); render(); };
   const close = (): void => { panelOpen = false; learning = undefined; panel.classList.add("is-hidden"); };
@@ -79,37 +80,67 @@ export function createGamepadControls(command: CommandSink): GamepadControls {
       return;
     }
     if (el.dataset.bind) {
-      const p = pad();
-      learning = { target: el.dataset.bind, baseline: p ? Array.from(p.axes) : [] };
+      const p = refreshPad();
+      if (!p) return;
+      learning = { target: el.dataset.bind, baseline: Array.from(p.axes) };
       render();
     }
   });
-  // K opens or closes setup. While it is open the pad does not fly or fire actions, so binding is safe.
-  window.addEventListener("keydown", (event) => {
-    if (event.code === "KeyK" && !event.repeat) { panelOpen ? close() : open(); }
-  });
-
-  window.addEventListener("gamepadconnected", (event) => {
-    const p = event.gamepad;
+  const selectPad = (p: Gamepad): void => {
     active = p.index;
     deviceId = p.id;
     standard = p.mapping === "standard";
     const saved = parseProfile((() => { try { return localStorage.getItem(storageKey(p.id)); } catch { return null; } })());
     profile = saved ?? (standard ? standardProfile() : emptyProfile());
     document.body.classList.add("has-gamepad");
-    if (panelOpen) render();
-    previous = [];
+    // A press that made the controller visible is not a new flight command.
+    previous = p.buttons.map(button => button.pressed);
     throttleEngaged = false; lastGap = undefined; warnedLever = false;
+    if (panelOpen) render();
+    else if (!standard && !saved) open();
     if (standard) say("Controller connected — press K to remap");
-    else { say("Controller found — press K to bind its axes and buttons"); if (!saved) open(); }
-  });
-  window.addEventListener("gamepaddisconnected", (event) => {
-    if (event.gamepad.index !== active) return;
+    else say("Controller found — press K to bind its axes and buttons");
+  };
+
+  const clearPad = (): void => {
+    if (active === undefined) return;
     active = undefined;
+    learning = undefined;
     document.body.classList.remove("has-gamepad");
-    close();
+    if (panelOpen) render();
     say("Controller disconnected");
+  };
+
+  // The browser can report an existing pad without emitting a connection event
+  // after the game has installed its listeners.
+  const refreshPad = (): Gamepad | undefined => {
+    let devices: readonly (Gamepad | null)[];
+    try { devices = navigator.getGamepads?.() ?? []; }
+    catch { devices = []; } // Controller access may be unavailable in an embedded view.
+    const current = active === undefined ? null : devices[active];
+    if (current?.connected && current.id === deviceId) return current;
+    clearPad();
+    for (const candidate of devices) {
+      if (!candidate?.connected) continue;
+      selectPad(candidate);
+      return candidate;
+    }
+  };
+
+  // While setup is open, the pad does not fly or trigger actions.
+  window.addEventListener("keydown", (event) => {
+    if (event.code !== "KeyK" || event.repeat) return;
+    if (panelOpen) close();
+    else {
+      open();
+      refreshPad();
+    }
   });
+  window.addEventListener("gamepadconnected", refreshPad);
+  window.addEventListener("gamepaddisconnected", (event) => {
+    if (event.gamepad.index === active && event.gamepad.id === deviceId) clearPad();
+  });
+  refreshPad();
 
   const learn = (p: Gamepad, down: boolean[]): void => {
     if (!learning) return;
@@ -135,7 +166,7 @@ export function createGamepadControls(command: CommandSink): GamepadControls {
     legend: PAD_LEGEND,
     connected: () => active !== undefined,
     read: (throttle) => {
-      const p = pad();
+      const p = refreshPad();
       if (!p) return {};
       const down = p.buttons.map(b => b.pressed);
       if (panelOpen) {

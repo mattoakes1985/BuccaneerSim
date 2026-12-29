@@ -5,6 +5,8 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
+E02 controller detection is ready for review on `codex/controller-detection`. Chrome tests with simulated devices covered startup, opening **K** setup, live axes and saved bindings. Verification on the affected HOTAS is open.
+
 Main includes E06.4a radar picture (9524915) and the follow-on role requirements (92336ca). The radar report is a text readout of simulation truth. Radio playback, mobile validation, model rigging and HOTAS menu navigation remain open.
 
 The user accepted the VIS9 sight and rebuilt gauge panels at the lower pilot eye position. Straight-ahead and oblique views and a head-tracking sweep are in the VIS9 evidence. Testing with a physical webcam remains open.

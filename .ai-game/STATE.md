@@ -581,3 +581,9 @@ The review branch starts at Northern Spear main `92336ca`. The [oblique photo](r
 [Forward](evidence/VIS9-cockpit-ahead.jpg) and [oblique](evidence/VIS9-cockpit-oblique.jpg) captures use the same Lossiemouth runway start and the accepted 20 mm lower eye position. WebGPU and WebGL2 show all 19 instrument faces. Chrome also opened Northern Spear's Comms menu from the pilot seat. Typecheck, production build and 221 tests passed. The user reviewed and accepted the rebuild for main.
 
 The [recorded head-tracking sweep](evidence/VIS9-head-tracking-sweep.mp4) feeds a repeated moving face into Chrome's webcam input so MediaPipe, calibration and camera motion run through the normal path. No face losses or visible panel-edge flicker appeared in the captured sweep. In matched 12-second WebGPU runway samples, the old hardware fallback and rebuild both had 16.7 ms p95 with tracking off and about 33.3 ms with it active. The WebGL2 run also tracked throughout and measured 16.8 ms p95 and 33.4 ms p99 with tracking active. These measurements characterise this browser run. Physical-camera and affected-device validation remain open.
+
+## E02 · Already-connected controller detection · 2026-12-29
+
+The controller adapter now scans the browser's device list when it starts, when K opens Controller Setup, and when it reads flight input. A connected device keeps control when another device appears. If it disconnects, open setup refreshes and can select an available device. Saved profiles, throttle pickup and the current semantic input commands still drive the bindings.
+
+Chrome with simulated devices verified an already-connected HOTAS in a non-zero slot, immediate discovery on K, discovery after setup opens, live axes, new and saved bindings, and fallback on disconnect. The production simulator showed live axes and accepted a pause command after setup closed. Typecheck, 221 tests and production build passed. The affected physical HOTAS remains to be checked.
