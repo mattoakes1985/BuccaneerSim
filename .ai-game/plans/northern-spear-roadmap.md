@@ -65,3 +65,9 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 - E06.1 station identities, persistent distinct voices and callsigns; E06.2 responsive hierarchical comms with keyboard/touch/HOTAS navigation; E06.3 event-driven transmissions and radio audio effects.
 - E11.3 radar picture and radio integration; then E09, E16.1 and E12.1. Preserve parallel flight experience improvements.
 - Asset acceptance: gear/doors, control surfaces, propellers where applicable, appropriate variants, geometry budgets, verified redistribution rights. Free assets only.
+
+## Role-dependent communications (2026-12-29)
+- E06.4a merged 9524915 (CI 52497200503): on-demand truth-based air picture, text only.
+- E06.4b: role-specific station capabilities and menus, shared transmission contract, player or AI ownership independent of station identity. Pilot, navigator, ground/tower, radar controller, airborne early warning and maritime mission crew roles. Do not hardcode the player as a Buccaneer recipient.
+- E06.5: proactive AI transmissions triggered by meaningful simulation events, including routine station activity, contact changes and relevant safety advisories. Use priority, expiry, deduplication, cooldowns and relevance filtering; avoid constant chatter. Preserve request/response and allow player-controlled stations to receive requests and issue reports.
+- E06.3b: integrate audio playback, distinct licensed voice banks, shared arbitration with existing intercom; captions fallback. E11.3: separate sensor-derived tracks from simulation truth and expose only information available to each station. E14/E15/E20/E21 reuse the same station network for playable crew and multiplayer.
