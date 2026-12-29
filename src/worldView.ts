@@ -1,6 +1,6 @@
 /** Renders the Moray terrain, sea, runway, woodland and vessels. Observes only; never alters flight. */
 import { fetchAsset } from "./assetUrls";
-import { oceanGrid, seas, seaSize as SEA_SIZE } from "./sea";
+import { inlandUv, oceanGrid, seas, seaSize as SEA_SIZE } from "./sea";
 import { Swell } from "./swell";
 import { type Atmosphere, AerialPerspective } from "./atmosphere";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -511,8 +511,8 @@ function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, leve
     index[j * side + i] = positions.length / 3;
     const x = i * spacing, z = j * spacing;
     positions.push(x, height, z);
-    // UVs are world metres; the water materials scale them by their wave tiles.
-    uvs.push(originX + x, originZ + z);
+    // UVs are metres, anchored to the world modulo the wave tiles that the materials scale them by.
+    uvs.push(inlandUv(originX, x), inlandUv(originZ, z));
     // Water in a hill's shadow is darker, like the ground around it.
     const shade = 0.5 + 0.5 * sunlight(store.terrainHeight, originX + x, originZ + z, height);
     colours.push(shade, shade, shade, 1);
@@ -595,11 +595,13 @@ function createSea(scene: Scene, air: Atmosphere, environment: RawCubeTexture): 
       seconds *= state.drift;
     }
     sea.position.copyFromFloats(centreX, 0, centreZ);
+    // The offshore grid has its UV origin at the centre, the plain ground at its corner.
+    const uvCentre = offshore ? 0 : SEA_SIZE / 2;
     // Anchor the wave pattern to the world, then let it travel, so it streams past correctly.
-    swell.uOffset = fraction((centreX - SEA_SIZE / 2 - seconds * 6) / SWELL_TILE);
-    swell.vOffset = fraction((centreZ - SEA_SIZE / 2 - seconds * 4) / SWELL_TILE);
-    chop.uOffset = fraction((centreX - SEA_SIZE / 2 - seconds * 2.5) / CHOP_TILE);
-    chop.vOffset = fraction((centreZ - SEA_SIZE / 2 + seconds * 1.5) / CHOP_TILE);
+    swell.uOffset = fraction((centreX - uvCentre - seconds * 6) / SWELL_TILE);
+    swell.vOffset = fraction((centreZ - uvCentre - seconds * 4) / SWELL_TILE);
+    chop.uOffset = fraction((centreX - uvCentre - seconds * 2.5) / CHOP_TILE);
+    chop.vOffset = fraction((centreZ - uvCentre + seconds * 1.5) / CHOP_TILE);
   };
   return { update, material, swell, chop };
 }

@@ -14,6 +14,7 @@ import { buildCloudField, cloudWidth, cloudLayers, conditions, layerDepth, cloud
 import { CLOUD_SPAN, WIND, HORIZON_COLOUR, landscapeTexel } from "./airLight";
 import { defaultSea, defaultWeather, type Weather } from "./missions";
 import { SUN_TOWARD } from "./sun";
+import { derivedWaterFrame, waterFrame } from "./sea";
 
 export function createAtmosphere(scene: Scene, weather: Weather = defaultWeather) {
   const size = 512;
@@ -280,18 +281,19 @@ export class AerialPerspective extends MaterialPluginBase {
     `;
     // Broken patches on high crests. Both noise scales use the existing
     // mipmapped weather tile so the white flecks merge away at grazing angles.
+    // Swell supplies swellLift, the wave height at this pixel, to every ocean surface.
     const foam = ocean ? `
       vec2 foamPoint = worldMetres.xz - windMetres * 0.29;
       vec4 streak = ${sample("foamPoint / vec2(83.0,167.0)")};
       vec4 spindrift = ${sample("(foamPoint + windMetres * 0.16) / 48.0")};
       float broken = (streak.a - 0.5) * 0.75 + (spindrift.g - 0.5) * 0.56 + (streak.r - 0.5) * 0.45;
       float lace = smoothstep(0.42,0.85,streak.g + spindrift.a * 0.50 - 0.24);
-      float crest = smoothstep(0.73,1.16,worldMetres.y + broken);
+      float crest = smoothstep(0.73,1.16,swellLift + broken);
       float froth = crest * (0.14 + 0.86 * lace) * (1.0 - smoothstep(260.0,920.0,pathLength));
       float peak = max(surfaceLight.r, max(surfaceLight.g, surfaceLight.b));
       float excess = max(0.0,peak - 0.64);
       float rolloff = (min(peak,0.64) + 0.46 * (1.0 - exp(-excess / 0.46))) / max(peak,0.001);
-      vec3 deep = surfaceLight * rolloff * (0.91 + 0.14 * clamp(worldMetres.y,-1.0,1.0)) + vec3(0.0,0.026,0.024);
+      vec3 deep = surfaceLight * rolloff * (0.91 + 0.14 * clamp(swellLift,-1.0,1.0)) + vec3(0.0,0.026,0.024);
       vec3 oceanLight = mix(deep,vec3(0.80,0.89,0.89) * (1.0 - shade * 0.24),froth);
     ` : "";
     // A two-scale-height approximation. More aerosol at sea level, stronger
@@ -330,6 +332,7 @@ export class AerialPerspective extends MaterialPluginBase {
     }
     code[linear ? "CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR" : "CUSTOM_FRAGMENT_BEFORE_FOG"] =
       shader((ocean ? "" : common + sunPath) + shafts + (sky ? dome : air) + clip + (sky ? march : lookup) + haze);
+    if (ocean || this.surface === "water") code["!" + derivedWaterFrame] = waterFrame(gpu);
     if (this.surface === "ground") code.CUSTOM_FRAGMENT_UPDATE_DIFFUSE = shader(`
       vec3 groundPoint = ${gpu ? "fragmentInputs." : ""}vPositionW;
       vec3 fine = ${sample("groundPoint.xz / 114.0")}.gba - vec3(0.5);
