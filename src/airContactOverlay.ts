@@ -24,15 +24,19 @@ export function createAirContactOverlay(labels: string[], scene: Scene, camera: 
   marker.style.cssText="position:fixed;z-index:999;pointer-events:none;color:#baffc8;font:12px monospace;text-shadow:0 1px 3px black;transform:translate(-50%,-50%)";
   document.body.append(toggle,panel,marker);
   let visible=initiallyVisible, selected=0, expanded=false, showMarker=true;
-  const refresh=()=>{panel.hidden=!visible;list.hidden=!expanded;header.textContent="Contacts ("+labels.length+") "+(expanded?"▴":"▾");header.setAttribute("aria-expanded",String(expanded));markerToggle.textContent="Marker: "+(showMarker?"ON":"OFF");markerToggle.setAttribute("aria-pressed",String(showMarker));toggle.setAttribute("aria-expanded",String(visible));};
+  const refresh=()=>{panel.hidden=!visible;list.hidden=!expanded;header.setAttribute("aria-expanded",String(expanded));markerToggle.textContent="Marker: "+(showMarker?"ON":"OFF");markerToggle.setAttribute("aria-pressed",String(showMarker));toggle.setAttribute("aria-expanded",String(visible));};
   toggle.onclick=()=>{visible=!visible;expanded=false;refresh();};
   header.onclick=()=>{expanded=!expanded;refresh();};
   markerToggle.onclick=()=>{showMarker=!showMarker;marker.hidden=true;refresh();};
   rows.forEach((row,i)=>row.onclick=()=>{selected=i;expanded=false;refresh();});
   refresh();marker.hidden=true;
   let lastReadout=0;
-  return (own: FlightState, contacts: (AutonomousAircraft|undefined)[])=>{
+  return (own: FlightState, contacts: (AutonomousAircraft|undefined)[], hidden: (index: number) => boolean = () => false)=>{
     const origin={north:own.positionNed.x,east:own.positionNed.y,altitude:-own.positionNed.z,heading:own.headingRadians};
+    rows.forEach((row,i)=>{row.hidden=hidden(i);});
+    const count="Contacts ("+rows.filter(row=>!row.hidden).length+") "+(expanded?"▴":"▾");
+    if(header.textContent!==count)header.textContent=count;
+    if(hidden(selected))selected=0;
     const target=contacts[selected];
     const now=performance.now();
     if(visible && now-lastReadout>=100){

@@ -11,11 +11,15 @@ export interface AutonomousAircraft {
   waypoint: number;
   /** Nose-up and right-wing-down attitude. Absent on simple waypoint aircraft. */
   pitch?: number; bank?: number;
+  /** Radians. When set, the aircraft rolls into turns and its turning rate follows from bank and speed. */
+  maxBank?: number;
   /** Undercarriage position: 0 stowed, 1 down. */
   gear?: number;
   /** Present on aircraft that fly complete sorties; stepped by aiSortie.ts instead of the waypoint route. */
   sortie?: Sortie;
 }
+/** Handling of banking waypoint aircraft: provisional, chosen for a large, slow-rolling type. */
+const GRAVITY = 9.81, BANK_PER_TURN = 2, ROLL_RATE = 0.06, PITCH_RATE = 0.01;
 const clamp = (x: number, limit: number) => Math.max(-limit, Math.min(limit, x));
 const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 
@@ -27,9 +31,18 @@ export function stepAutonomousAircraft(state: AutonomousAircraft, dt: number): v
     target = state.route[state.waypoint];
   }
   const desired = Math.atan2(target.east - state.east, target.north - state.north);
-  state.heading = wrap(state.heading + clamp(wrap(desired - state.heading), 0.06 * dt));
-  state.speed += clamp(target.speed - state.speed, 3 * dt);
-  state.altitude += clamp(target.altitude - state.altitude, 12 * dt);
+  const turn = wrap(desired - state.heading);
+  if (state.maxBank === undefined) state.heading = wrap(state.heading + clamp(turn, 0.06 * dt));
+  else {
+    const bank = state.bank ?? 0, wanted = clamp(turn * BANK_PER_TURN, state.maxBank);
+    state.bank = bank + clamp(wanted - bank, ROLL_RATE * dt);
+    state.heading = wrap(state.heading + GRAVITY * Math.tan(state.bank) / state.speed * dt);
+    const climb = clamp((target.altitude - state.altitude) / 10, 12) / state.speed, pitch = state.pitch ?? 0;
+    state.pitch = pitch + clamp(climb - pitch, PITCH_RATE * dt);
+  }
+  state.speed += clamp(target.speed - state.speed, (state.maxBank === undefined ? 3 : 0.5) * dt);
+  // A banking aircraft climbs and descends the way its nose points, so height never jerks.
+  state.altitude += state.maxBank === undefined ? clamp(target.altitude - state.altitude, 12 * dt) : (state.pitch ?? 0) * state.speed * dt;
   state.north += Math.cos(state.heading) * state.speed * dt;
   state.east += Math.sin(state.heading) * state.speed * dt;
 }

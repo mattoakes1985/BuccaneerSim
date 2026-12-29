@@ -5,11 +5,13 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E10.4b Phantom pair is in review on `claude/project-thread-rwybpo`: leader and wingman fly complete sorties from Lossiemouth runway 28 and repeat. `src/aiSortie.ts` is the shared lifecycle for E25.3; `src/lossiemouthSortie.ts` holds the base plan. `?sortie=<seconds>` starts partway through, `?inspect=phantom|wingman` follows one. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear; flaps are not modelled. Next: a better British Phantom model.
+E16.1 first Soviet aircraft is in review on `claude/project-thread-6z251a`: one Bear-D descends past Ark Royal, Moray Radar reports it as unidentified, and flying within 1 NM identifies it. `src/bearPatrol.ts` holds the route; `strangers` in `src/radioTraffic.ts` handles any aircraft the controller cannot name yet. `?bear=<seconds>` starts partway through (`?bear=400` is close to the ship), `?inspect=bear` follows it. The model is an original stand-in built by `scripts/build-bear.py`; five new phrases need recording (`build-radio.py --missing`). Next: a licensed Bear model, then the Phantom pair responding.
 
-E06.5 event radio merged in PR #52. `src/radioTraffic.ts` turns simulation events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations).
+E10.4b Phantom pair merged in PR #50: `src/aiSortie.ts` is the shared lifecycle for E25.3, `src/lossiemouthSortie.ts` the base plan. `?sortie=<seconds>`, `?inspect=phantom|wingman`. Nimrod and Shackleton still circle. The Phantom is a US-painted stand-in with simple added gear.
 
-E11.3 sensor radar is in review on `claude/project-thread-2tdy4j`. `src/radarSensor.ts` is a reusable sensor (cover, terrain masking, tracks that go stale and drop); `morayRadarSpec` in `src/morayRadio.ts` holds Moray Radar's figures. Contact calls and the air picture read its tracks only. Collision and occupied-runway warnings keep true positions on purpose. New phrases `identified` and `lost` need recording (`build-radio.py --missing`).
+E06.5 event radio merged in PRs #52, #53 and #55. `src/radioTraffic.ts` turns events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations).
+
+E11.3 sensor radar merged in PR #54, its phrases recorded. `src/radarSensor.ts` is a reusable sensor; `morayRadarSpec` in `src/morayRadio.ts` holds Moray Radar's figures. Contact calls and the air picture read tracks only. Collision and occupied-runway warnings keep true positions on purpose.
 
 F11.3 merged in PR #46; CI and pre-merge browser remote/fallback tests passed. Render R2 configuration is user-reported complete; live network verification and bandwidth measurement remain open. Read [R2 delivery and agent checklist](../docs/asset-pipeline.md#f113-r2-delivery) before asset changes. Keep local copies and shared loaders. F11.4 is non-blocking; custom domain deferred.
 

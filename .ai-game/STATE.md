@@ -669,3 +669,13 @@ Lowest height seen over the sea: 270 ft at 5 NM, 450 at 10, 920 at 20. 20 NM sou
 Sourced: 70 NM, 40,000 ft and 15 rpm for the [Plessey (Decca) AR-1](https://woottonbridgeiow.org.uk/decca-legacy/chapter6.php), supplied to RAF and Navy airfields. Assumed: that Lossiemouth used one. Provisional: lowest beam angle, beam width, errors, and controllers knowing height and identity. Not modelled: weather, sea state, target size, the gap overhead.
 
 Collision and occupied-runway warnings still use true positions, so a missed sweep cannot silence them. The AI contacts overlay also shows truth, as a player aid. User verdict pending.
+
+## E16.1 · First Soviet contact · 2026-12-29
+
+Pass condition: a Bear patrols towards the Moray area, Moray Radar reports it as unidentified with bearing and range from its own tracks, the player can find it, and seeing it up close changes what the radio and air picture call it. No combat.
+
+The Bear starts about 53 NM out at 18,000 ft, descends to pass Ark Royal at 1,500 ft about eight minutes later, climbs away to the north-east beyond radar range and returns after about half an hour. It banks into turns. Radar reports it at any range, then again only while the player closes on it. Within 1 NM for five seconds the crew report it and it is named. If its track is lost for two minutes with the player over 5 NM away, the next one is a new unknown. The AI contacts overlay hides it until it is identified.
+
+Sourced: a Bear intercept near USS Forrestal descended slowly from about 20 miles, overflew at 1,500 ft and [climbed away north](https://www.smithsonianmag.com/air-space-magazine/eye-eye-bear-bomber-180953363/); 710 km/h cruise is the [published Tu-95 figure](https://en.wikipedia.org/wiki/Tupolev_Tu-95). Weaker, from [forum recollections](https://www.pprune.org/spectators-balcony-spotters-corner/printthread-204323-cold-war-question.html): cruise levels of 280 to 300 between Iceland and the UK, and Bear-Ds rarely coming south of the gaps. A visit to the Moray Firth is therefore a game choice. Provisional: track, low-level speed, identification range and wording. Identification ignores cloud and where the player looks.
+
+Tests cover the route, smooth motion, closing updates, identification and a second visit. The browser run used software WebGL2 with the flight started near the Bear; the full intercept from Lossiemouth was not flown by hand. [Views](evidence/E16.1-bear.jpg). User verdict pending.

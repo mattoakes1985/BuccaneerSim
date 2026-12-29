@@ -1,6 +1,7 @@
 import { runwayApproach } from "./sortie.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
+import { BEAR_ID } from "./bearPatrol.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { radarPicture } from "./radarPicture.ts";
 import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
@@ -34,6 +35,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     landing: { tower, runway: main, crossing, elevation: lossiemouth.elevation },
     radar: RADAR,
     identities: { [PHANTOM_PATROL_ID]: "sabre", [PHANTOM_WINGMAN_ID]: "sabre", [NIMROD]: "mariner", [SHACKLETON]: "watchman" },
+    strangers: { [BEAR_ID]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" } },
   });
   const listen = (flight: FlightState): RadioListener => {
     const approach = runwayApproach(flight, lossiemouth);
@@ -53,7 +55,9 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     },
     next: traffic.next,
     /** Air picture on request, from the radar's tracks. */
-    picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", radar.tracks(now), now),
+    picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", radar.tracks(now), now, traffic.strangerName),
+    /** False while this aircraft is still a stranger to the player. */
+    recognised: (id: string) => traffic.strangerName(id) !== "Unidentified",
   };
 }
 export type MorayRadio = ReturnType<typeof createMorayRadio>;

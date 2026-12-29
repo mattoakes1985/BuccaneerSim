@@ -23,6 +23,7 @@ cast = {
     "pilot-sabre-two": "p286",   # Newcastle
     "pilot-mariner": "p273",     # Suffolk
     "pilot-watchman": "p270",    # Yorkshire
+    "pilot-jackal": "p226",      # Surrey
     "ground-lossie": "p272",     # Edinburgh
     "tower-lossie": "p275",      # Midlothian
     "radar-moray": "p225",       # Southern England, female

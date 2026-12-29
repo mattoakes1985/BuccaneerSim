@@ -16,6 +16,7 @@
   },
   "pilot-mariner": { "normal": "Moray Radar, Mariner One, operations normal, continuing patrol." },
   "pilot-watchman": { "normal": "Moray Radar, Watchman One, operations normal, continuing patrol." },
+  "pilot-jackal": { "bear": "Moray Radar, Jackal One, visual with your contact. One Soviet Bear." },
   "ground-lossie": { "taxi": "Sabre, Lossie Ground, taxi, runway two eight." },
   "tower-lossie": {
     "takeoff": "Sabre, Lossie Tower, clear take-off, runway two eight.",
@@ -42,6 +43,10 @@
     "sabre": "Friendly, Sabre, Phantom.",
     "mariner": "Friendly, Mariner One, Nimrod.",
     "watchman": "Friendly, Watchman One, Shackleton.",
+    "unknown": "Unidentified. Investigate.",
+    "unknownAt": "Unidentified contact, bearing",
+    "bear": "Soviet Bear.",
+    "bearReply": "Roger, Soviet Bear. Stay with it.",
     "digit0": "zero", "digit1": "one", "digit2": "two", "digit3": "three", "digit4": "four",
     "digit5": "five", "digit6": "six", "digit7": "seven", "digit8": "eight", "digit9": "nine",
     "clock1": "one o'clock,", "clock2": "two o'clock,", "clock3": "three o'clock,", "clock4": "four o'clock,",
