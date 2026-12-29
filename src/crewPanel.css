@@ -372,3 +372,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 /* Keep communications bounded on small screens. */
 #nav-menu { box-sizing: border-box; max-width: calc(100vw - 20px); max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
 #nav-menu button { white-space: normal; }
+
+.radar-picture { position: fixed; z-index: 58; right: 10px; top: 24%; width: min(290px, 75vw); max-height: 42dvh; overflow: auto; background: #09131aee; color: #f1f6f5; border: 1px solid #ffffff40; border-radius: 10px; padding: 10px; font: 12px/1.6 system-ui; white-space: pre-line; }
+.radar-picture[hidden] { display: none; }
+.radar-picture button { margin-top: 6px; color: inherit; background: #ffffff18; border: 1px solid #ffffff40; border-radius: 5px; padding: 5px 12px; }
