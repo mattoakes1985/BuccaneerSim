@@ -7,7 +7,7 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 E20.1/E12.3 attacking the cruiser and theatre tension: she is a target like the practice ships (`stores.others`), hits are saved for every ship (`damage` in the save), and `src/theatre.ts` keeps `tension` and an alert state that changes the Phantoms' posture and the radio. `?cruiser=close&objective=target&target=cruiser`. Merged in PR #71. E19.1 `src/shipDamage.ts`: ships lose way, burn, flood, list and sink; `&hits=<n>&inspect=cruiser` shows it. Five new phrases are captions only. Merged in PR #72. E13.1 `src/airframeDamage.ts`: own bomb blast, overstress and hard landings damage the player's aircraft (`airframe` on the flight state); `&damage=port,fuel` starts with it. Nobody shoots back yet: that changes the feel of the game, so ask Matt first.
 
-E25.1 deck marshals: `src/deckMarshal.ts` guides the player from the wires to the service bay and catapult; user flight pending.
+E25.1 deck marshal: `src/deckMarshal.ts` walks one marshal ahead of the player from the wires to the service bay and catapult; the guidance line shows in the cockpit on the deck. User flight pending.
 
 E25.3 and first E25.4 (merged in PR #68): Ark Royal's own Buccaneer lands, parks, turns round, launches and flies by itself, and waits for the player. `src/arkBuccaneer.ts` is the plan, `deck` in `src/aiSortie.ts` runs any sortie on a moving base, `src/deckTraffic.ts` holds the sharing rules. `?ark=<seconds>`, `?inspect=ark`. Four new phrases are captions only. Next: user flight, then collisions and the ship's fuel (E25.5).
 

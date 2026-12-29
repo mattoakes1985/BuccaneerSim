@@ -1,93 +1,171 @@
 /**
- * Marshals who bring the player from the wires to the service bay, then round to the bow catapult (E25.1).
- * Each marshal keeps to one place and takes over as the aircraft comes to face them. They read the real position, speed
- * and heading over the moving deck, and hold the player while the ship's own aircraft is in the way.
- * Places, route and tolerances are game tuning. Signals follow the usual ground marshalling convention.
+ * The marshal who brings the player from the wires to the service bay, then round to the bow catapult (E25.1).
+ * They walk ahead of the aircraft, where the pilot is looking, and hand over to the launch director at the shuttle.
+ * They read the real position, speed and heading over the moving deck, and hold the player while the ship's own aircraft
+ * is in the way. Route and tolerances are game tuning. Signals follow the usual ground marshalling convention.
  */
-import { CAT_START, CAT_X, SERVICE_BAY, carrierPose, deckTaxiStatus, localPoint, wingsExtended } from "./carrier.ts";
+import type { Point } from "./airfieldGeometry.ts";
+import { ARK_STAND } from "./arkBuccaneer.ts";
+import { CAT_START, CAT_X, SERVICE_BAY, carrierPose, deckPoint, deckTaxiStatus, localPoint, overDeck, wingsExtended } from "./carrier.ts";
 import { deckAdvice, type DeckUse } from "./deckTraffic.ts";
-import { marshalPosts } from "./deckLayout.ts";
+import { carts, marshalPosts, parking, stations, tractors } from "./deckLayout.ts";
 import { serviceBlock, servicing, type DeckService } from "./deckService.ts";
 import { FUEL_CAPACITY_KG, type FlightState } from "./simulation.ts";
+import { buildTrack, nearestAlong, poseAt } from "./sortiePath.ts";
 
 export type MarshalSignal = "ahead" | "left" | "right" | "slow" | "stop" | "hold";
 export interface Marshalling {
   signal: MarshalSignal;
-  /** Station of the marshal in charge, an index into `stations`. */
+  /** Station of whoever is in charge, an index into `stations`. */
   post: number;
   /** One line for the player. */
   text: string;
 }
 export type Marshal = ReturnType<typeof createMarshal>;
 
-/** The route in deck metres, and who watches each part: the bay, loop to port, aft, round behind the shuttle, the shuttle. */
-export const MARSHAL_ROUTE = [
-  { x: SERVICE_BAY.x, z: SERVICE_BAY.z, post: marshalPosts.bow },
-  { x: -10, z: 78, post: marshalPosts.port },
-  { x: -20, z: 30, post: marshalPosts.aft },
-  { x: -17, z: -5, post: marshalPosts.island },
-  { x: -7, z: -17, post: marshalPosts.island },
-  { x: 4, z: -9, post: marshalPosts.island },
-  { x: CAT_X, z: 5, post: marshalPosts.shuttle },
-  { x: CAT_X, z: CAT_START, post: marshalPosts.shuttle },
-] as const;
-const BAY = 0, SHUTTLE = MARSHAL_ROUTE.length - 1;
-const NEAR = 6, TURN = 9 * Math.PI / 180, STEADY = 4 * Math.PI / 180, FAST = 6, CRAWL = 2.2, SLOW_WITHIN = 16;
+/** From the bay round to port, aft, and up behind the shuttle, then on along the track so the last leg ends straight. */
+const ROUTE = buildTrack([{ at: [SERVICE_BAY.x, SERVICE_BAY.z] }, { at: [SERVICE_BAY.x, 78] }, { at: [-19, 70] }, { at: [-19, -15], radius: 13 },
+  { at: [CAT_X, -15], radius: 13 }, { at: [CAT_X, CAT_START + 40] }], 0.5, 11);
+const SHUTTLE_AT = nearestAlong(ROUTE, [CAT_X, CAT_START], ROUTE.length - 60);
+/** How far ahead along the route the player is steered. */
+const LOOK = 11;
+const DEGREE = Math.PI / 180, TURN = 12 * DEGREE, STEADY = 4 * DEGREE, SETTLE = 1.2;
+const FAST = 6, CRAWL = 2.2, SLOW_WITHIN = 16, HAND_OVER = 8;
+/** Where the marshal stands from the aircraft's centre: far enough from the eye that the coaming hides only their boots. */
+const AHEAD = 23, CLOSEST = 15;
+const WALK = 6.5;
 const spoken: Record<MarshalSignal, string> = { ahead: "COME AHEAD", left: "TURN LEFT", right: "TURN RIGHT", slow: "SLOW DOWN", stop: "STOP", hold: "HOLD" };
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 export function createMarshal() {
-  let leg = BAY, served = false, last: MarshalSignal = "ahead";
+  const rest = stations[marshalPosts.leader];
+  /** On the deck, in metres. `walked` drives the legs: forwards is positive. */
+  const leader = { x: rest[0], z: rest[1], yaw: rest[2], walked: 0, speed: 0, hurrying: false };
+  let toBay = true, served = false, along = 0, last: MarshalSignal = "ahead", since = -Infinity, time = NaN, steer = 0;
+  let call: Marshalling | undefined;
   const wantsService = (flight: FlightState, bombs: number, service: DeckService) =>
     (flight.fuelKg < 0.75 * FUEL_CAPACITY_KG && service.fuelStockKg > 0) || (bombs < 4 && service.storeStock > 0);
-  return {
-    /** Call each frame. Nothing while the aircraft is not taxiing on the deck. */
-    update(flight: FlightState, bombs: number, service: DeckService, use?: DeckUse): Marshalling | undefined {
-      if (flight.carrier?.phase !== "taxi") { leg = BAY; served = false; last = "ahead"; return undefined; }
-      const ship = carrierPose(flight.simulationTime), { x, z } = localPoint(ship, flight.positionNed), taxi = deckTaxiStatus(flight);
-      const say = (signal: MarshalSignal, detail: string): Marshalling => {
-        last = signal;
-        return { signal, post: MARSHAL_ROUTE[leg].post, text: `MARSHAL · ${spoken[signal]} · ${detail}` };
-      };
-      if (leg === BAY) {
-        if (!serviceBlock(flight)) {
-          if (servicing(service)) { served = true; return say("stop", "SERVICING"); }
-          if (!served && wantsService(flight, bombs, service)) return say("stop", "REFUEL OR REARM (R)");
-          leg++;
-        } else if (z > SERVICE_BAY.z + SERVICE_BAY.halfLength || (!wantsService(flight, bombs, service) && Math.hypot(x - SERVICE_BAY.x, z - SERVICE_BAY.z) < NEAR)) leg++;
-      }
-      if (taxi.atCat) { leg = SHUTTLE; return say("stop", "ATTACH WITH SPACE"); }
-      // A place is behind once it is close, or the aircraft has gone by it towards the next.
-      while (leg > BAY && leg < SHUTTLE) {
-        const at = MARSHAL_ROUTE[leg], next = MARSHAL_ROUTE[leg + 1];
-        const by = (x - at.x) * (next.x - at.x) + (z - at.z) * (next.z - at.z) > 0;
-        if (Math.hypot(x - at.x, z - at.z) > (by ? 2 * NEAR : NEAR)) break;
-        leg++;
-      }
+
+  function direct(flight: FlightState, bombs: number, service: DeckService, use?: DeckUse): Marshalling | undefined {
+    if (flight.carrier?.phase !== "taxi") { toBay = true; served = false; along = 0; last = "ahead"; since = -Infinity; steer = 0; return undefined; }
+    const now = flight.simulationTime, { x, z } = localPoint(carrierPose(now), flight.positionNed), taxi = deckTaxiStatus(flight);
+    let post = marshalPosts.leader;
+    const say = (signal: MarshalSignal, detail: string): Marshalling => {
+      if (signal !== last) since = now;
+      last = signal;
+      return { signal, post, text: `MARSHAL · ${spoken[signal]} · ${detail}` };
+    };
+    const wants = wantsService(flight, bombs, service), bayAway = Math.hypot(x - SERVICE_BAY.x, z - SERVICE_BAY.z);
+    if (toBay) {
+      if (!serviceBlock(flight)) {
+        steer = 0;
+        if (servicing(service)) { served = true; return say("stop", "SERVICING"); }
+        if (!served && wants) return say("stop", "REFUEL OR REARM (R)");
+        toBay = false;
+      } else if (z > SERVICE_BAY.z + SERVICE_BAY.halfLength || (!wants && bayAway < 8)) toBay = false;
+    }
+    if (taxi.atCat) { toBay = false; along = SHUTTLE_AT; post = marshalPosts.shuttle; steer = 0; return say("stop", "ATTACH WITH SPACE"); }
+    let metres = bayAway, target: Point = [SERVICE_BAY.x, SERVICE_BAY.z];
+    if (toBay) {
+      // Line up with the bay's own centreline before reaching it.
+      if (bayAway > LOOK) target = [SERVICE_BAY.x, Math.min(SERVICE_BAY.z, z + Math.max(LOOK, Math.abs(SERVICE_BAY.x - x) * 1.6))];
+      else target = [SERVICE_BAY.x, z + LOOK];
+    } else {
       // Beyond the shuttle there is no backing up.
-      if (leg === SHUTTLE && z > CAT_START + 3.5) { leg = BAY + 1; served = true; }
-      const target = MARSHAL_ROUTE[leg], stopping = (leg === BAY && wantsService(flight, bombs, service)) || leg === SHUTTLE;
-      const metres = Math.hypot(target.x - x, target.z - z);
-      const turn = Math.atan2(target.x - x, target.z - z) - taxi.headingError, error = Math.atan2(Math.sin(turn), Math.cos(turn));
-      const place = `${leg === BAY && stopping ? "SERVICE BAY" : "CATAPULT"} ${Math.round(remaining(leg, metres))} M${taxi.clear ? "" : " · IN LANDING AREA"}`;
-      if (use && !use.waiting && deckAdvice(flight, use).match(/HOLD|KEEP CLEAR/) && nearAhead(x, z, taxi.headingError, use)) return say("hold", "BUCCANEER CROSSING");
-      if (leg === BAY && stopping && Math.abs(x - SERVICE_BAY.x) < SERVICE_BAY.halfWidth && Math.abs(z - SERVICE_BAY.z) < SERVICE_BAY.halfLength / 2)
-        return say("stop", taxi.speed > 0.5 ? "BRAKES (W)" : "POWER TO IDLE");
-      if (leg === SHUTTLE && metres < 2.5) return say("stop", taxi.speed >= 2 ? "BRAKES (W)" : wingsExtended(flight.carrier) ? "CENTRE ON THE TRACK" : "EXTEND WINGS (Z)");
-      // Once turning, keep turning until nearly straight, so the signal does not flicker. The shuttle needs a closer line.
-      const limit = last === "left" || last === "right" ? STEADY : leg === SHUTTLE ? TURN / 2 : TURN;
-      // Near a stop, lining up matters more than the last bit of speed.
-      const crawl = Math.abs(error) > limit ? CRAWL + 1 : CRAWL;
-      if (taxi.speed > FAST || (stopping && metres < SLOW_WITHIN && taxi.speed > crawl)) return say("slow", place);
-      if (Math.abs(error) > limit) return say(error < 0 ? "left" : "right", place);
-      return say("ahead", place);
+      if (along > SHUTTLE_AT - 20 && Math.abs(x - CAT_X) < 6 && z > CAT_START + 3.5) { along = 0; served = true; }
+      along = nearestAlong(ROUTE, [x, z], along, along + 25);
+      let on = poseAt(ROUTE, along);
+      if (Math.hypot(on.east - x, on.north - z) > 20 && along > 0) on = poseAt(ROUTE, along = nearestAlong(ROUTE, [x, z], along));
+      const next = poseAt(ROUTE, along + LOOK);
+      target = [next.east, next.north];
+      metres = Math.max(0, SHUTTLE_AT - along) + (Math.hypot(on.east - x, on.north - z) > 4 ? Math.hypot(on.east - x, on.north - z) : 0);
+      if (SHUTTLE_AT - along < HAND_OVER) post = marshalPosts.shuttle;
+    }
+    const stopping = !toBay || wants, error = wrap(Math.atan2(target[0] - x, target[1] - z) - taxi.headingError);
+    steer = error;
+    const place = `${toBay && wants ? "SERVICE BAY" : "CATAPULT"} ${Math.round(toBay && !wants ? metres + SHUTTLE_AT : metres)} M${taxi.clear ? "" : " · IN LANDING AREA"}`;
+    if (use && !use.waiting && deckAdvice(flight, use).match(/HOLD|KEEP CLEAR/) && nearAhead(x, z, taxi.headingError, use)) return say("hold", "BUCCANEER CROSSING");
+    if (toBay && wants && Math.abs(x - SERVICE_BAY.x) < SERVICE_BAY.halfWidth && Math.abs(z - SERVICE_BAY.z) < SERVICE_BAY.halfLength / 2)
+      return say("stop", taxi.speed > 0.5 ? "BRAKES (W)" : "POWER TO IDLE");
+    if (!toBay && Math.hypot(x - CAT_X, z - CAT_START) < 2.5)
+      return say("stop", taxi.speed >= 2 ? "BRAKES (W)" : wingsExtended(flight.carrier) ? "LINE UP WITH THE TRACK" : "EXTEND WINGS (Z)");
+    const near = !toBay && metres < SLOW_WITHIN;
+    // Once turning, keep turning until nearly straight, so the signal does not flicker. The shuttle needs a closer line.
+    const limit = last === "left" || last === "right" ? STEADY : near ? TURN / 2 : TURN;
+    // Near a stop, lining up matters more than the last bit of speed.
+    const crawl = Math.abs(error) > limit ? CRAWL + 1 : last === "slow" ? CRAWL - 0.3 : CRAWL;
+    if (taxi.speed > FAST || (stopping && metres < SLOW_WITHIN && taxi.speed > crawl)) return say("slow", place);
+    const wanted = Math.abs(error) > limit ? error < 0 ? "left" : "right" : "ahead";
+    // Give each steering signal time to be read, unless it would now steer the wrong way.
+    const wrongWay = (last === "left" && error > 0) || (last === "right" && error < 0);
+    if ((last === "ahead" || last === "left" || last === "right") && !near && !wrongWay && Math.abs(error) < 2 * TURN && now - since < SETTLE) return say(last, place);
+    return say(wanted, place);
+  }
+
+  /** Keeps the marshal ahead of the nose at a walk or a jog, on the deck and clear of what stands on it. */
+  function walk(flight: FlightState, use?: DeckUse) {
+    const dt = flight.simulationTime - time, phase = flight.carrier?.phase;
+    time = flight.simulationTime;
+    if (!(dt >= 0 && dt < 1)) { Object.assign(leader, { x: rest[0], z: rest[1], yaw: rest[2], speed: 0, hurrying: false }); return; }
+    let x: number = rest[0], z: number = rest[1], face: number = rest[2], pace = 3;
+    // Called out while the aircraft is still held by the wire.
+    if (phase === "stopped" || (phase === "taxi" && call?.post === marshalPosts.leader)) {
+      const at = localPoint(carrierPose(time), flight.positionNed), taxi = deckTaxiStatus(flight);
+      // Within the sight glass frame. Further out, the instruments either side hide them.
+      const spot = standing(at, taxi.headingError + Math.max(-5 * DEGREE, Math.min(DEGREE, steer)), leader, use);
+      x = spot[0]; z = spot[1]; pace = Math.max(WALK, taxi.speed + 1.5);
+      face = Math.atan2(at.x - leader.x, at.z - leader.z);
+    } else if (Math.hypot(rest[0] - leader.x, rest[1] - leader.z) > 0.5) { face = Math.atan2(rest[0] - leader.x, rest[1] - leader.z); pace = WALK; }
+    const dx = x - leader.x, dz = z - leader.z, far = Math.hypot(dx, dz);
+    // Ease in to the spot, so they do not jitter around it.
+    const step = Math.min(far, Math.min(pace, far * 5) * dt);
+    if (far > 0) { leader.x += dx / far * step; leader.z += dz / far * step; }
+    leader.speed = dt > 0 ? step / dt : leader.speed;
+    // Hurrying to catch up, they turn to run; close enough to signal, they face the pilot.
+    leader.hurrying = far > 9;
+    if (leader.hurrying) face = Math.atan2(dx, dz);
+    const turn = wrap(face - leader.yaw);
+    leader.yaw = wrap(leader.yaw + Math.max(-4 * dt, Math.min(4 * dt, turn)));
+    leader.walked += step * (far > 0 && dx * Math.sin(leader.yaw) + dz * Math.cos(leader.yaw) < 0 ? -1 : 1);
+  }
+
+  return {
+    leader,
+    /** The latest call, or nothing while the aircraft is not taxiing on the deck. */
+    get call() { return call; },
+    /** Call each frame. */
+    update(flight: FlightState, bombs: number, service: DeckService, use?: DeckUse): Marshalling | undefined {
+      call = direct(flight, bombs, service, use);
+      walk(flight, use);
+      return call;
     },
   };
 }
 
-function remaining(leg: number, metres: number): number {
-  const end = leg === BAY ? BAY : SHUTTLE;
-  for (let i = leg; i < end; i++) metres += Math.hypot(MARSHAL_ROUTE[i + 1].x - MARSHAL_ROUTE[i].x, MARSHAL_ROUTE[i + 1].z - MARSHAL_ROUTE[i].z);
-  return metres;
+const fixed = stations.filter(s => s[3] !== "marshal");
+/** Whether a marshal can stand here: on the deck and clear of parked aircraft, vehicles, crew and the island. */
+export function standable(x: number, z: number, use?: DeckUse): boolean {
+  const ship = carrierPose(0);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = deckPoint(ship, x + dx, z + dz); if (!overDeck(ship, p.x, p.y)) return false; }
+  if (x > 14 && Math.abs(z - 6) < 32) return false;
+  if ([...parking, ARK_STAND].some(p => {
+    const dx = x - p.x, dz = z - p.z, side = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw), fore = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
+    return Math.abs(side) < 4.5 && Math.abs(fore) < 11;
+  })) return false;
+  return !(use && Math.hypot(use.x - x, use.z - z) < 11) && ![...tractors, ...carts].some(([cx, cz]) => Math.hypot(cx - x, cz - z) < 3)
+    && !fixed.some(([sx, sz, , , , travel = 0]) => Math.hypot(sx - x, Math.max(0, Math.abs(sz - z) - travel)) < 1);
+}
+/** The best free place ahead of the aircraft: near the line of sight, and near where the marshal already is. */
+function standing(at: { x: number; z: number }, heading: number, from: { x: number; z: number }, use?: DeckUse): Point {
+  const ideal: Point = [at.x + AHEAD * Math.sin(heading), at.z + AHEAD * Math.cos(heading)];
+  if (standable(...ideal, use)) return ideal;
+  let best = ideal, least = Infinity;
+  for (let d = AHEAD; d >= CLOSEST; d -= 1.5) for (let a = -45; a <= 45; a += 5) {
+    const h = heading + a * DEGREE, p: Point = [at.x + d * Math.sin(h), at.z + d * Math.cos(h)];
+    const cost = Math.abs(a) / 5 + (AHEAD - d) + 0.3 * Math.hypot(p[0] - from.x, p[1] - from.z);
+    if (cost < least && standable(...p, use)) { least = cost; best = p; }
+  }
+  return best;
 }
 /** In the half ahead of the aircraft, or right beside it. */
 function nearAhead(x: number, z: number, heading: number, use: DeckUse): boolean {

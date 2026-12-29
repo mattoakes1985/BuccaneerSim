@@ -47,6 +47,16 @@ export function deckClear(step: "leave" | "launch" | "land", player: OtherTraffi
   return !final;
 }
 
+/** The ship's aircraft leaves the approach early, while there is still height and distance between it and the player. */
+const CROWDED = 1500, STRAIGHT_IN = 3200;
+export function crowded(me: { north: number; east: number; altitude: number }, player: OtherTraffic | undefined, toRun: number): boolean {
+  if (!player || toRun > STRAIGHT_IN || aboard(player.altitude)) return false;
+  const { along, across } = onLane(player.east, player.north), closing = (player.northMps ?? 0) * cos - (player.eastMps ?? 0) * sin;
+  // One ahead is left to draw away: going round early would only fly over them sooner.
+  return along < onLane(me.east, me.north).along + 100 && along < 60 && Math.abs(across) < 100 - along * 0.3 && closing > 20 && player.altitude < DECK + 120 - along * 0.15
+    && Math.hypot(player.east - me.east, player.north - me.north) < CROWDED;
+}
+
 export interface DeckUse {
   /** On the deck and moving, or about to. */
   moving: boolean;

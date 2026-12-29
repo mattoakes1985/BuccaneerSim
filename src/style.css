@@ -37,7 +37,11 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 
 .hud__hint { position: absolute; right: clamp(1rem, 2.2vw, 2.5rem); left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
 
-.is-pilot-view .readout, .is-pilot-view .hud__brand, .is-pilot-view .hud__hint { display: none; }
+/* From the cockpit, only the deck guidance stays, and only on the deck. */
+.is-pilot-view.is-on-deck .hud__brand { display: block; position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: .35rem .8rem; border: 0; border-radius: .4rem; background: rgba(8, 19, 27, .62); text-align: center; }
+.is-pilot-view.is-on-deck .hud__brand > :not(#mission) { display: none; }
+.is-pilot-view.is-on-deck #mission { white-space: pre-line; color: #eaf5f3; font-size: .85rem; font-weight: 650; }
+.is-pilot-view .readout, .is-pilot-view:not(.is-on-deck) .hud__brand, .is-pilot-view .hud__hint { display: none; }
 #renderCanvas { cursor: grab; touch-action: none; }
 
 .startup { position: fixed; inset: 0; display: grid; place-items: center; background: #08131b; color: #e39c43; font-size: .75rem; font-weight: 700; letter-spacing: .2em; transition: opacity .55s ease, visibility .55s ease; }

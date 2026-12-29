@@ -767,3 +767,7 @@ Damage is plain state stepped with the ship, so it saves and does not depend on 
 Pass condition: damage has causes the player can understand and avoid, changes how the aircraft flies, never makes it impossible to hold level, and leaves an undamaged aircraft's flight exactly as it was.
 
 The flight model reads five numbers: wing, drag, engine, controls and leak. Tests cover each effect, the worst case held level, bombs dropped from 200 and 1,000 ft in a real session, overstress and hard landings. Feel in the hand is unchecked. All figures are provisional. User verdict pending.
+
+## E25.1 second pass · 2026-12-29
+
+A check on real hardware found the fixed marshals hard to see from the cockpit and the guidance line hidden there. One marshal now walks ahead of the nose, within the canopy's view for about nine tenths of simulated taxis and through the sight glass for about two thirds. By the same measure, the fixed marshal in charge was in view for about a quarter. The line shows in the cockpit on the deck. Steering signals follow a smooth route with a wider dead band. Ark Royal's Buccaneer leaves its approach up to 3.2 km out when the player closes from behind; a player closing much faster than a normal approach can still pass within 100 m. Launch-side crew stand at least 2.2 m outside the wingtips. User verdict pending.

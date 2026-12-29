@@ -4,7 +4,7 @@ import { stepSortie } from "./aiSortie.ts";
 import { createArkBuccaneer } from "./arkBuccaneer.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { CAT_START, CAT_X, SERVICE_BAY, carrierAction, carrierPose, deckPoint, deckTaxiStatus, localPoint } from "./carrier.ts";
-import { stations } from "./deckLayout.ts";
+import { marshalPosts, stations } from "./deckLayout.ts";
 import { createMarshal, type Marshalling } from "./deckMarshal.ts";
 import { createDeckService, requestFuel, requestStores, servicing } from "./deckService.ts";
 import { deckUse } from "./deckTraffic.ts";
@@ -35,7 +35,7 @@ test("following the signals alone leads from the wires to the bay, through servi
   assert.equal(marshal.update(session.flight, 0, service), undefined, "nobody marshals an aircraft on the wire");
   session.flight = carrierAction(session.flight);
   const seen = new Set<string>(), posts: number[] = [];
-  let serviced = false, changes = 0, last = "";
+  let serviced = false, changes = 0, last = "", seenAhead = 0, taxied = 0, closest = Infinity;
   const begun = session.flight.simulationTime;
   for (;;) {
     const m = marshal.update(session.flight, stores.remaining, service)!;
@@ -50,21 +50,32 @@ test("following the signals alone leads from the wires to the bay, through servi
       requestStores(service, session.flight, stores, 8);
       serviced ||= servicing(service);
     }
+    if (deckTaxiStatus(session.flight).speed > 0.5) {
+      // From the pilot's eye, 6.4 m ahead of the centre: within the canopy, and close enough to read.
+      const here = at(session.flight), h = deckTaxiStatus(session.flight).headingError;
+      const who = m.post === marshalPosts.leader ? marshal.leader : { x: stations[m.post][0], z: stations[m.post][1] };
+      const dx = who.x - here.x - 6.4 * Math.sin(h), dz = who.z - here.z - 6.4 * Math.cos(h), off = Math.atan2(dx, dz) - h;
+      taxied++;
+      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 40 * Math.PI / 180 && Math.hypot(dx, dz) < 25) seenAhead++;
+      closest = Math.min(closest, Math.hypot(who.x - here.x, who.z - here.z));
+    }
     if (m.text.includes("ATTACH")) break;
     session.advance(obey(m, session.flight), 1 / 30, flatFlightEnvironment, () => 0);
     assert.ok(session.flight.simulationTime - begun < 300, `${m.text} at ${JSON.stringify(at(session.flight))}`);
   }
   assert.ok(serviced && stores.remaining === 8 && session.flight.fuelKg > 0.98 * FUEL_CAPACITY_KG);
   for (const signal of ["ahead", "left", "slow", "stop"]) assert.ok(seen.has(signal), signal);
-  assert.equal(new Set(posts).size, 5, "every marshal takes a turn");
-  assert.ok(changes < 80, `${changes} changes of signal`);
+  assert.deepEqual(posts, [marshalPosts.leader, marshalPosts.shuttle], "one hand-over, at the shuttle");
+  assert.ok(seenAhead / taxied > 0.85, `marshal in view for ${seenAhead} of ${taxied}`);
+  assert.ok(closest > 12.5, `the marshal is ${closest} m from the aircraft's centre`);
+  assert.ok(changes < 40, `${changes} changes of signal`);
   assert.ok(deckTaxiStatus(session.flight).atCat);
   assert.ok(Math.abs(at(session.flight).x - CAT_X) < 1, "centred on the track");
   session.flight = carrierAction(session.flight);
   assert.equal(session.flight.carrier?.phase, "ready");
 });
 
-test("left and right are the pilot's, and the marshal in charge is ahead of the aircraft", () => {
+test("left and right are the pilot's", () => {
   const service = createDeckService();
   const from = (x: number, z: number, heading: number, speed = 0) => createMarshal().update(taxiing(x, z, heading, speed), 0, service)!;
   assert.equal(from(9, 20, -0.5).signal, "right");
@@ -72,8 +83,6 @@ test("left and right are the pilot's, and the marshal in charge is ahead of the 
   assert.equal(from(9, 20, 0).signal, "ahead");
   assert.equal(from(9, 20, 0, 8).signal, "slow");
   assert.equal(from(9, 57, 0, 4).signal, "slow", "well before the bay");
-  const { post } = from(9, 20, 0);
-  assert.ok(stations[post][1] > 80 && stations[post][3] === "marshal");
 });
 
 test("a full aircraft is sent on to the catapult, and one that rolls past the shuttle is sent round again", () => {
@@ -100,4 +109,13 @@ test("the player is held while Ark Royal's own aircraft crosses ahead, then wave
   Object.assign(ark.sortie!, { leg: "air", along: 9000, wait: 0 });
   stepSortie(ark, 1 / 30);
   assert.notEqual(signal(), "hold");
+});
+
+test("the marshal waits clear of a launching aircraft, and so does the rest of the crew", () => {
+  for (const [x, z, , , , travel = 0] of stations) if (z + travel > CAT_START - 7) assert.ok(Math.abs(x - CAT_X) > 6.7 + 2.2, `crew at ${x}, ${z}`);
+  const marshal = createMarshal(), service = createDeckService();
+  let flight = createCarrierFlight("deck");
+  for (let i = 0; i < 10; i++) marshal.update(flight = { ...flight, simulationTime: i / 10 }, 8, service);
+  const [x, z] = stations[marshalPosts.leader];
+  assert.ok(Math.hypot(marshal.leader.x - x, marshal.leader.z - z) < 0.01);
 });

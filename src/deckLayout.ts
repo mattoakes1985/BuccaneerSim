@@ -32,10 +32,10 @@ export type Jersey = "gold" | "green" | "blue" | "red" | "purple" | "white";
 export type Station = [x: number, z: number, yaw: number, job: Job, jersey: Jersey, travel?: number];
 export const stations: Station[] = [
   // Bow launch team. The director faces the pilot, just outside the wingtip.
-  [15.8, 36.3, -2.67, "direct", "gold"],
+  [16.5, 42, -2.63, "direct", "gold"],
   [16.35, 31.5, 3.04, "talk", "green"],
   [16.2, 29.9, -0.1, "reply", "blue"],
-  [15.9, 24, -1.92, "inspect", "green"],
+  [16.3, 24, -1.92, "inspect", "green"],
   [16.3, 17, -1.24, "watch", "white"],
   [15.8, 11, -1.01, "signal", "blue"],
   [16, 1, 0, "run", "blue", 5],
@@ -78,19 +78,16 @@ export const stations: Station[] = [
   [-10.2, 113.4, 1.7, "service", "green"],
   [-2.1, 120, -1.6, "signal", "gold"],
   [-2.8, 132, -1.7, "watch", "red"],
-  // Between the island and the launch team, clear of the trolley.
-  [14.98, 25.4, 0, "run", "blue", 9.2],
-  [15.2, 74.6, 0, "walk", "white", 8],
-  [-1.25, 124, 0, "run", "white", 9],
-  [15.1, 48, 0, "run", "red", 9],
-  // Marshals for the taxi route in deckMarshal.ts, in the order they take over.
-  [15.4, 86, -2.9, "marshal", "gold"],
-  [-37, 66, 2, "marshal", "gold"],
-  [-31, 16, 0.6, "marshal", "gold"],
-  [14.8, -22.5, -1.2, "marshal", "gold"],
+  // Clear of the wingtips of a launching aircraft.
+  [18.6, 87, 0, "run", "blue", 5],
+  [18.6, 74, 0, "walk", "white", 5],
+  [-21.5, -45, 0, "run", "white", 9],
+  [19, 50, 0, "run", "red", 5],
+  // The marshal who leads the player round the deck waits here. See deckMarshal.ts.
+  [17.8, 50, -1.7, "marshal", "gold"],
 ];
-/** Their places in `stations`. The launch director takes the last part. */
-export const marshalPosts = { bow: stations.length - 4, port: stations.length - 3, aft: stations.length - 2, island: stations.length - 1, shuttle: 0 };
+/** Their places in `stations`. The launch director takes over at the shuttle. */
+export const marshalPosts = { leader: stations.length - 1, shuttle: 0 };
 
 export function stationPose(station: Station, index: number, seconds: number) {
   const [x, z, yaw, job, , travel = 0] = station;
