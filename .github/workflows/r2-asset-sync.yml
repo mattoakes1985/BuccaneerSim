@@ -1,0 +1,67 @@
+name: R2 asset sync
+on:
+  push:
+    branches: [infra/r2-asset-sync, main]
+    paths:
+      - 'public/cockpit/**'
+      - 'public/models/**'
+      - 'public/sound/**'
+      - 'public/terrain/**'
+      - 'public/terrain-glens/**'
+      - '.github/workflows/r2-asset-sync.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: northern-spear-r2-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/infra/r2-asset-sync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Upload immutable release assets
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          : "${AWS_ACCESS_KEY_ID:?Missing R2 access key}"
+          : "${AWS_SECRET_ACCESS_KEY:?Missing R2 secret key}"
+          : "${R2_ACCOUNT_ID:?Missing R2 account ID}"
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          # Asset tree identity remains stable when only application code changes.
+          version=$(git ls-tree HEAD public | awk '{print $3}')
+          test -n "$version"
+          prefix="releases/$version"
+          for dir in cockpit models sound terrain terrain-glens; do
+            test -d "public/$dir"
+            aws s3 sync "public/$dir/" "s3://northern-spear-assets/$prefix/$dir/" --endpoint-url "$endpoint" --cache-control 'public,max-age=31536000,immutable' --size-only --only-show-errors --no-follow-symlinks
+          done
+          # Compare complete key and size inventories before publishing readiness.
+          aws s3api list-objects-v2 --bucket northern-spear-assets --prefix "$prefix/" --endpoint-url "$endpoint" --output json > /tmp/r2-inventory.json
+          export prefix
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          prefix = os.environ['prefix'] + '/'
+          dirs = ['cockpit','models','sound','terrain','terrain-glens']
+          expected = {prefix + p.relative_to('public').as_posix(): p.stat().st_size for d in dirs for p in Path('public',d).rglob('*') if p.is_file() and not p.is_symlink()}
+          actual = {x['Key']: x['Size'] for x in json.load(open('/tmp/r2-inventory.json')).get('Contents', [])}
+          assert expected, 'No assets found'
+          assert all(actual.get(k) == v for k,v in expected.items()), 'Missing or mismatched objects'
+          print(f'Verified {len(expected)} objects, {sum(expected.values())} bytes')
+          Path('/tmp/r2-ready.json').write_text(json.dumps({'version':os.environ['prefix'].split('/')[-1], 'objects':len(expected), 'bytes':sum(expected.values())}))
+          PY
+          aws s3 cp /tmp/r2-ready.json "s3://northern-spear-assets/$prefix/_ready.json" --endpoint-url "$endpoint" --content-type application/json --cache-control no-store --only-show-errors
+          curl --fail --silent --show-error --retry 3 "https://pub-dbf8fa67bb0e44279952965421f880d7.r2.dev/$prefix/_ready.json" -o /tmp/r2-public-ready.json
+          cmp /tmp/r2-ready.json /tmp/r2-public-ready.json
+          echo "Verified release: $prefix" >> "$GITHUB_STEP_SUMMARY"

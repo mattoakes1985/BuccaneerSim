@@ -5,6 +5,8 @@ Updated 2026-12-29. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
+F11.3 is ready for review on `infra/r2-asset-sync`. Asset delivery is opt-in for production builds and gated by a matching R2 release marker. The application keeps its local copies. See [R2 delivery](../docs/asset-pipeline.md#f113-r2-delivery).
+
 E02 controller detection is ready for review on `codex/controller-detection`. Chrome tests with simulated devices covered startup, opening **K** setup, live axes and saved bindings. Verification on the affected HOTAS is open.
 
 Main includes E06.4a radar picture (9524915) and the follow-on role requirements (92336ca). The radar report is a text readout of simulation truth. Radio playback, mobile validation, model rigging and HOTAS menu navigation remain open.

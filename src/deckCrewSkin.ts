@@ -1,6 +1,7 @@
+import { loadAsset } from "./assetUrls";
 import {
   BakedVertexAnimationManager, Color3, Constants, MaterialPluginBase, Matrix, Mesh, PBRMaterial,
-  Quaternion, RawTexture, SceneLoader, ShaderLanguage, Vector3, VertexBuffer,
+  Quaternion, RawTexture, ImportMeshAsync, ShaderLanguage, Vector3, VertexBuffer,
 } from "@babylonjs/core";
 
 class CrewJersey extends MaterialPluginBase {
@@ -52,7 +53,7 @@ class CrewJersey extends MaterialPluginBase {
 export async function loadDeckCrewSkin(parent: Mesh, dyes: readonly string[], ready: () => void) {
   const scene = parent.getScene();
   const count = dyes.length;
-  const model = await SceneLoader.ImportMeshAsync("", "/models/", "ark-deck-crew.glb", scene);
+  const model = await loadAsset("/models/ark-deck-crew.glb", url => ImportMeshAsync(url, scene));
   const body = model.meshes.find((mesh): mesh is Mesh => mesh instanceof Mesh && !!mesh.skeleton);
   if (!body?.skeleton) throw new Error("Ark Royal crew asset is missing its skeleton");
   const bones = body.skeleton.bones;

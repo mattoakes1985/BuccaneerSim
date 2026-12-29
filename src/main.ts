@@ -1,3 +1,4 @@
+import { loadAsset } from "./assetUrls";
 import {
   AbstractEngine,
   Color3,
@@ -245,7 +246,7 @@ const AIRFRAME_OFFSET = new Vector3(AIRFRAME_SHIFT * Math.cos(AIRFRAME_YAW), 0, 
 async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   const aircraft = new TransformNode("buccaneer-exterior", scene);
   const mount = new TransformNode("buccaneer-model-mount", scene);
-  const container = await LoadAssetContainerAsync(AIRFRAME_URL, scene);
+  const container = await loadAsset(AIRFRAME_URL, url => LoadAssetContainerAsync(url, scene));
   container.addAllToScene();
   for (const node of container.rootNodes) node.parent = mount;
   mount.rotation.y = AIRFRAME_YAW;

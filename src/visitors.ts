@@ -1,4 +1,5 @@
 /** Visiting and resident aircraft on the apron stands. Each model is fetched once, when the eye first comes near a base that uses it. */
+import { assetUrls, loadAsset } from "./assetUrls";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -15,7 +16,7 @@ import type { VisitorType } from "./visitorTypes";
 export function createVisitors(scene: Scene, fields: readonly Airfield[], ground: (x: number, z: number) => number, air: Atmosphere): (eye: Vector3) => void {
   const started = new Set<string>();
   const place = async (type: VisitorType, field: Airfield, indexes: number[]): Promise<void> => {
-    const container = await LoadAssetContainerAsync(VISITOR_MODELS[type].url, scene);
+    const container = await loadAsset(VISITOR_MODELS[type].url, url => LoadAssetContainerAsync(url, scene));
     container.addAllToScene();
     // One baked mask per model and apron heading (scripts/build-visitor-shadows.py).
     const name = field.id + "-" + type + "-shadow";
@@ -23,7 +24,11 @@ export function createVisitors(scene: Scene, fields: readonly Airfield[], ground
     shade.disableLighting = true;
     shade.emissiveColor = new Color3(.02, .03, .03);
     shade.diffuseColor = Color3.Black();
-    shade.opacityTexture = new Texture("/models/" + name + ".png", scene);
+    const [url, fallback] = assetUrls("/models/" + name + ".png");
+    const mask = new Texture(url, scene, {
+      onError: fallback ? () => { if (mask.url === url) mask.updateURL(fallback); } : undefined,
+    });
+    shade.opacityTexture = mask;
     shade.alpha = .72;
     shade.zOffset = -6;
     shadeScenery([...container.materials, shade], air);

@@ -1,3 +1,4 @@
+import { loadAsset } from "./assetUrls";
 import {
   Color3,
   DynamicTexture,
@@ -12,7 +13,7 @@ import { carts, parking, tractors } from "./deckLayout";
 import type { Kit } from "./vessels";
 
 export async function parkAircraft(scene: Scene, ship: Mesh) {
-  const models = await LoadAssetContainerAsync("/models/deck-aircraft.glb", scene);
+  const models = await loadAsset("/models/deck-aircraft.glb", url => LoadAssetContainerAsync(url, scene));
   models.addAllToScene();
   for (const source of models.meshes) {
     if (!(source instanceof Mesh) || !source.getTotalVertices()) continue;
