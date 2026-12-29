@@ -23,17 +23,21 @@ export class Swell extends MaterialPluginBase {
 
   getClassName() { return "Swell"; }
   isCompatible() { return true; }
+  getSamplers(names: string[]) { names.push("shoreMap"); }
   getUniforms(language: ShaderLanguage) {
     const declaration = language === ShaderLanguage.GLSL ? "uniform vec4 seaPhase;" : "";
     return {
-      ubo: [{ name: "seaPhase", size: 4, type: "vec4" }],
-      vertex: declaration,
+      ubo: [{ name: "seaPhase", size: 4, type: "vec4" }, { name: "shoreFrame", size: 3, type: "vec3" }],
+      vertex: declaration && declaration + "uniform vec3 shoreFrame;",
       fragment: this.surface === "sea" ? declaration : "",
     };
   }
   bindForSubMesh(ubo: UniformBuffer) {
     const eye = this._material.getScene().activeCamera!.position;
     ubo.updateFloat4("seaPhase", this.air.seconds, this.overWater ? seas[this.air.sea].height : 0, eye.x, eye.z);
+    const { map, west, south, span } = this.air.shore;
+    ubo.updateFloat3("shoreFrame", west, south, span);
+    ubo.setTexture("shoreMap", map);
   }
 
   getCustomCode(stage: string, language: ShaderLanguage): { [point: string]: string } | null {
@@ -52,7 +56,7 @@ export class Swell extends MaterialPluginBase {
       return `{
         ${gpu ? "let" : "vec2"} dir = ${vector}(${dx}, ${dz});
         ${scalar} phaseAngle = dot(${point},dir) * ${k} + ${phase.toFixed(3)} - ${omega} * ${input}.x;
-        ${scalar} amp = ${amplitude} * ${input}.y * (1.0 - smoothstep(${(end*.46).toFixed(2)}, ${end.toFixed(2)}, waveRange));
+        ${scalar} amp = ${amplitude} * ${input}.y * ${shading ? "" : "shoreSwell * "} (1.0 - smoothstep(${(end*.46).toFixed(2)}, ${end.toFixed(2)}, waveRange));
         ${scalar} lift = sin(phaseAngle) * amp;
         ${scalar} lean = cos(phaseAngle) * amp;
         ${shading ? `swellSlope += dir * (lean * ${k});
@@ -79,12 +83,17 @@ export class Swell extends MaterialPluginBase {
       };
     }
     if (stage !== "vertex") return null;
+    const frame = gpu ? "uniforms.shoreFrame" : "shoreFrame";
+    const shoreUv = `(worldPos.xz - ${frame}.xy) / ${frame}.z`;
     return {
-      ...(overlay ? {} : { CUSTOM_VERTEX_DEFINITIONS: varying }),
+      CUSTOM_VERTEX_DEFINITIONS: (gpu ? "var shoreMapSampler: sampler;\nvar shoreMap: texture_2d<f32>;\n" : "uniform sampler2D shoreMap;\n")
+        + (overlay ? "" : varying),
       CUSTOM_VERTEX_UPDATE_WORLDPOS: `
         ${overlay ? "" : `${output}swellPoint = worldPos.xz;`}
         ${scalar} waveRange = length(worldPos.xz - ${input}.zw);
         ${gpu ? "var" : "vec3"} surfaceOffset = ${triple}(0.0);
+        // Level at the water's edge, so the swell cannot sweep the coastline in and out.
+        ${scalar} shoreSwell = ${gpu ? "textureSampleLevel(shoreMap, shoreMapSampler, " : "textureLod(shoreMap, "}${shoreUv}, 0.0).r;
         if (waveRange < 890.0) { ${bands("worldPos.xz", false)} }
         ${this.surface === "wake" ? "worldPos.y = 0.26;" : ""}
         worldPos = ${gpu ? "vec4f" : "vec4"}(worldPos.xyz + surfaceOffset, 1.0);

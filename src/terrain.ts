@@ -69,18 +69,31 @@ export function createTerrainStore(manifest: TerrainManifest, overview: Int16Arr
       : interpolate(overview, overviewSide, u / OVERVIEW_STRIDE, v / OVERVIEW_STRIDE);
   };
 
-  /** Whether the nearest sample is mapped woodland (OS OpenMap Local, NH and NJ squares only). */
-  const isWood = (x: number, z: number): boolean => {
+  /** The detail sample nearest a point, where that chunk has loaded. */
+  const nearestSample = (x: number, z: number): number | undefined => {
     const i = Math.round((x - westMetres) / cellMetres);
     const j = Math.round((z - southMetres) / cellMetres);
     const cx = Math.floor(i / chunkCells);
     const cz = Math.floor(j / chunkCells);
-    const chunk = detail.get(cz * chunksPerSide + cx);
-    return chunk ? sampleIsWood(chunk[(j - cz * chunkCells) * (chunkCells + 1) + i - cx * chunkCells]) : false;
+    if (cx < 0 || cz < 0 || cx >= chunksPerSide || cz >= chunksPerSide) return undefined;
+    return detail.get(cz * chunksPerSide + cx)?.[(j - cz * chunkCells) * (chunkCells + 1) + i - cx * chunkCells];
+  };
+
+  /** Whether the nearest sample is mapped woodland (OS OpenMap Local, NH and NJ squares only). */
+  const isWood = (x: number, z: number): boolean => {
+    const sample = nearestSample(x, z);
+    return sample !== undefined && sampleIsWood(sample);
+  };
+
+  /** Whether a terrain post stands clear of the sea. Shore posts can be land at a height of zero. */
+  const isLand = (x: number, z: number): boolean => {
+    if (terrainHeight(x, z) > 0) return true;
+    const sample = nearestSample(x, z);
+    return sample !== undefined && !sampleIsWater(sample);
   };
 
   return {
-    manifest, overview, overviewSide, detail, land, terrainHeight, isWood, box, airfields,
+    manifest, overview, overviewSide, detail, land, terrainHeight, isWood, isLand, box, airfields,
     groundHeight: (x: number, z: number) => Math.max(0, terrainHeight(x, z)),
   };
 }
