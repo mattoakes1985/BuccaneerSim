@@ -174,3 +174,14 @@ test("the pair joins from astern and settles, well clear of the Bear and of a pl
     assert.ok(bearGap > 250 && playerGap > 300 && wingGap < 60 && settled < 270, what);
   }
 });
+
+test("turning in too soon, when radar confuses the Bear with a player flying through it, does not strand the pair in front", () => {
+  for (const seed of [11, 21]) {
+    let good = 0, settled = false;
+    run(620, seed, ({ leader, bear }) => {
+      good = leader.sortie!.leg === "away" && apart(leader, bear) < 450 && Math.abs(leader.altitude - bear.altitude) < 50 ? good + STEP : 0;
+      settled ||= good > 10;
+    }, { sortie: 200, bear: 50, player: visitor(640 * 0.5144) });
+    assert.ok(settled, `seed ${seed} never got alongside`);
+  }
+});

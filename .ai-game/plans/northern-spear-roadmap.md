@@ -66,7 +66,7 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 - E06.1 station identities, persistent distinct voices and callsigns; E06.2 responsive hierarchical comms with keyboard/touch/HOTAS navigation; E06.3 event-driven transmissions and radio audio effects.
 - E11.3 radar picture and radio integration (sensor-derived tracks for Moray Radar merged 2026-12-29); then E09, E16.1 and E12.1. Preserve parallel flight experience improvements.
 - E16.1 first Soviet contact: one Bear-D patrols past Ark Royal, is reported by Moray Radar as unidentified and is identified by eye. Merged 2026-12-29 (PR #56) with an original stand-in model. Open: licensed Bear model, other Soviet types.
-- E12.1 first theatre controller: Moray Radar's unidentified tracks scramble the Phantom pair, limited by readiness, with seeded Bear visits. In review 2026-12-29. Open: saving, more squadrons and bases, tension, fuel and weapons for AI aircraft, the Bear reacting to being intercepted.
+- E12.1 first theatre controller: Moray Radar's unidentified tracks scramble the Phantom pair, limited by readiness, with seeded Bear visits. Merged 2026-12-29 (PR #59). Open: saving, more squadrons and bases, tension, fuel and weapons for AI aircraft, the Bear reacting to being intercepted.
 - Asset acceptance: gear/doors, control surfaces, propellers where applicable, appropriate variants, geometry budgets, verified redistribution rights. Free assets only.
 
 ## Role-dependent communications (2026-12-29)

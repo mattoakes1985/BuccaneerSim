@@ -118,6 +118,8 @@ export function flyMission(state: AutonomousAircraft, sortie: Sortie, dt: number
     const top = near ? Math.max(TURN_IN, pace + 30) : together ? DASH : JOINING;
     const radius = top ** 2 / (GRAVITY * Math.tan(PLAN_BANK)), hand = Math.abs(y) > 2000 ? Math.sign(y) : mission.side;
     const error = wrap(Math.atan2(ue, un) - state.heading);
+    // Turned in too soon, as when radar mixes up two aircraft: pointing its way but far in front. Come round and try again.
+    if (alignment > 0.8 && x >= 12_000) mission.turning = undefined;
     // Start the turn far enough ahead that the target has gone by before the pair rolls out. Late only means farther behind.
     const lead = pace * Math.abs(error) * radius / top - ROLL_OUT;
     if (near && x < lead && x > -8000) mission.turning ??= Math.abs(error) > 2.2 ? hand as -1 | 1 : Math.sign(error) as -1 | 1;
