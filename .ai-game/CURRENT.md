@@ -5,11 +5,11 @@ Updated 2026-12-28. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-F16.1: reduce recurring agent context. Documentation-only; preserve existing history in STATE.md and ITERATION_LOG.csv. Next: F01.1 execution-path audit, then baseline tests and performance before refactoring.
+F06.1: semantic input commands and device control composition on northern-spear/unified-input. CI and physical HOTAS/touch verification pending. Foundation documentation merged; F01.1 audit complete. Hardware baseline remains open.
 
 ## Existing baseline
 TypeScript/Vite/Babylon.js, WebGPU with WebGL2 fallback; fixed-step 120 Hz flight simulation; modular terrain, carrier, fleet, navigator, input and cockpit code. Existing test command: npm run test; also npm run typecheck and npm run build.
-Historical STATE.md reports 185 tests passing for VIS8 on 2026-12-28; not independently rerun in this documentation pass. VIS7 cockpit accepted; VIS8 panel fit and lower eye height await user review. Rear observer station and shared carrier occupancy remain open.
+Verified foundation CI: 185 tests passed, typecheck and build passed (run 52412358004). VIS7 cockpit accepted; VIS8 panel fit and lower eye height await user review. Rear observer station and shared carrier occupancy remain open.
 
 ## User-reported priorities
 HOTAS mapping; cockpit completion; less repetitive navigator with position/altitude/approach guidance; Kinloss and Inverness; shoreline and cloud jitter; outer terrain, vegetation, buildings, water and canopy spray. See plans/northern-spear-roadmap.md.
