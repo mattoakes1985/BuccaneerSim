@@ -62,7 +62,7 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 
 ## Operational Moray refinements (2026-12-29)
 - E10.4a AI configuration and rigging: explicit flight phases, gear/flap commands, model-specific animation bindings. Existing Nimrod and Shackleton GLBs each have a single body mesh; Phantom has 22 meshes, no animation clips. Inspect and rig offline; no blind mesh hiding.
-- E10.4b taxi, departure, approach and recovery; E10.5 squadron activity.
+- E10.4b taxi, departure, approach and recovery; E10.5 squadron activity. Phantom pair (leader and wingman) implemented for review; Nimrod and Shackleton remain. The Phantom source mesh has no landing gear and its meshes are split by paint, so gear was added and flaps are open.
 - E06.1 station identities, persistent distinct voices and callsigns; E06.2 responsive hierarchical comms with keyboard/touch/HOTAS navigation; E06.3 event-driven transmissions and radio audio effects.
 - E11.3 radar picture and radio integration; then E09, E16.1 and E12.1. Preserve parallel flight experience improvements.
 - Asset acceptance: gear/doors, control surfaces, propellers where applicable, appropriate variants, geometry budgets, verified redistribution rights. Free assets only.

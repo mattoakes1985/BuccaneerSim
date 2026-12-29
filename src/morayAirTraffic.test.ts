@@ -4,9 +4,11 @@ import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
 test("Moray traffic has unique identities and independent moving states", () => {
   const traffic = createMorayAirTraffic();
-  assert.equal(traffic.length, 3);
-  assert.equal(new Set(traffic.map(a => a.id)).size, 3);
+  assert.equal(traffic.length, 4);
+  assert.equal(new Set(traffic.map(a => a.id)).size, 4);
   const fresh = createMorayAirTraffic();
-  for (const a of traffic) stepAutonomousAircraft(a.state, 1);
-  for (let i=0;i<traffic.length;i++) assert.notEqual(traffic[i].state.north, fresh[i].state.north);
+  const patrols = traffic.filter(a => !a.state.sortie);
+  assert.equal(patrols.length, 2);
+  for (const a of patrols) stepAutonomousAircraft(a.state, 1);
+  for (const a of patrols) assert.notEqual(a.state.north, fresh.find(b => b.id === a.id)!.state.north);
 });

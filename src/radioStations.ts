@@ -15,6 +15,7 @@ export const morayRadioStations: readonly RadioStation[] = [
   {id:"moray-approach",role:"approach",callsign:"Moray Approach",voiceId:"approach-moray"},
   {id:"moray-radar",role:"radar",callsign:"Moray Radar",voiceId:"radar-moray"},
   {id:"aircraft:phantom-patrol-1",role:"aircraft",callsign:"Sabre One",voiceId:"pilot-sabre"},
+  {id:"aircraft:phantom-patrol-2",role:"aircraft",callsign:"Sabre Two",voiceId:"pilot-sabre-two"},
   {id:"aircraft:nimrod-patrol-1",role:"aircraft",callsign:"Mariner One",voiceId:"pilot-mariner"},
   {id:"aircraft:shackleton-patrol-1",role:"aircraft",callsign:"Watchman One",voiceId:"pilot-watchman"},
   {id:"ark-royal",role:"maritime",callsign:"Ark Royal",voiceId:"maritime-ark"},
