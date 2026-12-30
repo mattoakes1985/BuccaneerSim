@@ -84,7 +84,7 @@ import { createFlakView } from "./flakView";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
 
-import { carrierAction, carrierPose, DECK, overDeck, toggleWingFold } from "./carrier";
+import { carrierAction, carrierPose, DECK, overDeck, pushBack, toggleWingFold } from "./carrier";
 import { createCarrierView } from "./carrierView";
 import { carrierCue, guidance } from "./carrierUi";
 
@@ -901,7 +901,7 @@ async function start(): Promise<void> {
     const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
     const hookAction = hook && (carrierPhase === "stopped" || (!session.flight.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
     if (hookAction || (deckAction && catapultFree(session.flight, arkUse()))) {
-      session.flight = carrierAction(session.flight);
+      session.flight = carrierPhase === "taxi" && /PUSH BACK/.test(marshalling?.text ?? "") ? pushBack(session.flight) : carrierAction(session.flight);
       if (session.flight.carrier?.phase === "power") touch?.reset();
     }
     const padRead = pad.read(session.flight.throttle);
