@@ -6,7 +6,7 @@ export const REPAIR_SECONDS = 1800;
 const KEY = "buccaneer-world";
 
 /** These links set up a scene of their own, so they neither read nor change the saved world. */
-const SCENE_LINKS = ["bear", "ark", "sortie", "seed", "cruiser", "inspect", "phantom", "traffic", "bench"];
+const SCENE_LINKS = ["bear", "ark", "sortie", "seed", "cruiser", "inspect", "phantom", "traffic", "bench", "tension", "skirmish"];
 export const isSceneLink = (params: URLSearchParams) => SCENE_LINKS.some(name => params.has(name));
 
 // Browsers can refuse storage. The world then lasts until the page closes.
@@ -39,7 +39,7 @@ export function worldSummary(text: string | undefined): WorldSummary | undefined
     const { version, time, ships, damage = {}, theatre, soviet, measures } = JSON.parse(text ?? "");
     if (version !== WORLD_VERSION || !Number.isFinite(time) || time < 0) return undefined;
     return Object.values(ships as object).every(Number.isFinite)
-      ? { time, ships, signals: sovietSignals(soviet, measures), alert: ["raised", "high"].includes(theatre?.alert) ? theatre.alert : "normal", stopped: Object.keys(damage).filter(id => Number.isFinite(damage[id]?.disabledAt) && !(id in ships && time - (damage[id].sunkAt ?? damage[id].disabledAt) >= REPAIR_SECONDS)) } : undefined;
+      ? { time, ships, signals: sovietSignals(soviet, measures, 3, theatre?.lost), alert: ["raised", "high"].includes(theatre?.alert) ? theatre.alert : "normal", stopped: Object.keys(damage).filter(id => Number.isFinite(damage[id]?.disabledAt) && !(id in ships && time - (damage[id].sunkAt ?? damage[id].disabledAt) >= REPAIR_SECONDS)) } : undefined;
   } catch { return undefined; }
 }
 export function worldAge(seconds: number): string {

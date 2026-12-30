@@ -7,9 +7,9 @@
  * everyone reacts to those as they fall. Exercises move only trust.
  * The model is agreed with Matt (2026-12-30). The amounts are first guesses.
  */
-export const VERDICTS = ["calm", "unanswered", "abandoned", "aggressive", "warnedOff", "attacked"] as const;
+export const VERDICTS = ["calm", "unanswered", "abandoned", "aggressive", "warnedOff", "attacked", "provoked", "defended"] as const;
 /**
- * `calm`: met without fuss. `unanswered`: nobody British came. `abandoned`: the player agreed to a job and then left it. `aggressive`: crowded or buzzed. `warnedOff`: warned, and turned away. `attacked`: bombed.
+ * `calm`: met without fuss. `unanswered`: nobody British came. `abandoned`: the player agreed to a job and then left it. `aggressive`: crowded or buzzed. `warnedOff`: warned, and turned away. `attacked`: bombed without leave. `provoked`: warned, pressed on, and was fired at. `defended`: bombed her with leave, after she fired first.
  */
 export type Verdict = (typeof VERDICTS)[number];
 export interface Encounter {
@@ -23,7 +23,13 @@ export interface Encounter {
   at: number;
 }
 /** Tension is kept with the theatre, from 0 to 100, because the alert state follows it. */
-export interface Heat { tension: number }
+export interface Heat {
+  tension: number;
+  /** After a fight tension does not fall below this. It fades over many flights, and restraint helps. */
+  floor?: number;
+  /** Buccaneers lost in fights. They are not replaced. */
+  lost?: number;
+}
 export interface Measures {
   /** Both from 0 to 1. */
   confidence: number; trust: number;
@@ -41,6 +47,8 @@ const CHANGE: Record<Verdict, { confidence: number; tension: number; trust: numb
   aggressive: { confidence: -0.03, tension: 0.15, trust: -0.08 },
   warnedOff: { confidence: 0.04, tension: -0.1, trust: 0.05 },
   attacked: { confidence: 0, tension: 0, trust: -0.3 },
+  provoked: { confidence: 0.02, tension: 0, trust: -0.15 },
+  defended: { confidence: -0.08, tension: 0, trust: 0.05 },
 };
 /**
  * How long the whole British force takes to respond, which is what a calm meeting says to them (Matt, 2026-12-30). A quick answer
@@ -59,6 +67,11 @@ export const HIT_TENSION = 60, NEAR_MISS_TENSION = 25;
 const UNATTENDED_SHARE = 0.2;
 /** How fast each fades. Tension in seconds of flying: a flight or two. The others by the Soviets' clock, on which one flight and the gap after it take about four hours. */
 export const TENSION_HALF_LIFE = 900;
+/** A fight: tension as it starts, the level it cannot fall below afterwards, how fast that level fades on the Soviets' clock, and what is left of it after an encounter handled well. */
+export const FIGHT_TENSION = 85, FIGHT_FLOOR = 50;
+const FLOOR_HALF_LIFE = 24 * 3600, RESTRAINT = 0.85;
+/** Out of 100, each time a warning is ignored. */
+export const PRESSED_TENSION = 8;
 const CONFIDENCE_HALF_LIFE = 16 * 3600, TRUST_HALF_LIFE = 48 * 3600;
 /** The most a finished exercise can win back, and what losing the aircraft on one costs. */
 const EXERCISE_TRUST = 0.04, EXERCISE_LOSS = 0.05;
@@ -72,6 +85,7 @@ export function judge(measures: Measures, heat: Heat, encounter: Encounter, luck
     : encounter.verdict === "calm" ? fromResponse(encounter.waited ?? 0, encounter.who.startsWith("ship:")) : 0;
   measures.confidence = within(measures.confidence + (change.confidence + swing) * (unattended ? UNATTENDED_SHARE : 1));
   heat.tension = within(heat.tension + 100 * change.tension, 100);
+  if (heat.floor && encounter.player && (encounter.verdict === "calm" || encounter.verdict === "warnedOff")) heat.floor *= RESTRAINT;
   if (encounter.player) measures.trust = within(measures.trust + change.trust);
   measures.encounters.push(encounter);
   if (measures.encounters.length > KEPT) measures.encounters.shift();
@@ -82,7 +96,8 @@ export function judgeExercise(measures: Measures, result: { met: number; judged:
   measures.trust = within(measures.trust + won - (result.lost ? EXERCISE_LOSS : 0));
 }
 /** Old news matters less and less. */
-export function settle(measures: Measures, seconds: number): void {
+export function settle(measures: Measures, seconds: number, heat?: Heat): void {
+  if (heat?.floor) heat.floor *= 0.5 ** (seconds / FLOOR_HALF_LIFE);
   measures.confidence = MIDDLE + (measures.confidence - MIDDLE) * 0.5 ** (seconds / CONFIDENCE_HALF_LIFE);
   measures.trust = MIDDLE + (measures.trust - MIDDLE) * 0.5 ** (seconds / TRUST_HALF_LIFE);
 }

@@ -10,6 +10,7 @@ import type { FieldId } from "./navigator";
 import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./navRadio";
 import type { createFlightAudio } from "./flightAudio";
 import type { Task } from "./missionChoices";
+import { CRUISER_TARGET } from "./fleet";
 import type { Objective } from "./missions";
 import { morayRadioStations, playerRadioStation, radioStation, transmissionCaption, type RadioRole } from "./radioStations";
 import { radioClips, type Channel, type SentRadio } from "./radioNetwork";
@@ -299,6 +300,7 @@ export function createCrewPanel(
       b.title = "To " + radioStation(call!.stationId)?.callsign;
       b.onclick = () => { if (!navAvailable) return; ask({ reply, to: call! }, call!.stationId); offer(); showMenu(false);
         // Agreeing to look at a contact, or to stay with it, makes it the navigator's target.
+        if (reply.clip === "engaging") assign({ kind: "strike", ship: CRUISER_TARGET });
         if (["investigating", "shadowing"].includes(reply.clip) && call!.contact) assign({ kind: "contact", contact: call!.contact.id }); };
       replyButtons.push(b);
       (replyButtons.at(-2) ?? header).after(b);

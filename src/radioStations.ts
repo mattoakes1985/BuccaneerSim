@@ -35,8 +35,10 @@ export const morayRadioStations: readonly RadioStation[] = [
 ];
 /** The player's own station. Kept out of the list above, which is the stations a player can call. */
 export const playerRadioStation: RadioStation = {id:"aircraft:player",role:"aircraft",callsign:"Jackal One",voiceId:"pilot-jackal"};
+/** The Soviet cruiser, who only speaks to warn people off. Her position comes with each update. The id is hers in the world too. */
+export const cruiserRadioStation: RadioStation = {id:"ship:sverdlov-1",role:"maritime",callsign:"Soviet warship",voiceId:"maritime-soviet",serviceNm:15};
 export function radioStation(id: string): RadioStation | undefined {
-  return id===playerRadioStation.id ? playerRadioStation : morayRadioStations.find(station=>station.id===id);
+  return id===playerRadioStation.id ? playerRadioStation : id===cruiserRadioStation.id ? cruiserRadioStation : morayRadioStations.find(station=>station.id===id);
 }
 export interface RadioTransmission {
   readonly stationId: string;

@@ -12,6 +12,7 @@ import type { Runway } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 import type { OrderKind } from "./orders.ts";
+import type { SkirmishEvent } from "./skirmish.ts";
 import type { TheatreEvent } from "./theatre.ts";
 import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
@@ -347,10 +348,54 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       contact: { id, name: contactName(id, strangerName), friendly: false, surface: true, position: { bearing: degrees, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } }], 60, "prompt");
   }
 
+  /** Where a ship is, as the controller would say it. The listener has a new decision to make about her. */
+  function shipAt(id: string): { clips: string[]; contact?: ContactCall } {
+    const { listener, tracks } = world, t = tracks.find(other => other.id === id), own = tracks.find(other => other.id === listener.stationId && other.live), from = own ?? radioStation(options.radar)?.site;
+    settled.delete(id);
+    if (!t || !from) return { clips: [] };
+    const { bearing, rangeNm } = airContact({ ...from, heading: 0 }, t), miles = Math.max(1, Math.round(rangeNm)), degrees = Math.round(bearing) % 360;
+    return { clips: [options.strangers![id].identity, "bearing", ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles", ...(own ? [] : ["fromLossie"])],
+      contact: { id, name: contactName(id, strangerName), friendly: false, surface: true, position: { bearing: degrees, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } };
+  }
+  /** Warnings from the ship herself, and Command's word on who may shoot. */
+  function skirmish(event: SkirmishEvent) {
+    const { target } = event, station = options.radar, me = world.listener.stationId, search = options.surfaceSearch;
+    if (event.type === "warned") {
+      call(target, "guard", [line(target, me, event.last ? "lastWarning" : "warnOff")], 12, "urgent");
+      if (event.last) call(station, "skirmish", [line(station, me, ...hail(), "openOut")], 20, "prompt");
+      return;
+    }
+    if (event.type === "heeded") { network.withdraw("guard"); network.withdraw("skirmish"); return; }
+    if (event.type === "openedFire") {
+      // Everyone knows what she is now.
+      known.add(target);
+      reported.set(target, world.time);
+      network.withdraw("guard");
+      network.withdraw("order");
+      // Bombs without leave have a call of their own.
+      if (event.bombed) return;
+      if (event.at === "player") call(station, "skirmish", [line(station, me, ...hail(), "underFire")], 20, "urgent");
+      else if (search) call(station, "skirmish", [line(search, station, "firedOn")], 30, "prompt");
+      return;
+    }
+    if (event.type === "released") {
+      const { clips, contact } = event.at === "nimrod" ? shipAt(target) : (settled.delete(target), { clips: [], contact: shipAt(target).contact });
+      call(station, "released", [{ ...line(station, me, ...hail(), ...clips, event.at === "nimrod" ? "firedOnMariner" : "cleared"), ...(contact ? { contact } : {}) }], 60, "prompt");
+      return;
+    }
+    network.withdraw("released");
+    network.withdraw("skirmish");
+    if (event.how === "lost") return;
+    call(station, "skirmish", [line(station, me, ...hail(), ...(event.how === "ship" ? ["sheBreaks"] : event.how === "player" ? ["clearOf"] : event.how === "stopped" ? ["sheStopped"] : []), "ceaseFire")], 40, "prompt");
+  }
+
   /** What the controller orders and what the crew sent reports back. */
   function orders(event: TheatreEvent) {
     const station = options.radar, listener = world.listener.stationId;
+    if (event.type === "warned" || event.type === "heeded" || event.type === "openedFire" || event.type === "released" || event.type === "fightOver") { skirmish(event); return; }
     if (event.type === "attack") {
+      // Nobody objects once weapons are released.
+      if (event.cleared) return;
       if (network.ready("attack", ATTACK_COOLDOWN, world.time)) call(station, "attack", [line(station, listener, "player", "ceaseAttack")], 30, "prompt");
       return;
     }
@@ -665,7 +710,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       clip === "investigating" || clip === "shadowing" ? looking.add(contact.id) : looking.delete(contact.id);
     }
     // Ships are the listener's to find. An aircraft they will not look at is left to the fighters.
-    const decided = contact?.surface && clip !== "unable" ? "yours" : contact?.surface ? "goesUnwatched" : contact && !contact.surface && clip === "unable" ? "leaveIt" : "roger";
+    const decided = clip === "engaging" || clip === "breakingOff" ? "roger" : contact?.surface && clip !== "unable" ? "yours" : contact?.surface ? "goesUnwatched" : contact && !contact.surface && clip === "unable" ? "leaveIt" : "roger";
     const back = answer === "repeat" ? [{ ...line(stationId, me, ...clips), ...(contact ? { contact } : {}) }] : answer && stationId === options.radar ? [line(stationId, me, "player", decided)] : [];
     call(stationId, "answer", [line(me, stationId, clip), ...back], ANSWER_WAIT, "prompt", true);
   }

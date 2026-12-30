@@ -57,7 +57,8 @@
     "digit8": "eight",
     "digit9": "nine",
     "roger": "Roger, Mariner One.",
-    "visual": "Mariner One, traffic in sight."
+    "visual": "Mariner One, traffic in sight.",
+    "firedOn": "Moray Radar, Mariner One. We are being fired on by the cruiser. Breaking off."
   },
   "pilot-watchman": {
     "normal": "Moray Radar, Watchman One, operations normal, continuing patrol.",
@@ -109,7 +110,9 @@
     "joining": "Clear to join, Jackal One.",
     "continuing": "Continuing approach, Jackal One.",
     "shadowing": "Jackal One, shadowing.",
-    "inboundArk": "Ark Royal, Jackal One, inbound to land on."
+    "inboundArk": "Ark Royal, Jackal One, inbound to land on.",
+    "engaging": "Jackal One, engaging.",
+    "breakingOff": "Jackal One, breaking off."
   },
   "ground-lossie": {
     "taxi": "Sabre, Lossie Ground, taxi, runway two eight."
@@ -225,7 +228,15 @@
     "marinerCall": "Mariner One, Moray Radar.",
     "watchmanCall": "Watchman One, Moray Radar.",
     "lanceCall": "Lance One, Moray Radar.",
-    "keepWatch": "Roger. Keep watching it."
+    "keepWatch": "Roger. Keep watching it.",
+    "openOut": "The ship is warning you off. Open out, open out.",
+    "underFire": "The cruiser has opened fire. Break off, break off. Do not return fire.",
+    "cleared": "She is still firing. Weapons free. You are cleared to attack the cruiser.",
+    "firedOnMariner": "It has opened fire on Mariner One. Weapons free. You are cleared to attack.",
+    "sheBreaks": "The cruiser is breaking off.",
+    "clearOf": "You are clear of the cruiser.",
+    "sheStopped": "The cruiser is out of the fight.",
+    "ceaseFire": "Cease fire, cease fire. Weapons tight."
   },
   "pilot-lance": {
     "final": "Ark Royal, Lance One, finals, hook down.",
@@ -366,5 +377,9 @@
     "digit7": "seven",
     "digit8": "eight",
     "digit9": "nine"
+  },
+  "maritime-soviet": {
+    "warnOff": "British aircraft, this is Soviet warship. You are too close. Keep clear.",
+    "lastWarning": "British aircraft, turn away now, or I will open fire."
   }
 }

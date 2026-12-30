@@ -13,7 +13,9 @@ import { orderDue, type Order } from "./orders.ts";
 import type { Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
 import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
-import { createSovietState, stepSoviets, type SovietEvent, type SovietState } from "./sovietForces.ts";
+import { createSkirmish, skirmishStatus, stepSkirmish, type SkirmishEvent } from "./skirmish.ts";
+import { chance } from "./bearPatrol.ts";
+import { createSovietState, noteFight, noteUncleared, stepSoviets, type SovietEvent, type SovietState } from "./sovietForces.ts";
 
 const options: TheatreOptions = {
   base: morayRadarSpec.site, leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID,
@@ -38,6 +40,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   let doings: SovietEvent[] = [];
   const radio = createMorayRadio(lossiemouth, ground, saved?.radio, (id, time) => id === CRUISER_ID && time < (state.lostUntil ?? 0));
   let answer: "accept" | "decline" | undefined;
+  const skirmish = createSkirmish();
+  let reply: "engage" | "decline" | undefined, bombs: number | undefined, downed = false;
   /** What the controller needs to know before giving the player an order. */
   function player(flight: FlightState, task: PlayerTask, ships: readonly { id: string; state: SurfaceShip }[]) {
     const { objective, contact, training } = task, ship = ships.find(s => s.id === CRUISER_ID && !isFinite(s.state.disabledAt) && soviet?.ship.aim !== "away");
@@ -57,9 +61,32 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     doings = stepSoviets(soviet, { time, seconds: Math.min(5, time - soviet.at), bear, ship, fighters, measures, heat: state,
       player: flight.onGround || flight.lost ? undefined : { north, east, altitude: flight.altitudeMeters } });
   }
+  /** Between the two sides: warnings, fire and Command's leave to attack. Thinks when the Soviets do. */
+  function standoff(flight: FlightState, aircraft: readonly { id: string; state: AutonomousAircraft }[], ship: SurfaceShip | undefined, doors: boolean, seconds: number): SkirmishEvent[] {
+    if (!soviet) return [];
+    const { x: north, y: east } = flight.positionNed, was = bombs, dice = soviet;
+    bombs = ship ? ship.hits + ship.nearMisses : 0;
+    if (was !== undefined && bombs > was && !skirmish.fight?.released && flight.simulationTime > skirmish.leaveUntil) noteUncleared(soviet);
+    const lost = !!flight.lost && !downed;
+    downed = !!flight.lost;
+    const events = stepSkirmish(skirmish, { time: flight.simulationTime, seconds, ship, lost, inTouch: radio.inTouch(), confidence: measures.confidence, trust: measures.trust, heat: state,
+      player: flight.onGround || flight.lost ? undefined : { north, east, altitude: flight.altitudeMeters, northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, doors },
+      nimrod: aircraft.find(a => a.id === "aircraft:nimrod-patrol-1")?.state, nerve: soviet.ship.nerve, answer: reply, luck: () => chance(dice.seed, dice.choices++, 24) });
+    reply = undefined;
+    for (const e of events) noteFight(soviet, e);
+    // Nobody is asked to go and look at a ship that is shooting, or that has just been.
+    if (skirmish.fight || skirmish.over) { delete state.order; state.nextOrder = Math.max(state.nextOrder, flight.simulationTime + 900); }
+    return events;
+  }
   return {
     ...radio,
     state,
+    /** A warning or a fight, and what the player should do about it. */
+    get danger() { return skirmishStatus(skirmish, state.tension); },
+    /** Shots are being exchanged, or have only just stopped. */
+    get fighting(): boolean { return !!skirmish.fight || !!skirmish.over; },
+    /** For links that show a fight: she opens fire on the Nimrod after this many seconds, if the player is flying. */
+    startFight(at: number): void { skirmish.startAt = at; },
     /** What the Soviets are up to. The British side must not read it. Absent until the first step of a new world. */
     get soviet(): SovietState | undefined { return soviet; },
     /** Confidence, trust and the record of encounters. Read all three measures with `readMeasures`. */
@@ -69,8 +96,10 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     /** Asks a station something for the player. False when nobody will answer. */
     ask(request: RadioRequest, station: string): boolean {
       if (!radio.request(request, station, state.alert)) return false;
-      if (typeof request === "object" && "reply" in request && request.to.contact && request.to.contact.id === state.order?.target) {
+      if (typeof request === "object" && "reply" in request && request.to.contact && (skirmish.fight || request.to.contact.id === state.order?.target)) {
         const { clip } = request.reply;
+        if (clip === "engaging") reply = "engage";
+        if (clip === "breakingOff") reply = "decline";
         if (clip === "unable") answer = "decline";
         else if (clip === "investigating" || clip === "shadowing") answer = "accept";
       }
@@ -88,17 +117,20 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     accept(): void { if (state.order) answer = "accept"; },
     /** The air picture, with how nervous the theatre is. */
     picture: () => `Alert state: ${state.alert}.\n${radio.picture()}`,
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], runway?: LandingRunway, talkdown = false, task?: PlayerTask) {
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], runway?: LandingRunway, talkdown = false, task?: PlayerTask & { bay?: Stores["bay"] }) {
       radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined), talkdown && task?.objective === "ark" && !!flight.carrier);
+      const before = soviet?.at;
       soviets(flight, aircraft(), ships?.() ?? []);
+      const cleared = !!skirmish.fight?.released || flight.simulationTime < skirmish.leaveUntil;
+      const shots = soviet && soviet.at !== before ? standoff(flight, aircraft(), ships?.().find(s => s.id === CRUISER_ID)?.state, (task?.bay?.ticks ?? 0) > 0, before === undefined ? 0 : Math.min(5, soviet.at - before)) : [];
       const steppedAt = state.steppedAt;
       const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(), player: task && player(flight, task, ships?.() ?? []),
-        aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised,
+        aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised, cleared,
         attacks: ships?.().reduce((sum, { state: s }) => ({ hits: sum.hits + s.hits, nearMisses: sum.nearMisses + s.nearMisses, sunk: sum.sunk + Number(isFinite(s.sunkAt)) }), { hits: 0, nearMisses: 0, sunk: 0 }) });
       if (state.steppedAt !== steppedAt) answer = undefined;
       // Turning a call down is free. Leaving a job once agreed to is not.
       for (const e of events) if (e.type === "unwatched") judge(measures, state, { who: e.target, verdict: "abandoned", player: true, at: soviet?.age ?? 0 });
-      if (events.length) radio.report(events);
+      if (shots.length || events.length) radio.report([...shots, ...events]);
     },
   };
 }

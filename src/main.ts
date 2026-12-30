@@ -82,7 +82,7 @@ import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
 import { judgeExercise, readMeasures } from "./measures";
-import { createNews, createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
+import { createNews, createTaskHold, isResult, TAG, taskText, type TaskStatus } from "./taskStatus";
 import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, randomFrom, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
 import { addResult, EXERCISE_KINDS, nextKind, record, termsFor, USUAL, type ExerciseResult } from "./exerciseResults";
 import { createRangeMarks } from "./rangeView";
@@ -733,11 +733,19 @@ async function start(): Promise<void> {
   const arkUse = () => deckUse(session.registry.get(ARK_BUCCANEER_ID)?.state as AutonomousAircraft | undefined, session.flight.simulationTime);
   const marshal = createMarshal();
   let marshalling: Marshalling | undefined;
-  const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved) : undefined;
+  const createRadio = () => {
+    if (!traffic.length || !lossie) return undefined;
+    const theatre = createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved);
+    // `?tension=0..100` begins on edge, and `?skirmish` has the cruiser open fire on the Nimrod soon after the start.
+    if (params.has("tension")) theatre.state.tension = Math.max(0, Math.min(100, Number(params.get("tension")) || 0));
+    if (params.has("skirmish")) theatre.startFight(world.time + 25);
+    return theatre;
+  };
   let radioTraffic = createRadio();
   let keptAt = world.time;
   /** The contact the player is on a real job about, and how it stands. */
   const watchCall = createCallWatch();
+  let fighting = false;
   let realCall: CallWatch = { over: false }, plotted: CallWatch["watched"];
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
@@ -828,7 +836,7 @@ async function start(): Promise<void> {
   const awaitingOrders = () => !!exercise && exercise.elapsed < 1 && exerciseNews.length > 0;
   const showTask = createTaskHold(), taskNews = createNews(), waitingNews = createNews();
   /** How the job in hand stands, from whoever owns it. */
-  const taskStatus = (): TaskStatus | undefined => realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : undefined);
+  const taskStatus = (): TaskStatus | undefined => radioTraffic?.danger ?? realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : undefined);
   /** The crew hears the news once the panel is ready for it. */
   const tellCrew = () => {
     for (const { plot, assign, say, debrief, result } of exerciseNews.splice(0)) {
@@ -1017,8 +1025,14 @@ async function start(): Promise<void> {
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
       (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); if (exercise) exerciseNews.push(...stepExercise(exercise, state, stores, region.airfields)); });
     // Once a real job is over, the crew takes the exercise up again, or is free.
+    const danger = radioTraffic?.danger, wasFighting = fighting;
+    fighting = !!radioTraffic?.fighting;
     if (radioTraffic) {
       const waiting = exercise && exercise.phase !== "done" ? exerciseTask(exercise) : undefined;
+      // A fight puts any other business with her aside, and afterwards the crew goes back to what it was doing.
+      if (fighting) realCall = { over: false };
+      else if (wasFighting && ((stores.objective === "target" && stores.selected === CRUISER_TARGET) || (stores.objective === "contact" && stores.contact === CRUISER_ID))) panel?.assign(waiting ?? { kind: "free" });
+      else
       realCall = watchCall(radioTraffic, CRUISER_ID, stores.objective === "contact" ? stores.contact : undefined, waiting ? "BACK TO THE EXERCISE" : "NOTHING ELSE FOR NOW · FREE FLIGHT", session.flight.simulationTime);
       if (realCall.over) {
         panel?.assign(waiting ?? { kind: "free" });
@@ -1062,6 +1076,12 @@ async function start(): Promise<void> {
     cockpitWarning.classList.toggle("flash", alerts.attention);
     if (guide && exercise && exercise.phase !== "done") missionElement.textContent = awaitingOrders() ? "EXERCISE · STAND BY FOR ORDERS" : onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall.call ? "REAL · " + missionElement.textContent
       : missionElement.textContent + (waitingNews(stores.objective, session.flight.simulationTime) ? "\nEXERCISE WAITING · CHOOSE IT ON MAP" : "");
+    // Nothing about a real ship that is warning or shooting may look like part of an exercise.
+    if (guide && danger && !session.flight.lost && stores.objective === "target" && stores.selected === CRUISER_TARGET) missionElement.textContent = "REAL · " + (missionElement.textContent ?? "").replace(TAG, "");
+    else if (guide && danger && !session.flight.lost) {
+      const at = surfaceShips()[0]?.state.motion, n = at ? at.north - session.flight.positionNed.x : 0, e = at ? at.east - session.flight.positionNed.y : 0;
+      missionElement.textContent = `REAL · SOVIET CRUISER · ${headingText(Math.atan2(e, n))}° · ${(Math.hypot(n, e) / 1852).toFixed(1)} NM`;
+    }
     const job = guide ? showTask(taskStatus(), session.flight.simulationTime) : undefined;
     if (job) {
       const line = missionElement.textContent ?? "";
@@ -1076,7 +1096,7 @@ async function start(): Promise<void> {
     if (guide && damage && (cameraMode !== PILOT || document.body.classList.contains("is-on-deck"))) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
-    const doing = exercise && exercise.phase !== "done" && onExercise(stores) ? "EXERCISE" : objectiveText(stores.objective, stores.training);
+    const doing = exercise && exercise.phase !== "done" && !danger && onExercise(stores) ? "EXERCISE" : objectiveText(stores.objective, stores.training);
     if (guide && subtitle.textContent !== doing) subtitle.textContent = doing;
     if (session.flight.lost) aircraft.setEnabled(false);
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);

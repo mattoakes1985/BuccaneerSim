@@ -254,7 +254,8 @@ function readSoviet(s: Fields, time: number): SovietState {
     bear: { ...venture(b), aim: oneOf(b, "aim", BEAR_AIMS), route, waypoint: whole(b, "waypoint", route.length - 1), goal: whole(b, "goal", route.length - 1),
       reached: flag(b, "reached"), judged: flag(b, "judged"), alone: num(b, "alone", 0, AGE), close: num(b, "close", 0, AGE), until: num(b, "until", 0, AGE) },
     ship: { ...venture(c), aim: oneOf(c, "aim", SHIP_AIMS), until: num(c, "until", 0, AGE), arrived: flag(c, "arrived"), clear: flag(c, "clear"), bombs: whole(c, "bombs"), lost: flag(c, "lost"),
-      ...maybe(c, "visit", () => { const v = fields(c.visit, "visit"); return { waited: num(v, "waited", 0, AGE), met: num(v, "met", 0, AGE), passes: whole(v, "passes"), bombed: flag(v, "bombed"), gone: num(v, "gone", 0, AGE) }; }),
+      ...maybe(c, "visit", () => { const v = fields(c.visit, "visit"); return { waited: num(v, "waited", 0, AGE), met: num(v, "met", 0, AGE), passes: whole(v, "passes"), bombed: flag(v, "bombed"), gone: num(v, "gone", 0, AGE),
+        ...maybe(v, "heeded", () => flag(v, "heeded")), ...maybe(v, "provoked", () => flag(v, "provoked")), ...maybe(v, "uncleared", () => flag(v, "uncleared")) }; }),
       ...maybe(c, "station", () => { const at = fields(c.station, "station"); return { north: num(at, "north", -200_000, 200_000), east: num(at, "east", -200_000, 200_000) }; }) },
     notes: s.notes.map(item => { const n = fields(item, "note"); return { at: num(n, "at", 0, AGE), note: oneOf(n, "note", NOTES), ...maybe(n, "after", () => oneOf(n, "after", VERDICTS)) }; }),
     ...maybe(s, "caughtUp", () => num(s, "caughtUp", 0, time)),
@@ -284,6 +285,7 @@ function readTheatre(t: Fields, time: number): TheatreState {
     answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : (a => ({ hits: whole(a, "hits"), nearMisses: whole(a, "nearMisses"), ...maybe(a, "sunk", () => whole(a, "sunk")) }))(fields(t.answered, "answered")),
     // An unfinished order is dropped, because the next flight may be another day: the controller asks again. Saves made before there were orders have no times.
     nextOrder: t.nextOrder === undefined ? 0 : num(t, "nextOrder", 0, time + 7200),
+    ...maybe(t, "floor", () => num(t, "floor", 0, 100)), ...maybe(t, "lost", () => whole(t, "lost")), ...maybe(t, "peaceUntil", () => num(t, "peaceUntil", 0, time + 7200)),
     ...maybe(t, "lostUntil", () => num(t, "lostUntil", 0, time + 7200)),
     contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },
   };

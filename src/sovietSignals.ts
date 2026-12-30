@@ -22,6 +22,11 @@ const text: Record<Note, string> = {
   shipShadowed: "The Soviet cruiser left after being shadowed.",
   shipStubborn: "Low passes annoyed the Soviet cruiser. She looks set to stay.",
   shipBombed: "The Soviet cruiser withdrew after being bombed.",
+  shipFired: "The Soviet cruiser opened fire on you.",
+  shipFiredNimrod: "The Soviet cruiser opened fire on our Nimrod. It got away.",
+  shipBrokeOff: "The Soviet cruiser broke off the fight and withdrew.",
+  shipStopped: "The Soviet cruiser was put out of action.",
+  shipDowned: "The Soviet cruiser shot down one of our Buccaneers.",
 };
 /** Why it may have gone that way: how the Bear before it fared. */
 const because: Partial<Record<Verdict, string>> = { calm: "The one before was met too.", unanswered: "Nobody had gone up to the one before either." };
@@ -32,17 +37,21 @@ const view: Partial<Record<Verdict, string>> = {
   aggressive: "Command thinks you pushed your luck with the last one.",
   warnedOff: "Command is glad you turned away when warned.",
   attacked: "Command wants to know who told you to drop bombs on her.",
+  provoked: "Command blames you for the shooting. You had been warned.",
+  defended: "Command backs you. She fired first, and you waited for the word.",
 };
 const ago = (seconds: number) => seconds < 5400 ? `${Math.max(1, Math.round(seconds / 60))} min ago` : `${Math.round(seconds / 3600)} h ago`;
 
 /** Longer than any gap between flights. */
 const FRESH_SECONDS = 7 * 3600;
 /** The latest few, newest first. Takes the saved state as it was read, which may be damaged. */
-export function sovietSignals(soviet: unknown, measures?: unknown, most = 3): string[] {
+export function sovietSignals(soviet: unknown, measures?: unknown, most = 3, lost?: unknown): string[] {
   const { age, notes } = (soviet ?? {}) as { age?: unknown; notes?: unknown };
   if (typeof age !== "number" || !Array.isArray(notes)) return [];
   const { encounters } = (measures ?? {}) as { encounters?: unknown }, last = Array.isArray(encounters) ? encounters.filter(e => e?.player === true).at(-1) : undefined;
   // Said once: it goes when the next flight has had its own gap.
   const command = last && Object.hasOwn(view, last.verdict) && age - last.at < FRESH_SECONDS ? [view[last.verdict as Verdict]!] : [];
-  return [...command, ...notes.filter(n => n && Object.hasOwn(text, n.note) && Number.isFinite(n.at)).slice(command.length - most).reverse().map(n => `${text[n.note as Note]} ${ago(age - n.at)}.${Object.hasOwn(because, n.after) ? " " + because[n.after as Verdict] : ""}`)];
+  // Losses are not made good, so this stays.
+  const down = Number.isInteger(lost) && (lost as number) > 0 ? [`The squadron is ${lost === 1 ? "one Buccaneer" : lost + " Buccaneers"} down.`] : [];
+  return [...command, ...down, ...notes.filter(n => n && Object.hasOwn(text, n.note) && Number.isFinite(n.at)).slice(command.length + down.length - most).reverse().map(n => `${text[n.note as Note]} ${ago(age - n.at)}.${Object.hasOwn(because, n.after) ? " " + because[n.after as Verdict] : ""}`)];
 }

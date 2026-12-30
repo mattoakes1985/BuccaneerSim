@@ -12,6 +12,7 @@ import { BEAR_ID, bearVisit, chance, CRUISE, CRUISE_SPEED, ENTRY, FEET, LOW_SPEE
 import { carrierPose } from "./carrier.ts";
 import { contacts, shipMotion } from "./fleet.ts";
 import { judge, nervousness, settle, type Heat, type Measures, type Verdict } from "./measures.ts";
+import type { SkirmishEvent } from "./skirmish.ts";
 import { CRUISER_ID, CRUISER_CRUISE, sail, type SurfaceShip } from "./sovietCruiser.ts";
 
 /** `ark`: look for Ark Royal. `probe`: fly at the coast to see who comes. `pass`: on the way somewhere else. `cruiser`: work with their own ship. */
@@ -62,12 +63,13 @@ export interface ShipVenture extends Venture {
   /** Bombs already reacted to. */
   bombs: number;
   /** The player's present visit, judged as a whole once it is over. */
-  visit?: { /** How long she had been there when the player came. */ waited: number; met: number; passes: number; bombed: boolean; /** Seconds since the player was near. */ gone: number };
+  visit?: { /** How long she had been there when the player came. */ waited: number; met: number; passes: number; bombed: boolean; /** Seconds since the player was near. */ gone: number;
+    /** Turned away when warned; was fired at after pressing on; bombed her without leave. */ heeded?: boolean; provoked?: boolean; uncleared?: boolean };
   /** She was stopped or sunk, so the next to come is another ship. */
   lost: boolean;
 }
 export const NOTES = ["arkSeen", "arkStayed", "arkTurned", "probeUnmet", "probeDeeper", "probeMet", "probeTurned", "deeperMet", "deeperTurned", "passed", "cruiserVisit", "bearCrowded",
-  "shipWatch", "shipTrail", "shipCoast", "shipLeft", "shipShadowed", "shipStubborn", "shipBombed"] as const;
+  "shipWatch", "shipTrail", "shipCoast", "shipLeft", "shipShadowed", "shipStubborn", "shipBombed", "shipFired", "shipFiredNimrod", "shipBrokeOff", "shipStopped", "shipDowned"] as const;
 export type Note = (typeof NOTES)[number];
 export interface SovietState {
   seed: number;
@@ -127,7 +129,7 @@ export function stepSoviets(soviet: SovietState, input: SovietInput): SovietEven
   const events: SovietEvent[] = [];
   soviet.at = input.time;
   soviet.age += input.seconds;
-  settle(input.measures, input.seconds);
+  settle(input.measures, input.seconds, input.heat);
   if (input.bear) stepBear(soviet, input, input.bear, events);
   if (input.ship) stepShip(soviet, input, input.ship, events);
   return events;
@@ -358,7 +360,7 @@ function judgeVisit(soviet: SovietState, input: SovietInput) {
   const { visit } = soviet.ship;
   if (!visit) return;
   delete soviet.ship.visit;
-  const verdict = visit.bombed ? "attacked" : visit.passes >= PASSES ? "aggressive" : visit.met >= WATCHED_SECONDS ? "calm" : undefined;
+  const verdict = visit.bombed && visit.uncleared ? "attacked" : visit.provoked ? "provoked" : visit.bombed ? "defended" : visit.passes >= PASSES ? "aggressive" : visit.heeded ? "warnedOff" : visit.met >= WATCHED_SECONDS ? "calm" : undefined;
   if (verdict) conclude(soviet, input, CRUISER_ID, verdict, true, visit.waited);
 }
 
@@ -427,6 +429,25 @@ function stepShip(soviet: SovietState, input: SovietInput, ship: SurfaceShip, ev
   }
   steerShip(soviet, input, ship);
 }
+
+/** What a warning or a fight means for her own plans, and for the verdict on the player's visit. */
+export function noteFight(soviet: SovietState, e: SkirmishEvent): void {
+  const plan = soviet.ship, visit = () => plan.visit ??= { waited: plan.here, met: 0, passes: 0, bombed: false, gone: 0 };
+  if (e.type === "heeded") visit().heeded = true;
+  if (e.type === "openedFire") {
+    if (e.asked) visit().provoked = true;
+    note(soviet, e.at === "nimrod" ? "shipFiredNimrod" : "shipFired");
+  }
+  if (e.type !== "fightOver") return;
+  if (e.how === "lost") note(soviet, "shipDowned");
+  if (e.how === "stopped") note(soviet, "shipStopped");
+  if (e.how === "ship") {
+    note(soviet, "shipBrokeOff");
+    if (plan.aim !== "away") setAim(soviet, "away");
+  }
+}
+/** Bombs fell on her that nobody had allowed. */
+export function noteUncleared({ ship }: SovietState): void { if (ship.visit) ship.visit.uncleared = true; }
 
 /** Where the other ships in her way are, and how much room to give each. */
 const keepClear = (time: number): (Spot & { northMps: number; eastMps: number; room: number })[] => [{ ...carrierPose(time), room: 5000 },
