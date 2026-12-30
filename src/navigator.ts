@@ -4,13 +4,14 @@ import { deckApproach } from "./carrierUi.ts";
 import type { FlightState } from "./simulation.ts";
 import { strikeName, type StrikeId } from "./fleet.ts";
 import { shipsHit, strikeShips, type Stores, type StrikeGuide } from "./stores.ts";
-import clips from "./intercom.json" with { type: "json" };
+import { createVariety, lineText, type Call, type Line } from "./navSpeech.ts";
+
+export type { Call };
 
 export function headingText(angle: number) {
   return String((Math.round((angle * 180) / Math.PI) + 360) % 360).padStart(3, "0");
 }
 
-export type Call = keyof typeof clips;
 const awayReports: Call[] = ["away0", "away1", "away2", "away3", "away4", "away5", "away6", "away7"];
 export type Destination = "ark" | "target" | "lossiemouth" | "kinloss";
 
@@ -38,7 +39,7 @@ export function createNavigator() {
     objective: Stores["objective"] | undefined,
     landing = false,
     turning = false;
-  const alternate = new Set<Call>();
+  const vary = createVariety();
   const said = new Map<string, number>();
   return (
     state: FlightState,
@@ -56,12 +57,8 @@ export function createNavigator() {
       if (now - (said.get(group) ?? -Infinity) < interval) return null;
       lastTime = now;
       said.set(group, now);
-      const other = (key + "Alt") as Call;
-      if (other in clips) {
-        if (alternate.delete(key)) key = other;
-        else alternate.add(key);
-      }
-      return { key, caption: clips[key].text + detail };
+      const line = vary(key as Line);
+      return { key: line, caption: lineText(line) + detail };
     };
     const vector = (destination: Destination, bearing: number, nm: number, changed = false, leg?: Call) => {
       const { turn, clock } = relativeDirection(bearing, state.headingRadians);

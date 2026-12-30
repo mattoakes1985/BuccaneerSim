@@ -1,8 +1,8 @@
 import { fetchAsset } from "./assetUrls";
 import type { FlightState } from "./simulation";
 import type { Call } from "./navigator";
-import clips from "./intercom.json" with { type: "json" };
-import { createRadioAudioBus, createRadioStatic, scheduleTransmission } from "./radioAudio";
+import { speechTakes } from "./navSpeech";
+import { createIntercomBus, createRadioAudioBus, decodeSpeech, createRadioStatic, scheduleTransmission } from "./radioAudio";
 import { radioBankAvailable, type RadioClip } from "./radioNetwork";
 import "./flightAudio.css";
 
@@ -134,7 +134,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   if (!available) settings.textContent = "Audio unavailable";
   let ctx: AudioContext | undefined, mix: ReturnType<typeof aircraftSound> | undefined;
   const players = new Set<AudioBufferSourceNode>();
-  let voice: GainNode | undefined, bank: AudioBuffer | undefined;
+  let voice: GainNode | undefined, intercom: AudioNode | undefined, bank: AudioBuffer | undefined;
   let pending: { keys: Call[]; preview: boolean } | undefined,
     muted = false,
     paused = false;
@@ -176,20 +176,17 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       pending = { keys, preview };
       return;
     }
-    // Schedule the complete readback on the audio clock. A low frame rate
-    // must not stretch the spaces between digits.
+    // Schedule the complete call on the audio clock. A low frame rate
+    // must not stretch the joins between phrases.
     let at = ctx.currentTime + 0.01;
-    const courseEnd = keys[0]?.startsWith("to") ? 3 : keys[1] === "bearing" ? 4 : -1;
-    for (const [index, key] of keys.entries()) {
-      const clip = clips[key];
+    for (const take of speechTakes(keys)) {
       const player = ctx.createBufferSource();
       player.buffer = bank;
-      player.connect(voice);
+      player.connect(intercom!);
       player.onended = () => players.delete(player);
       players.add(player);
-      player.start(at, clip.at, clip.seconds);
-      at += clip.seconds;
-      if (keys.at(-1) === "miles" && index === courseEnd) at += 0.28;
+      player.start(at, take.at, take.seconds);
+      at += take.seconds;
     }
   };
   const enable = document.createElement("button");
@@ -230,6 +227,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     voice = active.createGain();
     voice.gain.value = level();
     voice.connect(active.destination);
+    intercom = createIntercomBus(active, voice);
     if (radioBytes) {
       radioVoice = active.createGain();
       // Volume comes last, so turning it down does not change the distortion.
@@ -238,7 +236,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       radioStatic = createRadioStatic(active);
       void radioBytes
         .then(async (data) => {
-          if (data) radioBank = await active.decodeAudioData(data);
+          if (data) radioBank = await decodeSpeech(data);
         })
         .catch(() => {
           radio!.disabled = true;
@@ -249,7 +247,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       void bytes
         .then(async (data) => {
           if (!data) throw Error("Navigator audio unavailable");
-          bank = await active.decodeAudioData(data);
+          bank = await decodeSpeech(data);
           ready();
         })
         .catch(() => {
