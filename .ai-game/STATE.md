@@ -825,3 +825,7 @@ Past the mapped area the outer ground carried a seabed 0 to 4 m under the sea, t
 Pass condition: the navigator speaks whole natural phrases in a voice no radio station has, repeats itself less, and says the being-shot-at and damage calls aloud.
 
 301 lines recorded with the Piper VCTK voice (speaker p287). `src/navSpeech.ts` turns heading, range and time tokens into recorded phrases and rotates alternatives. Headings are spoken exactly, ranges rounded, captions exact. Speech is decoded at 22.05 kHz, so the longer bank takes about the same memory as before. Light headset sound only, no radio effect. Tests cover every heading and range and that every line has a take. User verdict pending.
+
+## E06 · Navigator through an oxygen mask · 2026-12-30
+
+Matt asked for the navigator to sound like an intercom through a flying mask, more like a radio but different from the other voices. `createIntercomBus` and `scheduleIntercom` in `src/radioAudio.ts` do this at playback: narrower band, hollow mask resonance, light overdrive, and a breath after each call. No static or squelch, which stay with the radio stations. Words start at once, so warnings are not delayed. Recordings are unchanged. User verdict pending.
