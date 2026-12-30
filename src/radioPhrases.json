@@ -24,7 +24,8 @@
     "digit6": "six",
     "digit7": "seven",
     "digit8": "eight",
-    "digit9": "nine"
+    "digit9": "nine",
+    "takeOver": "Jackal One, Sabre, we have the contact. You are released, thank you."
   },
   "pilot-sabre-two": {
     "airborne": "Sabre Two, airborne.",
@@ -156,7 +157,6 @@
     "steer": "Steer",
     "unknownAt": "Unidentified contact, bearing",
     "bear": "Soviet Bear.",
-    "bearReply": "Roger, Soviet Bear. Stay with it.",
     "cruiser": "Soviet cruiser.",
     "cruiserReply": "Roger, Soviet cruiser. Keep your distance.",
     "ceaseAttack": "Cease attack, cease attack. You are not cleared to engage.",
@@ -190,7 +190,15 @@
     "more": "More contacts are on your map.",
     "stateRaised": "Alert state is raised.",
     "stateHigh": "Alert state is high.",
-    "roger": "Roger."
+    "roger": "Roger.",
+    "yours": "Roger. The contact is yours.",
+    "bearSeen": "Roger, Soviet Bear. Good work. Keep your distance.",
+    "look": "Sabre is on the way. Can you investigate, and stay with it until they arrive?",
+    "keepClear": "Sabre is on the way to the unknown contact. Keep clear.",
+    "standBy": "Unidentified. Stand by.",
+    "leaveIt": "Roger. Leave it to Sabre.",
+    "bearStay": "Roger, Soviet Bear. Stay with it until Sabre arrives.",
+    "sabreThere": "Sabre has the contact. You are released, thank you."
   },
   "pilot-lance": {
     "final": "Ark Royal, Lance One, finals, hook down.",

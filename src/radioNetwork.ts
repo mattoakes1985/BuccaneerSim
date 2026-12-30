@@ -14,6 +14,7 @@ export function phraseText(voiceId: string, keys: readonly string[]): string {
   for (const key of keys) {
     const digit = /^digit(\d)$/.exec(key)?.[1];
     const word = digit ?? texts[voiceId][key];
+    if (/^[A-Z]/.test(word)) text = text.replace(/,$/, ".");
     text += (digits && /^[A-Z]/.test(word) ? "." : "") + (text && !(digits && digit) ? " " : "") + word;
     digits = !!digit;
   }

@@ -72,13 +72,31 @@ body.is-touch .sim-sound { top: calc(env(safe-area-inset-top) + 8px); left: auto
 body.is-touch .sim-ai-control { top: calc(env(safe-area-inset-top) + 138px); }
 body.is-touch .crew-panel { gap: 5px; }
 /* On the deck, buttons that can do nothing yet make room for the ones that can. */
-body.is-touch.is-on-deck .crew-panel :is([data-mode], [data-hook]:disabled) { display: none; }
+body.is-touch.is-on-deck .crew-panel [data-hook]:disabled { display: none; }
+
+/* Fast and clean, only the airbrake stays, where it always is. */
+body:not(.all-controls) .t-config.is-clean button:not([data-r="airbrake"]) { display: none; }
+body.is-touch #weapon-keys { left: auto; top: auto; right: calc(env(safe-area-inset-right) + 242px); bottom: calc(env(safe-area-inset-bottom) + 10px); }
+body.is-touch #weapon-keys[hidden] { display: none; }
+
+/* In the cockpit the guidance line shares the slot under the sight with warnings, which win. */
+body.is-touch.strike.is-pilot-view .hud__brand { top: auto; bottom: calc(env(safe-area-inset-bottom) + var(--guide)); left: var(--column); max-width: var(--column-width); }
+body.is-touch.is-pilot-view:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand, body.is-touch.is-idle .hud__brand { display: none; }
+/* From outside, words go in the sky under the buttons, not across the aircraft. */
+body.is-touch.strike:not(.is-pilot-view) .hud__brand { top: calc(env(safe-area-inset-top) + var(--sky)); bottom: auto; left: var(--column); max-width: var(--column-width); }
+body.is-touch:not(.is-pilot-view, .has-map) .radio-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below)); bottom: auto; }
+body.is-touch:not(.is-pilot-view, .has-map) .nav-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below) + 41px); bottom: auto; }
+body.is-touch { --sky: 94px; --below: 40px; }
+body.is-touch.is-idle { --below: 0px; }
+body.is-touch.is-on-deck { --below: 68px; }
+body.is-touch .crew-panel [data-map] { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
 
 @media (orientation: portrait) {
   body.is-touch { --column: 50%; --column-width: 86vw; --nav: 268px; --radio: 310px; --guide: 352px; }
-  body.is-touch.strike .hud__brand { top: auto; bottom: calc(env(safe-area-inset-bottom) + var(--guide)); max-width: var(--column-width); }
-  body.is-touch.is-pilot-view:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand { display: none; }
-  .t-turn { top: calc(var(--top) + 176px); margin: 0; }
+  body.is-touch { --sky: 180px; }
+  body.is-touch.is-on-deck .crew-panel [data-map] { max-width: 100px; }
+  body.is-touch #weapon-keys { right: calc(env(safe-area-inset-right) + 88px); bottom: calc(env(safe-area-inset-bottom) + 224px); }
+  .t-turn { top: auto; bottom: calc(var(--bottom) + 400px); margin: 0; }
 }
 @media (orientation: portrait) and (max-height: 700px) { .t-turn { display: none; } }
 /* The shortest phones held upright, with the browser's bars showing: everything closes up. */
@@ -87,6 +105,9 @@ body.is-touch.is-on-deck .crew-panel :is([data-mode], [data-hook]:disabled) { di
   .t-strip { top: calc(var(--top) + 43px); }
   .t-trim, .strike .t-trim { bottom: calc(var(--bottom) + 134px); }
   .t-release { bottom: calc(var(--bottom) + 206px); }
+  body.is-touch #weapon-keys { top: auto; bottom: calc(env(safe-area-inset-bottom) + 216px); }
+  body.is-touch { --sky: 163px; }
+  body.is-touch.is-on-deck { --below: 56px; }
   .t-brake { bottom: calc(var(--bottom) + 202px); }
   body.is-touch .crew-panel { top: calc(env(safe-area-inset-top) + 83px); font-size: .6rem; }
   body.is-touch .crew-panel button { min-height: 36px; padding: 0 6px; }

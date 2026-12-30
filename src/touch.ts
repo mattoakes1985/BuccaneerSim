@@ -5,6 +5,7 @@
 import { STICK_RADIUS, stickDemand, throttleRate, trimSwitch } from "./touchMap";
 import { commandForCode, type CommandSink } from "./inputCommands";
 import { FUEL_CAPACITY_KG, type FlightState } from "./simulation";
+import { showConfiguration } from "./phoneControls";
 import "./touch.css";
 
 export interface TouchControls {
@@ -27,6 +28,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
     <div class="t-top"><button data-tap="KeyC">VIEW</button><button data-menu>•••</button></div>
     <div class="t-menu" hidden>
       <button data-tap="KeyB">BLOW</button>
+      <button data-all aria-pressed="false">ALL CONTROLS</button>
     </div>
     <div class="t-lever" aria-label="Throttle"><div class="t-fill"></div><div class="t-handle"></div><span data-r="thr">0%</span></div>
     <div class="t-config">
@@ -58,6 +60,15 @@ export function createTouchControls(command: CommandSink): TouchControls {
       if (menu.contains(button)) menu.hidden = true;
     });
   }
+  // Everything stays reachable: this shows every button, whatever the moment calls for.
+  const all = get<HTMLButtonElement>("[data-all]");
+  all.addEventListener("click", () => {
+    all.setAttribute("aria-pressed", String(document.body.classList.toggle("all-controls")));
+    all.classList.toggle("is-on", document.body.classList.contains("all-controls"));
+    menu.hidden = true;
+  });
+  const config = get(".t-config");
+  let configured = true;
   let brakeHeld = false;
   const trim = { up: trimSwitch(), down: trimSwitch() };
   for (const button of root.querySelectorAll<HTMLButtonElement>("[data-hold], [data-trim]")) {
@@ -155,6 +166,9 @@ export function createTouchControls(command: CommandSink): TouchControls {
       text(readout("flap"), `FLAP ▼ ${state.flapSetting}`);
       readout("flap").classList.toggle("is-on", state.flapSetting > 0);
       readout("airbrake").classList.toggle("is-on", state.airbrake);
+      configured = showConfiguration({ onGround: state.onGround, knots: state.indicatedAirspeedKnots, gearDown: state.gearDown, flapSetting: state.flapSetting,
+        hookDown: !!state.carrier?.hook, landingOnCarrier: false }, configured);
+      config.classList.toggle("is-clean", !configured);
       get(".t-brake").hidden = !state.onGround || (!!state.carrier && state.carrier.phase !== "flying" && state.carrier.phase !== "taxi");
     },
   };
