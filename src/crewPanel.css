@@ -99,7 +99,7 @@ body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
   bottom: 5.6rem;
 }
 .is-touch .radio-caption {
-  bottom: calc(env(safe-area-inset-bottom) + 112px);
+  bottom: calc(env(safe-area-inset-bottom) + 102px);
   font-size: 0.82rem;
   left: calc(50% - 40px + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
   max-width: min(44vw, calc(100vw - 392px - env(safe-area-inset-left) - env(safe-area-inset-right)));
@@ -135,16 +135,13 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   }
   .is-touch .radio-caption {
     left: 50%;
-    bottom: calc(66% + 8px);
-    width: 80vw;
-    max-width: none;
+    bottom: calc(env(safe-area-inset-bottom) + 322px);
+    max-width: 80vw;
   }
   .is-touch .nav-caption {
     left: 50%;
-    bottom: auto;
-    top: 34%;
-    width: 80vw;
-    max-width: none;
+    bottom: calc(env(safe-area-inset-bottom) + 272px);
+    max-width: 80vw;
   }
 }
 
@@ -427,3 +424,20 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 .crew-panel button[hidden] { display: none; }
 /* The bomb bay can't be worked on the ground, so its slot makes room for the service button. */
 .crew-panel:has([data-service]:not([hidden])) [data-bay] { display: none; }
+
+/* Phone captions: two short lines at most (see captionPages.ts), above the controls and see-through. */
+.is-touch :is(.radio-caption, .nav-caption) {
+  width: max-content;
+  box-sizing: border-box;
+  padding: 4px 9px;
+  font-size: 0.75rem;
+  background: rgba(9, 19, 26, 0.5);
+  border: 0;
+  border-left: 2px solid #7fd0c0;
+  border-radius: 6px;
+  text-shadow: 0 1px 3px #000;
+}
+.is-touch .nav-caption { border-left-color: #e9ac59; }
+.is-touch .radio-caption.urgent { border-left-color: #ff9d6b; }
+/* A radio call names its station, and the edge colour tells the two apart. */
+.is-touch .radio-caption::before { content: none; }
