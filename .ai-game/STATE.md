@@ -791,3 +791,11 @@ The user reported that being shot at did not register except in outside views, w
 Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
 
 The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
+
+## E03.2 · Sea flicker past the map edge · 2026-12-30
+
+The user reported awful flickering when flying out to sea towards the edge of the map, and expects the sea to go on more or less for ever.
+
+Pass condition: no dark patches, visible edge or flicker over open sea past the mapped area, low or high, in both regions, with the coast and frame rate unchanged.
+
+Past the mapped area the outer ground carried a seabed 0 to 4 m under the sea, too close for the depth buffer. It broke through in dark bands that moved with the eye. Open sea now has no bed there, as was already the rule inside the map. On an M2 Pro in Chrome, pixels that jump between two near-identical views at 1,000 m, 10 km past the edge, fell from 2.0% to 0.12%, against 0.10% near the coast. Views stay clean to 1,400 km in WebGPU, and to 125 km in WebGL2 at up to 11,000 m. Flights across the north and east edges held 60 fps. Beyond about 800 km the airframe itself starts to look slightly rough from rounding. The generated land past the edge still meets the mapped land in blocky steps. User verdict pending.

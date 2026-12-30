@@ -30,7 +30,7 @@ import { createRoadIndex, forEachMapRing, WOOD, WATER, STREAM, MINOR, MAIN, PRIM
 import { createShip, type Vessel } from "./vessels";
 import { FLEET, shipMotion, type PatrolShip } from "./fleet";
 import { SHADOW_REACH, SUN_TOWARD, sunlight } from "./sun";
-import { OUTER_REACH_METRES, OUTER_STYLES } from "./outerTerrain";
+import { outerGrid, OUTER_STYLES } from "./outerTerrain";
 
 const manifest = region.manifest;
 const chunkMetres = manifest.chunkCells * manifest.cellMetres;
@@ -869,21 +869,11 @@ function createWoodland(scene: Scene, store: TerrainStore, air: Atmosphere): (x:
 
 /**
  * One static, coarse mesh of the ground beyond the mapped data, reaching OUTER_REACH_METRES past every edge.
- * It overlaps the mapped area by one cell, a few metres low, so the mapped chunks cover the join.
+ * Open sea is left to the sea surface.
  */
 function createOuterRing(scene: Scene, store: TerrainStore, material: StandardMaterial): Mesh {
-  const { box } = store;
-  const cell = 1_000;
-  const west = box.west - OUTER_REACH_METRES, south = box.south - OUTER_REACH_METRES;
-  const side = Math.ceil((box.east - box.west + 2 * OUTER_REACH_METRES) / cell) + 1;
-  const inner = { west: box.west + cell, south: box.south + cell, east: box.east - cell, north: box.north - cell };
-  const positions: number[] = [], colours: number[] = [], indices: number[] = [];
-  const heights = new Float32Array(side * side);
-  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
-    const x = west + i * cell, z = south + j * cell;
-    const inside = x > box.west && x < box.east && z > box.south && z < box.north;
-    heights[j * side + i] = Math.max(SEABED_METRES, store.terrainHeight(x, z) - (inside ? 60 : 0));
-  }
+  const { cell, west, south, side, heights, indices } = outerGrid(store.box, store.terrainHeight);
+  const positions: number[] = [], colours: number[] = [];
   const sun = SUN_TOWARD;
   for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
     const x = west + i * cell, z = south + j * cell, h = heights[j * side + i];
@@ -897,12 +887,6 @@ function createOuterRing(scene: Scene, store: TerrainStore, material: StandardMa
     const base = groundColour(x, z, h, Math.hypot(dx, dz), h <= 0, false);
     const tinted = region.imagery && h > 0 ? mix(base, [0.2, 0.3, 0.14], 0.55) : base;
     colours.push(...tinted.map(c => c * shade), 1);
-  }
-  for (let j = 0; j < side - 1; j += 1) for (let i = 0; i < side - 1; i += 1) {
-    const x0 = west + i * cell, z0 = south + j * cell;
-    if (x0 >= inner.west && x0 + cell <= inner.east && z0 >= inner.south && z0 + cell <= inner.north) continue;
-    const a = j * side + i;
-    indices.push(a, a + 1, a + side, a + 1, a + side + 1, a + side);
   }
   const mesh = new Mesh("terrain-outer", scene);
   const data = new VertexData();
