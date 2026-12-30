@@ -1,10 +1,10 @@
 # Coastal strike and crew
 
-The start menu opens the lasting Moray theatre. **Carry on** flies at once with the start point, bombs and weather you used last. Start in the air, on runway 05 at Lossiemouth or on Ark Royal's catapult. **Start a new world** asks first, then replaces the saved one.
+The start menu opens the lasting Moray theatre. **Carry on** flies at once with the task, start point, bombs and weather you used last. Choose **Fly an [exercise](navigation.md#exercises)** or **Free flight**. Start in the air, on runway 05 at Lossiemouth or on Ark Royal's catapult. **Start a new world** asks first, then replaces the saved one.
 
 Links can still combine any region, start and objective. For a run at the practice ships, open `?region=moray&start=airborne&objective=target&target=alpha`. For the Highlands, open `?region=glens`.
 
-Flights start as **Free flight**. Missions and landings are chosen on the [map](navigation.md#missions). For practice, open the link above, fly the strike, then open **MAP** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
+Other missions, and where to land, are chosen on the [map](navigation.md#missions). For practice, open the link above, fly the strike, then open **MAP** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
 
 Selecting a mission enables audio. On direct links, use **Tap for Sound** or touch a flight control. On the carrier, Space launches and O toggles the hook in flight.
 

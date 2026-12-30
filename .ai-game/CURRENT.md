@@ -9,7 +9,7 @@ E20.6 first exercise is in review on `claude/project-thread-fu4jnw`: `src/exerci
 
 E09.3 missions on the map (merged in PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight. Next: orders from the world (E12, E20) through `assign`.
 
-Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. It does not offer exercises yet.
+Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. An exercise is the default task, with free flight beside it. The menu must not say what an exercise holds.
 
 E11.4 threat-first radar controller is in review on `claude/project-thread-2tdy4j`: Moray Radar reports only `strangers` (range, height, heading, steer, updates as they move), from Lossiemouth when the player is below cover. Known friendlies are not announced; collision warnings are unchanged. Calls are in `radar()` in `src/radioTraffic.ts`.
 
