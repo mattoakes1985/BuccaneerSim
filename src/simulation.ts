@@ -3,7 +3,7 @@ import type { Lost } from "./crash.ts";
 import { buccaneerDefinition } from "./aircraftDefinitions/buccaneer.ts";
 import type { AircraftDefinition } from "./aircraftDefinitions/types.ts";
 export { FLAP_SETTINGS, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG } from "./aircraftDefinitions/buccaneer.ts";
-import { ANGLE, CAT_END, CAT_START, CAT_X, DECK, EXIT_SPEED, carrierPose, deckPoint, deckVelocity,
+import { ANGLE, CAT_END, CAT_START, CAT_X, DECK, EXIT_SPEED, carrierPose, deckPoint, deckVelocity, localPoint,
   finalApproach, landingPoint, overDeck, recovery, yawRate, type CarrierStart, type CarrierState } from "./carrier.ts";
 
 /**
@@ -757,6 +757,25 @@ export function createFlightModel(definition: AircraftDefinition) {
       engineSpool,
       onGround: ground.onGround,
     };
+    if (carrier?.phase === "taxi" && previous.onGround && throttle < 0.05 && engineSpool < 0.1) {
+      // Tyres at rest grip the moving deck. Without this a parked aircraft creeps in the wind and turns as the ship does.
+      const ship = carrierPose(previous.simulationTime), deck = deckVelocity(ship, previous.positionNed);
+      if (carrier.push || Math.hypot(previous.velocityNed.x - deck.x, previous.velocityNed.y - deck.y) < 0.08) {
+        const now = carrierPose(unresolved.simulationTime), at = localPoint(ship, previous.positionNed), facing = previous.headingRadians - ship.heading;
+        const tail = deckPoint(ship, at.x - 8 * Math.sin(facing), at.z - 8 * Math.cos(facing));
+        if (carrier.push && !overDeck(ship, tail.x, tail.y)) carrier = { ...carrier, push: undefined };
+        const back = Math.min(carrier.push ?? 0, step);
+        at.x -= back * Math.sin(facing); at.z -= back * Math.cos(facing);
+        if (carrier.push) carrier = { ...carrier, push: carrier.push > back ? carrier.push - back : undefined };
+        const held = deckPoint(now, at.x, at.z), moving = deckVelocity(now, held);
+        const { pitchRadians, rollRadians } = attitude(orientation);
+        unresolved.positionNed = { ...held, z: positionNed.z };
+        unresolved.velocityNed = { ...moving, z: velocityNed.z };
+        unresolved.orientation = deckOrientation(previous.headingRadians + now.heading - ship.heading, pitchRadians, rollRadians);
+        unresolved.angularVelocityBody = { ...angularVelocityBody, z: yawRate };
+      }
+    }
+    else if (carrier?.push) carrier = { ...carrier, push: undefined };
     if (carrier) environment = deckEnvironment(unresolved.simulationTime, -positionNed.z, environment);
     const resolved = resolveGroundPenetration(unresolved, environment);
     const next = withTelemetry({ ...unresolved, ...resolved }, aerodynamicModel(
