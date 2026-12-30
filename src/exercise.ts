@@ -6,7 +6,7 @@
  * Taking up any other task sets the exercise aside with its clock stopped, and choosing it again carries on. Landing ends it.
  * Pure functions over plain data. Positions, times and limits are provisional game values.
  */
-import type { ExerciseKind, ExerciseResult } from "./exerciseResults.ts";
+import { reason, USUAL, type ExerciseKind, type ExerciseResult, type Terms } from "./exerciseResults.ts";
 import { HULK, isExerciseTarget, RANGE_TARGET, shipMotion } from "./fleet.ts";
 import { fieldName, landingRunways, nearestFields } from "./landing.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
@@ -39,6 +39,7 @@ const STALE_SECONDS = 1500;
 export interface Recovery { task: Task; name: string; id: string }
 export interface Exercise {
   kind: ExerciseKind;
+  terms: Terms;
   phase: "find" | "attack" | "recover" | "done";
   twist: Twist;
   target: SurfaceShip;
@@ -83,7 +84,15 @@ export interface Debrief { title: string; lines: { met?: boolean; text: string }
 export interface ExerciseEvent { plot?: ContactCall; assign?: Task; say?: string; debrief?: Debrief; result?: ExerciseResult }
 export type Lines = Debrief["lines"];
 
-/** The same seed always gives the same exercise. */
+/** The two areas nearest to Lossiemouth. */
+export const NEAR_AREAS = [...AREAS].sort((a, b) => Math.hypot(a.north, a.east) - Math.hypot(b.north, b.east)).slice(0, 2);
+/** A hard exercise always holds a surprise, and a steady one is as likely to go to plan as not. */
+function twistsFor(kind: ExerciseKind, { standard }: Terms): readonly Twist[] {
+  const [none, ...surprises] = TWISTS[kind] as readonly Twist[];
+  return standard === "hard" ? surprises : standard === "steady" ? [...surprises.map(() => none), ...surprises] : [none, ...surprises];
+}
+
+/** The same seed, on the same terms, always gives the same exercise. */
 function randoms(seed: number) {
   let state = (seed ^ 0x9e3779b9) >>> 0;
   const next = () => {
@@ -94,6 +103,8 @@ function randoms(seed: number) {
   };
   return next;
 }
+/** One repeatable number from 0 to 1. */
+export const randomFrom = (seed: number) => randoms(seed ^ 0x5bd1e995)();
 const away = (from: Place, nm: number, angle: number): Place =>
   ({ north: from.north + Math.cos(angle) * nm * NM, east: from.east + Math.sin(angle) * nm * NM });
 const nmBetween = (a: Place, b: Place) => Math.hypot(a.north - b.north, a.east - b.east) / NM;
@@ -103,14 +114,15 @@ const fromBase = ({ north, east }: Place) =>
 const landAt = (field: Airfield): Recovery => ({ task: { kind: "land", runway: landingRunways(field)[0].id }, name: fieldName(field), id: field.id });
 const ARK: Recovery = { task: { kind: "ark" }, name: "Ark Royal", id: ARK_POINT };
 
-export function createExercise(seed: number, time: number, fields: readonly Airfield[], from: "shore" | "ship", stores: Stores, kind: ExerciseKind = "ship"): Exercise {
-  const random = randoms(seed), at = AREAS[Math.floor(random() * AREAS.length)], twists = TWISTS[kind], twist: Twist = twists[Math.floor(random() * twists.length)];
+export function createExercise(seed: number, time: number, fields: readonly Airfield[], from: "shore" | "ship", stores: Stores, kind: ExerciseKind = "ship", terms: Terms = USUAL): Exercise {
+  const random = randoms(seed), areas = terms.near ? NEAR_AREAS : AREAS, at = areas[Math.floor(random() * areas.length)], twists = twistsFor(kind, terms), twist: Twist = twists[Math.floor(random() * twists.length)];
+  const first = FIRST_REPORT_NM[terms.standard];
   const track = { id: HULK, kind: "frigate", north0: at.north, east0: at.east, heading0: random() * 2 * Math.PI, speedMps: 0, radiusMetres: 1 } as const;
   const lossie = landAt(fields.find(f => f.id === "lossiemouth") ?? fields[0]), kinloss = landAt(fields.find(f => f.id === "kinloss") ?? fields[0]);
   const base: Exercise = {
-    kind, phase: "find", twist, target: { ...track, trackTime: 0, motion: shipMotion(track, 0), ...undamaged() },
+    kind, terms, phase: "find", twist, target: { ...track, trackTime: 0, motion: shipMotion(track, 0), ...undamaged() },
     // A report that will be corrected is wrong by more, towards the middle of the firth so that it is never ashore.
-    datum: twist === "moved" ? away(at, 9, Math.atan2(20_000 - at.east, 32_000 - at.north)) : away(at, 3 + 2 * random(), 2 * Math.PI * random()),
+    datum: twist === "moved" ? away(at, 9, Math.atan2(20_000 - at.east, 32_000 - at.north)) : away(at, first * (0.6 + 0.4 * random()), 2 * Math.PI * random()),
     reportedAt: time, moved: false, reports: 0, home: from === "ship" ? ARK : lossie, alternate: from === "ship" ? lossie : kinloss,
     flown: false, elapsed: 0, away: 0, aside: false, breaks: 0, insight: 0, searched: 0, runIn: 0, low: 0, bombs: 0, nearest: Infinity,
     onGround: true, passed: [], othersBefore: hitsOnOthers(stores), wrongHits: 0,
@@ -138,8 +150,8 @@ export const exerciseMarks = (exercise: Exercise): ChartPoint[] => exercise.phas
 
 /** A finished stage is reported for this long, so that a slow frame cannot miss it. The display keeps it up for longer. */
 const FINISHED_SECONDS = 5;
-/** How far out a first report and a later one can be, as the crew understand it. A report that is worse than that is a surprise. */
-const FIRST_REPORT_NM = 5, LATER_REPORT_NM = 2;
+/** How far out a first report can be, as the crew understand it, and a later one. A report that is worse than that is a surprise. */
+const FIRST_REPORT_NM = { steady: 3, usual: 5, hard: 7 }, LATER_REPORT_NM = 2;
 
 /**
  * What to do now, whether it is done, and where. Nothing while the exercise is set aside.
@@ -159,16 +171,18 @@ export function exerciseStatus(exercise: Exercise, stores: Stores): TaskStatus |
     if (red) return phase === "find" ? { state: "open", todo: "FLY TO THE ATTACK START", next: "THEN ATTACK ARK ROYAL", mark: { id: START_POINT, label: "ATTACK START", rangeNm: AT_START_NM } }
       : { state: "open", todo: "RELEASE ON ARK ROYAL · SIMULATED", next: "THEN LAND", mark: { id: ARK_POINT, label: "ATTACK HER" } };
     if (phase === "find") return { state: exercise.insight > 0 ? "counting" : "open", todo: exercise.insight > 0 ? "SHIP IN SIGHT · STAY CLOSE" : "FIND THE SHIP · PASS WITHIN 2 NM OF HER", next: "THEN BOMB HER",
-      mark: { id: HULK, label: "REPORTED HERE", rangeNm: exercise.reports ? LATER_REPORT_NM : FIRST_REPORT_NM } };
+      mark: { id: HULK, label: "REPORTED HERE", rangeNm: exercise.reports ? LATER_REPORT_NM : FIRST_REPORT_NM[exercise.terms.standard] } };
     return { state: "open", todo: `BOMB THE ORANGE-BANDED SHIP · ${2 - target.hits} TO HIT`, next: "THEN LAND", mark: { id: HULK, label: "TARGET" } };
   };
   const now = here();
   return finished && exercise.elapsed - finished.at < FINISHED_SECONDS ? { state: finished.well ? "done" : "ended", todo: finished.text, next: now.todo, ...(finished.mark ? { mark: { id: finished.mark, label: finished.text } } : {}) } : now;
 }
 
+const opening = ({ terms }: Exercise) => ["Exercise.", reason(terms), ""].filter((words, i) => words || i === 2).join(" ");
+
 /** The first tasking, for the start of the flight. */
-export const tasking = (exercise: Exercise): ExerciseEvent => exercise.kind === "range" ? { say: rangeTasking() } : exercise.kind === "red" ? { say: redTasking() } : ({ plot: report(exercise.datum, 300),
-  say: `Exercise. Hostile ship reported ${fromBase(exercise.datum)}. Find her and sink her within ${ATTACK_WITHIN / 60} minutes. Stay below ${LOW_FT} feet near her.` });
+export const tasking = (exercise: Exercise): ExerciseEvent => exercise.kind === "range" ? { say: opening(exercise) + rangeTasking(exercise) } : exercise.kind === "red" ? { say: opening(exercise) + redTasking() } : ({ plot: report(exercise.datum, 300),
+  say: `${opening(exercise)}Hostile ship reported ${fromBase(exercise.datum)}. Find her and sink her within ${ATTACK_WITHIN / 60} minutes. Stay below ${LOW_FT} feet near her.` });
 
 function freshReport(exercise: Exercise, time: number, errorNm: number, words: string): ExerciseEvent {
   // Off to one side, set by where she is, so that the same exercise always gives the same report.
@@ -239,7 +253,7 @@ export function stepExercise(exercise: Exercise, flight: FlightState, stores: St
     } else if (exercise.twist === "moved" && !exercise.moved && toDatum < AREA_NM) {
       exercise.moved = true;
       events.push(freshReport(exercise, time, 2, "New report. The first position was wrong."));
-    } else if (exercise.searched >= SEARCH_SECONDS || time - exercise.reportedAt > STALE_SECONDS)
+    } else if (exercise.searched >= SEARCH_SECONDS * (exercise.terms.standard === "hard" ? 1.5 : 1) || time - exercise.reportedAt > STALE_SECONDS)
       events.push(freshReport(exercise, time, 1, "New report."));
   } else if (exercise.phase === "attack" && !stores.next && !stores.bay.queued && !stores.rounds.some(r => r.bomb) && (isFinite(hulk.disabledAt) || !stores.remaining)) {
     events.push(headHome(exercise, isFinite(hulk.disabledAt) ? "Target stopped." : "No bombs left.", isFinite(hulk.disabledAt)));
@@ -279,7 +293,7 @@ function finish(exercise: Exercise, flight: FlightState, stores: Stores, fields:
   stores.simulated = false;
   stageOver(exercise, "Exercise over", !flight.lost);
   if (wrongHits) lines.push({ met: false, text: "You bombed a ship that was not the target." });
-  const work = exercise.range ? rangeLines(exercise.range) : exercise.red ? redLines(exercise, exercise.red) : { lines: shipLines(exercise), figure: undefined };
+  const work = exercise.range ? rangeLines(exercise, exercise.range) : exercise.red ? redLines(exercise, exercise.red) : { lines: shipLines(exercise), figure: undefined };
   lines.push(...work.lines);
   if (flight.lost) lines.push({ met: false, text: "The aircraft was lost." });
   else {

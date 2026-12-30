@@ -4,7 +4,7 @@ import test from "node:test";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { carrierPose } from "./carrier.ts";
 import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, stepExercise, tasking, type ExerciseEvent, type Twist } from "./exercise.ts";
-import { addResult, nextKind, readResults, record, type ExerciseKind, type ExerciseResult } from "./exerciseResults.ts";
+import { addResult, kindOdds, nextKind, readResults, record, termsFor, type ExerciseKind, type ExerciseResult } from "./exerciseResults.ts";
 import { ARK_DRILL, RANGE_TARGET } from "./fleet.ts";
 import { findLanding } from "./landing.ts";
 import { pointChoices, START_POINT, type Task } from "./missionChoices.ts";
@@ -17,6 +17,7 @@ import { createStores, releaseStores, stepStores, strikeGuide } from "./stores.t
 
 const load = (id: string): Airfield => JSON.parse(readFileSync(new URL(`./airfields/${id}.json`, import.meta.url), "utf8"));
 const fields = [load("lossiemouth"), load("kinloss")], NM = 1852, FT = 0.3048;
+const calm = { confidence: 0.5, tension: 0, trust: 0.5 };
 const start = createFlightState("airborne", 0, { northMetres: 4500, eastMetres: 6000, altitudeMetres: 200 });
 const seedFor = (kind: ExerciseKind, twist: Twist) => Array.from({ length: 80 }, (_, i) => i).find(i => createExercise(i, 0, fields, "shore", createStores("free"), kind).twist === twist)!;
 
@@ -222,7 +223,7 @@ test("the record compares with the last time and the best, and kinds take turns"
   const results: ExerciseResult[] = [{ kind: "range", time: 1, met: 3, of: 3, figure: 40 }, { kind: "red", time: 2, met: 1, of: 3, lost: true }, { kind: "range", time: 3, met: 1, of: 3, figure: 90 }];
   assert.deepEqual(record(results, "range"), ["Last bombing range: 1 of 3, average miss 90 m.", "Best bombing range: average miss 40 m.", "Exercises flown before this: 3. Aircraft lost: 1."]);
   assert.deepEqual(record([], "range"), []);
-  for (let seed = 0; seed < 20; seed++) assert.notEqual(nextKind(seed, results), "range");
+  for (let seed = 0; seed < 20; seed++) assert.notEqual(nextKind(seed / 20, results, calm), "range");
 });
 
 test("instructions fit a phone, count the bombs, and say nothing about being seen", () => {
@@ -236,4 +237,28 @@ test("instructions fit a phone, count the bombs, and say nothing about being see
   }
   for (const text of texts) { assert.ok(text.length <= 58, `${text} is ${text.length} long`); assert.doesNotMatch(text, /RADAR|SEEN|FRIGATE|SECOND MARK/); }
   assert.ok([...texts].some(t => /1 OF 4 DONE/.test(t)));
+});
+
+test("the state of the world shifts the odds and rules nothing out", () => {
+  const bold = kindOdds({ ...calm, confidence: 0.9 }), tense = kindOdds({ ...calm, tension: 0.8 }), doubted = kindOdds({ ...calm, trust: 0.1 }), usual = kindOdds(calm);
+  assert.ok(bold.red > usual.red && tense.range > usual.range && doubted.range > usual.range && doubted.ship < usual.ship);
+  for (const odds of [bold, tense, doubted, usual, kindOdds({ confidence: 0, tension: 1, trust: 0 })]) assert.ok(Object.values(odds).every(o => o > 0));
+  const drawn = (mood: typeof calm) => Array.from({ length: 300 }, (_, i) => nextKind(i / 300, [], mood)).filter(k => k === "red").length;
+  assert.ok(drawn({ ...calm, confidence: 0.9 }) > drawn({ ...calm, confidence: 0.1 }) + 50);
+});
+
+test("the same kind differs with trust and tension, and the crew are told why in words", () => {
+  const make = (mood: typeof calm, kind: ExerciseKind, seed: number) => createExercise(seed, 0, fields, "shore", createStores("free"), kind, termsFor(mood));
+  const hard = { ...calm, trust: 0.8 }, steady = { ...calm, trust: 0.2 }, tense = { ...calm, tension: 0.7 };
+  for (let seed = 0; seed < 40; seed++) {
+    for (const kind of ["ship", "range", "red"] as const) assert.notEqual(make(hard, kind, seed).twist, "none");
+    const { target, datum, twist } = make(steady, "ship", seed), off = Math.hypot(datum.north - target.motion.north, datum.east - target.motion.east) / NM;
+    if (twist !== "moved") assert.ok(off <= 3.01, `${off} NM`);
+    assert.ok(Math.hypot(make(tense, "ship", seed).target.motion.north, make(tense, "ship", seed).target.motion.east) < 44_000);
+  }
+  assert.equal(new Set([steady, calm, hard].map(m => tasking(make(m, "range", 1)).say!.match(/within (\d+) metres/)![1])).size, 3);
+  assert.match(tasking(make(hard, "red", 1)).say!, /^Exercise\. Command trusts you with a harder one\. You are the enemy/);
+  assert.match(tasking(make(tense, "ship", 1)).say!, /^Exercise\. Things are tense, so you are staying close to home\. Hostile ship/);
+  assert.match(tasking(make(calm, "ship", 1)).say!, /^Exercise\. Hostile ship/);
+  for (const mood of [hard, steady, tense]) assert.doesNotMatch(tasking(make(mood, "ship", 1)).say!, /surprise|\d\.\d/);
 });

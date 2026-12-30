@@ -11,7 +11,7 @@ import type { Stores } from "./stores.ts";
 
 /** Two marks on the range, in metres north and east of Lossiemouth. */
 export const RANGE_MARKS: readonly [Place, Place] = [{ north: 15_200, east: -36_850 }, { north: 14_200, east: -35_350 }];
-export const RANGE_BOMBS = 4, AIM_METRES = 80, RANGE_SECONDS = 900;
+export const RANGE_BOMBS = 4, AIM_METRES = { steady: 100, usual: 80, hard: 60 }, RANGE_SECONDS = 900;
 /** A bomb this soon after another was dropped on the same pass. */
 const SAME_PASS = 15;
 const WILD_METRES = 1000, FOUL_NM = 4, FOUL_SECONDS = 60;
@@ -37,7 +37,7 @@ export function createRange(base: Exercise, random: () => number, stores: Stores
     target: { ...base.target, id: RANGE_TARGET, north0: mark.north, east0: mark.east, motion: { north: mark.north, east: mark.east, heading: 0, northMps: 0, eastMps: 0 }, named: true },
     range: { mark, allowed: Math.min(RANGE_BOMBS, stores.remaining), drops: [], loaded: stores.remaining, lastAt: -Infinity, foulAt: Infinity, clearAt: Infinity, changeAfter: random() < 0.5 ? 1 : 2, closed: false } };
 }
-export const rangeTasking = () => `Exercise. Tain range is yours for ${RANGE_SECONDS / 60} minutes. ${RANGE_BOMBS} bombs, one on each pass. Drop from above 600 feet, clear of your own blast. Do as the range controller says.`;
+export const rangeTasking = ({ terms }: Exercise) => `Tain range is yours for ${RANGE_SECONDS / 60} minutes. ${RANGE_BOMBS} bombs, one on each pass, within ${AIM_METRES[terms.standard]} metres on average. Drop from above 600 feet, clear of your own blast. Do as the range controller says.`;
 export const rangeTodo = ({ elapsed }: Exercise, range: RangeWork) => elapsed >= range.foulAt && elapsed < range.clearAt ? "RANGE FOUL · DO NOT DROP"
   : `BOMB THE MARK, ONE EACH PASS · ${range.drops.filter(d => d.counted).length} OF ${range.allowed} DONE`;
 export const rangeMark = ({ range }: Exercise): ChartPoint[] => range ? [{ id: RANGE_TARGET, name: "Tain range", kind: "target", ...range.mark }] : [];
@@ -90,11 +90,11 @@ export function stepRange(exercise: Exercise, range: RangeWork, flight: FlightSt
   return events;
 }
 
-export function rangeLines(range: RangeWork): { lines: Lines; figure?: number } {
-  const scored = range.drops.filter(d => d.counted && d.miss !== undefined), lines: Lines = [];
+export function rangeLines({ terms }: Exercise, range: RangeWork): { lines: Lines; figure?: number } {
+  const aim = AIM_METRES[terms.standard], scored = range.drops.filter(d => d.counted && d.miss !== undefined), lines: Lines = [];
   const average = scored.length ? scored.reduce((sum, d) => sum + d.miss!, 0) / scored.length : undefined;
   lines.push({ met: scored.length >= RANGE_BOMBS, text: `${scored.length} of ${RANGE_BOMBS} bombs scored on the range.${range.closed ? ` Your ${timeText(RANGE_SECONDS)} ran out.` : ""}` });
-  if (average !== undefined) lines.push({ met: average <= AIM_METRES, text: `Average miss ${Math.round(average)} m. The aim was ${AIM_METRES} m.` }, { text: `Bombs: ${scored.map(d => d.where).join("; ")}.` });
+  if (average !== undefined) lines.push({ met: average <= aim, text: `Average miss ${Math.round(average)} m. The aim was ${aim} m.` }, { text: `Bombs: ${scored.map(d => d.where).join("; ")}.` });
   if (range.foulAt !== Infinity) lines.push(range.drops.some(d => d.foul) ? { met: false, text: "You dropped while a fishing boat was in the danger area." }
     : { met: true, text: "A fishing boat strayed into the danger area, and you held your bombs." });
   if (range.mark === RANGE_MARKS[1]) lines.push({ text: "The change of target was planned, to see how quickly you could set up again." });
