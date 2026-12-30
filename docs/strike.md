@@ -93,13 +93,13 @@ In an ordinary flight, the map offers **Strike cruiser** once she has been ident
 |---|---|---|
 | 1 | Slows to about a third, burns | The same |
 | 2 | Stops, lists, stays afloat | Slows, floods a little more |
-| 3 | Sinks in about 7 minutes | The same |
-| 4 | Sinks in about 3 minutes | Stops, stays afloat |
-| 5 to 8 | – | Sinks in about 15 minutes down to 4 |
+| 3 | Sinks in about 7 minutes | Stops, stays afloat |
+| 4 | Sinks in about 3 minutes | Sinks in about 10 minutes |
+| 5 to 8 | – | Sinks in 5 minutes down to 2 |
 
 Ships lose way over half a minute, list towards the side that was hit and go down by whichever end was hit. Fires die down over 20 minutes. To watch, add `&hits=6&inspect=cruiser` to a `cruiser` link: the camera then stays beside her while your aircraft flies on.
 
-**She shoots back only if you attack her.** Watching and shadowing are always safe, however close, and so is a later flight, even while the alert is high. A few seconds after a bomb hits or lands within 500 m, she opens fire at up to about 4 NM and keeps it up until five minutes after your last attack. Dark puffs show the bursts and **UNDER FIRE** appears. She aims where a steady course would take you, so keep turning. **Get low:** below about 500 ft the sea's echo hides you from her gun radar. At 100 ft she can only follow you to about 1.4 NM and aims much worse, and shells that miss low go into the sea. When the navigator says her gun radar has gone, stay down: if you climb back into view she needs a few seconds to find you again. Each hit slows her fire, and four silence her. `RETURN_FIRE` in `src/shipGuns.ts` is the single setting: `attacked` or `off`.
+**She shoots back only if you attack her.** Watching and shadowing are always safe, however close, and so is a later flight, even while the alert is high. A few seconds after a bomb hits or lands within 500 m, she opens fire at up to about 4 NM and keeps it up until five minutes after your last attack. Dark puffs show the bursts and **UNDER FIRE** appears. She aims where a steady course would take you, so keep turning. **Get low:** below about 500 ft the sea's echo hides you from her gun radar. At 100 ft she can only follow you to about 1.4 NM and aims much worse, and shells that miss low go into the sea. When the navigator says her gun radar has gone, stay down: if you climb back into view she needs a few seconds to find you again. Each hit silences her for 20 seconds, which is your chance to get clear, and slows her fire after that. Three silence her for good. `RETURN_FIRE` in `src/shipGuns.ts` is the single setting: `attacked` or `off`.
 
 Moray's alert state is normal, raised or high, and heads the air picture in **Comms → Radar**.
 
@@ -121,8 +121,8 @@ Damage comes from the cruiser's guns, if you attack her, and from how you fly:
 | Cause | When |
 |---|---|
 | The cruiser's shells | They burst within 30 m of you |
-| Your own bombs | They go off within 150 m of you, so do not release below about 500 ft |
-| Overstress | Beyond +6.5 or -4 G |
+| Your own bombs | They go off within 45 m of you, so in level flight stay above about 150 ft to drop. A whole stick does no more harm than its nearest bomb |
+| Overstress | Beyond +7.5 or -5 G, and only if you hold it. Full stick alone does not bend her, even with take-off trim left on, though that can bring up the warning at high speed. Full stick while you keep trimming nose-up does. **OVER-G · EASE OFF** shows and the red lights flash for a second or more before anything bends |
 | A very hard landing | Touching down at more than 7 m/s (about 1,400 ft/min) |
 
 The line under the mission text names what is wrong. A damaged wing makes her roll that way, torn skin and a damaged engine slow her, a fuel leak empties the tanks and damaged controls answer less. Opposite stick can always hold her level. A new flight gives you a sound aircraft; there are no repairs in flight or on deck yet.

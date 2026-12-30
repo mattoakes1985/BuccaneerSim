@@ -47,6 +47,17 @@ export function baseVector(base: Airfield, north: number, east: number) {
   return { bearing: Math.atan2(x - east, z - north), nauticalMiles: Math.hypot(x - east, z - north) / 1852 };
 }
 
+/** The nearest place on the edge of a polygon. */
+export function nearestOn(points: Point[], [x, z]: Point): Point {
+  let best = points[0], [a, b] = points[points.length - 1];
+  for (const [c, d] of points) {
+    const dx = c - a, dz = d - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / (dx * dx + dz * dz || 1))), p: Point = [a + t * dx, b + t * dz];
+    if (Math.hypot(p[0] - x, p[1] - z) < Math.hypot(best[0] - x, best[1] - z)) best = p;
+    [a, b] = [c, d];
+  }
+  return best;
+}
+
 /** Distance to a polygon, zero inside. Also handles a two-point centreline. */
 export function distanceTo(points: Point[], x: number, z: number): number {
   let inside = false, squared = Infinity;

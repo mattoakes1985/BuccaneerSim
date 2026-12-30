@@ -5,7 +5,7 @@
  */
 import { followCall, SHADOW_NM, SHADOW_SECONDS, type Order } from "./orders.ts";
 import type { TaskStatus } from "./taskStatus.ts";
-import { timeText } from "./navigation.ts";
+import { timeText, type ContactCall } from "./navigation.ts";
 
 /** What the watch needs from the theatre. */
 export interface CallSource {
@@ -18,12 +18,18 @@ export interface CallSource {
   inSight(id: string): { seconds?: number; needed: number; rangeNm: number };
   /** It has turned for home, as anyone watching it can see. */
   leaving(id: string): boolean;
+  /** Where it is from the player. */
+  whereabouts(id: string): ContactCall | undefined;
+  /** The call that lets the player leave an aircraft has yet to go out. */
+  releasing(): boolean;
   /** The controller still has something to say about it. */
   closing(): boolean;
 }
-export interface CallWatch { call?: string; status?: TaskStatus; /** Once: the crew can go back to what it was doing. */ over: boolean }
+export interface CallWatch { call?: string; status?: TaskStatus; /** The contact the crew is staying with, for the navigator to keep plotted. */ watched?: ContactCall; /** Once: the crew can go back to what it was doing. */ over: boolean }
 /** The closing call is heard before the crew turns to something else, unless it is a long time coming. */
 const CLOSING_SECONDS = 15, LEAST_SECONDS = 1;
+/** How far off the crew can still keep track of something it has found and is staying with. Generous, so the distance shown and "too far away" agree. Provisional. */
+const WATCH_NM = 15;
 
 export function createCallWatch() {
   let call: string | undefined, agreed = false, mine = false, order: Order | undefined, finished: { at: number; status: TaskStatus } | undefined;
@@ -37,9 +43,12 @@ export function createCallWatch() {
     const id = call = (step.call ?? heading)!, surface = id === ship, { seconds, needed, rangeNm } = theatre.inSight(id);
     if (theatre.order?.target === id) order = theatre.order;
     if (seconds !== undefined && seconds >= needed) mine = true;
-    if (!step.over) {
+    // The job ends as the release is heard, not when the controller thinks of it.
+    const releasing = step.over && !finished && !surface && named(id) && theatre.releasing();
+    if (!step.over || releasing) {
       finished = undefined;
-      return { call, over: false, status: progress() };
+      const seen = named(id) ? theatre.whereabouts(id) : undefined;
+      return { call, over: false, status: progress(), ...(seen && seen.position!.rangeNm <= WATCH_NM ? { watched: seen } : {}) };
     }
     finished ??= { at: time, status: result() };
     const waited = time - finished.at, over = waited >= LEAST_SECONDS && (waited >= CLOSING_SECONDS || !theatre.closing());
@@ -60,7 +69,10 @@ export function createCallWatch() {
         return now.idle === 0 && now.held > 0 ? { state: "counting", todo: `SHADOWING · STAY WITHIN ${SHADOW_NM} NM · ${left}`, ...mark("SHADOW · " + left, SHADOW_NM) }
           : { state: "open", todo: `TOO FAR AWAY · CLOSE TO ${SHADOW_NM} NM · ${left}`, ...mark("SHADOW · " + left, SHADOW_NM) };
       }
-      return { state: "counting", todo: surface ? "IDENTIFIED · WAIT FOR ORDERS" : "IDENTIFIED · STAY UNTIL SABRE ARRIVES", ...mark("IDENTIFIED") };
+      if (surface) return { state: "counting", todo: "IDENTIFIED · WAIT FOR ORDERS", ...mark("IDENTIFIED") };
+      if (releasing) return { state: "counting", todo: "IDENTIFIED · WAIT TO BE RELEASED", ...mark("IDENTIFIED") };
+      return (theatre.whereabouts(id)?.position?.rangeNm ?? 0) > SHADOW_NM ? { state: "open", todo: `TOO FAR AWAY · CLOSE TO ${SHADOW_NM} NM`, ...mark("STAY CLOSE", SHADOW_NM) }
+        : { state: "counting", todo: "IDENTIFIED · STAY UNTIL SABRE ARRIVES", ...mark("STAY CLOSE", SHADOW_NM) };
     }
     function result(): TaskStatus {
       const end = (state: "done" | "ended", todo: string, label: string): TaskStatus => ({ state, todo, next, mark: { id, label } });

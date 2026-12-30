@@ -27,6 +27,7 @@ import {
   type FlightState,
 } from "./simulation";
 import { createMorayTheatre } from "./morayTheatre";
+import { lineText } from "./navSpeech";
 import { createCallWatch, type CallWatch } from "./callStatus";
 import { clearTheStart, liveBetweenFlights, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
@@ -50,7 +51,9 @@ import { findLanding, landingRunway, landingRunways, type LandingRunway } from "
 import { createMapPanel, type MapPanel } from "./mapPanel";
 import { ARK_POINT } from "./missionChoices";
 import { morayTowns } from "./navChart";
-import { createDeckService, serviceGuidance } from "./deckService";
+import { arkReadout } from "./shipTalkdown";
+import { taxiReadout } from "./parking";
+import { createDeckService, serviceGuidance, servicing } from "./deckService";
 import { createDeckServicePanel } from "./deckServicePanel";
 import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
@@ -407,13 +410,23 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
     const service = serviceGuidance(state), traffic = deckAdvice(state, deck);
     missionElement.textContent = marshalling ? (document.body.classList.contains("is-touch") ? withoutKeys(marshalling.text) : marshalling.text) + (traffic && "\n" + traffic)
       : guidance(state) + (service && "\n" + service) + (traffic && "\n" + traffic);
-    return foulDeck(state, deck) ? "GO AROUND" : carrierCue(state);
+    if (foulDeck(state, deck)) return "GO AROUND";
+    const down = stores.talkdown && steer ? arkReadout(state, steer, headingText) : undefined;
+    if (!down) return carrierCue(state);
+    missionElement.textContent = down.text + (traffic && "\n" + traffic);
+    return down.cue;
   }
   if (stores.objective === "free") {
     missionElement.textContent = "FREE FLIGHT";
     return "";
   }
   if (stores.objective === "lossiemouth" && lossie) {
+    const field = stores.landing?.field ?? lossie;
+    if (state.onGround && !runwayApproach(state, field, stores.landing?.runway).onRunway) {
+      const taxi = taxiReadout(state, field, headingText);
+      missionElement.textContent = taxi.text;
+      return taxi.cue;
+    }
     const runway = runwayReadout(state, runwayApproach(state, stores.landing?.field ?? lossie, stores.landing?.runway, steer?.stage === "final" ? TALKDOWN_REACH : undefined), headingText, stores.talkdown ? steer ?? null : undefined);
     missionElement.textContent = runway.text;
     return runway.cue;
@@ -690,7 +703,7 @@ async function start(): Promise<void> {
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
-  const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown"); placeShips(world, load); return load; };
+  const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown") || (hasTraffic && plan.start === "approach"); placeShips(world, load); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   /** The exercise being flown, if the flight was briefed as one. */
@@ -725,7 +738,7 @@ async function start(): Promise<void> {
   let keptAt = world.time;
   /** The contact the player is on a real job about, and how it stands. */
   const watchCall = createCallWatch();
-  let realCall: CallWatch = { over: false };
+  let realCall: CallWatch = { over: false }, plotted: CallWatch["watched"];
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
@@ -1009,9 +1022,8 @@ async function start(): Promise<void> {
       realCall = watchCall(radioTraffic, CRUISER_ID, stores.objective === "contact" ? stores.contact : undefined, waiting ? "BACK TO THE EXERCISE" : "NOTHING ELSE FOR NOW · FREE FLIGHT", session.flight.simulationTime);
       if (realCall.over) {
         panel?.assign(waiting ?? { kind: "free" });
-        // Captions only until the navigator has recorded them.
-        const caption = realCall.status?.state !== "done" ? "That job's over." : waiting ? "That's the job done. Back to the exercise." : "That's the job done. Nothing else for us just now.";
-        panel?.warn({ keys: [], caption }, session.flight.simulationTime);
+        const line = realCall.status?.state !== "done" ? "jobOver" : waiting ? "backToExercise" : "jobDone";
+        panel?.warn({ keys: [line], caption: lineText(line) }, session.flight.simulationTime);
       }
     }
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
@@ -1039,6 +1051,8 @@ async function start(): Promise<void> {
     headTrackingUi?.update();
     updateFlightReadout(session.flight, panel?.landing);
     touch?.update(session.flight);
+    // The mark is kept up to date while the crew stays with a contact, so the distance shown agrees with the job.
+    if (realCall.watched && realCall.watched !== plotted) map?.plot([plotted = realCall.watched]);
     stores.mark = map?.fix();
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
@@ -1068,7 +1082,7 @@ async function start(): Promise<void> {
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
     if (alerts.call) panel?.warn(alerts.call, session.flight.simulationTime);
     panel?.update(session.flight, stores, guide, holding, warming, marshalling?.canPushBack);
-    if (!holding && exerciseNews.length) tellCrew();
+    if (!holding && exerciseNews.length && !(exercise?.phase === "done" && servicing(service))) tellCrew();
     map?.update(session.flight, warming);
     servicePanel?.(session.flight, stores, service, holding);
     for (let i=0;i<traffic.length;i++) {

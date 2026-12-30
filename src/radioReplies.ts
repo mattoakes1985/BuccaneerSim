@@ -30,7 +30,7 @@ const find = <T>(table: readonly (readonly [RegExp, T])[], clips: readonly strin
 const closing = new Set(["roger", "yours", "leaveIt", "goesUnwatched"]);
 /** A call to the player that is part of a conversation. The talk-down controller asks for no answers, and a closing one ends it. */
 const conversational = ({ stationId, recipientId, clips = [] }: RadioTransmission) =>
-  recipientId === playerRadioStation.id && stationId !== "moray-talkdown" && clips.length > 0 && !closing.has(clips.at(-1)!) && !/^(alert|state)/.test(clips[0]);
+  recipientId === playerRadioStation.id && !["moray-talkdown", "ark-royal"].includes(stationId) && clips.length > 0 && !closing.has(clips.at(-1)!) && !/^(alert|state)/.test(clips[0]);
 
 /** The player has something to decide. */
 export const needsDecision = (call: RadioTransmission): boolean => conversational(call) && !call.answered && !!find(decisions, call.clips!);

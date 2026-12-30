@@ -38,12 +38,16 @@ export interface Channel {
 }
 export interface SentRadio extends RadioTransmission { readonly priority: QueuedRadio["priority"]; readonly seconds: number }
 const ROUTINE_GAP = 4, REPLY_GAP = 0.6;
+/** Extra life for a call that was cut off, for the urgent one to be said and answered. */
+const REPEAT_SECONDS = 20;
 
 /** One shared frequency: a single speaker at a time, urgent calls first, and a pause between routine calls. */
 export function createRadioNetwork(seconds: (message: RadioTransmission) => number) {
   const queue = createRadioQueue();
   const sentAt = new Map<string, number>();
   let replies: RadioTransmission[] = [], answering: string | undefined, current: SentRadio | undefined, until = -Infinity;
+  /** The call being said, until it is answered or over. */
+  let saying: QueuedRadio | undefined;
   const send = (message: RadioTransmission, priority: QueuedRadio["priority"], now: number): SentRadio => {
     current = { stationId: message.stationId, recipientId: message.recipientId, text: message.text, clips: message.clips,
       ...(message.contact ? { contact: message.contact } : {}),
@@ -59,6 +63,8 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
       if (answering === topic) replies = [];
       return queue.withdraw(topic);
     },
+    /** Something on this topic has yet to go out. */
+    waiting: (topic: string, now: number) => queue.has(topic, now),
     /** Something on this topic is waiting, being said or being answered. */
     pending: (topic: string, now: number) => queue.has(topic, now) || (answering === topic && (now < until || replies.length > 0)),
     /** Nothing on this topic is waiting, or was sent within the cooldown. */
@@ -69,11 +75,15 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
       if (!message) {
         if (!channel.routine) { replies = []; return undefined; }
         if (channel.busy || talking) return undefined;
+        if (replies.length) saying = undefined;
         if (replies.length) return now >= until + REPLY_GAP ? send(replies.shift()!, "routine", now) : undefined;
         if (now < until + (queue.hasPrompt(now) ? REPLY_GAP : ROUTINE_GAP)) return undefined;
         message = queue.next(now);
       }
       if (!message) return undefined;
+      // A call cut off by an urgent one is said again, unless it has gone out of date.
+      if (talking && saying && saying.priority === "prompt" && saying.expiresAt > now && !(saying.topic && queue.has(saying.topic, now))) queue.enqueue({ ...saying, next: true, expiresAt: saying.expiresAt + REPEAT_SECONDS }, now);
+      saying = message;
       if (message.topic) sentAt.set(message.topic, now);
       replies = [...message.replies ?? []];
       answering = message.topic;

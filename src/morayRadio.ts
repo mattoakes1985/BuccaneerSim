@@ -4,7 +4,8 @@ import type { Airfield } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK, carrierPose } from "./carrier.ts";
-import { deckUse, foulDeck } from "./deckTraffic.ts";
+import { deckFix } from "./shipTalkdown.ts";
+import { deckUse, foulDeck, type DeckUse } from "./deckTraffic.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { radarPicture, radarReports } from "./radarPicture.ts";
@@ -59,7 +60,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     },
   });
   const unasked = landingRunway(lossiemouth);
-  const listen = (flight: FlightState, chosen?: LandingRunway, talkdown = false): RadioListener => {
+  const listen = (flight: FlightState, chosen?: LandingRunway, talkdown = false, deck?: { use?: DeckUse }): RadioListener => {
     const { id, field, runway, number } = chosen ?? unasked, approach = runwayApproach(flight, field, runway);
     /** Clear of the ground by a margin for the next eight kilometres. */
     const safeFt = (heading: number) => {
@@ -70,13 +71,14 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     return {
       stationId: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters,
       heading: flight.headingRadians, northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, onGround: flight.onGround,
+      ...(deck ? { deck: deckFix(flight, traffic.steer?.stage, { blocked: foulDeck(flight, deck.use), wait: !!deck.use?.landing }, safeFt) } : {}),
       landing: { id, requested: !!chosen, tower: field.id + "-tower", inbound: "inbound" + fieldName(field), join: "join" + number, ask: "ask" + fieldName(field),
         runway, crossing: field.runways.filter(r => r.centre !== runway.centre), elevation: field.elevation, finalRange: approach.final ? approach.range : undefined,
         talkdown: chosen && talkdown ? { number, range: approach.range, right: approach.right, error: approach.error, safeFt } : undefined },
     };
   };
   return {
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => [], landing?: LandingRunway, talkdown = false, busy?: RadioWorld["busy"]) {
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => [], landing?: LandingRunway, talkdown = false, busy?: RadioWorld["busy"], deck = false) {
       const ships = () => all().filter(({ state }) => !isFinite(state.sunkAt));
       const time = now = flight.simulationTime;
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
@@ -87,8 +89,9 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         nimrod = aircraft().find(a => a.id === NIMROD)?.state;
         return nimrod ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
       });
-      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown), busy, aircraft: aircraft(), tracks: tracks(time),
-        foulDeck: foulDeck(flight, deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time)),
+      const use = () => deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time);
+      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown, deck ? { use: use() } : undefined), busy, aircraft: aircraft(), tracks: tracks(time),
+        foulDeck: foulDeck(flight, use()),
         ships: [{ id: "ark-royal", ...carrierPose(time), altitude: DECK + 30 },
           ...ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east }))] }));
     },
@@ -111,6 +114,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     /** The player has agreed to look at this contact and has not been released. */
     looking: traffic.looking,
     inSight: traffic.inSight,
+    whereabouts: traffic.whereabouts,
+    releasing: traffic.releasing,
     closing: traffic.closing,
     /** The player can hear the controller. */
     inTouch: () => traffic.reaches(RADAR),

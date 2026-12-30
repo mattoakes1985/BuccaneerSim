@@ -1,3 +1,4 @@
+import { ARK_STATION, caught } from "./shipTalkdown";
 import type { CommandSink, InputCommand } from "./inputCommands";
 import { canToggleWingFold, carrierPose, deckTaxiStatus, wingsExtended } from "./carrier";
 import { toggleBay, travelTicks } from "./bombBay";
@@ -87,6 +88,8 @@ export function createCrewPanel(
   const landings = () => nearestFields(fields, flight.positionNed.x, flight.positionNed.y).flatMap(field => landingRunways(field));
   const land = (chosen: LandingRunway) => {
     stores.landing = chosen;
+    // Ark Royal's controller does not hand over to an airfield's by herself.
+    if (stores.objective === "ark") stores.talkdown = false;
     stores.objective = "lossiemouth";
     if (stores.talkdown || holding) return;
     if (radio.mode === "quiet") deliver({ keys: [], caption: `${fieldName(chosen.field)} · Runway ${chosen.number}` });
@@ -108,12 +111,22 @@ export function createCrewPanel(
       stores.selected = task.ship;
       stores.objective = "target";
     } else if (task.kind === "ark" || task.kind === "free") stores.objective = task.kind;
+    // The ship brings in everyone who is landing on, unless they asked for quiet.
+    if (task.kind === "ark" && askStation && radio.mode !== "quiet" && !caught(flight)) stores.talkdown = true;
     if (task.kind === "ark" && radio.mode !== "quiet" && !holding) deliver(radio.ask("ark", flight, stores));
     refresh();
   };
   /** Asks the radar controller for a talk-down, or ends it. */
-  const talkdown = () => {
-    if (stores.talkdown) { stores.talkdown = false; clearRadio(); refresh(); return; }
+  const talkdown = (toShip = stores.objective === "ark") => {
+    if (stores.talkdown && toShip === (stores.objective === "ark")) { stores.talkdown = false; clearRadio(); refresh(); return; }
+    if (toShip) {
+      if (!flight.carrier || caught(flight)) return;
+      stores.objective = "ark";
+      stores.talkdown = true;
+      clear();
+      refresh();
+      return;
+    }
     const chosen = stores.objective === "lossiemouth" ? landing() : landings()[0];
     if (!chosen || flight.onGround) return;
     // The controller needs to be told which runway, even if it is the usual one.
@@ -231,7 +244,7 @@ export function createCrewPanel(
     button.onclick = () => {
       if (!navAvailable) return;
       if (command === "voice") audio.toggle();
-      else if (command === "guide" && (stores.talkdown || (askStation && radio.mode !== "guided" && stores.objective === "lossiemouth" && !flight.onGround))) talkdown();
+      else if (command === "guide" && (stores.talkdown || (askStation && radio.mode !== "guided" && ["lossiemouth", "ark"].includes(stores.objective) && !flight.onGround))) talkdown();
       else {
         deliver(radio.ask(command, flight, stores));
         if (["target", "ark", "kinloss", "lossiemouth", "inverness"].includes(command)) {
@@ -302,7 +315,7 @@ export function createCrewPanel(
     stationButtons.forEach(b=>b.remove());
     stationButtons.length=0;
     header.querySelector("strong")!.textContent=role.toUpperCase();
-    for(const station of morayRadioStations.filter(s=>s.role===role)) {
+    for(const station of morayRadioStations.filter(s=>s.role===role || (role==="approach" && s.id===ARK_STATION))) {
       const b=document.createElement("button");
       if(station.id==="moray-radar" && askStation){
         b.textContent="Request air picture";
@@ -314,10 +327,12 @@ export function createCrewPanel(
         b.disabled=false;
         b.onclick=()=>{ if(!navAvailable) return; ask({position:station.id},station.id); showMenu(false); };
       }
-      if(station.id==="moray-talkdown" && askStation){
-        b.textContent=stores.talkdown ? "End talkdown" : "Request talkdown";
-        b.disabled=flight.onGround;
-        b.onclick=()=>{ if(!navAvailable || holding) return; talkdown(); showMenu(false); };
+      const toShip=station.id===ARK_STATION;
+      if((station.id==="moray-talkdown" || (toShip && flight.carrier)) && askStation){
+        const talking=stores.talkdown && toShip===(stores.objective==="ark");
+        b.textContent=(talking ? "End talkdown" : "Request talkdown")+(toShip ? " · Ark Royal" : " · Airfield");
+        b.disabled=toShip ? caught(flight) : flight.onGround;
+        b.onclick=()=>{ if(!navAvailable || holding) return; talkdown(toShip); showMenu(false); };
       }
       const field = role === "tower" ? fields.find(f => station.id === f.id + "-tower") : undefined;
       if (field) {
@@ -464,7 +479,7 @@ export function createCrewPanel(
       holding = paused;
       navAvailable = !warming;
       // It ends on landing, or when the player decides to do something else.
-      if (stores.talkdown && (state.onGround || stores.objective !== "lossiemouth")) { stores.talkdown = false; refresh(); }
+      if (stores.talkdown && (stores.objective === "ark" ? caught(state) : state.onGround || stores.objective !== "lossiemouth")) { stores.talkdown = false; refresh(); }
       if (changed) {
         refresh();
         armed = stores.objective === "target";
