@@ -623,6 +623,22 @@
   "sabreThere": {
    "at": 442.58286,
    "seconds": 3.02853
+  },
+  "shadow": {
+   "at": 447.63261,
+   "seconds": 2.95896
+  },
+  "relieved": {
+   "at": 450.70041,
+   "seconds": 3.56408
+  },
+  "unwatched": {
+   "at": 454.37333,
+   "seconds": 2.63016
+  },
+  "goesUnwatched": {
+   "at": 457.11234,
+   "seconds": 2.31143
   }
  },
  "pilot-jackal": {
@@ -721,6 +737,10 @@
   "continuing": {
    "at": 268.30644,
    "seconds": 2.06934
+  },
+  "shadowing": {
+   "at": 445.72023,
+   "seconds": 1.80354
   }
  },
  "pilot-lance": {
