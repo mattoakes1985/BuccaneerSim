@@ -793,6 +793,10 @@
   "askInverness": {
    "at": 466.77043,
    "seconds": 3.52603
+  },
+  "inboundArk": {
+   "at": 512.83338,
+   "seconds": 2.6819
   }
  },
  "pilot-lance": {
@@ -817,6 +821,258 @@
   "waveOff": {
    "at": 162.16776,
    "seconds": 3.13469
+  },
+  "identified": {
+   "at": 515.62413,
+   "seconds": 3.3785
+  },
+  "turnLeft": {
+   "at": 519.11147,
+   "seconds": 1.05651
+  },
+  "turnRight": {
+   "at": 520.27683,
+   "seconds": 1.11456
+  },
+  "steer": {
+   "at": 521.50023,
+   "seconds": 0.88236
+  },
+  "climb": {
+   "at": 522.49143,
+   "seconds": 0.74304
+  },
+  "descend": {
+   "at": 523.34331,
+   "seconds": 0.77274
+  },
+  "maintain": {
+   "at": 524.2249,
+   "seconds": 0.90558
+  },
+  "feet1500": {
+   "at": 525.23932,
+   "seconds": 1.5541
+  },
+  "feet2000": {
+   "at": 526.90227,
+   "seconds": 1.04853
+  },
+  "feet3000": {
+   "at": 528.05964,
+   "seconds": 1.161
+  },
+  "feet4000": {
+   "at": 529.32948,
+   "seconds": 0.9288
+  },
+  "feet5000": {
+   "at": 530.36712,
+   "seconds": 1.09533
+  },
+  "checks": {
+   "at": 531.57129,
+   "seconds": 3.22757
+  },
+  "slow250": {
+   "at": 534.90771,
+   "seconds": 1.61379
+  },
+  "fast": {
+   "at": 536.63034,
+   "seconds": 2.53524
+  },
+  "milesOut": {
+   "at": 539.27442,
+   "seconds": 0.47247
+  },
+  "miles": {
+   "at": 539.85574,
+   "seconds": 0.87787
+  },
+  "mile": {
+   "at": 540.84245,
+   "seconds": 0.91719
+  },
+  "holding": {
+   "at": 541.86848,
+   "seconds": 2.25234
+  },
+  "again": {
+   "at": 544.22966,
+   "seconds": 1.82077
+  },
+  "breakOff": {
+   "at": 546.15927,
+   "seconds": 2.67147
+  },
+  "breakFast": {
+   "at": 548.93959,
+   "seconds": 3.48653
+  },
+  "approachDescent": {
+   "at": 552.53497,
+   "seconds": 1.41832
+  },
+  "beginDescent": {
+   "at": 554.06213,
+   "seconds": 0.91737
+  },
+  "mile1": {
+   "at": 555.08834,
+   "seconds": 1.39098
+  },
+  "mile2": {
+   "at": 556.58816,
+   "seconds": 1.26549
+  },
+  "mile3": {
+   "at": 557.96249,
+   "seconds": 1.43964
+  },
+  "mile4": {
+   "at": 559.51098,
+   "seconds": 1.30658
+  },
+  "mile5": {
+   "at": 560.92639,
+   "seconds": 1.41732
+  },
+  "mile6": {
+   "at": 562.45256,
+   "seconds": 1.30671
+  },
+  "onLine": {
+   "at": 563.86812,
+   "seconds": 1.02662
+  },
+  "slightLeft": {
+   "at": 565.00358,
+   "seconds": 1.3478
+  },
+  "slightRight": {
+   "at": 566.46023,
+   "seconds": 1.37782
+  },
+  "left": {
+   "at": 567.94689,
+   "seconds": 1.1493
+  },
+  "slightLeftClosing": {
+   "at": 569.20503,
+   "seconds": 2.17755
+  },
+  "slightRightClosing": {
+   "at": 571.49143,
+   "seconds": 2.18268
+  },
+  "leftClosing": {
+   "at": 573.78295,
+   "seconds": 1.57896
+  },
+  "rightClosing": {
+   "at": 575.47075,
+   "seconds": 1.47039
+  },
+  "right": {
+   "at": 577.04998,
+   "seconds": 0.9732
+  },
+  "onPath": {
+   "at": 578.13202,
+   "seconds": 1.10313
+  },
+  "slightHigh": {
+   "at": 579.34399,
+   "seconds": 1.33202
+  },
+  "slightLow": {
+   "at": 580.78485,
+   "seconds": 1.35438
+  },
+  "high": {
+   "at": 582.24807,
+   "seconds": 1.84703
+  },
+  "low": {
+   "at": 584.20395,
+   "seconds": 1.67034
+  },
+  "continue": {
+   "at": 585.98313,
+   "seconds": 2.33846
+  },
+  "clear": {
+   "at": 588.43043,
+   "seconds": 2.25029
+  },
+  "decision": {
+   "at": 590.78957,
+   "seconds": 2.38753
+  },
+  "goAround": {
+   "at": 593.28594,
+   "seconds": 2.20322
+  },
+  "digit0": {
+   "at": 595.598,
+   "seconds": 0.48395
+  },
+  "digit1": {
+   "at": 596.19079,
+   "seconds": 0.63855
+  },
+  "digit2": {
+   "at": 596.93819,
+   "seconds": 0.67338
+  },
+  "digit3": {
+   "at": 597.72041,
+   "seconds": 0.55728
+  },
+  "digit4": {
+   "at": 598.38653,
+   "seconds": 0.61002
+  },
+  "digit5": {
+   "at": 599.1054,
+   "seconds": 0.61474
+  },
+  "digit6": {
+   "at": 599.82898,
+   "seconds": 0.66327
+  },
+  "digit7": {
+   "at": 600.60109,
+   "seconds": 0.48776
+  },
+  "digit8": {
+   "at": 601.19769,
+   "seconds": 0.59211
+  },
+  "digit9": {
+   "at": 601.89864,
+   "seconds": 0.73143
+  },
+  "recovery": {
+   "at": 602.73891,
+   "seconds": 1.52091
+  },
+  "bolter": {
+   "at": 604.36866,
+   "seconds": 2.7249
+  },
+  "gear": {
+   "at": 607.2024,
+   "seconds": 1.3932
+  },
+  "hook": {
+   "at": 608.70444,
+   "seconds": 1.20925
+  },
+  "aboard": {
+   "at": 610.02254,
+   "seconds": 3.26499
   }
  },
  "tower-kinloss": {
