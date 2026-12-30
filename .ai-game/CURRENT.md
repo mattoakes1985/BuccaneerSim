@@ -2,7 +2,7 @@
 Updated 2026-12-30. This is the short handover, not a historical log.
 
 ## Product
-Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
+Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
 E20.6 first exercise is in review on `claude/project-thread-fu4jnw`: `src/exercise.ts` holds the tasking, surprises, hulk and debrief; `exerciseTask` and `onExercise` are how a real call sets it aside and it is taken up again. User flight pending. Exercises are to be most of the game, with real calls interrupting them (Matt, 2026-12-30). Next: real calls during an exercise, recorded voices, mock fighter attacks.

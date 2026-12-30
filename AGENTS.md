@@ -1,11 +1,11 @@
 # Buccaneer Sim agent instructions
 
-Read `.ai-game/CURRENT.md` and `.ai-game/config.yaml` before changing code. Use the roadmap, module notes, DECISIONS.md and foundation-reset plan only for relevant architectural decisions or task constraints. Search STATE.md and ITERATION_LOG.csv for relevant history; do not load them wholesale by default. If a historical constraint is uncertain, inspect its source before editing.
+Read [DIRECTION.md](.ai-game/DIRECTION.md) first: it is one page, and all gameplay work follows it. If a task conflicts with it, stop and ask Matt; only Matt changes it. Then read `.ai-game/CURRENT.md` and `.ai-game/config.yaml` before changing code. Use the roadmap, module notes, DECISIONS.md and foundation-reset plan only for relevant architectural decisions or task constraints. Search STATE.md and ITERATION_LOG.csv for relevant history; do not load them wholesale by default. If a historical constraint is uncertain, inspect its source before editing.
 
 ## Task discovery
 
 - Start with [CURRENT.md](.ai-game/CURRENT.md) and [config.yaml](.ai-game/config.yaml).
-- [Northern Spear Roadmap II](.ai-game/plans/northern-spear-roadmap.md) is the canonical functional backlog. Select a milestone ID and read its acceptance conditions before implementation. For carrier work (E25), also read [carrier.md](docs/carrier.md).
+- [Northern Spear Roadmap II](.ai-game/plans/northern-spear-roadmap.md) is the canonical functional backlog, in order: take work from Now before Next. Select a milestone ID and read its acceptance conditions before implementation. For carrier work (E25), also read [carrier.md](docs/carrier.md).
 - Verify the current branch, open PRs and relevant implementation before relying on handover status. Distinguish planned, implemented, tested and user-accepted work. Record newly agreed scope in the roadmap, not only in chat or historical logs.
 
 ## Asset delivery (mandatory for asset changes)
