@@ -721,6 +721,14 @@
   "continuing": {
    "at": 268.30644,
    "seconds": 2.06934
+  },
+  "inboundInverness": {
+   "at": 445.72023,
+   "seconds": 2.72268
+  },
+  "askInverness": {
+   "at": 448.55175,
+   "seconds": 3.52603
   }
  },
  "pilot-lance": {
@@ -1025,6 +1033,40 @@
   "digit9": {
    "at": 416.11882,
    "seconds": 0.59959
+  },
+  "runway06": {
+   "at": 471.16118,
+   "seconds": 2.09878
+  },
+  "runway24": {
+   "at": 473.3688,
+   "seconds": 2.06757
+  }
+ },
+ "tower-inverness": {
+  "join06": {
+   "at": 452.18662,
+   "seconds": 3.12621
+  },
+  "join24": {
+   "at": 455.42168,
+   "seconds": 3.37215
+  },
+  "playerContinue": {
+   "at": 458.90268,
+   "seconds": 3.85537
+  },
+  "playerLand": {
+   "at": 462.86689,
+   "seconds": 2.59234
+  },
+  "playerAround": {
+   "at": 465.56807,
+   "seconds": 4.26086
+  },
+  "callFinals": {
+   "at": 469.93778,
+   "seconds": 1.11456
   }
  }
 }
