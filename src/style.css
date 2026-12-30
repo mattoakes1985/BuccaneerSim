@@ -46,7 +46,10 @@ body:not(.is-touch).is-pilot-view:is(.is-on-deck, .has-task) #mission { white-sp
 .is-pilot-view:not(.is-on-deck) .cockpit-warning:not(:empty) { display: block; }
 /* A warning takes the top place, and the job goes under it. */
 body:not(.is-touch).is-pilot-view.has-task:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand { top: calc(max(10px, env(safe-area-inset-top)) + 136px); }
-#mission[data-task=counting] { color: #d5ee55; }
+/* From outside, the job needs the room more than the titles do. */
+body.has-task:not(.is-touch, .is-pilot-view) .hud__brand > :not(#mission) { display: none; }
+body.has-task:not(.is-touch, .is-pilot-view) #mission { padding: .4rem .7rem; border-radius: .4rem; background: rgba(8, 19, 27, .62); color: #eaf5f3; font-size: .85rem; font-weight: 650; }
+body.has-task #mission#mission[data-task=counting] { color: #d5ee55; }
 body #mission#mission[data-task=done], body #mission#mission[data-task=ended] { padding: .4rem .8rem; border-radius: .4rem; background: #1f6b34; color: #fff; font-weight: 750; }
 body #mission#mission[data-task=ended] { background: #e9ac59; color: #17212a; }
 .cockpit-warning.flash { animation: cockpit-warning .5s steps(2, jump-none) infinite; }

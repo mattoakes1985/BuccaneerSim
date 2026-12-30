@@ -8,7 +8,7 @@ import type { RadioMemory, RadioRequest } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import { createMeasures, judge, type Measures } from "./measures.ts";
-import { HULK } from "./fleet.ts";
+import { onExercise } from "./exercise.ts";
 import { orderDue, type Order } from "./orders.ts";
 import type { Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
@@ -24,9 +24,9 @@ const options: TheatreOptions = {
 /** What the player has chosen to do. */
 export type PlayerTask = Pick<Stores, "objective" | "contact" | "selected" | "training">;
 
-/** Looking for the exercise target or attacking her. A real call may interrupt that, but not the way home. */
-const exercising = ({ objective, contact, selected }: PlayerTask) => (objective === "contact" && contact === HULK) || (objective === "target" && selected === HULK);
 const landing = ({ objective }: PlayerTask) => objective === "lossiemouth" || objective === "ark";
+/** Busy with the exercise itself. A real call may interrupt that, but not the way home. */
+const exercising = (task: PlayerTask) => onExercise(task) && !landing(task);
 
 /** The Moray area: its radar and radio, and the controller who sends the Phantoms after contacts. */
 export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0,
@@ -82,6 +82,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     accepted: (id: string): boolean => id === state.order?.target ? state.order.accepted : id !== CRUISER_ID && radio.looking(id),
     /** The controller is not finished with the player about this contact. The order to shadow a ship follows shortly after she is named. */
     engaged: (id: string): boolean => id === CRUISER_ID ? state.order?.target === id || (radio.recognised(id) && orderDue(state, state.steppedAt)) : radio.looking(id),
+    /** The ship has turned for home, which anyone watching her can see. */
+    leaving: (id: string): boolean => id === CRUISER_ID && soviet?.ship.aim === "away",
     /** The player has taken the order up without using the radio. */
     accept(): void { if (state.order) answer = "accept"; },
     /** The air picture, with how nervous the theatre is. */

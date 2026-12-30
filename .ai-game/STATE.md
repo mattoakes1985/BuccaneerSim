@@ -923,6 +923,14 @@ Pass condition: during an exercise, a real call says that it is real before aski
 
 `exercising` in `src/morayTheatre.ts` lets orders through and `hail` in `src/radioTraffic.ts` adds the words. `followCall` in `src/orders.ts` decides when a call is over; it waits out the ten seconds between naming the ship and the order to shadow her. An unfinished order is no longer saved. Unit tests run whole interruptions in the running theatre. User verdict pending.
 
+## UI · Clear stages and endings · 2026-12-30
+
+Matt, after flying: "it's hard to know when a mission is completed exactly when making contact with a bear or a ccruiser", and "seeing it on the map".
+
+Pass condition: for the Bear and the cruiser, the player is told what is still wanted, the moment it counts, and an end that says the job is done and what comes next; the same in the cockpit, outside, on a phone and on the map.
+
+The likely cause: the mission line was hidden in the desktop cockpit, and nothing ever said a job was over. `src/callStatus.ts` works the stages out and `src/taskStatus.ts` shows them. Steering for a stranger without being asked is a job too. The navigator's three closing sentences are captions only. User verdict pending.
+
 ## E20.6 · First exercise · 2026-12-30
 
 Matt wants most flying to be exercises treated as if real, "almost blind", with real calls interrupting them; exercises do not move tension.
@@ -974,3 +982,9 @@ The user found it very easy to get shot and asked for it to be harder, at least 
 Pass condition: getting away low is far safer than high at every height down to the sea, high flight stays a real risk, and climbing back lets her find you again.
 
 Cause found: bursts aimed below the sea were lifted to 5 m, so they gathered where a low aircraft flies. Straight escapes at 200 m/s for 50 s after an attack were hit in 84% of 200 runs at 15 m, against 44% at 300 m. Those shells now splash harmlessly. Sea clutter shortens her tracking range and widens her spread below 150 m, and her basic spread is a little wider. The same runs now give 2% at 15 m, 4% at 60 m and 28% at 300 m. Her radar horizon is well beyond gun range, so clutter does the work. All figures are provisional. User verdict pending.
+
+## E26.1 · Three kinds of exercise, with results · 2026-12-30
+
+Pass condition: at least three kinds of exercise play differently, the briefing does not give the surprises away, and each ends in a debrief with a result still there next flight.
+
+Tain range and an attack on Ark Royal as the enemy join the search for a hulk. Unit tests place the aircraft through each kind, its surprises, setting aside and saving. Headless Chrome checked the first call of both new kinds, a loss on the range, the debrief and the saved result. One picture confirmed the range marks. No one has flown a complete range or attack sortie, so difficulty is a guess. New wording is captions only.

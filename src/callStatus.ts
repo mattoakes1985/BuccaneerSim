@@ -16,6 +16,8 @@ export interface CallSource {
   recognised(id: string): boolean;
   /** Seconds it has been close enough to recognise, if it is now, and how close and how long that takes. */
   inSight(id: string): { seconds?: number; needed: number; rangeNm: number };
+  /** It has turned for home, as anyone watching it can see. */
+  leaving(id: string): boolean;
   /** The controller still has something to say about it. */
   closing(): boolean;
 }
@@ -63,6 +65,7 @@ export function createCallWatch() {
     function result(): TaskStatus {
       const end = (state: "done" | "ended", todo: string, label: string): TaskStatus => ({ state, todo, next, mark: { id, label } });
       const what = surface ? "SOVIET CRUISER" : "SOVIET BEAR";
+      if (order?.kind === "shadow" && order.accepted && order.held > 0 && order.held < SHADOW_SECONDS && theatre.leaving(id)) return end("done", "JOB DONE · THE CRUISER IS LEAVING", "LEAVING");
       if (order?.kind === "shadow" && order.accepted)
         return order.held >= SHADOW_SECONDS ? end("done", `JOB DONE · ${what} SHADOWED`, "SHADOWED") : order.idle > 0 ? end("ended", "JOB OVER · YOU LEFT THE SHIP", "LEFT") : end("ended", "JOB OVER · NO LONGER NEEDED", "CALLED OFF");
       if (named(id)) return mine ? end("done", `JOB DONE · ${what} IDENTIFIED`, "IDENTIFIED") : end("done", `JOB DONE · SABRE HAS THE ${surface ? "SHIP" : "BEAR"}`, "IDENTIFIED");

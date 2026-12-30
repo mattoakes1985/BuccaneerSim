@@ -3,8 +3,8 @@ import type { FlightState, Vec3 } from "./simulation";
 import type { ShipMotion, StrikeId } from "./fleet.ts";
 
 export const hitRadius = 55;
-/** How far a long hull reaches ahead and astern of the hit circle, metres. The cruiser is 210 m long. */
-const reach = (id: StrikeId) => id === "sverdlov-1" ? 50 : 0;
+/** How far a long hull reaches ahead and astern of the hit circle, metres. The cruiser is 210 m long, and Ark Royal about 290 m here. */
+const reach = (id: StrikeId) => id === "sverdlov-1" ? 50 : id === "ark-drill" ? 90 : 0;
 type Target = { id: StrikeId; motion: ShipMotion };
 /** Where a point is from the ship's middle, in metres ahead and to the right. */
 export function fromShip({ motion }: Target, north: number, east: number) {

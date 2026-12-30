@@ -2,7 +2,7 @@
  * What the player can be sent to do, in one list for the map, the radio menu and orders from the world.
  * Contacts come from the navigator's plot, so nothing here gives away where one really is. Pure functions over plain data.
  */
-import { CRUISER_TARGET, HULK, strikeName, type StrikeId } from "./fleet.ts";
+import { ARK_DRILL, CRUISER_TARGET, HULK, RANGE_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import { fieldName, type LandingRunway } from "./landing.ts";
 import type { Order } from "./orders.ts";
 import type { PlottedContact } from "./navigation.ts";
@@ -23,12 +23,14 @@ export interface Choice {
   ordered?: boolean;
 }
 export const ARK_POINT = "ark-royal";
+/** Where an attack on Ark Royal begins. */
+export const START_POINT = "exercise-start";
 
 /** The mark on the chart that the present task is about. */
 export function taskPoint(stores: Stores): string | undefined {
   switch (stores.objective) {
     case "contact": return stores.contact;
-    case "target": return stores.selected === CRUISER_TARGET ? CRUISER_ID : stores.selected;
+    case "target": return stores.selected === ARK_DRILL ? ARK_POINT : stores.selected === CRUISER_TARGET ? CRUISER_ID : stores.selected;
     case "ark": return ARK_POINT;
     case "lossiemouth": return stores.landing?.field.id;
     default: return undefined;
@@ -64,6 +66,11 @@ function strikeChoices({ stores, contacts }: Situation): Choice[] {
     // Seen and recognised, she is attacked by name; until then she is only a report.
     if (ship.id === HULK) return "named" in ship && ship.named && !isFinite(ship.disabledAt) ? [{ key: "strike:" + HULK, label: "EXERCISE: ATTACK THE TARGET", point: HULK, task: { kind: "strike", ship: HULK } as const,
       current: stores.objective === "target" && stores.selected === HULK }] : [];
+    // The attack on Ark Royal begins at the start point, and she is not on offer until then.
+    if (ship.id === ARK_DRILL && !("named" in ship && ship.named)) return [{ key: "contact:" + START_POINT, label: "EXERCISE: GO TO THE START", point: START_POINT,
+      task: { kind: "contact", contact: START_POINT } as const, current: stores.objective === "contact" && stores.contact === START_POINT }];
+    if (ship.id === ARK_DRILL || ship.id === RANGE_TARGET) return [{ key: "strike:" + ship.id, label: ship.id === ARK_DRILL ? "EXERCISE: ATTACK ARK ROYAL" : "EXERCISE: BOMB THE RANGE",
+      point: ship.id === ARK_DRILL ? ARK_POINT : ship.id, task: { kind: "strike", ship: ship.id } as const, current: stores.objective === "target" && stores.selected === ship.id }];
     const cruiser = ship.id === CRUISER_TARGET, point = cruiser ? CRUISER_ID : ship.id;
     const offered = cruiser ? ("named" in ship && !!ship.named && contacts.some(c => c.id === CRUISER_ID)) || stores.selected === ship.id : stores.training;
     if (!offered) return [];

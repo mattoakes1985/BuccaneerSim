@@ -39,7 +39,7 @@ The figures above were traced when the satellite tiles were drawn 25 m east and 
 
 ## Taking off from Kinloss or Inverness
 
-Use `?region=moray&start=kinloss` or `start=inverness`. The start menu does not offer them yet. In tests a loaded Buccaneer is airborne from Inverness 06 with about 830 m left, and a hands-off landing with full braking stops with about 400 m left.
+Choose either on the start menu, or use `?region=moray&start=kinloss` or `start=inverness`. In tests a loaded Buccaneer is airborne from Inverness 06 with about 830 m left, and a hands-off landing with full braking stops with about 400 m left.
 
 ## Choosing a runway
 

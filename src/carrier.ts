@@ -41,9 +41,9 @@ export const FOOTPRINT = [
   [-13, -116],
 ].map(([x, z]) => [x * SCALE, z * SCALE]);
 
-const route = { north0: 23_000, east0: 1000, heading0: 0, speedMps: 12, radiusMetres: 12000 };
-export const yawRate = route.speedMps / route.radiusMetres;
-export const carrierPose = (seconds: number) => shipMotion(route, seconds);
+export const CARRIER_ROUTE = { north0: 23_000, east0: 1000, heading0: 0, speedMps: 12, radiusMetres: 12000 };
+export const yawRate = CARRIER_ROUTE.speedMps / CARRIER_ROUTE.radiusMetres;
+export const carrierPose = (seconds: number) => shipMotion(CARRIER_ROUTE, seconds);
 const sin = Math.sin(ANGLE),
   cos = Math.cos(ANGLE);
 
