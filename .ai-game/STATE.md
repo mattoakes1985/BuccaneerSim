@@ -946,3 +946,15 @@ Matt: "More bothered about the independence and unpredictability of the Soviet f
 Pass condition: with no player, Soviet tasks start, change and finish; different seeds develop differently and the same seed repeats; the cruiser and Bear respond to how they are met; afterwards the menu says what happened and why.
 
 The Bear chooses among four aims and the cruiser among four. The cruiser left her fixed circle for a steered course, tested for land and other ships. Two to six hours of their activity pass between flights without moving the world clock. Matt agreed three measures the same day, and that response time feeds confidence but never lowers trust. Encounters get one verdict each. The amounts, odds and times are the agents' guesses. In simulation, 40 worlds over six gaps gave confidence from 0.49 to 0.73 with no player. Not done: warnings, first fire and the skirmish (E12.6), a radio call when shadowing makes her leave. User verdict pending.
+
+## E03.3 · Even frame rate while the ground builds · 2026-12-30
+
+A small stutter was traced to whole ground tiles being built in one frame as the aircraft flies.
+
+Pass condition: over two minutes at 600 m and 210 m/s on an M2 Pro, no more than two frames over 25 ms, with the finished ground unchanged and no slower to appear at the start of a flight.
+
+`rebuildChunk` in `src/worldView.ts` is now a job that `src/frameSlices.ts` runs for about 2 ms a frame. The old tile stays in view until the new one is swapped in whole. A job is dropped if the aircraft no longer wants it. While ground first loads, whole tiles are still built. More than five tiles waiting raises the time allowed; twelve or more builds whole tiles again, because at a quarter of the processor speed a fixed 2 ms left more than 200 tiles waiting and coarse ground under the aircraft.
+
+Frames over 25 ms in 120 s, headless Chrome on the Mac: Moray 24 to 28 before (worst 61 to 101 ms), 1 after (28 ms). Glens 190 before (worst 91 ms), 1 after (25 ms). At a quarter speed over the Glens the backlog peaked at 14 and cleared. Finished tile geometry is identical in both regions. A real phone has not been tried.
+
+Satellite pictures were drawn from the tile's corner although terrain posts start half a cell in, so on Moray they sat about 25 m north-east of the buildings. `paintGround` now moves them back; the last half cell on the far edges is stretched. The offset was found and measured by the Kinloss and Inverness work (about 25 m to within 5 m on three tiles). User verdict pending.

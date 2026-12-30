@@ -25,6 +25,7 @@ import {
   createTerrainStore, sampleHeightMetres, sampleIsWater, sampleIsWood, type TerrainStore,
 } from "./terrain";
 import { createAirfield } from "./airfield";
+import { NEXT_FRAME, runSlice, runWhole, type FrameJob } from "./frameSlices";
 import { region } from "./scenario";
 import { createRoadIndex, forEachMapRing, WOOD, WATER, STREAM, MINOR, MAIN, PRIMARY, RAIL, ROAD_WIDTH } from "./mapFeatures";
 import { createShip, type Vessel } from "./vessels";
@@ -37,6 +38,10 @@ const chunkMetres = manifest.chunkCells * manifest.cellMetres;
 const DETAIL_RADIUS = region.detailRadius;
 const MIDDLE_RADIUS = region.middleRadius;
 const SKIRT_METRES = 40;
+/** Time a frame may spend building ground. At 60 Hz the rest of the frame needs most of its 16.7 ms. */
+const GROUND_BUDGET_MS = 2;
+/** Tiles waiting before a slow device spends more of each frame, and before it builds a whole tile per frame. */
+const BACKLOG_BUSY = 4, BACKLOG_BEHIND = 12;
 
 const fetchSamples = (path: string) => fetchAsset(path, async response => new Int16Array(await response.arrayBuffer()));
 const fetchBuildings = (path: string) => fetchAsset(path, async response => new Float32Array(await response.arrayBuffer()));
@@ -197,7 +202,7 @@ const css = (c: Rgb): string => `rgb(${c.map(v => Math.round(Math.max(0, Math.mi
  * Paints one chunk's ground: base colour from the height data, illustrative field parcels on low
  * gentle land, then mapped woodland, water, railway and roads.
  */
-function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): HTMLCanvasElement {
+function* paintGround(store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): Generator<void, HTMLCanvasElement> {
   const originX = manifest.westMetres + cx * chunkMetres;
   const originZ = manifest.southMetres + cz * chunkMetres;
   const scale = pixels / chunkMetres;
@@ -207,7 +212,12 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   const context = canvas.getContext("2d")!;
   // Canvas row 0 is the southern edge, matching the mesh's v = 0.
   if (imagery) {
-    context.drawImage(imagery, 0, 0, pixels, pixels);
+    // Pictures start at the tile's corner and the terrain posts half a cell in, so move the picture back
+    // and stretch its last texels over the strip that opens on the far edges.
+    const shift = manifest.cellMetres / 2 * scale, { width, height } = imagery;
+    context.drawImage(imagery, -shift, -shift, pixels, pixels);
+    context.drawImage(imagery, width - 1, 0, 1, height, pixels - shift, -shift, shift, pixels);
+    context.drawImage(imagery, 0, height - 1, width, 1, 0, pixels - shift, pixels, shift);
   } else {
     const baseSize = pixels > 1024 ? 256 : 128;
     const base = document.createElement("canvas");
@@ -222,10 +232,12 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
       const slope = Math.hypot(store.terrainHeight(x + 40, z) - height, store.terrainHeight(x, z + 40) - height) / 40;
       const colour = groundColour(x, z, height, slope, false, false);
       image.data.set([colour[0] * 255, colour[1] * 255, colour[2] * 255, 255], (j * baseSize + i) * 4);
+      if (i === baseSize - 1) yield;
     }
     baseContext.putImageData(image, 0, 0);
     context.drawImage(base, 0, 0, pixels, pixels);
   }
+  yield;
 
   // Field parcels, aligned to the world so they continue across chunk edges.
   if (!imagery && pixels >= 1024) {
@@ -260,6 +272,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
         context.fill();
         context.stroke();
       }
+      yield;
     }
   }
 
@@ -271,11 +284,13 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
     }
     if (kind === WOOD || kind === WATER) paths[kind].closePath();
   });
+  yield;
   context.lineJoin = context.lineCap = "round";
   context.fillStyle = "rgb(24,42,27)";
   context.fill(paths[WOOD], "evenodd");
   context.fillStyle = "rgb(28,52,66)";
   context.fill(paths[WATER], "evenodd");
+  yield;
   const line = (kind: number, metres: number, minimum: number, style: string): void => {
     context.lineWidth = Math.max(minimum, metres * scale);
     context.strokeStyle = style;
@@ -295,6 +310,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   }
   context.fillStyle = "rgb(104,104,88)";
   context.fill(yards);
+  yield;
   line(STREAM, 4, 0.5, "rgb(40,66,74)");
   line(RAIL, 7, 0.7, "rgb(82,74,68)");
   // Paint all the verges first so junctions share a continuous surface.
@@ -306,6 +322,7 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   line(MINOR, ROAD_WIDTH[MINOR], 0.8, "rgb(111,110,104)");
   line(MAIN, ROAD_WIDTH[MAIN], 1.1, "rgb(122,121,115)");
   line(PRIMARY, ROAD_WIDTH[PRIMARY], 1.5, "rgb(132,131,124)");
+  yield;
   // Roofs, so towns still read beyond the range of the 3D buildings.
   context.fillStyle = "rgb(74,72,74)";
   for (const [x, y, length, width, heading] of near) {
@@ -318,13 +335,15 @@ function paintGround(store: TerrainStore, cx: number, cz: number, pixels: number
   return canvas;
 }
 
-function applyGroundTexture(scene: Scene, mesh: Mesh, store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): void {
-  const canvas = paintGround(store, cx, cz, pixels, features, buildings, imagery);
+function* groundTexture(scene: Scene, store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): Generator<void | typeof NEXT_FRAME, Texture> {
+  const canvas = yield* paintGround(store, cx, cz, pixels, features, buildings, imagery);
+  // The upload cannot be divided, so it gets a frame without other ground work.
+  yield NEXT_FRAME;
   const texture = new DynamicTexture(`ground-${cx}-${cz}`, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
   texture.update(false);
   texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
   texture.anisotropicFilteringLevel = 16;
-  (mesh.material as StandardMaterial).diffuseTexture = texture;
+  return texture;
 }
 
 /** The samples behind one chunk at one level: detail posts, or the overview for the middle and far rings. */
@@ -353,7 +372,7 @@ function chunkSamples(store: TerrainStore, cx: number, cz: number, level: 0 | 1 
 const LOCH_DEPTH = 2.5;
 
 /** One chunk at a given sample step, with skirts to hide cracks between detail levels. */
-function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, level: 0 | 1 | 2): void {
+function* buildChunk(store: TerrainStore, cx: number, cz: number, level: 0 | 1 | 2): Generator<void, VertexData> {
   const { valueAt, cells, spacing, side, originX, originZ } = chunkSamples(store, cx, cz, level);
   const postStep = spacing / manifest.cellMetres;
   const heightAt = (i: number, j: number): number => {
@@ -377,6 +396,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   for (let lj = 0; lj < lightSide; lj += 1) for (let li = 0; li < lightSide; li += 1) {
     const x = originX + Math.min(li * stride, side - 1) * spacing, z = originZ + Math.min(lj * stride, side - 1) * spacing;
     light[lj * lightSide + li] = sunlight(store.terrainHeight, x, z, store.terrainHeight(x, z), level === 2 ? 12_000 : 4_000);
+    if (li === lightSide - 1) yield;
   }
   const lightAt = (i: number, j: number): number => {
     const u = Math.min(i / stride, lightSide - 1.0001), v = Math.min(j / stride, lightSide - 1.0001);
@@ -399,6 +419,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     if (level === 2) colours.push(...groundColour(x, z, height, Math.hypot(dx, dz), sampleIsWater(valueAt(i, j)), sampleIsWood(valueAt(i, j))).map(c => c * shade), 1);
     else colours.push(shade, shade, shade, 1);
     uvs.push(i / cells, j / cells);
+    if (i === cells) yield;
   }
   for (let j = 0; j < cells; j += 1) for (let i = 0; i < cells; i += 1) {
     const a = j * side + i;
@@ -406,6 +427,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
     for (const triangle of [[a, a + side, a + 1], [a + 1, a + side, a + side + 1]]) {
       if (triangle.some(index => positions[index * 3 + 1] !== SEABED_METRES)) indices.push(...triangle);
     }
+    if (i === cells - 1) yield;
   }
   const edges = [
     Array.from({ length: side }, (_, i) => i),
@@ -421,6 +443,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
       colours.push(...colours.slice(index * 4, index * 4 + 4));
       uvs.push(uvs[index * 2], uvs[index * 2 + 1]);
     }
+    yield;
     for (let n = 0; n < edge.length - 1; n += 1) if (positions[edge[n] * 3 + 1] !== SEABED_METRES || positions[edge[n + 1] * 3 + 1] !== SEABED_METRES) indices.push(edge[n], edge[n + 1], base + n, edge[n + 1], base + n + 1, base + n);
   }
   const data = new VertexData();
@@ -429,9 +452,7 @@ function buildChunk(store: TerrainStore, mesh: Mesh, cx: number, cz: number, lev
   data.colors = new Float32Array(colours);
   data.uvs = new Float32Array(uvs);
   data.indices = new Uint32Array(indices);
-  mesh.setEnabled(indices.length > 0);
-  data.applyToMesh(mesh);
-  mesh.position.copyFromFloats(originX, 0, originZ);
+  return data;
 }
 
 function rawTexture(scene: Scene, size: number, texel: (u: number, v: number) => [number, number, number, number]): RawTexture {
@@ -464,14 +485,16 @@ function waveSlopes(seed: number, waves: number): (u: number, v: number) => [num
 }
 const channel = (value: number): number => Math.max(0, Math.min(255, Math.round(128 + value * 127)));
 
+type LochShape = { data: VertexData; vertices: number; still: number; flowing: number };
+
 /**
  * Inland water for one chunk as one smooth surface over the water posts, padded one post into the banks.
  * The bed under water posts is sunk LOCH_DEPTH, so the banks rise through the padding and cut a smooth shoreline,
  * instead of the 10 m steps of flat rectangles. River heights are blended between neighbours so the surface slopes
  * downstream rather than stepping. Triangles go to two submeshes: still lochs first, then flowing rivers.
- * Returns false if the chunk has no inland water.
+ * Returns undefined if the chunk has no inland water.
  */
-function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, level: 0 | 1): boolean {
+function* buildLoch(store: TerrainStore, cx: number, cz: number, level: 0 | 1): Generator<void, LochShape | undefined> {
   const { valueAt, cells, spacing, originX, originZ } = chunkSamples(store, cx, cz, level);
   const side = cells + 1;
   const water = new Float32Array((side + 4) * (side + 4)).fill(Number.NaN);
@@ -481,6 +504,7 @@ function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, leve
     const value = valueAt(i, j);
     const height = sampleHeightMetres(value);
     if (sampleIsWater(value) && height > 0) water[(j + 2) * (side + 4) + i + 2] = height;
+    if (i === side + 1) yield;
   }
   const around = (i: number, j: number, r: number): { mean: number; count: number } => {
     let sum = 0, count = 0;
@@ -494,6 +518,7 @@ function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, leve
   const wide = new Uint8Array(side * side);
   let any = false;
   for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    if (i === 0) yield;
     const near = around(i, j, 1);
     if (!near.count) continue;
     // Water posts: blended with water neighbours (a no-op on a flat loch). Bank posts: the mean of the water beside them.
@@ -501,12 +526,13 @@ function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, leve
     wide[j * side + i] = around(i, j, 2).count >= 20 ? 1 : 0;
     if (!Number.isNaN(w(i, j))) any = true;
   }
-  if (!any) return false;
+  if (!any) return undefined;
   const positions: number[] = [];
   const uvs: number[] = [];
   const colours: number[] = [];
   const index = new Int32Array(side * side).fill(-1);
   for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    if (i === 0) yield;
     const height = surface[j * side + i];
     if (Number.isNaN(height)) continue;
     index[j * side + i] = positions.length / 3;
@@ -521,6 +547,7 @@ function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, leve
   const still: number[] = [];
   const flowing: number[] = [];
   for (let j = 0; j < cells; j += 1) for (let i = 0; i < cells; i += 1) {
+    if (i === 0) yield;
     const a = j * side + i;
     for (const triangle of [[a, a + side, a + 1], [a + 1, a + side, a + side + 1]]) {
       if (triangle.some(k => index[k] < 0)) continue;
@@ -530,20 +557,21 @@ function buildLoch(store: TerrainStore, mesh: Mesh, cx: number, cz: number, leve
       (flat && triangle.some(k => wide[k]) ? still : flowing).push(...triangle.map(k => index[k]));
     }
   }
-  if (!still.length && !flowing.length) return false;
+  if (!still.length && !flowing.length) return undefined;
   const data = new VertexData();
   data.positions = new Float32Array(positions);
   data.normals = Float32Array.from(positions, (_, n) => (n % 3 === 1 ? 1 : 0));
   data.uvs = new Float32Array(uvs);
   data.colors = new Float32Array(colours);
   data.indices = new Uint32Array([...still, ...flowing]);
+  return { data, vertices: positions.length / 3, still: still.length, flowing: flowing.length };
+}
+
+function applyLoch({ data, vertices, still, flowing }: LochShape, mesh: Mesh): void {
   data.applyToMesh(mesh);
   mesh.subMeshes = [];
-  const vertices = positions.length / 3;
-  if (still.length) new SubMesh(0, 0, vertices, 0, still.length, mesh);
-  if (flowing.length) new SubMesh(1, 0, vertices, still.length, flowing.length, mesh);
-  mesh.position.copyFromFloats(originX, 0, originZ);
-  return true;
+  if (still) new SubMesh(0, 0, vertices, 0, still, mesh);
+  if (flowing) new SubMesh(1, 0, vertices, still, flowing, mesh);
 }
 
 const SWELL_TILE = 220;
@@ -950,12 +978,72 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
     Object.assign(air.shore, { west: west - half, south: south - half, span: shoreSide * manifest.cellMetres });
   };
 
+  type Chunk = typeof chunks[number];
+  /** Prepares a chunk's new ground piece by piece, leaving the old in view, then swaps it all in one step. */
+  function* rebuildChunk(chunk: Chunk, level: 0 | 1 | 2, pixels: number): FrameJob {
+    const { key, cx, cz, mesh } = chunk;
+    const rebuild = level !== chunk.level;
+    const shape = rebuild ? yield* buildChunk(store, cx, cz, level) : undefined;
+    const loch = rebuild && level !== 2 ? yield* buildLoch(store, cx, cz, level) : undefined;
+    let texture: Texture | undefined;
+    try {
+      if (level !== 2) {
+        texture = yield* groundTexture(scene, store, cx, cz, pixels, mapCache.get(key)!, buildingCache.get(key)!, imageryCache.get(key) ?? false);
+        yield NEXT_FRAME;
+      }
+      const originX = manifest.westMetres + cx * chunkMetres, originZ = manifest.southMetres + cz * chunkMetres;
+      if (shape) {
+        mesh.setEnabled(shape.indices!.length > 0);
+        shape.applyToMesh(mesh);
+        mesh.position.copyFromFloats(originX, 0, originZ);
+        if (loch) {
+          const lochMesh = lochs.get(key) ?? new Mesh(`loch-${key}`, scene);
+          applyLoch(loch, lochMesh);
+          lochMesh.position.copyFromFloats(originX, 0, originZ);
+          lochMesh.material = lochWater.material;
+          lochMesh.isPickable = false;
+          lochs.set(key, lochMesh);
+        } else {
+          lochs.get(key)?.dispose();
+          lochs.delete(key);
+        }
+      }
+      let material = nearGround.get(key);
+      material?.diffuseTexture?.dispose();
+      if (texture) {
+        if (!material) {
+          material = groundMaterial(`terrain-near-${key}`);
+          new AerialPerspective(material, air, "ground");
+          nearGround.set(key, material);
+        }
+        material.diffuseTexture = texture;
+        texture = undefined;
+        mesh.material = material;
+      } else {
+        material?.dispose();
+        nearGround.delete(key);
+        mesh.material = farGround;
+      }
+      chunk.level = level;
+      chunk.pixels = pixels;
+    } finally {
+      texture?.dispose();
+    }
+  }
+  let building: { chunk: Chunk; level: 0 | 1 | 2; pixels: number; job: FrameJob } | undefined;
+  // On arrival, whole tiles each frame: sharp ground sooner matters more than an even frame rate.
+  let arriving = true, lastX = 0, lastZ = 0;
+
   return {
     update: (x, z, seconds, patrol) => {
       air.seconds = seconds;
       placeShips(seconds, patrol);
-      // One rebuild per frame after the first, nearest first, to avoid hitches.
-      const stale: Array<{ chunk: typeof chunks[number]; level: 0 | 1 | 2; pixels: number; distance: number }> = [];
+      // One rebuild at a time after the first, nearest first and spread over frames, to avoid hitches.
+      const stale: Array<{ chunk: Chunk; level: 0 | 1 | 2; pixels: number; distance: number }> = [];
+      if (Math.hypot(x - lastX, z - lastZ) > 2_000) arriving = true;
+      lastX = x;
+      lastZ = z;
+      let loading = false;
       for (const chunk of chunks) {
         const distance = chunkDistance(chunk.cx, chunk.cz, x, z);
         if (distance < DETAIL_RADIUS) void loadDetail(store, chunk.key);
@@ -969,6 +1057,7 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
           }
         }
         const mapped = Boolean(mapCache.get(chunk.key) && buildingCache.get(chunk.key)) && imageryCache.get(chunk.key) !== null;
+        if (distance < MIDDLE_RADIUS && !mapped || distance < DETAIL_RADIUS && !store.detail.has(chunk.key)) loading = true;
         const level = distance < DETAIL_RADIUS && store.detail.has(chunk.key) && mapped ? 0
           : distance < MIDDLE_RADIUS && mapped ? 1 : 2;
         // Hysteresis avoids uploading a new texture repeatedly near the boundary.
@@ -978,43 +1067,31 @@ export function createWorld(scene: Scene, store: TerrainStore, air: Atmosphere, 
         if (level !== chunk.level || pixels !== chunk.pixels) stale.push({ chunk, level, pixels, distance });
       }
       stale.sort((a, b) => a.distance - b.distance);
-      for (const { chunk, level, pixels } of first ? stale : stale.slice(0, 1)) {
-        const rebuild = level !== chunk.level;
-        if (rebuild) buildChunk(store, chunk.mesh, chunk.cx, chunk.cz, level);
-        chunk.level = level;
-        chunk.pixels = pixels;
-        if (level === 2 || !lochs.has(chunk.key)) {
-          lochs.get(chunk.key)?.dispose();
-          lochs.delete(chunk.key);
+      if (!loading && !stale.length) arriving = false;
+      let rebuilt = false;
+      if (first) {
+        for (const { chunk, level, pixels } of stale) runWhole(rebuildChunk(chunk, level, pixels));
+        rebuilt = true;
+      } else {
+        // Drop a build the aircraft no longer wants: its imagery may already be closed.
+        if (building && !stale.some(({ chunk, level, pixels }) =>
+          chunk === building!.chunk && level === building!.level && pixels === building!.pixels)) {
+          building.job.return();
+          building = undefined;
         }
-        if (rebuild && level !== 2) {
-          const lochMesh = lochs.get(chunk.key) ?? new Mesh(`loch-${chunk.key}`, scene);
-          if (buildLoch(store, lochMesh, chunk.cx, chunk.cz, level)) {
-            lochMesh.material = lochWater.material;
-            lochMesh.isPickable = false;
-            lochs.set(chunk.key, lochMesh);
-          } else {
-            lochMesh.dispose();
-            lochs.delete(chunk.key);
-          }
+        if (!building && stale.length) {
+          const { chunk, level, pixels } = stale[0];
+          building = { chunk, level, pixels, job: rebuildChunk(chunk, level, pixels) };
         }
-        nearGround.get(chunk.key)?.diffuseTexture?.dispose();
-        if (level === 2) {
-          nearGround.get(chunk.key)?.dispose();
-          nearGround.delete(chunk.key);
-          chunk.mesh.material = farGround;
-          continue;
+        // Sharp ground under the aircraft comes first: a device that falls behind catches up at the cost of smoothness.
+        const whole = arriving || stale.length >= BACKLOG_BEHIND;
+        if (building && whole) runWhole(building.job);
+        if (building && (whole || runSlice(building.job, GROUND_BUDGET_MS * Math.max(1, stale.length - BACKLOG_BUSY)))) {
+          building = undefined;
+          rebuilt = true;
         }
-        let material = nearGround.get(chunk.key);
-        if (!material) {
-          material = groundMaterial(`terrain-near-${chunk.key}`);
-          new AerialPerspective(material, air, "ground");
-          nearGround.set(chunk.key, material);
-        }
-        chunk.mesh.material = material;
-        applyGroundTexture(scene, chunk.mesh, store, chunk.cx, chunk.cz, pixels, mapCache.get(chunk.key)!, buildingCache.get(chunk.key)!, imageryCache.get(chunk.key) ?? false);
       }
-      updateShore(x, z, first || stale.length > 0);
+      updateShore(x, z, rebuilt);
       first = false;
       updateSea(x, z, seconds);
       lochWater.update(seconds);
