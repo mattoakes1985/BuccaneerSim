@@ -14,7 +14,7 @@ import { createFlightState } from "./simulation.ts";
 import { createCruiser, CRUISER_ID, stepSurfaceShip } from "./sovietCruiser.ts";
 
 const NM = 1852, ME = "aircraft:player", RAIDER = "aircraft:raider", SHIP = "ship:raider";
-const strangers = { [RAIDER]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" }, [SHIP]: { report: "cruiser", reply: "cruiserReply", identity: "cruiser", name: "Soviet cruiser" } };
+const strangers = { [RAIDER]: { report: "bear", reply: "bearSeen", identity: "bear", name: "Soviet Bear" }, [SHIP]: { report: "cruiser", reply: "cruiserReply", identity: "cruiser", name: "Soviet cruiser" } };
 const own: RadioListener = { stationId: ME, north: 0, east: 0, altitude: 600, heading: 0, northMps: 180, eastMps: 0, onGround: false };
 const track = (id: string, north: number, east: number, more: Partial<RadarTrack> = {}): RadarTrack => ({ id, north, east, altitude: 8534, northMps: 0, eastMps: 0, seenAt: 0, live: true, ...more });
 
@@ -29,10 +29,10 @@ function listen(seconds: number, held: (t: number) => RadarTrack[], { seen = tru
   return { heard, lines: heard.map(c => c.text.replace("Jackal One, Moray Radar. ", "")), radio };
 }
 
-test("a new threat is given with bearing, range, height, heading and a steer that leads it", () => {
+test("a new threat is given with bearing, range, height and heading, and is not the listener's to chase", () => {
   // 40 NM east, crossing north to south at the listener's own speed.
   const { lines, heard } = listen(40, t => [track(RAIDER, 20 * NM - 150 * t, 40 * NM, { northMps: -150 })]);
-  assert.match(lines[0], /^New contact, bearing 06\d range 4[45] miles, angels 28 heading 180\. Unidentified\. Investigate\. Steer 130\.$/);
+  assert.match(lines[0], /^New contact, bearing 06\d range 4[45] miles, angels 28 heading 180\. Unidentified\. Stand by\.$/);
   assert.equal(lines.length, 1);
   assert.equal(heard[0].contact!.friendly, false);
 });
@@ -68,7 +68,7 @@ test("a contact reported on an earlier flight is given again, but not as new", (
 
 test("a listener below the radar gets positions from Lossiemouth, without a steer", () => {
   const { lines, heard } = listen(60, () => [track(RAIDER, 0, 45 * NM)], { seen: false });
-  assert.match(lines[0], /^New contact, bearing 090 range 45 miles, from Lossiemouth, angels 28 heading \d{3}\. Unidentified\. Investigate\.$/);
+  assert.match(lines[0], /^New contact, bearing 090 range 45 miles, from Lossiemouth, angels 28 heading \d{3}\. Unidentified\. Stand by\.$/);
   assert.deepEqual(heard[0].contact!.position, { bearing: 90, rangeNm: 45, from: { north: 0, east: 0 } });
 });
 

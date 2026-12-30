@@ -1,5 +1,5 @@
 import type { CommandSink, InputCommand } from "./inputCommands";
-import { canToggleWingFold, deckTaxiStatus, wingsExtended } from "./carrier";
+import { canToggleWingFold, carrierPose, deckTaxiStatus, wingsExtended } from "./carrier";
 import { toggleBay, travelTicks } from "./bombBay";
 import type { FlightState } from "./simulation";
 import { canRelease, targetName, type Stores, type StrikeGuide } from "./stores";
@@ -15,6 +15,7 @@ import { lineText } from "./navSpeech";
 import { needsDecision, radioReplies } from "./radioReplies";
 import type { RadioRequest } from "./radioTraffic";
 import { captionPages, pageAt } from "./captionPages";
+import { showHook } from "./phoneControls";
 import "./crewPanel.css";
 
 /** How long after a call its replies stay at the top of the menu. */
@@ -148,6 +149,22 @@ export function createCrewPanel(
   const nav = panel.querySelector<HTMLButtonElement>("[data-nav]")!;
   const mode = panel.querySelector<HTMLButtonElement>("[data-mode]")!;
   const release = document.querySelector<HTMLButtonElement>(".t-release");
+  // On a phone the weapon buttons are one group beside RELEASE, opened from the row at the top. RELEASE never appears under the
+  // finger that opened it, so a double tap cannot drop a bomb.
+  const weapons = release ? document.createElement("button") : undefined;
+  let armed = false, hookShown = true;
+  if (weapons) {
+    weapons.dataset.weapons = "";
+    weapons.setAttribute("aria-controls", "weapon-keys");
+    weapons.onclick = () => { if (!holding) armed = !armed; };
+    mode.before(weapons);
+    const keys = document.createElement("div");
+    keys.id = "weapon-keys";
+    keys.className = "crew-panel";
+    keys.append(mode, bay);
+    keys.addEventListener("click", (event) => (event.target as HTMLElement).blur());
+    document.body.append(keys);
+  }
 
   const clear = () => {
     audio.stop();
@@ -442,7 +459,10 @@ export function createCrewPanel(
       navAvailable = !warming;
       // It ends on landing, or when the player decides to do something else.
       if (stores.talkdown && (state.onGround || stores.objective !== "lossiemouth")) { stores.talkdown = false; refresh(); }
-      if (changed) refresh();
+      if (changed) {
+        refresh();
+        armed = stores.objective === "target";
+      }
       const label = (stores.ripple ? "RIPPLE" : "SINGLE") + " · " + stores.remaining;
       if (mode.textContent !== label) mode.textContent = label;
       const busy = !!stores.next || stores.bay.queued;
@@ -474,7 +494,18 @@ export function createCrewPanel(
       if (wing.textContent !== wingAction) wing.textContent = wingAction;
       if (release) {
         release.disabled = !canRelease(stores, state);
-        release.hidden = ready || state.onGround;
+        const all = document.body.classList.contains("all-controls"), open = !state.onGround && (armed || all);
+        release.hidden = !open;
+        document.getElementById("weapon-keys")!.hidden = !open;
+        weapons!.hidden = state.onGround;
+        const text = `WEAPONS ${stores.remaining} ${open ? "▴" : "▾"}`;
+        if (weapons!.textContent !== text) weapons!.textContent = text;
+        weapons!.classList.toggle("lit", open);
+        weapons!.setAttribute("aria-expanded", String(open));
+        const ship = state.carrier && carrierPose(state.simulationTime);
+        hookShown = showHook({ onGround: state.onGround, knots: state.indicatedAirspeedKnots, gearDown: state.gearDown, flapSetting: state.flapSetting, hookDown: !!state.carrier?.hook,
+          landingOnCarrier: stores.objective === "ark", carrierMetres: ship && Math.hypot(ship.north - state.positionNed.x, ship.east - state.positionNed.y) }, hookShown);
+        hook.hidden = !(hookShown || all || ready || taxi || stopped);
       }
       if (holding) return;
       const message = radio.update(state, stores, guide);

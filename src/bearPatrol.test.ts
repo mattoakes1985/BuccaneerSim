@@ -67,7 +67,7 @@ test("radar reports a stranger at long range and does not name it to a pilot who
   const { lines, pictures, recognised } = intercept(400, () => ({ north: 4500, east: 6000, altitude: 600 }));
   const reports = lines.filter(l => /contact, bearing/i.test(l));
   assert.equal(reports.length > 0, true);
-  assert.match(reports[0], /New contact, bearing \d{3} range \d\d miles, angels \d+ heading \d{3}\. Unidentified\. Investigate\.( Steer \d{3}\.)?/);
+  assert.match(reports[0], /New contact, bearing \d{3} range \d\d miles, angels \d+ heading \d{3}\. Unidentified\. Stand by\./);
   assert.ok(!lines.join().includes("Bear") && ![...pictures.values()].join().includes("Bear"));
   assert.match(pictures.get(60)!, /Unidentified: \d{3}° true/);
   assert.equal(recognised.length, 0);
@@ -89,7 +89,7 @@ test("closing brings updates, and flying alongside identifies it for everyone", 
   assert.deepEqual(miles, [...miles].sort((a, b) => b - a));
   const report = lines.indexOf("Jackal One: Moray Radar, Jackal One, visual with your contact. One Soviet Bear.");
   assert.ok(report > 0, lines.join("\n"));
-  assert.equal(lines[report + 1], "Moray Radar: Jackal One, Moray Radar. Roger, Soviet Bear. Stay with it.");
+  assert.equal(lines[report + 1], "Moray Radar: Jackal One, Moray Radar. Roger, Soviet Bear. Good work. Keep your distance.");
   assert.equal(lines.filter(l => l.includes("visual with")).length, 1);
   assert.ok(!lines.slice(report + 2).some(l => /Unidentified/.test(l)));
   assert.ok(recognised.length > 0 && ![...pictures.entries()].some(([t, p]) => t > recognised[0] && p.includes("Unidentified")));
@@ -104,6 +104,6 @@ test("once it has gone, the next visit is a new unknown contact", () => {
   });
   assert.ok(seen > 0);
   const named = lines.findIndex(l => l.includes("Roger, Soviet Bear"));
-  const again = lines.findIndex((l, i) => i > named && l.includes("Unidentified. Investigate."));
+  const again = lines.findIndex((l, i) => i > named && l.includes("Unidentified. Stand by."));
   assert.ok(named > 0 && again > named, lines.join("\n"));
 });

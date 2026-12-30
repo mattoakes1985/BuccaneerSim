@@ -18,9 +18,9 @@ const call = (...clips: string[]) => ({ stationId: RADAR, recipientId: ME, text:
 const lossie: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8"));
 
 /** A listener at 2,000 ft on radar. `ask` is put to the station at 30 s, once the introductions are over. */
-function exchange(ask: (heard: SentRadio[]) => RadioRequest, { station = RADAR, alert, raider = true, nimrod = true, until = 60 }: { station?: string; alert?: string; raider?: boolean; nimrod?: boolean; until?: number } = {}) {
+function exchange(ask: (heard: SentRadio[]) => RadioRequest, { station = RADAR, alert, raider = true, nimrod = true, ship = false, until = 60 }: { station?: string; alert?: string; raider?: boolean; nimrod?: boolean; ship?: boolean; until?: number } = {}) {
   const radio = createRadioTraffic({ flights: [], patrols: [], radar: RADAR, friends: { [NIMROD]: { ask: "askMariner", name: "mariner" } },
-    strangers: { [RAIDER]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" } } });
+    strangers: { [RAIDER]: { report: "bear", reply: "bearSeen", identity: "bear", name: "Soviet Bear" } } });
   const track = (id: string, north: number, east: number, altitude: number): RadarTrack => ({ id, north, east, altitude, northMps: 0, eastMps: 0, seenAt: 0, live: true });
   const listener: RadioListener = { stationId: ME, north: 0, east: 0, altitude: 600, heading: 0, northMps: 100, eastMps: 0, onGround: false };
   const state: AutonomousAircraft = { aircraftId: "nimrod-mr1", north: 10 * NM, east: 0, altitude: 1500, heading: 0, speed: 0, route: [], waypoint: 0 };
@@ -28,7 +28,7 @@ function exchange(ask: (heard: SentRadio[]) => RadioRequest, { station = RADAR, 
   let answered: boolean | undefined;
   for (let time = 0; time < until; time += 0.25) {
     radio.observe(time, () => ({ time, listener, aircraft: nimrod ? [{ id: NIMROD, state }] : [],
-      tracks: [track(ME, 0, 0, 600), ...(nimrod ? [track(NIMROD, 10 * NM, 0, 1500)] : []), ...(raider ? [track(RAIDER, 0, 20 * NM, 3048)] : [])] }));
+      tracks: [track(ME, 0, 0, 600), ...(nimrod ? [track(NIMROD, 10 * NM, 0, 1500)] : []), ...(raider ? [{ ...track(RAIDER, 0, 20 * NM, 3048), ...(ship ? { surface: true } : {}) }] : [])] }));
     if (time === 30) { answered = radio.request(ask(heard), station, alert); }
     const sent = radio.next(time, { busy: false, routine: true });
     if (sent) heard.push(sent);
@@ -57,14 +57,14 @@ test("nobody answers a broadcast, a closing roger, the talk-down controller or a
 test("the player can say every reply", () => {
   const words = Object.keys(phrases["pilot-jackal"]);
   for (const clips of [["traffic"], ["unknown"], ["ceaseAttack"], ["waveOff"], ["identified"]]) for (const { clip } of radioReplies(call(...clips))) assert.ok(words.includes(clip), clip);
-  for (const clips of [["playerLand"], ["join28"], ["playerContinue"], ["bearReply"], ["identified"]]) assert.ok(words.includes(acknowledgement(call(...clips))!));
+  for (const clips of [["playerLand"], ["join28"], ["playerContinue"], ["bearSeen"], ["identified"]]) assert.ok(words.includes(acknowledgement(call(...clips))!));
 });
 
 test("asking for the picture gets the threat first, then friendly aircraft, and the alert state", () => {
   const { lines, answered } = exchange(() => "picture", { alert: "high" });
   assert.equal(answered, true);
   assert.deepEqual(lines, ["Moray Radar, Jackal One, request picture.",
-    "Jackal One, Moray Radar. Unidentified contact, bearing 090 range 20 miles, angels 10. Friendly, Mariner One, Nimrod. Bearing 000 range 10 miles, Alert state is high."]);
+    "Jackal One, Moray Radar. Unidentified contact, bearing 090 range 20 miles, angels 10. Friendly, Mariner One, Nimrod. Bearing 000 range 10 miles. Alert state is high.", "Roger, Jackal One."]);
 });
 
 test("a picture without threats says so, and the pilot acknowledges it", () => {
@@ -79,8 +79,8 @@ test("answering a contact report gets a roger, and saying it again repeats it wo
     const to = heard.find(c => needsDecision(c))!;
     return { reply: radioReplies(to).find(r => r.label === label)!, to };
   };
-  assert.deepEqual(exchange(pick("Investigating")).lines, ["Jackal One, investigating.", "Jackal One, Moray Radar. Roger."]);
-  const { before, after } = exchange(pick("Say again"));
+  assert.deepEqual(exchange(pick("Investigating"), { ship: true }).lines, ["Jackal One, investigating.", "Jackal One, Moray Radar. Roger. The contact is yours."]);
+  const { before, after } = exchange(pick("Say again"), { ship: true });
   assert.equal(after[0].text, "Jackal One, say again.");
   assert.ok(before.includes(after[1].text) && needsDecision(after[1]));
 });

@@ -99,6 +99,10 @@
   "digit9": {
    "at": 182.09034,
    "seconds": 0.74304
+  },
+  "takeOver": {
+   "at": 416.82726,
+   "seconds": 3.27705
   }
  },
  "pilot-sabre-two": {
@@ -540,10 +544,6 @@
    "at": 132.73778,
    "seconds": 1.16209
   },
-  "bearReply": {
-   "at": 134.00871,
-   "seconds": 2.94875
-  },
   "cruiser": {
    "at": 137.0663,
    "seconds": 1.40481
@@ -591,6 +591,38 @@
   "roger": {
    "at": 321.55347,
    "seconds": 0.55855
+  },
+  "yours": {
+   "at": 420.21315,
+   "seconds": 2.4834
+  },
+  "bearSeen": {
+   "at": 422.8054,
+   "seconds": 3.93193
+  },
+  "look": {
+   "at": 426.84617,
+   "seconds": 4.06771
+  },
+  "keepClear": {
+   "at": 431.02272,
+   "seconds": 3.42639
+  },
+  "standBy": {
+   "at": 434.55796,
+   "seconds": 2.118
+  },
+  "leaveIt": {
+   "at": 436.78481,
+   "seconds": 2.02952
+  },
+  "bearStay": {
+   "at": 438.92317,
+   "seconds": 3.55084
+  },
+  "sabreThere": {
+   "at": 442.58286,
+   "seconds": 3.02853
   }
  },
  "pilot-jackal": {
