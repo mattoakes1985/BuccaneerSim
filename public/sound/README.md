@@ -4,7 +4,7 @@
 
 Original dialogue for a fictional navigator. The words are in `src/navigatorLines.json`; `src/navSpeech.ts` chooses between alternatives (`key`, `keyAlt`, `keyAlt2`) and turns headings, ranges and times into whole phrases. `scripts/build-intercom.py` speaks them offline with the same Piper VCTK voice as the radio stations below, using a speaker no station has, and writes `navigator.mp3` with `src/intercom.json`, which holds each take's position. Commit both together. Add `--missing` to record only new lines and leave approved takes alone. The voice licence and credit are under Radio stations.
 
-The takes are clean. The game adds a light headset sound at playback, with no radio effect, because the navigator is in the same aircraft.
+The takes are clean. `src/radioAudio.ts` adds the sound of an intercom through an oxygen mask at playback: hollow and slightly nasal, with a breath after each call. It has no static or squelch, which belong to the radio stations.
 
 ## Radio stations
 

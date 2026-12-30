@@ -14,6 +14,7 @@ import type { TheatreEvent } from "./theatre.ts";
 import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
 import { createTalkdown, type Steer, type TalkdownFix } from "./talkdown.ts";
+import { acknowledgement, type RadioReply } from "./radioReplies.ts";
 import { radioStation, type RadioTransmission } from "./radioStations.ts";
 
 export interface RadioListener {
@@ -31,7 +32,7 @@ export interface ListenerLanding {
   requested: boolean;
   tower: string;
   /** Phrases for reporting inbound and for being told to join. */
-  inbound: string; join: string;
+  inbound: string; join: string; ask: string;
   runway: Runway; crossing: readonly Runway[]; elevation: number;
   /** Metres to the aiming point while on final. */
   finalRange?: number;
@@ -63,6 +64,8 @@ export interface RadioTrafficOptions {
   flights: readonly RadioFlight[];
   /** Aircraft that check in with radar as they patrol. */
   patrols: readonly { id: string; radar: string }[];
+  /** Friendly aircraft the listener can call: how the listener asks, and how the radar station names them. */
+  friends?: Readonly<Record<string, { ask?: string; name: string }>>;
   /** A ship that controls her own deck, and the aircraft she operates. The ship is also in `ships`. */
   carrier?: { ship: string; aircraft: string };
   radar: string;
@@ -129,6 +132,14 @@ interface Seen { phase?: string; leg?: string; along: number; joined: number; go
 const snapshot = (s: AutonomousAircraft): Seen => ({ phase: s.phase, leg: s.sortie?.leg, along: s.sortie?.along ?? 0,
   joined: s.sortie?.joined ?? 0, goArounds: s.sortie?.goArounds ?? 0, waypoint: s.waypoint });
 
+/**
+ * Something the listener asks for: the radar picture, clearance from the tower, or where a friendly aircraft is.
+ * Or an answer to a call they were just given.
+ */
+export type RadioRequest = "picture" | "landing" | { readonly position: string } | { readonly reply: RadioReply; readonly to: RadioTransmission };
+/** How many contacts a controller reads out before it is too much to take in. */
+const PICTURE_CONTACTS = 3;
+
 export function createRadioTraffic(options: RadioTrafficOptions) {
   const { isAi = () => true } = options;
   const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
@@ -138,6 +149,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const called = new Map<string, { at: number; bearing: number; rangeNm: number; own: boolean; heading: number; altitudeFt: number }>(), courses = new Map<string, { northMps: number; eastMps: number }>();
   const pending: TheatreEvent[] = [];
   let observedAt = -Infinity, identified = false, unseenSince: number | undefined, coursesAt = -Infinity;
+  /** Strangers the listener has said they will look at, or will not. */
+  const settled = new Set<string>();
+  const asked: { request: RadioRequest; alert?: string }[] = [];
   let world: RadioWorld;
   /** How far the listener's arrival has got with the tower. */
   let circuit: { id: string; inbound: boolean; finals: boolean; cleared: boolean } | undefined;
@@ -172,7 +186,10 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (!inService(controller)) return false;
     // A talk-down has a frequency to itself, so only calls that matter to the listener come through.
     if (world.listener.landing?.talkdown && !world.listener.onGround && priority === "routine") return false;
-    const [first, ...replies] = lines.filter(l => isAi(l.stationId) && audible(l.stationId));
+    const heard = lines.filter(l => isAi(l.stationId) && audible(l.stationId)).map(l => l.contact && settled.has(l.contact.id) ? { ...l, answered: true } : l);
+    const last = heard.at(-1), reply = last && acknowledgement(last);
+    if (reply && isAi(last.recipientId)) heard.push(line(last.recipientId, last.stationId, reply));
+    const [first, ...replies] = heard;
     return !!first && network.submit({ ...first, replies, topic, priority, expiresAt: world.time + expires }, world.time);
   }
 
@@ -312,7 +329,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       else courses.set(id, { northMps, eastMps });
       if (reported.has(id)) reported.set(id, time);
     }
-    for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) { reported.delete(id); called.delete(id); courses.delete(id); }
+    for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) { settled.delete(id); reported.delete(id); called.delete(id); courses.delete(id); }
 
     // Positions are from the listener if radar can see it. Otherwise, as at low level, they are from the station.
     unseenSince = listener.onGround || own ? undefined : unseenSince ?? time;
@@ -426,7 +443,73 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       call(tower, "runway", [line(tower, me, "playerAround")], 4, "urgent");
   }
 
+  /** Threats first, then the nearest friendly aircraft, from the listener if radar can see them. */
+  function picture(alert?: string) {
+    const { listener, tracks } = world, station = options.radar;
+    const own = listener.onGround ? undefined : tracks.find(t => t.id === listener.stationId && t.live), from = own ?? radioStation(station)?.site;
+    if (!from) return;
+    const contacts = tracks.filter(t => t.live && t.id !== listener.stationId && (options.strangers?.[t.id] || options.friends?.[t.id]))
+      .map(t => ({ ...t, threat: !!options.strangers?.[t.id], ...airContact({ ...from, heading: 0 }, t) }))
+      .sort((a, b) => Number(b.threat) - Number(a.threat) || a.rangeNm - b.rangeNm);
+    const place = (t: typeof contacts[number]) => {
+      const miles = Math.max(1, Math.round(t.rangeNm));
+      return [...digits(Math.round(t.bearing) % 360, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles", ...(own ? [] : ["fromLossie"])];
+    };
+    const unknown = contacts.find(t => stranger(t.id));
+    call(station, "picture", [line(listener.stationId, station, "askPicture"), { ...line(station, listener.stationId, "player",
+      ...(contacts.some(t => t.threat) ? [] : ["noThreats"]),
+      ...contacts.slice(0, PICTURE_CONTACTS).flatMap(t => !t.threat ? [options.friends![t.id].name, "bearing", ...place(t)]
+        : [...(stranger(t.id) ? ["unknownAt"] : [options.strangers![t.id].identity, "bearing"]), ...place(t),
+          ...(t.surface ? ["surface"] : t.altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(t.altitudeFt / 1000))])]),
+      ...(contacts.length > PICTURE_CONTACTS ? ["more"] : []),
+      ...(alert === "high" ? ["stateHigh"] : alert === "raised" ? ["stateRaised"] : [])),
+      ...(unknown ? { contact: { id: unknown.id, name: contactName(unknown.id, strangerName), friendly: false } } : {}) }], 20, "prompt");
+  }
+
+  /** The tower clears the listener to land once on final with the runway free. Before that it says how to join. */
+  function clearance() {
+    const { listener } = world, { landing } = listener;
+    if (!landing || listener.onGround || landing.talkdown) return;
+    const { tower, finalRange, id } = landing, me = listener.stationId, final = finalRange !== undefined && finalRange <= FINALS_METRES;
+    const wait = final && (runwayBlocked(landing) || runwayWanted(landing));
+    network.withdraw("circuit");
+    network.withdraw("finals");
+    if (call(tower, "finals", [line(me, tower, landing.ask), line(tower, me, ...(final ? [wait ? "playerContinue" : "playerLand"] : [landing.join, "callFinals"]))], 20, "prompt"))
+      circuit = { id, inbound: true, finals: final, cleared: final && !wait };
+  }
+
+  /** A friendly aircraft says where it is, from the airfield everyone knows. */
+  function position(id: string) {
+    const { listener } = world, s = state(id), site = radioStation(options.radar)?.site, ask = options.friends?.[id]?.ask;
+    if (!s || !site || !ask) return;
+    const { bearing, rangeNm, altitudeFt } = airContact({ ...site, heading: 0 }, s), miles = Math.max(1, Math.round(rangeNm)), degrees = Math.round(bearing) % 360;
+    call(id, id + ":position", [line(listener.stationId, id, ask), { ...line(id, listener.stationId, ...(!airborne(s) ? ["onGround"]
+      : ["position", ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles", ...(altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(altitudeFt / 1000))])])),
+      contact: { id, name: radioStation(id)!.callsign, friendly: true, position: { bearing: degrees, rangeNm: miles, from: { north: site.north, east: site.east } } } }], 20, "prompt");
+  }
+
+  /** The listener answers a call, and the caller acknowledges or says it again. */
+  function answer({ clip, answer }: RadioReply, { stationId, clips = [], contact }: RadioTransmission) {
+    const me = world.listener.stationId;
+    if (contact && answer === "roger") settled.add(contact.id);
+    const back = answer === "repeat" ? [{ ...line(stationId, me, ...clips), ...(contact ? { contact } : {}) }] : answer && stationId === options.radar ? [line(stationId, me, "player", "roger")] : [];
+    call(stationId, "answer", [line(me, stationId, clip), ...back], 15, "prompt");
+  }
+
+  function fulfil(request: RadioRequest, alert?: string) {
+    if (request === "picture") picture(alert);
+    else if (request === "landing") clearance();
+    else if ("position" in request) position(request.position);
+    else answer(request.reply, request.to);
+  }
+
   return {
+    /** Asks on the listener's behalf. False when the station is out of range or does not exist, so nobody will answer. */
+    request(request: RadioRequest, station: string, alert?: string): boolean {
+      if (!world || !inService(station) || !audible(station)) return false;
+      asked.push({ request, alert });
+      return true;
+    },
     /** Call every simulation tick. The world is only read four times a second. */
     observe(time: number, read: () => RadioWorld): void {
       if (time - observedAt < OBSERVE_SECONDS) return;
@@ -444,6 +527,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       sightings();
       radar();
       redirect();
+      for (const { request, alert } of asked.splice(0)) fulfil(request, alert);
       if (!talkdown()) landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },

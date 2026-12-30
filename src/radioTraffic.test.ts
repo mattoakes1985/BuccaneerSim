@@ -95,7 +95,7 @@ test("quiet keeps routine calls off the air but not safety calls", () => {
   const r = crossing[0];
   const phantom: AutonomousAircraft = { aircraftId: "phantom-fgr2", phase: "takeoff", north: r.centre[1], east: r.centre[0], altitude: field.elevation, heading: r.heading + Math.PI, speed: 60, route: [], waypoint: 0 };
   const radio = createRadioTraffic(options), own = { ...parked, altitude: 90, onGround: false, 
-    landing: { id: "lossiemouth-05", requested: false, tower: "lossiemouth-tower", inbound: "inboundLossiemouth", join: "join05", runway: main, crossing, elevation: field.elevation, finalRange: 1500 } };
+    landing: { id: "lossiemouth-05", requested: false, tower: "lossiemouth-tower", inbound: "inboundLossiemouth", join: "join05", ask: "askLossiemouth", runway: main, crossing, elevation: field.elevation, finalRange: 1500 } };
   const heard: SentRadio[] = [];
   for (let time = 0; time < 10; time += 0.25) {
     radio.observe(time, () => ({ time, listener: own, aircraft: [{ id: LEAD, state: phantom }], tracks: [] }));

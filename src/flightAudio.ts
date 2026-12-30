@@ -2,7 +2,7 @@ import { fetchAsset } from "./assetUrls";
 import type { FlightState } from "./simulation";
 import type { Call } from "./navigator";
 import { speechTakes } from "./navSpeech";
-import { createIntercomBus, createRadioAudioBus, decodeSpeech, createRadioStatic, scheduleTransmission } from "./radioAudio";
+import { createIntercomBus, createMaskAir, createRadioAudioBus, decodeSpeech, createRadioStatic, scheduleIntercom, scheduleTransmission } from "./radioAudio";
 import { radioBankAvailable, type RadioClip } from "./radioNetwork";
 import "./flightAudio.css";
 
@@ -134,7 +134,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   if (!available) settings.textContent = "Audio unavailable";
   let ctx: AudioContext | undefined, mix: ReturnType<typeof aircraftSound> | undefined;
   const players = new Set<AudioBufferSourceNode>();
-  let voice: GainNode | undefined, intercom: AudioNode | undefined, bank: AudioBuffer | undefined;
+  let voice: GainNode | undefined, intercom: ReturnType<typeof createIntercomBus> | undefined, maskAir: AudioBuffer | undefined, bank: AudioBuffer | undefined;
   let pending: { keys: Call[]; preview: boolean } | undefined,
     muted = false,
     paused = false;
@@ -178,15 +178,9 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     }
     // Schedule the complete call on the audio clock. A low frame rate
     // must not stretch the joins between phrases.
-    let at = ctx.currentTime + 0.01;
-    for (const take of speechTakes(keys)) {
-      const player = ctx.createBufferSource();
-      player.buffer = bank;
-      player.connect(intercom!);
-      player.onended = () => players.delete(player);
+    for (const player of scheduleIntercom(ctx, intercom!, bank, maskAir!, speechTakes(keys), ctx.currentTime + 0.01)) {
+      player.addEventListener("ended", () => players.delete(player));
       players.add(player);
-      player.start(at, take.at, take.seconds);
-      at += take.seconds;
     }
   };
   const enable = document.createElement("button");
@@ -228,6 +222,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     voice.gain.value = level();
     voice.connect(active.destination);
     intercom = createIntercomBus(active, voice);
+    maskAir = createMaskAir(active);
     if (radioBytes) {
       radioVoice = active.createGain();
       // Volume comes last, so turning it down does not change the distortion.

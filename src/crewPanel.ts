@@ -11,8 +11,16 @@ import type { createFlightAudio } from "./flightAudio";
 import { objectives, type Objective } from "./missions";
 import { morayRadioStations, radioStation, transmissionCaption, type RadioRole } from "./radioStations";
 import { radioClips, type Channel, type SentRadio } from "./radioNetwork";
+import { lineText } from "./navSpeech";
+import { needsDecision, radioReplies } from "./radioReplies";
+import type { RadioRequest } from "./radioTraffic";
 import { captionPages, pageAt } from "./captionPages";
 import "./crewPanel.css";
+
+/** How long after a call its replies stay at the top of the menu. */
+const ANSWER_SECONDS = 30;
+/** Aircraft that answer when asked where they are. */
+const positionCalls = ["aircraft:phantom-patrol-1", "aircraft:nimrod-patrol-1", "aircraft:shackleton-patrol-1"];
 
 /** Phones have no room for a whole call, so it is shown a page at a time while it is spoken. */
 function pagedCaption(element: HTMLElement) {
@@ -38,7 +46,8 @@ export function createCrewPanel(
   fields: readonly Airfield[],
   command: CommandSink,
   base?: Airfield,
-  requestPicture?: () => string,
+  /** Asks a station something over the radio. False when nobody will answer. */
+  askStation?: (request: RadioRequest, station: string) => boolean,
   nextTransmission?: (now: number, channel: Channel) => SentRadio | undefined,
 ) {
   let stores: Stores,
@@ -181,16 +190,6 @@ export function createCrewPanel(
   traffic.hidden = true;
   document.body.append(panel, menu, traffic, caption);
   const trafficPages = pagedCaption(traffic), captionText = pagedCaption(caption);
-  const picture = document.createElement("section");
-  picture.className = "radar-picture";
-  picture.hidden = true;
-  picture.setAttribute("aria-label","Moray Radar report");
-  const pictureText = document.createElement("div");
-  const dismiss = document.createElement("button");
-  dismiss.textContent = "Close";
-  dismiss.onclick = () => { picture.hidden = true; };
-  picture.append(pictureText,dismiss);
-  document.body.append(picture);
   const nav = panel.querySelector<HTMLButtonElement>("[data-nav]")!;
   const mode = panel.querySelector<HTMLButtonElement>("[data-mode]")!;
   const route = panel.querySelector<HTMLButtonElement>("[data-route]")!;
@@ -215,12 +214,28 @@ export function createCrewPanel(
     const takes = radioClips(radioStation(message.stationId)?.voiceId ?? "", message.clips);
     if (takes) audio.transmit(takes, urgent);
     else audio.stopRadio();
+    if (radioReplies(message).length) offer(message);
   };
   const deliver = (message: Reply) => {
     const seconds = Math.max(2.5, message.caption.length * 0.088, replyDuration(message));
     captionText.show(message.caption, flight.simulationTime, seconds);
     until = flight.simulationTime + seconds;
     audio.say(message.keys);
+  };
+  /** The last call to the player that can still be answered. */
+  let toAnswer: SentRadio | undefined;
+  const offer = (message?: SentRadio) => {
+    if (message === toAnswer) return;
+    toAnswer = message;
+    if (!menu.hidden && page === "root") rootMenu();
+    if (stores) refresh();
+  };
+  /** The station being asked, and how long to wait. An answer the player asked for comes through even when calls are off. */
+  let awaiting: { station: string; until: number } | undefined;
+  const ask = (request: RadioRequest, station: string) => {
+    clear();
+    if (askStation?.(request, station)) awaiting = { station, until: flight.simulationTime + 25 };
+    else deliver({ keys: ["noAnswer"], caption: lineText("noAnswer") });
   };
   const commands: [NavCommand | "voice", string][] = [
     ["target", "Target"],
@@ -240,7 +255,7 @@ export function createCrewPanel(
     button.onclick = () => {
       if (!navAvailable) return;
       if (command === "voice") audio.toggle();
-      else if (command === "guide" && (stores.talkdown || (requestPicture && radio.mode !== "guided" && stores.objective === "lossiemouth" && !flight.onGround))) talkdown();
+      else if (command === "guide" && (stores.talkdown || (askStation && radio.mode !== "guided" && stores.objective === "lossiemouth" && !flight.onGround))) talkdown();
       else {
         deliver(radio.ask(command, flight, stores));
         if (["target", "ark", "kinloss", "lossiemouth"].includes(command)) {
@@ -273,45 +288,55 @@ export function createCrewPanel(
     },
   );
   const stationButtons: HTMLButtonElement[] = [];
-  const rootButtons: HTMLButtonElement[] = [];
+  const rootButtons: HTMLButtonElement[] = [], replyButtons: HTMLButtonElement[] = [];
   const backButton = document.createElement("button");
   backButton.textContent = "‹ Back";
   backButton.hidden = true;
   menu.append(backButton);
   let page: "root" | "stations" | "navigator" = "root";
   const categories: [RadioRole | "navigator", string][] = [
-    ["navigator","Navigator"],["ground","Ground"],["tower","Tower"],
-    ["approach","Approach"],["radar","Radar"],["aircraft","Other aircraft"],["maritime","Maritime"]
+    ["navigator","Navigator"],["tower","Tower"],["approach","Approach"],["radar","Radar"],["aircraft","Aircraft"]
   ];
   function rootMenu() {
     page = "root";
     follow();
     header.querySelector("strong")!.textContent = "COMMS";
+    replyButtons.splice(0).forEach(b => b.remove());
+    const call = toAnswer;
+    for (const reply of call ? radioReplies(call) : []) {
+      const b = document.createElement("button");
+      b.className = "reply";
+      b.innerHTML = `<kbd>${replyButtons.length + 1}</kbd><span>${reply.label}</span>`;
+      b.title = "To " + radioStation(call!.stationId)?.callsign;
+      b.onclick = () => { if (!navAvailable) return; ask({ reply, to: call! }, call!.stationId); offer(); showMenu(false); };
+      replyButtons.push(b);
+      (replyButtons.at(-2) ?? header).after(b);
+    }
+    if (call && needsDecision(call)) header.querySelector("strong")!.textContent = "ANSWER " + radioStation(call.stationId)?.callsign.toUpperCase();
+    rootButtons.forEach((b, i) => { b.querySelector("kbd")!.textContent = String(replyButtons.length + i + 1); });
     for (const b of [...buttons,...questions,...stationButtons]) b.hidden = true;
     rootButtons.forEach(b=>b.hidden=false);
     backButton.hidden=true;
   }
   function stationMenu(role: RadioRole) {
     page = "stations";
-    rootButtons.forEach(b=>b.hidden=true);
+    [...replyButtons, ...rootButtons].forEach(b=>b.hidden=true);
     stationButtons.forEach(b=>b.remove());
     stationButtons.length=0;
     header.querySelector("strong")!.textContent=role.toUpperCase();
-    for(const station of morayRadioStations.filter(s=>s.role===role && (s.role!=="maritime" || !!flight.carrier))) {
+    for(const station of morayRadioStations.filter(s=>s.role===role)) {
       const b=document.createElement("button");
-      b.textContent=station.callsign+" · pending";
-      b.disabled=true;
-      if(station.id==="moray-radar" && requestPicture){
+      if(station.id==="moray-radar" && askStation){
         b.textContent="Request air picture";
         b.disabled=false;
-        b.onclick=()=>{
-          if(!navAvailable) return;
-          pictureText.textContent="MORAY RADAR\n"+requestPicture();
-          picture.hidden=false;
-          showMenu(false);
-        };
+        b.onclick=()=>{ if(!navAvailable) return; ask("picture",station.id); showMenu(false); };
       }
-      if(station.id==="moray-talkdown" && requestPicture){
+      if(role==="aircraft" && askStation && positionCalls.includes(station.id)){
+        b.textContent=station.callsign+" · say position";
+        b.disabled=false;
+        b.onclick=()=>{ if(!navAvailable) return; ask({position:station.id},station.id); showMenu(false); };
+      }
+      if(station.id==="moray-talkdown" && askStation){
         b.textContent=stores.talkdown ? "End talkdown" : "Request talkdown";
         b.disabled=flight.onGround;
         b.onclick=()=>{ if(!navAvailable || holding) return; talkdown(); showMenu(false); };
@@ -321,17 +346,35 @@ export function createCrewPanel(
         b.textContent = station.callsign + " · choose runway";
         b.disabled = false;
         b.onclick = () => { if (!navAvailable || holding) return; showMenu(false); openTasks(); showRunways(); };
+        // Clearance is for the runway already chosen at this field, or the one into wind.
+        const chosen = stores.objective === "lossiemouth" && landing()?.field.id === field.id ? landing()! : landingRunways(field)[0];
+        const clear = document.createElement("button");
+        clear.textContent = `${station.callsign} · request landing ${chosen.number}`;
+        clear.disabled = !askStation || flight.onGround || !!stores.talkdown;
+        clear.onclick = () => {
+          if (!navAvailable || holding) return;
+          stores.landing = chosen;
+          stores.objective = "lossiemouth";
+          ask("landing", station.id);
+          showMenu(false);
+        };
+        menu.append(clear);
+        stationButtons.push(clear);
       }
+      // A station with nothing to ask of it is left out.
+      if (!b.textContent) continue;
       menu.append(b);
       stationButtons.push(b);
     }
+    stationButtons.forEach((b, i) => { b.innerHTML = `<kbd>${i + 1}</kbd><span>${b.textContent}</span>`; });
+    menu.append(backButton);
     backButton.hidden=false;
   }
   for(const [role,label] of categories) {
     const b=document.createElement("button");
-    b.textContent=label;
+    b.innerHTML=`<kbd></kbd><span>${label}</span>`;
     b.onclick=()=>{
-      if(role==="navigator"){page="navigator";rootButtons.forEach(b=>b.hidden=true);follow();backButton.hidden=false;}
+      if(role==="navigator"){page="navigator";[...replyButtons,...rootButtons].forEach(b=>b.hidden=true);follow();backButton.hidden=false;}
       else stationMenu(role);
     };
     menu.append(b);rootButtons.push(b);
@@ -355,10 +398,10 @@ export function createCrewPanel(
       quiet = radio.mode === "quiet";
     currentMode.textContent = quiet ? "ON REQUEST" : guided ? "GUIDING" : "NORMAL";
     nav.textContent =
-      (stores.talkdown ? "TALKDOWN" : quiet ? "COMMS QUIET" : guided ? "COMMS GUIDE" : "COMMS") +
+      (toAnswer && needsDecision(toAnswer) ? "ANSWER" : stores.talkdown ? "TALKDOWN" : quiet ? "COMMS QUIET" : guided ? "COMMS GUIDE" : "COMMS") +
       (audio.muted || !audio.available ? " · TXT" : "") +
       (menu.hidden ? " ▾" : " ▴");
-    nav.classList.toggle("active", !menu.hidden || guided || stores.talkdown);
+    nav.classList.toggle("active", !menu.hidden || guided || stores.talkdown || (!!toAnswer && needsDecision(toAnswer)));
     labels[4].textContent = stores.talkdown ? "End talkdown" : guided
       ? "End guidance"
       : stores.objective === "ark" || stores.objective === "lossiemouth"
@@ -414,7 +457,7 @@ export function createCrewPanel(
       if (button && !button.hidden) button.click();
     }
     else if (!menu.hidden && /^Digit[1-9]$/.test(event.code))
-      (page==="root" ? rootButtons : page==="stations" ? [...stationButtons,backButton] : menu.classList.contains("follow") ? questions : [...buttons,backButton])
+      (page==="root" ? [...replyButtons, ...rootButtons] : page==="stations" ? [...stationButtons,backButton] : menu.classList.contains("follow") ? questions : [...buttons,backButton])
         .filter((b) => !b.hidden)
         [Number(event.code.slice(-1)) - 1]?.click();
     else if (event.code === "KeyY") buttons[7].click();
@@ -437,13 +480,15 @@ export function createCrewPanel(
     },
     clear() {
       holding = true;
-      picture.hidden = true;
+      awaiting = undefined;
+      toAnswer = undefined;
       showMenu(false);
       clear();
       clearRadio();
     },
     reset() {
-      picture.hidden = true;
+      awaiting = undefined;
+      toAnswer = undefined;
       clear();
       clearRadio();
       radio = createNavRadio(fields, base, radio.mode);
@@ -517,8 +562,12 @@ export function createCrewPanel(
       if (message) deliver(message);
       else if (!caption.hidden && state.simulationTime >= until) clear();
       else if (!caption.hidden) captionText.update(state.simulationTime);
-      const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" || stores.talkdown });
-      if (call) receive(call);
+      const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" || stores.talkdown || (!!awaiting && state.simulationTime < awaiting.until) });
+      if (toAnswer && state.simulationTime > toAnswer.simulationTime + toAnswer.seconds + ANSWER_SECONDS) offer();
+      if (call) {
+        receive(call);
+        if (call.stationId === awaiting?.station) awaiting = undefined;
+      }
       else if (!traffic.hidden && state.simulationTime >= radioUntil) traffic.hidden = true;
       else if (!traffic.hidden) trafficPages.update(state.simulationTime);
     },

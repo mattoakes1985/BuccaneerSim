@@ -28,6 +28,8 @@ cast = {
     "pilot-jackal": "p226",      # Surrey
     "ground-lossie": "p272",     # Edinburgh
     "tower-lossie": "p275",      # Midlothian
+    "tower-kinloss": "p281",     # Edinburgh
+    "talkdown-moray": "p258",    # Southern England
     "radar-moray": "p225",       # Southern England, female
 }
 rate = voice.config.sample_rate
@@ -45,12 +47,12 @@ for station, lines in phrases.items():
     for key, line in lines.items():
         if key in takes:
             continue
-        urgent = key in {"playerAround", "traffic", "around"}
+        urgent = key in {"playerAround", "traffic", "around", "goAround", "breakOff", "breakFast"}
         fragment = re.match(r"digit|clock|mile", key)
         spoken = line.replace("Lossie", "Lossy").replace("nine", "niner" if key == "digit9" else "nine")
         if key.startswith("digit"):
             spoken += "."
-        config = SynthesisConfig(speaker_id=speakers[cast[station]], length_scale=.84 if urgent else .92,
+        config = SynthesisConfig(speaker_id=speakers[cast[station]], length_scale=.84 if urgent or station == "talkdown-moray" else .92,
                                  noise_scale=.4 if fragment else .6, noise_w_scale=.3 if fragment else .5)
         audio = np.concatenate([c.audio_float_array for c in voice.synthesize(spoken, syn_config=config)])
         loud = np.flatnonzero(abs(audio) > .012)

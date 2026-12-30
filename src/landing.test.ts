@@ -102,11 +102,11 @@ test("the tower clears the player to join and land, in that order, on the runway
       const range = 14_000 - 68 * t, f = onFinal(l, Math.max(range, -600));
       theatre.observe({ ...f, simulationTime: t, onGround: range < 0 }, () => [], () => [], l);
       const call = theatre.next(t, { busy: false, routine: true });
-      if (call && !call.stationId.includes("radar")) lines.push(call.text);
+      if (call && !/radar/.test(call.stationId + call.recipientId)) lines.push(call.text);
     }
     const place = l.field === lossie ? "Lossie" : "Kinloss";
-    assert.deepEqual(lines, [`${place} Tower, Jackal One, inbound to land.`, `Jackal One, ${place} Tower, clear to join, runway two ${l.number === "23" ? "three" : "six"}.`,
-      "Jackal One, finals.", `Jackal One, ${place} Tower, clear to land.`]);
+    assert.deepEqual(lines, [`${place} Tower, Jackal One, inbound to land.`, `Jackal One, ${place} Tower, clear to join, runway two ${l.number === "23" ? "three" : "six"}.`, "Clear to join, Jackal One.",
+      "Jackal One, finals.", `Jackal One, ${place} Tower, clear to land.`, "Clear to land, Jackal One."]);
   }
 });
 
@@ -116,9 +116,10 @@ test("an occupied runway delays the clearance, and it comes once the runway is c
   for (let t = 0; t < 60; t += 0.25) {
     theatre.observe({ ...onFinal(l, 4900 - 68 * t), simulationTime: t }, () => t < 20 ? [{ id: "aircraft:phantom-patrol-1", state: phantom(20) }] : [], () => [], l);
     const call = theatre.next(t, { busy: false, routine: true });
-    if (call && !call.stationId.includes("radar")) lines.push(call.text);
+    if (call && !/radar/.test(call.stationId + call.recipientId)) lines.push(call.text);
   }
-  assert.deepEqual(lines, ["Jackal One, finals.", "Jackal One, Lossie Tower, continue approach. Runway in use.", "Jackal One, Lossie Tower, clear to land."]);
+  assert.deepEqual(lines, ["Jackal One, finals.", "Jackal One, Lossie Tower, continue approach. Runway in use.", "Continuing approach, Jackal One.",
+    "Jackal One, Lossie Tower, clear to land.", "Clear to land, Jackal One."]);
 });
 
 test("stepping through the runways leaves no clearances behind, and only the last choice is cleared", () => {
@@ -130,7 +131,7 @@ test("stepping through the runways leaves no clearances behind, and only the las
     for (let t = 0; t < done + 60; t += 0.25) {
       theatre.observe({ ...f, simulationTime: t }, () => [], () => [], t < done ? steps[Math.floor(t / pause)] : settle);
       const call = theatre.next(t, { busy: false, routine: true });
-      if (call && t > done && /tower|player/.test(call.stationId)) after.push(call.text);
+      if (call && t > done && /tower/.test(call.stationId + call.recipientId)) after.push(call.text);
     }
     const joins = after.filter(l => l.includes("clear to join"));
     assert.deepEqual(joins, settle ? ["Jackal One, Lossie Tower, clear to join, runway two three."] : [], `${pause} s apart: ${after.join(" / ")}`);

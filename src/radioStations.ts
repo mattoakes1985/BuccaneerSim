@@ -44,6 +44,8 @@ export interface RadioTransmission {
   readonly clips?: readonly string[];
   /** The contact this call describes, for whoever is keeping a plot. */
   readonly contact?: ContactCall;
+  /** The listener has already said what they will do about this, so the pilot only acknowledges it. */
+  readonly answered?: boolean;
 }
 export function transmissionCaption(message: RadioTransmission): string {
   return (radioStation(message.stationId)?.callsign ?? message.stationId)+": "+message.text;
