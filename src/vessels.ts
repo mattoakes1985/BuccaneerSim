@@ -518,14 +518,19 @@ export interface Vessel {
   place: (north: number, east: number, heading: number, seconds: number, ship?: ShipDamage & { motion: ShipMotion }) => void;
 }
 
+const DAYGLO = rgb(1, .32, .04);
 /** Overall size multipliers: a Buccaneer is about 19 m, so these ships read as 135 m, 250 m and 36 m. The cruiser is true to its published 210 m. */
 const SIZE: Record<ShipKind, number> = { coaster: 1, frigate: 1.2, tanker: 1.4, trawler: 1.2, cruiser: 1 };
 
-export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmosphere, speed: number): Vessel {
+export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmosphere, speed: number, /** Orange bands, for a hulk used as a target. */ banded = false): Vessel {
   const spec = SPECS[kind];
   const k = new Kit(scene, name, kind);
   k.hull(spec);
   spec.build(k);
+  if (banded) for (const z of [-30, 0, 24]) {
+    k.box(spec.beam + .5, 3.4, 9, 0, 2.6, z, DAYGLO, .35);
+    k.box(spec.beam * .8, .3, 9, 0, 10.2, z, DAYGLO, .35);
+  }
   railings(k, spec.stations);
   const root = k.finish();
   const wake = createWake(scene, name, spec.length, spec.beam, air, spec.stations);
@@ -552,7 +557,7 @@ export function createShip(scene: Scene, kind: ShipKind, name: string, air: Atmo
       root.rotation.z -= lie.list;
       root.rotation.x += lie.bowDown;
       root.position.y -= lie.sunk * SIZE[kind];
-      wake.visibility = damage.way;
+      wake.visibility = speed ? damage.way : 0;
       spray(east, north, heading, speed * wake.visibility);
       wake.rotation.z = -root.rotation.z;
       wake.rotation.x = -root.rotation.x;

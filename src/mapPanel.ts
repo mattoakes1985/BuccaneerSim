@@ -431,6 +431,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   return {
     /** Adds what was just heard to the plot. */
     plot(calls: readonly ContactCall[]): void { for (const call of calls) plotContact(nav, call, own, now); stale = true; },
+    /** Rubs a contact out. */
+    rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); if (nav.selected === id) nav.selected = undefined; stale = true; },
     /** What Moray Radar said when asked. Its position for us comes first, because the rest is laid off from it. */
     radar(report: ReturnType<typeof radarReports> | undefined): void {
       if (!report) return;

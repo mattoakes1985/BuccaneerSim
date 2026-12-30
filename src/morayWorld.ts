@@ -11,7 +11,7 @@ import { BEAR_ID, bearVisit } from "./bearPatrol.ts";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK } from "./carrier.ts";
 import { deckBlocksStart } from "./deckTraffic.ts";
-import { contactIds, contacts, CRUISER_TARGET, shipMotion, type Contact, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { contactIds, contacts, CRUISER_TARGET, HULK, shipMotion, type Contact, type PatrolShip, type StrikeId } from "./fleet.ts";
 import { stepDamage, strikeHit, undamaged, type ShipDamage } from "./shipDamage.ts";
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
 import { readNavigation, type NavigationState } from "./navigation.ts";
@@ -65,13 +65,14 @@ export function repairShips(world: World): void {
 }
 
 /** The ship to send the player after: the one asked for, or the next practice ship still moving. */
-export function strikeTarget(world: World, wanted: StrikeId = "alpha"): StrikeId {
+export function strikeTarget(world: World, wanted: StrikeId = "alpha"): Contact | typeof CRUISER_TARGET {
+  if (wanted === HULK) return "alpha";
   if (wanted === CRUISER_TARGET) return world.cruiser ? wanted : "alpha";
   const from = contactIds.indexOf(wanted);
   return [...contactIds.slice(from), ...contactIds].find(id => !isFinite(world.damage[id].disabledAt)) ?? wanted;
 }
 /** Where a target is at the moment. */
-export const targetMotion = (world: World, id: StrikeId) =>
+export const targetMotion = (world: World, id: Contact | typeof CRUISER_TARGET) =>
   id === CRUISER_TARGET && world.cruiser ? world.cruiser.motion : id === CRUISER_TARGET ? shipMotion(contacts.alpha, 0) : shipMotion(contacts[id], world.ships[id]);
 
 /** Put the strike patrol where the world has it, and run weapon times on the world clock. */

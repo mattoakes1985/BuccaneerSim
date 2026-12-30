@@ -2,7 +2,7 @@
  * What the player can be sent to do, in one list for the map, the radio menu and orders from the world.
  * Contacts come from the navigator's plot, so nothing here gives away where one really is. Pure functions over plain data.
  */
-import { CRUISER_TARGET, strikeName, type StrikeId } from "./fleet.ts";
+import { CRUISER_TARGET, HULK, strikeName, type StrikeId } from "./fleet.ts";
 import { fieldName, type LandingRunway } from "./landing.ts";
 import type { Order } from "./orders.ts";
 import type { PlottedContact } from "./navigation.ts";
@@ -47,15 +47,23 @@ export interface Situation {
 
 function contactChoice({ stores, order }: Situation, c: Situation["contacts"][number]): Choice {
   // Unknown aircraft are the Phantoms' work, so only ships are offered as a job.
+  if (c.id === HULK) return { key: "contact:" + c.id, label: `EXERCISE: FIND THE SHIP · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
+    current: stores.objective === "contact" && stores.contact === c.id };
   const ordered = order?.target === c.id;
   const verb = ordered ? `ORDER: ${order.kind === "shadow" ? "SHADOW" : "INVESTIGATE"}` : c.surface && !c.friendly ? "INVESTIGATE" : "STEER TO";
   return { key: "contact:" + c.id, label: `${verb} ${c.name.toUpperCase()} · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
     current: stores.objective === "contact" && stores.contact === c.id && (!ordered || order.accepted), ...(ordered ? { ordered } : {}) };
 }
 
+/** The exercise target has been recognised, so she is no longer something to look for. */
+const sighted = (stores: Stores) => stores.others.some(ship => ship.id === HULK && ship.named);
+
 /** Ships that may be attacked: the cruiser once someone has said what she is, and practice ships only on a training flight. */
 function strikeChoices({ stores, contacts }: Situation): Choice[] {
-  return strikeShips(stores).flatMap(ship => {
+  return strikeShips(stores).flatMap((ship): Choice[] => {
+    // Seen and recognised, she is attacked by name; until then she is only a report.
+    if (ship.id === HULK) return "named" in ship && ship.named && !isFinite(ship.disabledAt) ? [{ key: "strike:" + HULK, label: "EXERCISE: ATTACK THE TARGET", point: HULK, task: { kind: "strike", ship: HULK } as const,
+      current: stores.objective === "target" && stores.selected === HULK }] : [];
     const cruiser = ship.id === CRUISER_TARGET, point = cruiser ? CRUISER_ID : ship.id;
     const offered = cruiser ? ("named" in ship && !!ship.named && contacts.some(c => c.id === CRUISER_ID)) || stores.selected === ship.id : stores.training;
     if (!offered) return [];
@@ -69,7 +77,7 @@ const arkChoice = (stores: Stores): Choice => ({ key: "ark", label: "LAND ON ARK
 
 /** Everything on offer: ships to find first, then attacks, places to land, and aircraft last. */
 export function allChoices(now: Situation): Choice[] {
-  const { stores, contacts, runways, carrier } = now;
+  const { stores, runways, carrier } = now, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
   // In a fixed order, so that a button never moves from under a finger as distances change.
   const strangers = [...contacts].filter(c => !c.friendly).sort((a, b) => a.id < b.id ? -1 : 1);
   const fields = [...new Map(runways.map(r => [r.field.id, r.field])).values()];
@@ -85,7 +93,7 @@ export function allChoices(now: Situation): Choice[] {
 
 /** What can be done about one mark on the chart. */
 export function pointChoices(now: Situation, point: string): Choice[] {
-  const { stores, contacts, runways, carrier } = now;
+  const { stores, runways, carrier } = now, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
   return [
     ...contacts.filter(c => c.id === point).map(c => contactChoice(now, c)),
     ...strikeChoices(now).filter(c => c.point === point),

@@ -32,7 +32,7 @@ Seeing a Bear withdraw, or watching a cruiser until she leaves, should feel like
 
 ## Showing the state of the world
 
-British and NATO readiness, recent performance and available aircraft were in the draft as variables of their own. For now they show through confidence, tension and what is on the readiness board, not as extra hidden scores.
+British and NATO readiness, recent performance and available aircraft were in the draft as variables of their own. For now they show through confidence, tension, Command's trust and what is on the readiness board, not as extra hidden scores.
 
 - **In the air:** tone and amount of radio traffic, controllers' urgency, more taskings, more aircraft at readiness, exercises suspended or interrupted, more unidentified contacts, changes to naval formations, patrols, aircraft availability and exercise schedules.
 - **Operations room (the menu):** daily flying programme, teletype signals and intelligence reports, readiness boards, reconnaissance photographs, weather forecasts, exercise results, notices and changes to readiness, background artwork that changes with events.
