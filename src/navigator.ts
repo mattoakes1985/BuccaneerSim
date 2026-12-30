@@ -3,7 +3,7 @@ import { runwayApproach } from "./sortie.ts";
 import { deckApproach } from "./carrierUi.ts";
 import type { FlightState } from "./simulation.ts";
 import { strikeName, type StrikeId } from "./fleet.ts";
-import { shipsHit, strikeShips, type Stores, type StrikeGuide } from "./stores.ts";
+import { byPlot, shipsHit, SIGHT_NM, strikeShips, type Stores, type StrikeGuide } from "./stores.ts";
 import { createVariety, lineText, type Call, type Line } from "./navSpeech.ts";
 
 export type { Call };
@@ -38,6 +38,7 @@ export function createNavigator() {
     impacts = 0,
     reported = 0,
     selected: StrikeId | undefined,
+    contact: string | undefined,
     objective: Stores["objective"] | undefined,
     runway: Stores["landing"],
     landing = false,
@@ -86,9 +87,10 @@ export function createNavigator() {
       }
       return message;
     };
-    const changed = objective !== undefined && (objective !== stores.objective || selected !== stores.selected || runway !== stores.landing);
+    const changed = objective !== undefined && (objective !== stores.objective || selected !== stores.selected || contact !== stores.contact || runway !== stores.landing);
     runway = stores.landing;
     selected = stores.selected;
+    contact = stores.contact;
     if (changed) {
       landing = false;
       said.clear();
@@ -242,6 +244,9 @@ export function createNavigator() {
       return call("stable", 12, false, "  RWY " + a.number);
     }
     if (state.onGround) return null;
+    if (objective === "contact" || (guide && !guide.falling && !guide.complete && byPlot(stores, state)))
+      // Close to the mark there is more to be seen out of the window than on the plot.
+      return stores.mark && stores.mark.nm > SIGHT_NM ? vector("target", stores.mark.bearing, stores.mark.nm, changed) : null;
     if (!guide || objective !== "target" || guide.falling || guide.complete) return null;
     if (guide.onTarget) return call("release", 5, true);
     const { range, along, across } = guide;

@@ -1,5 +1,5 @@
 import { bayStations, createBay, stepBay, travelTicks } from "./bombBay.ts";
-import { advancePatrol, contacts, createPatrol, shipMotion, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { advancePatrol, contacts, createPatrol, CRUISER_TARGET, strikeName, shipMotion, type PatrolShip, type StrikeId } from "./fleet.ts";
 import { strikeHit } from "./shipDamage.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import type { LandingRunway } from "./landing.ts";
@@ -24,6 +24,8 @@ const wing = [4.48, -4.48, 3.18, -3.18].map((y) => ({
   internal: false as const,
 }));
 export const stations = [...wing, ...bayStations];
+/** Bearing in radians and distance, from where the navigator thinks the aircraft is to where a thing was last reported. */
+export interface Mark { name: string; bearing: number; nm: number; /** Seconds since it was reported. Left out for places. */ age?: number }
 export const createStores = (
   objective: Objective = "target",
   selected: StrikeId = "alpha",
@@ -39,6 +41,12 @@ export const createStores = (
   /** Ships outside the practice patrol that bombs can also hit. */
   others: [] as SurfaceShip[],
   selected,
+  /** The practice ships are in play. Otherwise they are ordinary shipping, off the map and never suggested. */
+  training: objective === "target" && selected !== CRUISER_TARGET,
+  /** The reported contact to go to, by its id on the plot. */
+  contact: undefined as string | undefined,
+  /** Where the navigator's plot has the contact, or whatever else is being steered for. Set from the map, and absent without a fresh report. */
+  mark: undefined as Mark | undefined,
   seconds: 0,
   bestMiss: Infinity,
   /** Where bombs went off in the latest step. */
@@ -54,6 +62,17 @@ export type Stores = ReturnType<typeof createStores>;
 const NEAR_MISS_METRES = 500;
 export const strikeShips = (stores: Stores): (PatrolShip | SurfaceShip)[] => [...stores.ships, ...stores.others];
 export const selectedShip = (stores: Stores) => strikeShips(stores).find((ship) => ship.id === stores.selected) ?? stores.ships[0];
+/** The crew can make out a ship this close, so they no longer need the plot. Matches how near a ship must be to be identified. */
+export const SIGHT_NM = 2;
+/** Whether the target is known only from the plot, and not from the simulation or by eye. */
+export function byPlot(stores: Stores, flight: FlightState): boolean {
+  if (stores.objective === "contact") return true;
+  if (stores.training && stores.selected !== CRUISER_TARGET) return false;
+  if (stores.objective !== "target") return true;
+  const { north, east } = selectedShip(stores).motion;
+  return Math.hypot(north - flight.positionNed.x, east - flight.positionNed.y) > SIGHT_NM * 1852;
+}
+export const targetName = (stores: Stores, flight: FlightState) => byPlot(stores, flight) ? stores.mark?.name ?? "Contact" : strikeName(selectedShip(stores).id);
 export const shipsHit = (stores: Stores) => stores.ships.filter((ship) => isFinite(ship.hitAt)).length;
 type Ground = (north: number, east: number) => number;
 

@@ -882,3 +882,11 @@ The user reported from an iPhone that the marshal could not be read and "the who
 Pass condition: at iPhone and small Android sizes, with the notch and Safari's bars, both ways up, no text or button overlaps another, and the marshal's line is clear of the sight.
 
 `src/touch.css` now gives each item one place: instruments, pause and VIEW on top, crew buttons below, then guidance or warning, radio and navigator in one column between the side controls. On the deck, SINGLE and an unusable ATTACH CAT are hidden. Checked at eleven sizes in headless Chrome with simulated safe areas and the longest texts. An open menu still covers what is under it. Not checked on a real iPhone; user verdict pending.
+
+## E09.3 · Missions on the map · 2026-12-30
+
+Matt reported that missions and the map duplicate each other, that the navigator's targets do not match the contacts to intercept, and that the old training contacts are obsolete except as training.
+
+Pass condition: missions are chosen in one place; a contact reported by Moray Radar can be made the navigator's target, and map, mission line and voice agree on its reported position; practice ships appear only in a training flight.
+
+The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.

@@ -41,12 +41,13 @@ import { createSimulationSession } from "./simulationSession";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry";
 import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
 import { keyboardAxisTargets } from "./controlMap";
-import { selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
+import { byPlot, selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
 import { TALKDOWN_REACH, type Steer } from "./talkdown";
 import { findLanding, landingRunway, landingRunways, type LandingRunway } from "./landing";
 import { createMapPanel, type MapPanel } from "./mapPanel";
+import { ARK_POINT } from "./missionChoices";
 import { morayTowns } from "./navChart";
 import { createDeckService, serviceGuidance } from "./deckService";
 import { createDeckServicePanel } from "./deckServicePanel";
@@ -75,7 +76,7 @@ import { ZERO_POSE, type TrackedPose } from "./headTracking";
 import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
-import { contacts, strikeName } from "./fleet";
+import { contacts, CRUISER_TARGET, strikeName } from "./fleet";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
 import { createGunfire } from "./gunfire";
@@ -88,7 +89,7 @@ import { carrierAction, carrierPose, DECK, overDeck, pushBack, toggleWingFold } 
 import { createCarrierView } from "./carrierView";
 import { carrierCue, guidance } from "./carrierUi";
 
-import { defaultSea, defaultWeather, readPlan, objectives, setPlan, type Start } from "./missions";
+import { defaultSea, defaultWeather, readPlan, objectives, type Objective, setPlan, type Start } from "./missions";
 import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
@@ -389,6 +390,8 @@ function updateFlightReadout(state: FlightState, landing?: LandingRunway): void 
   baseElement.textContent = home && base ? `${base.icao}${landing ? "/" + landing.number : ""} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
+const objectiveText = (objective: Objective, training: boolean) => (objective === "contact" ? "Go to contact" : objective === "target" && !training ? "Strike a ship" : objectives[objective]).toUpperCase();
+
 function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling, steer?: Steer): string {
   if (state.fuelKg <= 0 && !state.onGround) {
     missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
@@ -409,17 +412,27 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
     missionElement.textContent = runway.text;
     return runway.cue;
   }
+  if (stores.objective === "contact" || (!guide.falling && !guide.complete && byPlot(stores, state))) {
+    const { mark } = stores;
+    if (!mark) {
+      missionElement.textContent = "NO RECENT REPORT · ASK RADAR FROM MAP";
+      return "";
+    }
+    const bearing = headingText(mark.bearing), minutes = Math.floor((mark.age ?? 0) / 60);
+    missionElement.textContent = `${mark.name.toUpperCase()} · ${bearing}° · ${mark.nm.toFixed(1)} NM${minutes ? ` · SEEN ${minutes} MIN AGO` : ""}`;
+    return "TGT " + bearing;
+  }
   const ship = selectedShip(stores);
   const name = strikeName(ship.id).toUpperCase();
   if (guide.complete) {
     const practice = stores.ships.some(s => s.id === ship.id);
     if (practice && stores.ships.every(s => isFinite(s.disabledAt))) {
-      missionElement.textContent = "3/3 DISABLED · SELECT OBJECTIVE";
+      missionElement.textContent = "3/3 DISABLED · CHOOSE NEXT ON MAP";
       return "3/3 OUT";
     }
     const count = practice ? shipsHit(stores) : ship.hits;
     const result = !count ? "MISS " + Math.round(stores.bestMiss) + " M" : !practice ? "HITS " + count : count + "/" + stores.ships.length + " HIT";
-    missionElement.textContent = (isFinite(ship.disabledAt) ? name + " OUT · " : !stores.remaining ? "CLEAN · " : "") + result + " · SELECT OBJECTIVE";
+    missionElement.textContent = (isFinite(ship.disabledAt) ? name + " OUT · " : !stores.remaining ? "CLEAN · " : "") + result + " · CHOOSE NEXT ON MAP";
     return result;
   }
   const label = name + (isFinite(ship.hitAt) ? " HIT" : "");
@@ -712,7 +725,7 @@ async function start(): Promise<void> {
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -736,14 +749,21 @@ async function start(): Promise<void> {
     const call = radioTraffic?.next(now, channel);
     if (call?.contact) map?.plot([call.contact]);
     return call;
-  }) : undefined;
-  // Targets are marked where they were briefed to be, not where they have since steamed.
-  const brief = () => stores.ships.map(({ id, motion: { north, east } }) => ({ id, name: contacts[id].name + " (briefed)", kind: "target" as const, north, east }));
-  let briefed = brief();
+  }, point => map?.show(point)) : undefined;
+  // Practice ships tell the crew where they are, so the chart and the navigator agree.
+  const practice = () => stores.training ? stores.ships.map(({ id, motion: { north, east } }) => ({ id, name: contacts[id].name + " (practice)", kind: "target" as const, north, east })) : [];
+  /** A flight sent against the cruiser is told where she was at the start. */
+  const brief = () => {
+    if (stores.objective !== "target" || stores.selected !== CRUISER_TARGET || !world.cruiser) return;
+    const { north, east } = world.cruiser.motion;
+    map?.plot([{ id: CRUISER_ID, name: "Soviet cruiser", friendly: false, surface: true, position: { bearing: 0, rangeNm: 0, from: { north, east } } }]);
+  };
   if (panel) map = createMapPanel({ terrain, seed: world.seed + world.time, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
-    runways: { all: region.airfields.flatMap(field => landingRunways(field)), current: () => panel.landing, pick: panel.land },
-    places: () => [{ id: "ark-royal", name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...(stores.objective === "target" ? briefed : [])] });
-  map?.reset(world.navigation);
+    runways: { all: region.airfields.flatMap(field => landingRunways(field)), current: () => panel.landing },
+    tasks: { stores: () => stores, assign: panel.assign },
+    places: () => [{ id: ARK_POINT, name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...practice()] });
+  map?.reset(world.navigation, world.time);
+  brief();
   const servicePanel = panel && createDeckServicePanel();
   const pauseButton = document.createElement("button");
   pauseButton.className = "sim-pause";
@@ -823,7 +843,7 @@ async function start(): Promise<void> {
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);
-      }, {...plan,objective:stores.objective,target:stores.selected},region.id);
+      }, {...plan,objective:stores.training || !["contact","target"].includes(stores.objective) ? stores.objective : "free",target:stores.selected},region.id);
     };
     const actions = document.createElement("div");
     actions.className = "flight-actions";
@@ -870,8 +890,8 @@ async function start(): Promise<void> {
       radioTraffic = createRadio();
       keptAt = world.time;
       panel?.reset();
-      map?.reset(world.navigation);
-      briefed = brief();
+      map?.reset(world.navigation, world.time);
+      brief();
       chase.state = undefined;
       head.state = createHead();
       look.reset();
@@ -940,6 +960,7 @@ async function start(): Promise<void> {
     headTrackingUi?.update();
     updateFlightReadout(session.flight, panel?.landing);
     touch?.update(session.flight);
+    stores.mark = map?.fix();
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
     const damage = session.flight.lost ? "AIRCRAFT LOST" : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
@@ -947,7 +968,8 @@ async function start(): Promise<void> {
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
     if (guide && damage) missionElement.textContent += "\n" + damage;
-    if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
+    const doing = objectiveText(stores.objective, stores.training);
+    if (guide && subtitle.textContent !== doing) subtitle.textContent = doing;
     if (session.flight.lost) aircraft.setEnabled(false);
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
     if (alerts.call) panel?.warn(alerts.call, session.flight.simulationTime);

@@ -8,7 +8,9 @@
 .map-tools button, .map-foot button { flex: 1 0 auto; min-width: 40px; min-height: 40px; padding: 0 6px; border: 1px solid #26313a80; border-radius: 4px; background: #efebd9; color: inherit; font: inherit;
   letter-spacing: .03em; cursor: pointer; touch-action: manipulation; }
 .map-tools button:disabled { opacity: .45; cursor: default; }
-.map-tools[hidden] { display: none; }
+/* On a phone the missions stay on one line and slide sideways. */
+.is-touch .map-choices { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior: contain; touch-action: pan-x; }
+.is-touch .map-tools.map-choices button { flex: none; padding: 0 9px; font-size: 11px; white-space: nowrap; touch-action: pan-x; }
 .map-tools button[aria-pressed=true] { background: #6a3a78; color: #fff; }
 .map-foot button { flex: none; min-width: 62px; font-variant-numeric: tabular-nums; }
 :is(.map-tools, .map-foot) button:is(:focus-visible, :active) { background: #fff; outline: 2px solid #1f4e8c; }
@@ -28,4 +30,14 @@ body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
   .is-touch #nav-map { top: calc(env(safe-area-inset-top) + 182px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 280px); }
   .is-touch.has-map :is(.radio-caption, .nav-caption) { top: auto; bottom: calc(env(safe-area-inset-bottom) + 350px); }
   .is-touch.has-map .radio-caption { bottom: calc(env(safe-area-inset-bottom) + 394px); }
+}
+/* A phone on its side is short, so the tools stand beside the chart instead of above it. Pinching zooms. */
+@media (orientation: landscape) {
+  .is-touch #nav-map:not([hidden]) { display: grid; grid-template: "choices choices" auto "chart tools" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) 92px; }
+  .is-touch #nav-map canvas { grid-area: chart; height: 100%; }
+  .is-touch .map-choices { grid-area: choices; }
+  .is-touch .map-foot { grid-area: foot; }
+  .is-touch .map-tools:not(.map-choices) { grid-area: tools; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); }
+  .is-touch .map-tools:not(.map-choices) button { min-height: 0; }
+  .is-touch :is([data-do="in"], [data-do="out"]) { display: none; }
 }

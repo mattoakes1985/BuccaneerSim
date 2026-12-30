@@ -160,7 +160,7 @@ test("guided conversation confirms rolling out on course and respects an interve
 test("target dialogue reports damage and cycles past damaged contacts without spending stores", () => {
   const nav = radio(),
     flight = start(),
-    stores = createStores("free");
+    stores = createStores();
   const ask = (key: "nextShip" | "damage" | "target") => nav.ask(key, flight, stores);
   assert.equal(ask("target").keys[0], "alpha");
   assert.deepEqual(ask("damage").keys, ["alpha", "afloat"]);

@@ -11,7 +11,7 @@ npm run dev
 
 Then open the localhost URL printed by Vite (normally `http://127.0.0.1:5173/`).
 
-[Plan a flight](docs/strike.md) from the briefing screen. Moray and Glens offer the same starts, objectives, ship targets, loadouts, weather and sea states. Glens uses a fictional training coast north of the mapped Highlands for the two airfields and fleet. Choose **Airborne** and **Free flight** to start over the Highlands.
+[Plan a flight](docs/strike.md) from the briefing screen. Moray and Glens offer the same starts, objectives, practice ships, loadouts, weather and sea states. Glens uses a fictional training coast north of the mapped Highlands for the two airfields and fleet. Choose **Airborne** and **Free flight** to start over the Highlands.
 
 For direct links, open `?base=lossiemouth` (default) or `?base=kinloss`. The HUD shows bearing and distance to the selected main runway midpoint.
 
@@ -42,7 +42,7 @@ calibrated to those speeds, so this checks calibration rather than proving the m
 * `C` — cycle chase, pilot, profile, plan and front views, followed by the underside in Moray
 * `I` — rotate the bomb bay in flight over Moray
 * `P` — pause to adjust sound, restart or plan another flight
-* `N` — change objective in flight
+* `N` — choose a mission on the map, `T` — map
 * `Q` — ask the navigator for help
 * `Space` — launch from the catapult or release stores in flight
 * `O` — toggle the arrestor hook

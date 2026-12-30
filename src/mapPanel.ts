@@ -1,6 +1,6 @@
 /** The navigator's chart on the player's knee: drawn from the terrain data, with a pencilled plot on top. */
 import { CHART_CELL, CHART_CELLS, chartCorner, chartRow, GRID_ORIGIN, type Town } from "./navChart";
-import { addWaypoint, chartPoints, courseText, createNavigation, layOff, NM, passWaypoint, plotContact, removeWaypoint, selectNext, steer, timeText,
+import { addWaypoint, chartPoints, CONTACT_LIFE, courseText, createNavigation, layOff, NM, passWaypoint, plotContact, removeWaypoint, selectNext, steer, timeText,
   type ChartPoint, type ContactCall, type NavigationState, type Place } from "./navigation";
 import { createReckoning, FIX_ACCURACY, placeBelow, pressWatch, reckon, takeFix, watchSeconds, type Reckoning, type Stopwatch } from "./deadReckoning";
 import type { radarReports } from "./radarPicture";
@@ -9,6 +9,8 @@ import type { FlightState } from "./simulation";
 import type { TerrainStore } from "./terrain";
 import { offset, type Airfield } from "./airfieldGeometry";
 import type { LandingRunway } from "./landing";
+import { allChoices, ARK_POINT, pointChoices, taskPoint, type Choice, type Task } from "./missionChoices";
+import type { Mark, Stores } from "./stores";
 import "./mapPanel.css";
 
 /** Printed pixels per sampled cell, so 15 per kilometre. */
@@ -71,12 +73,14 @@ export interface MapOptions {
   places: () => readonly ChartPoint[];
   /** Asks the radar controller for positions, which arrive through `plot`. Left out where there is no radar. */
   askRadar?: () => void;
-  /** Runways that can be landed on, the one in use, and how to pick another. */
-  runways?: { all: readonly LandingRunway[]; current: () => LandingRunway | undefined; pick: (id: string) => void };
+  /** Runways that can be landed on, and the one in use. */
+  runways?: { all: readonly LandingRunway[]; current: () => LandingRunway | undefined };
+  /** What the player is doing, and how to give them something else to do. */
+  tasks?: { stores: () => Stores; assign: (task: Task) => void };
 }
 export type MapPanel = ReturnType<typeof createMapPanel>;
 
-export function createMapPanel({ terrain, seed, fields, towns, places, askRadar, runways }: MapOptions) {
+export function createMapPanel({ terrain, seed, fields, towns, places, askRadar, runways, tasks }: MapOptions) {
   const airfields: ChartPoint[] = fields.map(f => ({ id: f.id, name: f.id[0].toUpperCase() + f.id.slice(1), kind: "airfield", north: f.runways[0].centre[1], east: f.runways[0].centre[0] }));
   let nav = createNavigation(), edits = 0, savedEdits = 0;
   const corner = chartCorner(terrain);
@@ -84,12 +88,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   // `own` is the navigator's estimate. The true position is only used to measure what the instruments would.
   let truth: Place | undefined, own: Reckoning = createReckoning({ north: 0, east: 0 }, 0, seed), watch: Stopwatch = {}, parked = false;
   let heading = 0, speed = 0, now = 0, note = "", noteUntil = 0;
+  let doing: string | undefined;
   let zoom = START_ZOOM, centre: Place | undefined, open = false, drawnAt = 0, stale = true, warming = true;
 
   const button = document.createElement("button");
   button.dataset.map = "";
   button.className = "map-button";
-  button.title = "Map (T) · next point (E)";
+  button.title = "Map and missions (T, N) · next point (E)";
   button.setAttribute("aria-expanded", "false");
   button.setAttribute("aria-controls", "nav-map");
   document.querySelector(".crew-panel [data-nav]")?.after(button);
@@ -101,28 +106,57 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     <button data-do="centre" title="Centre on aircraft (Home)">CENTRE</button><button data-do="next" title="Next point (E)">NEXT</button>
     <button data-do="mark" title="Waypoint at the middle of the map (Enter)">MARK</button><button data-do="remove" title="Remove this waypoint (Delete)">REMOVE</button>
     ${askRadar ? '<button data-do="radar" title="Ask Moray Radar for positions">RADAR</button>' : ""}<button data-do="close" aria-label="Close map" title="Close (T)">×</button></div>
-    <div class="map-tools" data-runways hidden></div><canvas></canvas><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
+    <div class="map-tools map-choices" data-choices aria-label="Missions"></div><canvas></canvas><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
   document.body.append(root);
   const canvas = root.querySelector("canvas")!, c = canvas.getContext("2d")!, line = root.querySelector<HTMLElement>(".map-line")!;
   const watchButton = root.querySelector<HTMLButtonElement>("[data-do=watch]")!;
   const remove = root.querySelector<HTMLButtonElement>("[data-do=remove]")!;
 
-  const runwayRow = root.querySelector<HTMLElement>("[data-runways]")!;
-  /** Offers the runways of the airfield being steered for. */
-  function drawRunways(): void {
-    const here = runways?.all.filter(r => r.field.id === nav.selected) ?? [];
-    if (runwayRow.dataset.runways !== (here[0]?.field.id ?? "")) {
-      runwayRow.dataset.runways = here[0]?.field.id ?? "";
-      runwayRow.hidden = !here.length;
-      runwayRow.replaceChildren(...here.map((r, i) => {
+  const choiceRow = root.querySelector<HTMLElement>("[data-choices]")!;
+  let listing = false, choices: Choice[] = [];
+  /** Turning to a contact makes it the navigator's target too, unless the crew is busy with something else. */
+  function follow(): void {
+    if (!tasks) return;
+    const { objective, contact } = tasks.stores(), id = nav.selected;
+    if (objective !== "free" && objective !== "contact") return;
+    if (id && (objective === "free" || id !== contact) && nav.contacts.some(c => c.id === id)) tasks.assign({ kind: "contact", contact: id });
+    else if (!id && objective === "contact") tasks.assign({ kind: "free" });
+  }
+  function select(id: string | undefined): void { nav.selected = id; listing = false; follow(); }
+  function choose(choice: Choice): void {
+    listing = false;
+    if (choice.point) nav.selected = choice.point;
+    if (choice.task) tasks!.assign(choice.task);
+    stale = true;
+  }
+  /** Offers what can be done about the mark being steered for, or everything there is to do. */
+  function drawChoices(): void {
+    if (!tasks) return;
+    const situation = { stores: tasks.stores(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
+      contacts: nav.contacts.filter(c => now - c.time < CONTACT_LIFE).map(c => ({ ...c, rangeNm: steer(own, speed, c).rangeNm })) };
+    const here = nav.selected && !listing ? pointChoices(situation, nav.selected) : [];
+    choices = here.length ? here : allChoices(situation);
+    const keys = [...(here.length ? ["all"] : []), ...choices.map(choice => choice.key)];
+    if (choiceRow.dataset.choices !== keys.join()) {
+      choiceRow.dataset.choices = keys.join();
+      choiceRow.replaceChildren(...keys.map((key, i) => {
         const pick = document.createElement("button");
-        pick.dataset.runway = r.id;
-        pick.textContent = `LAND ${r.number}${i ? "" : " · INTO WIND"}`;
-        pick.onclick = () => { runways!.pick(r.id); pick.blur(); stale = true; };
+        pick.dataset.choice = key;
+        pick.title = i < 9 ? `Press ${i + 1}` : "";
+        pick.onclick = () => {
+          const choice = choices.find(c => c.key === key);
+          if (choice) choose(choice); else listing = true;
+          pick.blur();
+          stale = true;
+        };
         return pick;
       }));
     }
-    for (const pick of runwayRow.querySelectorAll<HTMLElement>("[data-runway]")) pick.setAttribute("aria-pressed", String(pick.dataset.runway === runways?.current()?.id));
+    for (const pick of choiceRow.querySelectorAll<HTMLElement>("[data-choice]")) {
+      const choice = choices.find(c => c.key === pick.dataset.choice);
+      setText(pick, choice?.label ?? "‹ ALL");
+      pick.setAttribute("aria-pressed", String(!!choice?.current));
+    }
   }
 
   const points = () => chartPoints(nav, [...airfields, ...places()], now);
@@ -151,7 +185,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     if (!place) { say("Nothing charted near enough to fix on."); return; }
     say(`On top ${place.name}. Position moved ${takeFix(own, place, now, "onTop").toFixed(1)} NM.`);
   }
-  function mark(at: Place): void { edits++; if (!addWaypoint(nav, at)) say("All twelve waypoints are in use."); }
+  function mark(at: Place): void { edits++; listing = false; if (!addWaypoint(nav, at)) say("All twelve waypoints are in use."); }
   function pan(x: number, y: number): void {
     const from = middle(), limit = CHART_CELLS * CHART_CELL;
     centre = { north: Math.max(corner.north - limit, Math.min(corner.north, from.north + y * 1000 / zoom)),
@@ -165,8 +199,9 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     if (x || y) pan(x * (zoom / before - 1), -y * (zoom / before - 1));
     stale = true;
   }
+  function stepOn(): void { selectNext(nav, points()); select(nav.selected); }
   const actions: Record<string, () => void> = {
-    in: () => scale(1.4), out: () => scale(1 / 1.4), centre: () => { centre = undefined; }, next: () => selectNext(nav, points()),
+    in: () => scale(1.4), out: () => scale(1 / 1.4), centre: () => { centre = undefined; }, next: () => stepOn(),
     mark: () => mark(middle()), remove: () => { edits++; if (nav.selected) removeWaypoint(nav, nav.selected); }, close: () => setOpen(false),
     radar: () => askRadar!(), onTop, watch: () => { watch = pressWatch(watch, now); },
   };
@@ -211,7 +246,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     const { x, y } = fromMiddle(event), at = middle();
     const place = { north: at.north - y * 1000 / zoom, east: at.east + x * 1000 / zoom };
     const near = points().map(p => ({ p, away: Math.hypot(p.north - place.north, p.east - place.east) * zoom / 1000 })).sort((a, b) => a.away - b.away)[0];
-    if (near && near.away < 22) nav.selected = near.p.id;
+    if (near && near.away < 22) select(near.p.id);
     else mark(place);
     stale = true;
   };
@@ -231,7 +266,10 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     if (event.ctrlKey || event.altKey || event.metaKey || document.querySelector(".area-select") || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName ?? "")) return;
     const step = event.shiftKey ? arrows[event.code] : undefined;
     if (event.code === "KeyT") { if (!event.repeat) setOpen(!open); }
-    else if (event.code === "KeyE") { if (!event.repeat && !warming) { selectNext(nav, points()); stale = true; } }
+    else if (event.code === "KeyE") { if (!event.repeat && !warming) { stepOn(); stale = true; } }
+    else if (open && /^Digit[1-9]$/.test(event.code) && !document.querySelector("#nav-menu:not([hidden])") && choiceRow.children[Number(event.code.slice(-1)) - 1]) {
+      if (!event.repeat) (choiceRow.children[Number(event.code.slice(-1)) - 1] as HTMLElement).click();
+    }
     else if (event.code === "Digit0" || event.code === "KeyS") { if (!event.repeat && !warming) { actions[event.code === "KeyS" ? "watch" : "onTop"](); stale = true; } }
     else if (open && step) pan(...step);
     else if (open && keys[event.code] && !(event.code === "Enter" && target.tagName === "BUTTON")) { if (!event.repeat || event.code.startsWith("Page")) actions[keys[event.code]](); stale = true; }
@@ -310,6 +348,14 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     c.beginPath();
     route.forEach((w, i) => i ? c.lineTo(x(w.east), y(w.north)) : c.moveTo(x(w.east), y(w.north)));
     c.stroke();
+    const goal = doing === nav.selected ? undefined : all.find(p => p.id === doing);
+    if (goal) {
+      c.strokeStyle = RED;
+      c.lineWidth = 2;
+      ring(x(goal.east), y(goal.north), 14);
+      c.strokeStyle = PENCIL;
+      c.lineWidth = 1.5;
+    }
     const target = all.find(p => p.id === nav.selected);
     if (target) {
       c.setLineDash([7, 5]);
@@ -391,10 +437,24 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       for (const call of contacts) plotContact(nav, call, own, now);
       say(seen ? `Moray Radar has you ${courseText(seen.bearing)}, ${seen.rangeNm} NM from Lossiemouth.` : "Moray Radar cannot see you. Contacts plotted.");
     },
+    /** Opens the map at one of its marks, or at everything there is to do. Asked for the whole list twice, it closes again. */
+    show(point?: string): void {
+      if (!point && open && listing) { setOpen(false); return; }
+      if (point) nav.selected = point;
+      listing = !point;
+      setOpen(true);
+    },
+    /** Where the plot has the contact the crew is after, or else the point being steered for. */
+    fix(): Mark | undefined {
+      const stores = tasks?.stores(), id = stores && ["contact", "target"].includes(stores.objective) ? taskPoint(stores) : nav.selected, point = points().find(p => p.id === id);
+      if (!point) return undefined;
+      const { bearing, rangeNm } = steer(own, speed, point), contact = nav.contacts.find(c => c.id === id);
+      return { name: point.kind === "waypoint" ? "Waypoint " + point.name : point.name, bearing: bearing * Math.PI / 180, nm: rangeNm, ...(contact ? { age: now - contact.time } : {}) };
+    },
     /** Controller buttons. True when the map used the press. */
     command(command: InputCommand): boolean {
       if (command === "map") setOpen(!open);
-      else if (command === "nextPoint") { if (!warming) selectNext(nav, points()); }
+      else if (command === "nextPoint") { if (!warming) stepOn(); }
       else if (command === "onTop" || command === "stopwatch") { if (!warming) actions[command === "onTop" ? "onTop" : "watch"](); }
       else if (command === "view" && open) actions.mark();
       else return false;
@@ -411,7 +471,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     /** The route has changed since it was last saved, perhaps while paused. */
     get edited() { return edits !== savedEdits; },
     /** A new flight takes the world's chart. Without one the route stays, but the old sightings go. */
-    reset(saved?: NavigationState): void { if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
+    reset(saved?: NavigationState, time = 0): void { now = time; doing = undefined; listing = false; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
     update(state: FlightState, loading: boolean): void {
       warming = loading;
       const at = { north: state.positionNed.x, east: state.positionNed.y }, time = state.simulationTime;
@@ -428,15 +488,18 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       if (!stale && wall - drawnAt < 200) return;
       drawnAt = wall;
       stale = false;
+      // A task given anywhere, such as over the radio, is what the map steers for next.
+      const task = tasks && taskPoint(tasks.stores());
+      if (task !== doing) { doing = task; if (task) nav.selected = task; }
       passWaypoint(nav, own);
       const s = steering();
       const running = watchSeconds(watch, now);
       setText(button, `${running === undefined ? "" : `◷ ${timeText(running)} · `}${s ? `${s.point.name.toUpperCase()} ${describe(s)}` : open ? "MAP ▴" : "MAP ▾"}`);
       if (!open) return;
       setText(watchButton, `◷ ${timeText(running ?? 0)}`);
-      drawRunways();
+      drawChoices();
       remove.disabled = !nav.waypoints.some(w => w.id === nav.selected);
-      setText(line, wall < noteUntil ? note : s ? `${s.point.name}: steer ${describe(s)}${s.seconds === undefined ? "" : " to go"}` : "Tap the map to add a waypoint, or tap a mark to steer for it.");
+      setText(line, wall < noteUntil ? note : s ? `${s.point.name}: steer ${describe(s)}${s.seconds === undefined ? "" : " to go"}` : "Choose a mission above, or tap a mark to steer for it. Tap empty map for a waypoint.");
       draw();
     },
   };

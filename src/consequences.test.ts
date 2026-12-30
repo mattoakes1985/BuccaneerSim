@@ -87,7 +87,7 @@ test("the cruiser can be aimed at and asked about like a practice ship", () => {
   bomb(CRUISER_TARGET, 0, 0);
   assert.match(radio.ask("damage", flight, stores).caption, /^Cruiser · She's on fire/);
   radio.ask("nextShip", flight, stores);
-  assert.equal(stores.selected, "alpha");
+  assert.equal(stores.selected, CRUISER_TARGET, "practice ships are never suggested outside training");
 });
 
 test("hits and tension last between flights, and older saves open undamaged and calm", () => {
