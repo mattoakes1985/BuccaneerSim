@@ -1,0 +1,90 @@
+/**
+ * What the player can be sent to do, in one list for the map, the radio menu and, later, orders from the world.
+ * Contacts come from the navigator's plot, so nothing here gives away where one really is. Pure functions over plain data.
+ */
+import { CRUISER_TARGET, strikeName, type StrikeId } from "./fleet.ts";
+import { fieldName, type LandingRunway } from "./landing.ts";
+import type { PlottedContact } from "./navigation.ts";
+import { strikeShips, type Stores } from "./stores.ts";
+import { CRUISER_ID } from "./sovietCruiser.ts";
+
+/** `contact` is anything on the plot: a ship to investigate, or an aircraft the navigator should give bearings to. */
+export type Task = { kind: "contact"; contact: string } | { kind: "strike"; ship: StrikeId } | { kind: "land"; runway: string } | { kind: "ark" } | { kind: "free" };
+export interface Choice {
+  key: string;
+  label: string;
+  /** The mark on the chart it belongs to. */
+  point?: string;
+  /** Left out when picking it only leads to more choices. */
+  task?: Task;
+  current: boolean;
+}
+export const ARK_POINT = "ark-royal";
+
+/** The mark on the chart that the present task is about. */
+export function taskPoint(stores: Stores): string | undefined {
+  switch (stores.objective) {
+    case "contact": return stores.contact;
+    case "target": return stores.selected === CRUISER_TARGET ? CRUISER_ID : stores.selected;
+    case "ark": return ARK_POINT;
+    case "lossiemouth": return stores.landing?.field.id;
+    default: return undefined;
+  }
+}
+
+export interface Situation {
+  stores: Stores;
+  /** Reports still fresh enough to act on, with the distance from where the navigator thinks we are. */
+  contacts: readonly (PlottedContact & { rangeNm: number })[];
+  runways: readonly LandingRunway[];
+  carrier: boolean;
+}
+
+function contactChoice(stores: Stores, c: Situation["contacts"][number]): Choice {
+  // Unknown aircraft are the Phantoms' work, so only ships are offered as a job.
+  const verb = c.surface && !c.friendly ? "INVESTIGATE" : "STEER TO";
+  return { key: "contact:" + c.id, label: `${verb} ${c.name.toUpperCase()} · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
+    current: stores.objective === "contact" && stores.contact === c.id };
+}
+
+/** Ships that may be attacked: the cruiser once someone has said what she is, and practice ships only on a training flight. */
+function strikeChoices({ stores, contacts }: Situation): Choice[] {
+  return strikeShips(stores).flatMap(ship => {
+    const cruiser = ship.id === CRUISER_TARGET, point = cruiser ? CRUISER_ID : ship.id;
+    const offered = cruiser ? ("named" in ship && !!ship.named && contacts.some(c => c.id === CRUISER_ID)) || stores.selected === ship.id : stores.training;
+    if (!offered) return [];
+    const state = isFinite(ship.sunkAt) ? " · SUNK" : isFinite(ship.disabledAt) ? " · OUT" : isFinite(ship.hitAt) ? " · HIT" : "";
+    return [{ key: "strike:" + ship.id, label: `${cruiser ? "STRIKE" : "PRACTISE ON"} ${strikeName(ship.id).toUpperCase()}${state}`, point, task: { kind: "strike", ship: ship.id } as const,
+      current: stores.objective === "target" && stores.selected === ship.id }];
+  });
+}
+
+const arkChoice = (stores: Stores): Choice => ({ key: "ark", label: "LAND ON ARK ROYAL", point: ARK_POINT, task: { kind: "ark" }, current: stores.objective === "ark" });
+
+/** Everything on offer: ships to find first, then attacks, places to land, and aircraft last. */
+export function allChoices(now: Situation): Choice[] {
+  const { stores, contacts, runways, carrier } = now;
+  // In a fixed order, so that a button never moves from under a finger as distances change.
+  const strangers = [...contacts].filter(c => !c.friendly).sort((a, b) => a.id < b.id ? -1 : 1);
+  const fields = [...new Map(runways.map(r => [r.field.id, r.field])).values()];
+  return [
+    ...strangers.filter(c => c.surface).map(c => contactChoice(stores, c)),
+    ...strikeChoices(now),
+    ...(carrier ? [arkChoice(stores)] : []),
+    ...fields.map(f => ({ key: "field:" + f.id, label: `LAND AT ${fieldName(f).toUpperCase()}`, point: f.id, current: stores.objective === "lossiemouth" && stores.landing?.field.id === f.id })),
+    ...strangers.filter(c => !c.surface).map(c => contactChoice(stores, c)),
+    ...(stores.objective === "free" ? [] : [{ key: "free", label: "FREE FLIGHT", task: { kind: "free" } as const, current: false }]),
+  ];
+}
+
+/** What can be done about one mark on the chart. */
+export function pointChoices(now: Situation, point: string): Choice[] {
+  const { stores, contacts, runways, carrier } = now;
+  return [
+    ...contacts.filter(c => c.id === point).map(c => contactChoice(stores, c)),
+    ...strikeChoices(now).filter(c => c.point === point),
+    ...(carrier && point === ARK_POINT ? [arkChoice(stores)] : []),
+    ...runways.filter(r => r.field.id === point).map((r, i) => ({ key: "land:" + r.id, label: `LAND ${r.number}${i ? "" : " · INTO WIND"}`, point, task: { kind: "land", runway: r.id } as const,
+      current: stores.objective === "lossiemouth" && stores.landing?.id === r.id })),
+  ];
+}

@@ -7,14 +7,15 @@ export const starts = {
   approach: "Ark Royal · final",
 };
 export const objectives = {
-  target: "Strike a ship",
+  free: "Free flight",
   ark: "Land on Ark Royal",
   /** The first one was Lossiemouth, and links still say so. `Stores.landing` says which airfield and runway. */
   lossiemouth: "Land at an airfield",
-  free: "Free flight",
+  target: "Training · practice ships",
 };
 export type Start = keyof typeof starts;
-export type Objective = keyof typeof objectives;
+/** `contact` is chosen in flight, from what has been reported, so the briefing does not offer it. */
+export type Objective = keyof typeof objectives | "contact";
 export const loadouts = [4, 6, 8] as const;
 export type Loadout = (typeof loadouts)[number];
 export const defaultLoadout: Loadout = 8;
@@ -48,7 +49,7 @@ export function readPlan(params: URLSearchParams): Plan {
         ? "ark"
         : start === "lossie-final"
           ? "lossiemouth"
-          : "target";
+          : params.has("target") ? "target" : "free";
   const id = params.get("target");
   const plan: Plan = { start, objective };
   if (id && Object.hasOwn(contacts, id)) plan.target = id as StrikeId;

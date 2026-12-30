@@ -323,3 +323,6 @@
 @media (orientation: portrait) and (max-width: 750px) {
   .choices { gap: 9px; }
 }
+
+/* The practice ships belong to training flights only. */
+.area-select:not(.is-training) :is(.targets, .mission-plot [data-ship]) { display: none; }

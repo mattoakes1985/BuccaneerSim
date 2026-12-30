@@ -53,7 +53,7 @@ export function createDeckServicePanel() {
     toggle.setAttribute("aria-expanded", String(open));
   };
   show(false);
-  const others = () => document.querySelector("#nav-menu:not([hidden]), #objectives:not([hidden])");
+  const others = () => document.querySelector("#nav-menu:not([hidden])");
   toggle.onclick = () => { if (!holding) show(menu.hidden); };
   document.addEventListener("pointerdown", event => {
     if (!menu.hidden && !menu.contains(event.target as Node) && event.target !== toggle) show(false);

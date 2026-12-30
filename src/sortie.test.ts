@@ -27,6 +27,7 @@ test("all 20 briefing combinations keep the carrier, stores and all navigator fi
       const nav = createNavRadio(region.airfields, field);
       const stores = createStores(objective);
       assert.equal(stores.remaining, 8);
+      stores.mark = { name: "Unidentified", bearing: 1, nm: 9 };
       for (const destination of ["ark", "lossiemouth", "target", "kinloss"] as const) {
         assert.notEqual(nav.ask(destination, flight, stores).keys[0], "nothing");
       }
@@ -91,6 +92,7 @@ test("navigator follows the pilot's new task without repeating the previous leg"
   const f = spawn("airborne"),
     nav = createNavRadio(region.airfields, field);
   const stores = createStores("free");
+  stores.training = true;
   const update = () => nav.update(f, stores, strikeGuide(stores, f, sea));
   assert.equal(update(), null);
   for (const [objective, match] of [

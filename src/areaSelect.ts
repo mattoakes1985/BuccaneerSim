@@ -57,7 +57,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
     try {
       if (localStorage.getItem("buccaneer-area") === "glens") area = "glens";
     } catch {}
-  const plan: Plan = { start: "airborne", objective: "target", loadout: defaultLoadout, weather: readPlan(new URLSearchParams(location.search)).weather, ...current };
+  const plan: Plan = { start: "airborne", objective: "free", loadout: defaultLoadout, weather: readPlan(new URLSearchParams(location.search)).weather, ...current };
   // Offered only when there is a world to carry on with.
   const saved = isSceneLink(new URLSearchParams(location.search)) ? undefined : worldSummary(readWorld());
   let fresh = false;
@@ -109,7 +109,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
           <button data-world="saved">Carry on · ${worldAge(saved.time)}</button><button data-world="fresh">Start a new world</button></div></section>` : ""}
       </div>
     </div>
-    <footer><span>${current ? "<button data-back>Cancel</button>" : "Change objective in flight with <b>N</b> or the objective menu."}</span>
+    <footer><span>${current ? "<button data-back>Cancel</button>" : "In flight, choose ships to find and places to land on the map."}</span>
       <label class="sky-choice">Sky
         <select aria-label="Weather">${Object.entries(skies).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}</select>
       </label>
@@ -172,6 +172,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
         String(b.dataset.area === area || b.dataset.start === plan.start || b.dataset.objective === plan.objective),
       );
     const id = briefed();
+    overlay.classList.toggle("is-training", plan.objective === "target");
     for (const b of overlay.querySelectorAll<HTMLElement>("button[data-target]"))
       b.querySelector("small")!.textContent = contacts[b.dataset.target as Contact].kind + (shown()?.stopped.includes(b.dataset.target!) ? " · stopped" : "");
     for (const b of overlay.querySelectorAll("button[data-target]"))
@@ -192,7 +193,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       runway: [200, 252, 45],
       "lossie-final": [187, 265, 45],
     }[plan.start];
-    const goal = { ark: arkAt, lossiemouth: plot(0, 0), target: point(id), free: null }[plan.objective];
+    const goal = { ark: arkAt, lossiemouth: plot(0, 0), target: point(id), free: null, contact: null }[plan.objective];
     const beyondChart = y > 360;
     get(".jet").setAttribute("transform", beyondChart ? "scale(0)" : `translate(${x} ${y})rotate(${angle})`);
     if (beyondChart) get(".training-note").textContent = "Highland start south of chart · ";

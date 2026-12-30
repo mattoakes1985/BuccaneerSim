@@ -6,7 +6,7 @@ import { createVariety, lineText, speechSeconds, type Line } from "./navSpeech.t
 import { createNavigator, headingText, relativeDirection, type Destination, type Call } from "./navigator.ts";
 import { contacts, CRUISER_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import type { FlightState } from "./simulation.ts";
-import { selectedShip, type Stores, type StrikeGuide } from "./stores.ts";
+import { byPlot, selectedShip, targetName, type Stores, type StrikeGuide } from "./stores.ts";
 
 export type FollowUp = "turn" | "eta" | "clock";
 export type NavCommand = Destination | FollowUp | "damage" | "nextShip" | "status" | "repeat" | "guide" | "quiet";
@@ -111,6 +111,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
   let automaticUntil = -1,
     lastShip: StrikeId | undefined,
     lastObjective: Stores["objective"] | undefined,
+    lastContact: string | undefined,
     lastLanding: Stores["landing"];
   let subject: Destination | undefined,
     previousFix: Destination | undefined,
@@ -147,6 +148,11 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         );
       };
       const shipFix = () => {
+        if (byPlot(stores, state)) {
+          const { mark } = stores;
+          if (!mark) return acknowledge(phrase("nothing"), now, false);
+          return acknowledge(question ? followUp(question, mark.name, mark.bearing, mark.nm, state, 0, 0) : vector(mark.name, "toTarget", mark.bearing, mark.nm), now);
+        }
         const { id, motion } = selectedShip(stores);
         return fix(strikeName(id), id === CRUISER_TARGET ? "toTarget" : id, motion.north, motion.east, motion.northMps, motion.eastMps);
       };
@@ -182,12 +188,14 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           return fix("Ark Royal", "toArk", carrier.north, carrier.east, carrier.northMps, carrier.eastMps);
         }
         case "damage": {
+          if (!stores.training && stores.objective !== "target") return acknowledge(phrase("nothing"), now, false);
           const ship = selectedShip(stores);
           if (isFinite(ship.sunkAt)) return acknowledge({ keys: ship.id === CRUISER_TARGET ? ["sunk"] : [ship.id, "sunk"], caption: strikeName(ship.id) + " · Sunk" }, now);
           const key = isFinite(ship.disabledAt) ? "disabled" : isFinite(ship.hitAt) ? "smoke" : "afloat";
           return acknowledge({ keys: ship.id === CRUISER_TARGET ? [key] : [ship.id, key], caption: strikeName(ship.id) + " · " + lineText(key) }, now);
         }
         case "nextShip": {
+          if (!stores.training) return acknowledge(phrase("nothing"), now, false);
           if (stores.ships.every((ship) => isFinite(ship.disabledAt))) return acknowledge(phrase("allOut"), now);
           if (!stores.remaining)
             return acknowledge(phrase(stores.ships.every((ship) => isFinite(ship.hitAt)) ? "allHit" : "noStores"), now);
@@ -228,9 +236,10 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
     update(state: FlightState, stores: Stores, guide: StrikeGuide | null): Reply | null {
       // Continue tracking releases and impacts even during silence, so a
       // later request never causes a previous event to be announced.
-      if (lastObjective !== stores.objective || lastShip !== stores.selected || lastLanding !== stores.landing) {
+      if (lastObjective !== stores.objective || lastShip !== stores.selected || lastContact !== stores.contact || lastLanding !== stores.landing) {
         lastLanding = stores.landing;
         lastShip = stores.selected;
+        lastContact = stores.contact;
         automaticUntil = -1;
         lastObjective = stores.objective;
         previousFix = undefined;
@@ -258,7 +267,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       }
       if (message.fix) {
         const { destination, bearing, clock } = message.fix;
-        if (destination === "target") last.caption = strikeName(selectedShip(stores).id) + " · " + last.caption;
+        if (destination === "target") last.caption = targetName(stores, state) + " · " + last.caption;
         useClock = destination === previousFix && !useClock;
         previousFix = destination;
         if (useClock) {

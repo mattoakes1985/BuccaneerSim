@@ -2,7 +2,7 @@
 
 Choose **Moray** or **Glens**. Select a start point and a separate objective. The moving carrier, local airfields, three offshore targets, stores and navigator share a single world. Start airborne, on runway 05 at Lossiemouth, on Ark Royal’s catapult or on final at either destination. The airborne strike begins at 1,000 ft offshore in both regions. Glens uses a fictional training coast for the airfields and fleet. Choose **Airborne** with **Free flight** to begin over the Highlands.
 
-Try **Ark Royal · catapult** with **Strike a ship**. Launch, fly the strike, then tap **Strike ▾** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
+Flights start as **Free flight**. Missions are chosen on the [map](navigation.md#missions). For practice, try **Ark Royal · catapult** with **Training · practice ships**. Launch, fly the strike, then open **MAP** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
 
 Selecting a mission enables audio. On direct links, use **Tap for Sound** or touch a flight control. On the carrier, Space launches and O toggles the hook in flight.
 
@@ -12,7 +12,7 @@ Selecting a mission enables audio. On direct links, use **Tap for Sound** or tou
 | Bay · I | Rotate the door in flight. The button shows its position and any waiting release. |
 | View · C | Cycle past the front view to look up at the bay. |
 | Release · Space | Release when airborne. The strike objective adds aiming guidance. |
-| Objective ▾ · N | Choose Strike, Ark Royal, Lossiemouth or Free flight (1–4). Select Alpha, Bravo or Charlie directly with 5–7. |
+| Map · N or T | Choose a ship to investigate or strike, a place to land, or free flight. Keys 1–9 pick from the row above the chart. |
 | Mute voice · Y | Mute or restore the intercom. Captions continue. |
 | Pause · P | Set aircraft and intercom volumes independently and check the intercom. |
 | Pause → Restart flight | Restore the original briefing and selected load. In the saved Moray world, damage stays. |
@@ -61,9 +61,9 @@ Buccaneer navigator Graham Pitchfork describes the Mk 2's four internal bombs an
 
 ## Offshore patrols
 
-Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the briefing chart. Selecting a ship sets the strike objective. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
+These practice ships belong to **Training · practice ships** in the briefing. In any other flight they are ordinary shipping: not on the map, and never suggested as targets. Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the briefing chart. Selecting a ship starts a training flight. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
 
-The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. A third sinks it. In the saved Moray world damage also lasts between flights: a ship is repaired or replaced once 30 minutes of flying have passed. Elsewhere it lasts until restart or a new flight. **HIT**, **OUT** and **SUNK** in the objective menu show those states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
+The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. A third sinks it. In the saved Moray world damage also lasts between flights: a ship is repaired or replaced once 30 minutes of flying have passed. Elsewhere it lasts until restart or a new flight. **HIT**, **OUT** and **SUNK** on the map show those states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
 
 Each store uses the existing game impact model. The aiming mark follows the next station. The station positions, 0.2 s ripple spacing and navigator timing are game choices. The simulator does not change mass or handling on release. The crew call includes a bearing and nautical miles in the caption when giving a course. Lossiemouth guidance includes line and slope on runway 05 final.
 
@@ -85,7 +85,7 @@ The ship's size, gun numbers and 18-knot cruising speed are [published](https://
 
 For a quick try, open `?region=moray&start=airborne&objective=target&target=cruiser&cruiser=close`. You start pointing at her, about 7 NM away. Links with `cruiser` leave the saved world alone.
 
-In an ordinary flight, **Strike ▾** offers **Cruiser** (or press 8) once she has been identified. Bombs count anywhere along her 210 m hull, and her damage is saved with the Moray world. Another cruiser takes her place after two hours of flying.
+In an ordinary flight, the map offers **Strike cruiser** once she has been identified and while her last report is still on the plot. Until you are within 2 NM the navigator steers you to where she was last reported, not to where she really is. Bombs count anywhere along her 210 m hull, and her damage is saved with the Moray world. Another cruiser takes her place after two hours of flying.
 
 | Hits | Practice ship | Cruiser |
 |---|---|---|

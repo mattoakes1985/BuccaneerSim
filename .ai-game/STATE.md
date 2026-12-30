@@ -900,3 +900,11 @@ The user reported that the on-screen controls get in the way on a phone, that th
 Pass condition: fast and clean, a phone shows only COMMS, MAP, WEAPONS and AIRBRAKE besides stick, throttle and trim; every other control is at most two taps away; nothing overlaps; outside views keep text off the aircraft.
 
 `src/phoneControls.ts` decides when gear and flaps (slow, or out) and the hook (near or returning to the ship, or down) show. WEAPONS opens SINGLE/RIPPLE, BAY and RELEASE; choosing a strike opens it. ALL CONTROLS behind ••• shows everything. Fixed buttons keep their places. Speeds and distances are provisional. Checked at ten phone sizes in headless Chrome. Desktop unchanged. User verdict pending.
+
+## E09.3 · Missions on the map · 2026-12-30
+
+Matt reported that missions and the map duplicate each other, that the navigator's targets do not match the contacts to intercept, and that the old training contacts are obsolete except as training.
+
+Pass condition: missions are chosen in one place; a contact reported by Moray Radar can be made the navigator's target, and map, mission line and voice agree on its reported position; practice ships appear only in a training flight.
+
+The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.

@@ -1,9 +1,10 @@
 # Map and navigation (E09)
 
-Press **T** for the map and **E** to step through the points you can steer for. The map works in flight and while paused.
+Press **T** for the map, **N** for the map with every mission listed, and **E** to step through the points you can steer for. The map works in flight and while paused.
 
 | Action | Keyboard | Mouse or touch | Controller |
 |---|---|---|---|
+| Choose a mission | N, then 1 to 9 | the row above the chart | – |
 | Open or close | T | MAP button | Create (bindable) |
 | Next point to steer for | E | NEXT, or tap a mark | bindable, none by default |
 | Add a waypoint | Enter (middle of the map) | tap empty map, or MARK | R3 while the map is open |
@@ -12,6 +13,19 @@ Press **T** for the map and **E** to step through the points you can steer for. 
 | Ask Moray Radar for positions, yours included | – | RADAR | – |
 | Fix position over a charted place | 0 | ON TOP | bindable, none by default |
 | Stopwatch: start, stop, clear | S | ◷ button | bindable, none by default |
+
+## Missions
+
+The row above the chart is the only place missions are chosen. With nothing selected, or after **‹ ALL**, it lists everything on offer. With a mark selected it lists what can be done there.
+
+- **Investigate** a reported ship, or **Strike** the cruiser once she is identified.
+- **Land** on Ark Royal, or on a runway at Lossiemouth or Kinloss.
+- **Steer to** an aircraft. Aircraft are the Phantoms' work, so this only asks the navigator for bearings.
+- **Practise on** Alpha, Bravo or Charlie, only in a flight briefed as **Training · practice ships**.
+
+Tapping a contact, or answering "Investigating" to a radar call, also makes it the navigator's target. From then on the map, the mission line, the navigator's voice and **Comms → Navigator → Target** all use its last reported position. A contact with no report for 30 minutes goes, and the mission line says so. A red ring marks the mission while you steer for something else, such as a waypoint on the way.
+
+`src/missionChoices.ts` holds the list and the `Task` type. `assign` on the crew panel carries one out, so orders from elsewhere can use it too.
 
 The plain arrow keys still fly the aircraft. A HOTAS binds "Map" and "Next map point" under **K**.
 
@@ -32,7 +46,7 @@ The BASE readout and the navigator's spoken bearings still use the true position
 - `src/deadReckoning.ts` holds the estimate, fixes and the stopwatch. It starts afresh from the true position each flight and is not saved.
 - `src/mapPanel.ts` prints the chart a few rows per frame when first opened, then draws the plot five times a second.
 - A contact is marked only when a radio call or a radar report gives its position (`contact` on `RadioTransmission`), in the round figures spoken. It does not move until reported again, shows its age, and goes after 30 minutes.
-- Strike targets are marked where they were at the start of the flight. Ark Royal's true position is shown, on the assumption that her crews know it.
+- Practice ships are marked where they are, because they tell you. A flight sent against the cruiser from a link is told where she was at the start. Ark Royal's true position is shown, on the assumption that her crews know it.
 - Time to go is distance over present ground speed, as if already heading there.
 
 ## Sources
