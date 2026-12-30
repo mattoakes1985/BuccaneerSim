@@ -908,3 +908,11 @@ Matt reported that missions and the map duplicate each other, that the navigator
 Pass condition: missions are chosen in one place; a contact reported by Moray Radar can be made the navigator's target, and map, mission line and voice agree on its reported position; practice ships appear only in a training flight.
 
 The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.
+
+## E20.5 · Harder to hit, especially low · 2026-12-30
+
+The user found it very easy to get shot and asked for it to be harder, at least at low level.
+
+Pass condition: getting away low is far safer than high at every height down to the sea, high flight stays a real risk, and climbing back lets her find you again.
+
+Cause found: bursts aimed below the sea were lifted to 5 m, so they gathered where a low aircraft flies. Straight escapes at 200 m/s for 50 s after an attack were hit in 84% of 200 runs at 15 m, against 44% at 300 m. Those shells now splash harmlessly. Sea clutter shortens her tracking range and widens her spread below 150 m, and her basic spread is a little wider. The same runs now give 2% at 15 m, 4% at 60 m and 28% at 300 m. Her radar horizon is well beyond gun range, so clutter does the work. All figures are provisional. User verdict pending.

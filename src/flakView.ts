@@ -19,6 +19,11 @@ export function createFlakView(scene: Scene) {
     const { x, y, z } = scene.activeCamera.globalPosition, puff = puffs.begin(x, z);
     for (const b of seen) {
       const age = now - b.at, r = 7 + 5 * Math.sqrt(age);
+      if (b.splash) {
+        // A white column that rises and falls back.
+        if (age < 2.5) puff(b.east - x, 9 * Math.sin(Math.PI * age / 2.5), b.north - z, 3 + age, 11 * Math.sin(Math.PI * Math.min(1, age / 2.5 + 0.1)) + 1, 0.88, 0.92, 0.95, 0.8 * (1 - age / 2.5));
+        continue;
+      }
       puff(b.east - x, b.altitude, b.north - z, r, r, 0.12, 0.12, 0.13, 0.85 * (1 - age / BURST_SECONDS));
       if (age < 0.12) puff(b.east - x, b.altitude, b.north - z, 14, 14, 1, 0.75, 0.35, 1);
     }

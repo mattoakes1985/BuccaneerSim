@@ -33,7 +33,7 @@ export function createCockpitAlerts(start: FlightState) {
   return (guns: readonly ShipGuns[], flight: FlightState): Alerts => {
     const now = flight.simulationTime, parts = damagedParts(flight), before = last.airframe, d = flight.airframe;
     last = flight;
-    const gun = flight.lost ? undefined : guns.find(g => g.tracking(flight));
+    const gun = flight.lost ? undefined : guns.find(g => g.tracking(now));
     const clock = gun ? relativeDirection(Math.atan2(gun.muzzle().east - flight.positionNed.y, gun.muzzle().north - flight.positionNed.x), flight.headingRadians).clock : 0;
     const where = `clock${clock}` as Line;
     const is = !gun ? "quiet" : gun.bursts.length ? "fired" : "tracked";
