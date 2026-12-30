@@ -6,7 +6,8 @@
  * The cruiser's aim is not affected by any of this.
  */
 import { damagedParts, type DamagedPart } from "./airframeDamage.ts";
-import { relativeDirection, type Call } from "./navigator.ts";
+import { relativeDirection } from "./navigator.ts";
+import { lineText, type Call, type Line } from "./navSpeech.ts";
 import type { ShipGuns } from "./shipGuns.ts";
 import type { FlightState } from "./simulation.ts";
 
@@ -22,8 +23,8 @@ export interface Alerts {
   call?: { keys: Call[]; caption: string };
 }
 
-const words: Record<DamagedPart, string> = { portWing: "Port wing.", starboardWing: "Starboard wing.", engine: "Engine's down on power.",
-  fuel: "We're losing fuel.", controls: "Controls are stiff.", skin: "Holes in the skin." };
+const words: Record<DamagedPart, Line> = { portWing: "portWing", starboardWing: "starboardWing", engine: "engineHurt",
+  fuel: "losingFuel", controls: "stiffControls", skin: "skinHoles" };
 const REPEAT_SECONDS = 20, CHIRP_SECONDS = 4, HIT_FLASH_SECONDS = 8, LOCK_FLASH_SECONDS = 4;
 
 export function createCockpitAlerts(start: FlightState) {
@@ -34,18 +35,22 @@ export function createCockpitAlerts(start: FlightState) {
     last = flight;
     const gun = flight.lost ? undefined : guns.find(g => g.tracking(flight));
     const clock = gun ? relativeDirection(Math.atan2(gun.muzzle().east - flight.positionNed.y, gun.muzzle().north - flight.positionNed.x), flight.headingRadians).clock : 0;
-    const where = `${clock} o'clock`, spoken = [`clock${clock}` as Call];
+    const where = `clock${clock}` as Line;
     const is = !gun ? "quiet" : gun.bursts.length ? "fired" : "tracked";
     const result: Alerts = { attention: false, parts, banner: "" };
-    const say = (caption: string, keys: Call[] = []) => { result.call = { caption, keys }; calledAt = now; if (gun) saidClock = clock; };
+    const say = (...keys: Line[]) => {
+      result.call = { keys, caption: keys.map(key => /^clock\d/.test(key) ? `${key.slice(5)} o'clock.` : lineText(key)).join(" ") };
+      calledAt = now;
+      if (gun) saidClock = clock;
+    };
 
     if (gun && was === "quiet") {
       result.tone = "radar"; flashUntil = Math.max(flashUntil, now + LOCK_FLASH_SECONDS); chirpAt = now + CHIRP_SECONDS;
-      say(`Gun radar on us! ${where}.`, spoken);
-    } else if (is === "fired" && was === "tracked") say(`They're shooting! ${where}. Keep turning.`, spoken);
-    else if (!gun && was !== "quiet" && !flight.lost) say("Gun radar's gone. We're clear of him.");
+      say("gunRadar", where);
+    } else if (is === "fired" && was === "tracked") say("shooting", where, "keepTurning");
+    else if (!gun && was !== "quiet" && !flight.lost) say("radarGone");
     else if (gun && (now - calledAt > REPEAT_SECONDS || (now - calledAt > 6 && saidClock && Math.min((clock - saidClock + 12) % 12, (saidClock - clock + 12) % 12) >= 3)))
-      say(`Still on us, ${where}.`, spoken);
+      say("stillOnUs", where);
     // Once fired on, stay "fired" until she loses us: the gap between bursts is not news.
     was = !gun ? "quiet" : was === "fired" ? "fired" : is;
     if (gun && !result.tone && now >= chirpAt) { result.tone = "chirp"; chirpAt = now + CHIRP_SECONDS; }
@@ -57,8 +62,8 @@ export function createCockpitAlerts(start: FlightState) {
     if (!flight.lost && (jump || fresh.length)) {
       result.tone = "hit"; flashUntil = now + HIT_FLASH_SECONDS;
       if (fresh.length || now - hitCalledAt > 8) {
-        const news = (fresh.length ? fresh : parts).slice(0, 2).map(p => words[p]).join(" ");
-        say(`${jump ? fresh.length ? "We're hit!" : "Hit again!" : "We've bent her."} ${news}`);
+        const news = (fresh.length ? fresh : parts).slice(0, 2).map(p => words[p]);
+        say(jump ? fresh.length ? "weAreHit" : "hitAgain" : "bentHer", ...news);
         hitCalledAt = now;
       }
     }

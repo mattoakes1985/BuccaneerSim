@@ -1,7 +1,7 @@
 import { runwayApproach, legNames } from "./sortie.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { carrierPose, overDeck } from "./carrier.ts";
-import clips from "./intercom.json" with { type: "json" };
+import { createVariety, lineText, speechSeconds, type Line } from "./navSpeech.ts";
 import { createNavigator, headingText, relativeDirection, type Destination, type Call } from "./navigator.ts";
 import { contacts, CRUISER_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import type { FlightState } from "./simulation.ts";
@@ -14,7 +14,7 @@ export interface Reply {
   keys: Call[];
   caption: string;
 }
-const phrase = (key: Call): Reply => ({ keys: [key], caption: clips[key].text });
+const phrase = (key: Call): Reply => ({ keys: [key], caption: lineText(key) });
 const digits: Call[] = [
   "digit0",
   "digit1",
@@ -99,11 +99,11 @@ function status(state: FlightState, stores: Stores): Reply {
   const detail = ` · ${stores.ripple ? "Ripple" : "Single"}`;
   return {
     keys,
-    caption: keys.map((k) => clips[k].text.replace(/\.$/, "")).join(" · ") + ` · Flap ${state.flapSetting}${detail}`,
+    caption: keys.map((k) => lineText(k).replace(/\.$/, "")).join(" · ") + ` · Flap ${state.flapSetting}${detail}`,
   };
 }
 
-export const replyDuration = (reply: Reply) => reply.keys.reduce((s, key) => s + clips[key].seconds, 0) + 0.45;
+export const replyDuration = (reply: Reply) => speechSeconds(reply.keys) + 0.45;
 
 export function createNavRadio(fields: readonly Airfield[], base?: Airfield, initialMode: NavMode = "normal") {
   const automatic = createNavigator();
@@ -116,7 +116,10 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
   let last: Reply | undefined,
     mode: NavMode = initialMode,
     busyUntil = -1;
+  const vary = createVariety();
   const acknowledge = (reply: Reply, now: number, remember = true) => {
+    // The same answer twice running gets different words.
+    if (remember && reply.keys.length === 1 && reply.caption === lineText(reply.keys[0])) reply = phrase(vary(reply.keys[0] as Line));
     if (remember) last = reply;
     busyUntil = now + Math.max(2.5, replyDuration(reply));
     return reply;
@@ -178,9 +181,9 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         }
         case "damage": {
           const ship = selectedShip(stores);
-          if (isFinite(ship.sunkAt)) return acknowledge({ keys: ship.id === CRUISER_TARGET ? ["disabled"] : [ship.id], caption: strikeName(ship.id) + " · Sunk" }, now);
+          if (isFinite(ship.sunkAt)) return acknowledge({ keys: ship.id === CRUISER_TARGET ? ["sunk"] : [ship.id, "sunk"], caption: strikeName(ship.id) + " · Sunk" }, now);
           const key = isFinite(ship.disabledAt) ? "disabled" : isFinite(ship.hitAt) ? "smoke" : "afloat";
-          return acknowledge({ keys: ship.id === CRUISER_TARGET ? [key] : [ship.id, key], caption: strikeName(ship.id) + " · " + clips[key].text }, now);
+          return acknowledge({ keys: ship.id === CRUISER_TARGET ? [key] : [ship.id, key], caption: strikeName(ship.id) + " · " + lineText(key) }, now);
         }
         case "nextShip": {
           if (stores.ships.every((ship) => isFinite(ship.disabledAt))) return acknowledge(phrase("allOut"), now);
@@ -247,7 +250,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           stores.remaining
         ) {
           last.keys.push("nextShip");
-          last.caption += " " + clips.nextShip.text;
+          last.caption += " " + lineText("nextShip");
         }
         automaticUntil = state.simulationTime + replyDuration(last);
       }

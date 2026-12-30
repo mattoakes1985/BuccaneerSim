@@ -81,3 +81,22 @@ export function scheduleTransmission(context: BaseAudioContext, bus: ReturnType<
   play(hiss, envelope, start, Math.random() * 3, at + TAIL - start, true).addEventListener("ended", () => envelope.disconnect());
   return sources;
 }
+
+/** The navigator is on the aircraft's own intercom: close and clear, with only the headset's narrower range. */
+export function createIntercomBus(context: BaseAudioContext, destination: AudioNode): AudioNode {
+  const high = context.createBiquadFilter(), low = context.createBiquadFilter(), presence = context.createBiquadFilter(), level = context.createDynamicsCompressor();
+  high.type = "highpass";
+  high.frequency.value = 170;
+  low.type = "lowpass";
+  low.frequency.value = 5200;
+  presence.type = "peaking";
+  presence.frequency.value = 2300;
+  presence.gain.value = 3;
+  level.threshold.value = -22;
+  level.ratio.value = 3;
+  high.connect(presence).connect(low).connect(level).connect(destination);
+  return high;
+}
+
+/** Speech is recorded at 22.05 kHz. Decoding at that rate takes less than half the memory of the output rate. */
+export const decodeSpeech = (data: ArrayBuffer): Promise<AudioBuffer> => new OfflineAudioContext(1, 1, 22050).decodeAudioData(data);

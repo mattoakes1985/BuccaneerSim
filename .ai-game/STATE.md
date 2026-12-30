@@ -819,3 +819,9 @@ The user reported awful flickering when flying out to sea towards the edge of th
 Pass condition: no dark patches, visible edge or flicker over open sea past the mapped area, low or high, in both regions, with the coast and frame rate unchanged.
 
 Past the mapped area the outer ground carried a seabed 0 to 4 m under the sea, too close for the depth buffer. It broke through in dark bands that moved with the eye. Open sea now has no bed there, as was already the rule inside the map. On an M2 Pro in Chrome, pixels that jump between two near-identical views at 1,000 m, 10 km past the edge, fell from 2.0% to 0.12%, against 0.10% near the coast. Views stay clean to 1,400 km in WebGPU, and to 125 km in WebGL2 at up to 11,000 m. Flights across the north and east edges held 60 fps. Beyond about 800 km the airframe itself starts to look slightly rough from rounding. The generated land past the edge still meets the mapped land in blocky steps. User verdict pending.
+
+## E06 · Navigator voice and wording · 2026-12-30
+
+Pass condition: the navigator speaks whole natural phrases in a voice no radio station has, repeats itself less, and says the being-shot-at and damage calls aloud.
+
+301 lines recorded with the Piper VCTK voice (speaker p287). `src/navSpeech.ts` turns heading, range and time tokens into recorded phrases and rotates alternatives. Headings are spoken exactly, ranges rounded, captions exact. Speech is decoded at 22.05 kHz, so the longer bank takes about the same memory as before. Light headset sound only, no radio effect. Tests cover every heading and range and that every line has a take. User verdict pending.
