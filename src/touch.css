@@ -20,7 +20,7 @@
 .t-top { top: var(--top); right: var(--right); display: flex; gap: 6px; }
 .t-menu { top: calc(var(--top) + 48px); right: var(--right); display: grid; z-index: 1; }
 
-.t-lever { left: var(--left); bottom: var(--bottom); width: 52px; height: min(190px, 48vh); pointer-events: auto; touch-action: none; }
+.t-lever { left: var(--left); bottom: var(--bottom); width: 52px; height: min(190px, 48vh); height: min(190px, 48dvh); pointer-events: auto; touch-action: none; }
 .t-fill { position: absolute; left: 23px; bottom: 18px; width: 4px; border-radius: 2px; background: var(--acid); height: calc((100% - 36px) * var(--level, 0)); }
 .t-handle { position: absolute; left: 6px; right: 6px; height: 18px; margin-bottom: -9px; border-radius: 6px; bottom: calc(18px + (100% - 36px) * var(--level, 0));
   background: radial-gradient(circle at 35% 30%, #fff, var(--acid)); box-shadow: 0 0 14px color-mix(in srgb, var(--acid) 60%, transparent); }
@@ -56,3 +56,44 @@
   .t-release { right: var(--right); bottom: calc(var(--bottom) + 214px); }
   .t-brake { bottom: calc(var(--bottom) + 210px); }
 }
+
+/* One place for each thing on a phone. Top row: instruments, pause, VIEW. Second row: crew buttons. Middle: clear, for the sight
+   and the deck marshal. Then one column between the side controls, from the top: guidance or warning, radio, navigator. */
+body.is-touch { --column: calc(50% - 40px + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+  --column-width: calc(100vw - 392px - env(safe-area-inset-left) - env(safe-area-inset-right)); --nav: 59px; --radio: 101px; --guide: 143px; }
+body.is-touch .nav-caption { left: var(--column); bottom: calc(env(safe-area-inset-bottom) + var(--nav)); max-width: var(--column-width); }
+body.is-touch .radio-caption { left: var(--column); bottom: calc(env(safe-area-inset-bottom) + var(--radio)); max-width: var(--column-width); }
+body.is-touch.is-on-deck.strike .hud__brand, body.is-touch .cockpit-warning { top: auto; bottom: calc(env(safe-area-inset-bottom) + var(--guide));
+  left: var(--column); transform: translateX(-50%); width: max-content; max-width: var(--column-width); }
+body.is-touch.is-on-deck.strike #mission { padding: 4px 9px; font-size: .75rem; letter-spacing: .02em; text-wrap: balance; }
+body.is-touch .cockpit-warning { padding: 3px 9px; font-size: .75rem; }
+body.is-touch .sim-pause { left: auto; transform: none; right: calc(env(safe-area-inset-right) + 142px); top: calc(env(safe-area-inset-top) + 8px); width: 40px; height: 40px; }
+body.is-touch .sim-sound { top: calc(env(safe-area-inset-top) + 8px); left: auto; right: calc(env(safe-area-inset-right) + 190px); transform: none; }
+body.is-touch .sim-ai-control { top: calc(env(safe-area-inset-top) + 138px); }
+body.is-touch .crew-panel { gap: 5px; }
+/* On the deck, buttons that can do nothing yet make room for the ones that can. */
+body.is-touch.is-on-deck .crew-panel :is([data-mode], [data-hook]:disabled) { display: none; }
+
+@media (orientation: portrait) {
+  body.is-touch { --column: 50%; --column-width: 86vw; --nav: 268px; --radio: 310px; --guide: 352px; }
+  body.is-touch.strike .hud__brand { top: auto; bottom: calc(env(safe-area-inset-bottom) + var(--guide)); max-width: var(--column-width); }
+  body.is-touch.is-pilot-view:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand { display: none; }
+  .t-turn { top: calc(var(--top) + 176px); margin: 0; }
+}
+@media (orientation: portrait) and (max-height: 700px) { .t-turn { display: none; } }
+/* The shortest phones held upright, with the browser's bars showing: everything closes up. */
+@media (orientation: portrait) and (max-height: 620px) {
+  body.is-touch { --column-width: 94vw; --nav: 260px; --radio: 300px; --guide: 340px; }
+  .t-strip { top: calc(var(--top) + 43px); }
+  .t-trim, .strike .t-trim { bottom: calc(var(--bottom) + 134px); }
+  .t-release { bottom: calc(var(--bottom) + 206px); }
+  .t-brake { bottom: calc(var(--bottom) + 202px); }
+  body.is-touch .crew-panel { top: calc(env(safe-area-inset-top) + 83px); font-size: .6rem; }
+  body.is-touch .crew-panel button { min-height: 36px; padding: 0 6px; }
+}
+/* Sideways, the service menu stays above the stick. Its text already says why it is not ready. */
+@media (orientation: landscape) {
+  body.is-touch #deck-service header { display: none; }
+  body.is-touch #deck-service p { line-height: 1.25; padding-bottom: 0; }
+}
+@media (orientation: portrait) { body.is-touch .sim-sound { left: 10px; right: auto; } }
