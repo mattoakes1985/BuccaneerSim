@@ -599,6 +599,13 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     reaches,
     /** The listener has had a report of this contact on this flight. */
     told: (id: string) => called.has(id),
+    /** How near a stranger must be to be recognised, for how long, and how long it has been that near. */
+    inSight(id: string): { seconds?: number; needed: number; rangeNm: number } {
+      const since = sighted.get(id);
+      return { needed: SIGHT_SECONDS, rangeNm: options.strangers?.[id]?.sightNm ?? SIGHT_NM, ...(since === undefined ? {} : { seconds: observedAt - since }) };
+    },
+    /** A call about a contact, or an order, has yet to be heard to its end. */
+    closing: () => pending.length > 0 || asked.length > 0 || ["contact", "order", "handOver", "answer"].some(topic => network.pending(topic, observedAt)),
     /** The listener has agreed to look at this contact and has not been released. */
     looking: (id: string) => looking.has(id),
     /** Asks on the listener's behalf. False when the station is out of range or does not exist, so nobody will answer. */

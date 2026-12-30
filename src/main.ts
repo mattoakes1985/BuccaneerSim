@@ -27,7 +27,8 @@ import {
   type FlightState,
 } from "./simulation";
 import { createMorayTheatre } from "./morayTheatre";
-import { followCall, orderText, type Order } from "./orders";
+import { lineText } from "./navSpeech";
+import { createCallWatch, type CallWatch } from "./callStatus";
 import { clearTheStart, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
@@ -395,7 +396,7 @@ function updateFlightReadout(state: FlightState, landing?: LandingRunway): void 
 
 const objectiveText = (objective: Objective, training: boolean) => (objective === "contact" ? "Go to contact" : objective === "target" && !training ? "Strike a ship" : objectives[objective]).toUpperCase();
 
-function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling, steer?: Steer, order?: Order): string {
+function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling, steer?: Steer): string {
   if (state.fuelKg <= 0 && !state.onGround) {
     missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
     return "NO FUEL";
@@ -422,8 +423,7 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
       return "";
     }
     const bearing = headingText(mark.bearing), minutes = Math.floor((mark.age ?? 0) / 60);
-    missionElement.textContent = `${mark.name.toUpperCase()} · ${bearing}° · ${mark.nm.toFixed(1)} NM${minutes ? ` · SEEN ${minutes} MIN AGO` : ""}`
-      + (order?.accepted && stores.objective === "contact" && stores.contact === order.target ? "\n" + orderText(order) : "");
+    missionElement.textContent = `${mark.name.toUpperCase()} · ${bearing}° · ${mark.nm.toFixed(1)} NM${minutes ? ` · SEEN ${minutes} MIN AGO` : ""}`;
     return "TGT " + bearing;
   }
   const ship = selectedShip(stores);
@@ -718,8 +718,9 @@ async function start(): Promise<void> {
   const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved) : undefined;
   let radioTraffic = createRadio();
   let keptAt = world.time;
-  /** The contact the player has agreed to go to for the controller. */
-  let realCall: string | undefined;
+  /** The contact the player is on a real job about, and how it stands. */
+  const watchCall = createCallWatch();
+  let realCall: CallWatch = { over: false };
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
@@ -794,7 +795,7 @@ async function start(): Promise<void> {
   beginExercise();
   const showTask = createTaskHold();
   /** How the job in hand stands, from whoever owns it. */
-  const taskStatus = (): TaskStatus | undefined => undefined;
+  const taskStatus = (): TaskStatus | undefined => realCall.status;
   /** The crew hears the news once the panel is ready for it. */
   const tellCrew = () => {
     for (const { plot, assign, say, debrief } of exerciseNews.splice(0)) {
@@ -980,11 +981,15 @@ async function start(): Promise<void> {
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
       (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); if (exercise) exerciseNews.push(...stepExercise(exercise, state, stores, region.airfields)); });
-    // Once the controller is done with the player, the crew takes the exercise up again, or is free.
+    // Once a real job is over, the crew takes the exercise up again, or is free.
     if (radioTraffic) {
-      const { call, over } = followCall(realCall, stores.objective === "contact" ? stores.contact : undefined, radioTraffic);
-      realCall = call;
-      if (over) panel?.assign(exercise && exercise.phase !== "done" ? exerciseTask(exercise) : { kind: "free" });
+      const waiting = exercise && exercise.phase !== "done" ? exerciseTask(exercise) : undefined;
+      realCall = watchCall(radioTraffic, CRUISER_ID, stores.objective === "contact" ? stores.contact : undefined, waiting ? "BACK TO THE EXERCISE" : "NOTHING ELSE FOR NOW · FREE FLIGHT", session.flight.simulationTime);
+      if (realCall.over) {
+        panel?.assign(waiting ?? { kind: "free" });
+        const line = realCall.status?.state !== "done" ? "jobOver" : waiting ? "backToExercise" : "jobDone";
+        panel?.warn({ keys: [line], caption: lineText(line) }, session.flight.simulationTime);
+      }
     }
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
     chase.jolt = fire.jolt;
@@ -1013,12 +1018,12 @@ async function start(): Promise<void> {
     touch?.update(session.flight);
     stores.mark = map?.fix();
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
-    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer(), radioTraffic?.order) : "";
+    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
     const damage = session.flight.lost ? "AIRCRAFT LOST" : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
-    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall ? "REAL · " + missionElement.textContent + "\nEXERCISE WAITING"
+    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall.call ? "REAL · " + missionElement.textContent
       : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
     const job = guide ? showTask(taskStatus(), session.flight.simulationTime) : undefined;
     if (job) missionElement.textContent = taskText(missionElement.textContent ?? "", job);

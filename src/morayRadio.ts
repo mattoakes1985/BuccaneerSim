@@ -110,6 +110,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     told: traffic.told,
     /** The player has agreed to look at this contact and has not been released. */
     looking: traffic.looking,
+    inSight: traffic.inSight,
+    closing: traffic.closing,
     /** The player can hear the controller. */
     inTouch: () => traffic.reaches(RADAR),
     /** What the player has been told so far, to carry into the next flight. */
