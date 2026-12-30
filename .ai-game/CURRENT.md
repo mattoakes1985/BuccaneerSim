@@ -2,10 +2,12 @@
 Updated 2026-12-30. This is the short handover, not a historical log.
 
 ## Product
-Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
+Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
-E20.3/E12.5 orders from the world is in review on `claude/project-thread-l9fyyb`: `src/orders.ts` gives one order at a time about the Soviet cruiser (identify, then shadow), kept in the theatre state and the save. Relief calms the theatre; refusing or leaving her loses her track for 15 minutes. `?region=moray&start=airborne&objective=free&cruiser=close`. User flight pending. On hold: tension levels and a limited skirmish. Matt is reconsidering the balance in favour of mostly training with occasional real events (2026-12-30).
+E20.3/E12.5 orders from the world is in review on `claude/project-thread-l9fyyb`: `src/orders.ts` gives one order at a time about the Soviet cruiser (identify, then shadow), kept in the theatre state and the save. Relief calms the theatre; refusing or leaving her loses her track for 15 minutes. `?region=moray&start=airborne&objective=free&cruiser=close`. User flight pending. Next: E17.2 ship incidents that interrupt an exercise (on top of PR #97), then E12.6 Soviet confidence and tension.
+
+Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. User verdict pending.
 
 E09.3 missions on the map (merged in PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight.
 

@@ -150,3 +150,12 @@ Record only choices that should not be rediscovered by a future agent.
 * **Decision:** 160 x 160 km around RAF Lossiemouth. Heights from OS Terrain 50; buildings and woodland from OS OpenMap Local (NH and NJ squares). Built offline by `scripts/build-terrain.py` into `public/terrain`. OGL credit on screen.
 * **Not mapped:** building heights and colours, fields, moor, snow line, hangar shapes, vessels. These are estimated or illustrative. No woodland or buildings outside NH and NJ.
 * **Rejected:** OS Open TOID (single points, no outlines).
+
+## ADR-GD1: One-page gameplay direction and an ordered backlog
+
+* **Date:** 2026-12-30
+* **Status:** Accepted by Matt, 2026-12-30
+* **Decision:** [DIRECTION.md](DIRECTION.md) governs all gameplay work: exercises are the game and real incidents interrupt them, in one world. The roadmap's Now, Next and Later order replaces the earlier foundations-first sequence.
+* **Rejected:** Adopting the full draft as the direction, because its aircraft, crew stations and multiplayer had no order. That detail is kept in [direction-reference.md](plans/direction-reference.md).
+* **Consequences:** A flyable Phantom comes before any other new aircraft. Multiplayer needs its own decision. Live weapons are never used against friendly forces in an exercise.
+* **Revisit when:** Matt changes the direction, or has flown the exercises and finds they do not carry the game.

@@ -1,5 +1,36 @@
 # Northern Spear — Roadmap II: From Aircraft to Theatre
-Working roadmap, 2026-12-28. Proposed sequencing; no implementation implied.
+The ordered backlog. [DIRECTION.md](../DIRECTION.md) says what the game is; this file says what comes next. Order agreed 2026-12-30; no implementation implied.
+
+## Order of work
+
+Take work from **Now** before **Next**, and **Next** before **Later**. Bugs Matt reports and the urgent visual regressions below come first. If a request does not fit the order, ask Matt and record the answer here.
+
+### Now
+
+| Milestone | Scope | Acceptance condition |
+|---|---|---|
+| E26.1 Buccaneer exercises | Build on the first exercise (E20.6): practice bombing at Tain, Rosehearty and Garvie Island, strikes on hulks and target vessels, red team attacks on friendly ships (simulated only), low-level navigation, carrier qualification. Results are kept in the saved world. | At least three kinds of exercise play differently, the briefing does not give the surprises away, and each ends in a debrief with a result that is still there next flight. |
+| E17.2 Ship incidents | Build on orders (E20.3) and the cruiser (E17.1): real calls about Soviet ships, mid-exercise too, with ships that react to the player. | A real call interrupts an exercise and cannot be mistaken for part of it. The ship behaves differently when shadowed calmly and when pressed, and can be made to leave without a shot. The exercise can then be resumed. |
+| E12.6 Soviet confidence and tension | Two separate values in the saved world. Unanswered incursions raise confidence; aggression raises tension; high tension can tip into a local skirmish. Exercises change neither. | Tests show each value moving without the other. After a flight the player is told what changed and why. A skirmish can start, end by breaking off, and leave lasting losses. |
+| E27.1 Operations room | Turn the start menu into the squadron operations room: flying programme, signals, readiness, exercise results, and what happened while the player was away. | The menu looks different after a quiet spell and after an incident, without meters. One tap still starts a flight, and it is readable on a phone. |
+
+### Next
+
+1. **E15.1 Flyable Phantom.** Interceptions become the player's work. Acceptance: take off, find and identify a Bear under fighter control, see her off, and land, in an aircraft that does not feel like the Buccaneer.
+2. **E14.1 Buccaneer navigator's seat.** Acceptance: fly an exercise from the rear seat with radar, stopwatch, chart and moving map while an AI pilot follows instructions.
+
+### Later, in this order
+
+1. Shackleton and Nimrod operator stations (E15, E20).
+2. The other aircraft: Gannet, Lightning, Hunter, Canberra (E15).
+
+Roles, stations and bases for these are in [direction-reference.md](direction-reference.md).
+
+### Not in the order
+
+- **Multiplayer (E21)** is a separate decision for Matt. Do not build for it until it is taken.
+- **Foundations (F01 to F24)** are done when a milestone above needs one, not for their own sake.
+- Any epic below that is not named above is unscheduled.
 
 ## Functional epics
 - E01 Cockpit completion and instrument fidelity
@@ -16,7 +47,7 @@ Working roadmap, 2026-12-28. Proposed sequencing; no implementation implied.
 - E12 Persistent dynamic theatre, emergent sorties, tension and readiness
 - E13 Crash physics, component damage and failures
 - E14 Rear-seat navigator and AI pilot
-- E15 Additional British aircraft: Gannet AEW, Nimrod, Phantom, Sea Vixen, Hunter, Lightning QRA; AI first
+- E15 Additional British aircraft: Gannet AEW, Nimrod, Phantom, Sea Vixen, Hunter, Lightning QRA, Canberra; AI first
 - E16 Soviet aircraft: Bear-D, Badger, Il-38, MiG-21, MiG-23 initially; historical validation required
 - E17 British and Soviet fleets: Ark Royal, Eagle, escorts, auxiliaries; initial Soviet Sverdlov, Kynda, Kashin, Krivak, intelligence trawler
 - E18 Submarines, initially Victor class
@@ -27,6 +58,8 @@ Working roadmap, 2026-12-28. Proposed sequencing; no implementation implied.
 - E23 Persistent theatre saves and recovery
 - E24 Performance and simulation optimisation
 - E25 Carrier operations: player deck guidance, servicing and autonomous carrier sorties
+- E26 Exercises: the daily work, flown almost blind, with results that last
+- E27 Squadron operations room: the start menu as the state of the theatre
 
 ## Foundations
 - F01 Architecture audit
@@ -54,11 +87,8 @@ Working roadmap, 2026-12-28. Proposed sequencing; no implementation implied.
 - F23 Coordinate, time and unit conventions
 - F24 Versioned state/configuration schemas
 
-## Proposed next sequence
-F16.1 context rationalisation; F01.1 execution-path audit; F14/F15 baseline; F06 input; F02 aircraft definitions; F08 navigation; F03 entities; F04 orchestration. Preserve functional development alongside enabling work. Do not build speculative abstractions without a concrete use case.
-
 ## Design principles
-One persistent theatre independent of players; emergent sorties rather than fixed missions; historical authenticity; interchangeable crew and aircraft; persistent consequences; scalable browser rendering and simulation LOD. Multiplayer readiness now, multiplayer implementation later. Exact historical variants and deployment dates need research.
+[DIRECTION.md](../DIRECTION.md) holds the gameplay principles. For the build: one persistent theatre independent of the player, scalable browser rendering and simulation LOD, and no speculative abstractions without a concrete use.
 
 ## Operational Moray refinements (2026-12-29)
 - E10.4a AI configuration and rigging: explicit flight phases, gear/flap commands, model-specific animation bindings. The Nimrod and Shackleton GLBs have a single body mesh, apart from the undercarriage and the Shackleton's propellers (split out 2026-12-29); Phantom has 22 meshes, no animation clips. Inspect and rig offline; no blind mesh hiding.
@@ -72,7 +102,7 @@ One persistent theatre independent of players; emergent sorties rather than fixe
 - E12.2/E23.1 saved Moray world: clock, ships, AI aircraft, controller and ship stocks carry on between flights (2026-12-29). Open: losses, time passing while away, more than one save.
 - E20.1/E12.3 the cruiser can be attacked, hits on ships are saved, and theatre tension with an alert state answers attacks and eases with time (2026-12-29). E19.1 ships lose way, burn, flood, list and sink according to where and how often they are hit (2026-12-29). E13.1 the player's aircraft can be damaged by its own bombs, overstress and hard landings, and flies accordingly (2026-12-29). E20.2 the cruiser fires back, only if attacked on that flight, with one setting to switch it off (2026-12-29). Hitting the sea or the ground now ends the flight, and being shot at shows, sounds and shakes, with cockpit warnings and navigator calls (2026-12-30). Open: rescue, repairs, visible damage to aircraft, collisions, losing the aircraft for good.
 - E12.1 first theatre controller: Moray Radar's unidentified tracks scramble the Phantom pair, limited by readiness, with seeded Bear visits. Merged 2026-12-29 (PR #59). Open: more squadrons and bases, fuel and weapons for AI aircraft, the Bear reacting to being intercepted.
-- E20.3/E12.5 orders from the world: Moray Radar asks the player to find the ship the Nimrod has reported, then to shadow her; the outcome changes tension, what radar still holds and when the next order comes (2026-12-30, in review). On hold: tension levels with triggers on both sides and a limited skirmish, while the user weighs mostly training with occasional real events (2026-12-30). Open: user verdict, orders about other contacts, more than one order.
+- E20.3/E12.5 orders from the world: Moray Radar asks the player to find the ship the Nimrod has reported, then to shadow her; the outcome changes tension, what radar still holds and when the next order comes (2026-12-30, in review). Next: E17.2, then E12.6. Open: user verdict, orders about other contacts, more than one order.
 - E17.1 first Soviet warship: one Sverdlov-class cruiser steams off the Moray Firth, is found by the Nimrod's own surface search, is reported as unidentified with bearing and range, and is named once the player has seen it. Merged 2026-12-29 (PR #60). Open: escorts, reactions to aircraft, other classes.
 - Asset acceptance: gear/doors, control surfaces, propellers where applicable, appropriate variants, geometry budgets, verified redistribution rights. Free assets only.
 
