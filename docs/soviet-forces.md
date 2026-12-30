@@ -29,7 +29,24 @@ The start menu says what they did and, where it is known, why (`src/sovietSignal
 - Exercises move only trust, through `judgeExercise`, once, when the debrief opens. All three measures shape the next one (`kindOdds` and `termsFor` in `src/exerciseResults.ts`).
 - What happens between flights counts for a fifth as much, so the player's own flights matter most.
 - Tension fades over a flight or two, confidence over several, and trust slowest.
-- `warnedOff` has its amounts but nothing gives that verdict yet, because nobody warns the player yet.
+- After a fight tension has a floor of 50 out of 100. The floor halves in about 24 hours of the Soviets' clock, roughly six flights, and each encounter handled well takes 15% off it.
+
+## The skirmish
+
+`src/skirmish.ts` steps once a second between the two sides. A fight is short, local and about the cruiser only.
+
+| Stage | What happens |
+|---|---|
+| Warning | She trains her guns on you, which the radar warner hears, and tells you to keep clear. On a calm day only a low pass within 700 m does it; at the worst, anything within 2.7 NM. Open bomb doors while closing inside 3 NM also count. Shadowing at 3 to 5 NM is always safe. |
+| Last warning | After 20 seconds of pressing on: shots into the sea ahead, and Moray Radar tells you to open out. Coming back within ten minutes goes straight to this. |
+| Fire | Each further 12 seconds is a roll of the dice, and adds 8 to tension. There is no chance below 30, and never a certainty. |
+| Rash | Above 60, she may open fire on the Nimrod without anything from you. The odds are small each second, and none for an hour after a fight. |
+| Weapons released | By radio, 8 seconds after she fires. With low trust, or if you pressed on after a warning, it takes 40. If you bombed her without leave it never comes. |
+| End | She breaks off (a roll every 20 seconds, likelier with each hit, a timid captain or low confidence), you stay 5 NM clear for 20 seconds, she is stopped, you are lost, or Command calls a cease fire. |
+
+What it leaves: one verdict for the visit (`defended`, `provoked` or `attacked`), the tension floor, a sunk ship, and a count of Buccaneers lost that is never made good and is shown on the start menu. A fight in progress is not saved; its consequences are, as they happen. The Nimrod always gets away, and the Bear and the Phantoms take no part yet.
+
+To try it: `?region=moray&start=airborne&objective=free&cruiser=close&skirmish` has her fire on the Nimrod after 25 seconds. `&tension=70` instead of `&skirmish` starts on edge, so that flying close brings the warnings.
 
 ## Using them elsewhere
 
