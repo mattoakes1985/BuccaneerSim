@@ -25,7 +25,8 @@
     "digit7": "seven",
     "digit8": "eight",
     "digit9": "nine",
-    "takeOver": "Jackal One, Sabre, we have the contact. You are released, thank you."
+    "takeOver": "Jackal One, Sabre, we have the contact. You are released, thank you.",
+    "looking": "Sabre, looking."
   },
   "pilot-sabre-two": {
     "airborne": "Sabre Two, airborne.",
@@ -54,7 +55,9 @@
     "digit6": "six",
     "digit7": "seven",
     "digit8": "eight",
-    "digit9": "nine"
+    "digit9": "nine",
+    "roger": "Roger, Mariner One.",
+    "visual": "Mariner One, traffic in sight."
   },
   "pilot-watchman": {
     "normal": "Moray Radar, Watchman One, operations normal, continuing patrol.",
@@ -74,7 +77,9 @@
     "digit6": "six",
     "digit7": "seven",
     "digit8": "eight",
-    "digit9": "nine"
+    "digit9": "nine",
+    "roger": "Roger, Watchman One.",
+    "visual": "Watchman One, traffic in sight."
   },
   "pilot-jackal": {
     "bear": "Moray Radar, Jackal One, visual with your contact. One Soviet Bear.",
@@ -215,11 +220,16 @@
     "seenOff": "It is going home. You are released, good work.",
     "relieved": "You are relieved. Mariner One has the ship. Good work.",
     "unwatched": "You have left the ship. Nobody is watching it.",
-    "goesUnwatched": "Roger. Nobody will be watching the ship."
+    "goesUnwatched": "Roger. Nobody will be watching the ship.",
+    "marinerCall": "Mariner One, Moray Radar.",
+    "watchmanCall": "Watchman One, Moray Radar.",
+    "lanceCall": "Lance One, Moray Radar.",
+    "keepWatch": "Roger. Keep watching it."
   },
   "pilot-lance": {
     "final": "Ark Royal, Lance One, finals, hook down.",
-    "around": "Lance One, going around."
+    "around": "Lance One, going around.",
+    "airborne": "Moray Radar, Lance One, airborne from Ark Royal."
   },
   "maritime-ark": {
     "land": "Lance One, Ark Royal, deck clear, land.",

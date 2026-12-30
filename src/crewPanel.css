@@ -95,6 +95,9 @@ body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
 .radio-caption.urgent::before {
   color: #ff9d6b;
 }
+/* Between other people, so nothing for the player to act on. */
+.radio-caption.overheard { color: #c3cdd0; }
+.radio-caption.overheard::before { content: "OVERHEARD  "; color: #93a3a8; }
 .is-pilot-view .radio-caption {
   bottom: 5.6rem;
 }
@@ -413,5 +416,6 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 }
 .is-touch .nav-caption { border-left-color: #e9ac59; }
 .is-touch .radio-caption.urgent { border-left-color: #ff9d6b; }
+.is-touch .radio-caption.overheard { border-left-color: #93a3a8; }
 /* A radio call names its station, and the edge colour tells the two apart. */
 .is-touch .radio-caption::before { content: none; }
