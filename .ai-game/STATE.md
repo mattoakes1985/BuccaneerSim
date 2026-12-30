@@ -909,6 +909,22 @@ Pass condition: missions are chosen in one place; a contact reported by Moray Ra
 
 The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.
 
+## E20.6 · First exercise · 2026-12-30
+
+Matt wants most flying to be exercises treated as if real, "almost blind", with real calls interrupting them; exercises do not move tension.
+
+Pass condition: one exercise runs from tasking to debrief in the saved world; the tasking does not give away the position or the surprises; the target can be bombed and is unmistakable before release; it can be set aside for another task and resumed at no cost; tension is untouched.
+
+`src/exercise.ts` is plain data and pure functions. The hulk is in `stores.others` but never registered as a ship, so the theatre, radar and guns do not know her. Being set aside is read from the chosen task, so a real call only has to assign its own task and give back `exerciseTask` afterwards. Unit tests fly whole exercises by placing the aircraft; headless Chrome checked the tasking, setting aside, resuming, a loss, the debrief and the next exercise. A complete flight with bombs and a landing has not been flown by hand. User verdict pending.
+
+## UI · Start menu · 2026-12-30
+
+Matt asked for another look at the game menu, and for it to be "visually appealing and in keeping with a 1972 Cold War feel".
+
+Pass condition: one tap returns to the lasting world with the last start, load and weather; nothing chosen on the in-flight map is repeated; on an iPhone held sideways everything fits without scrolling.
+
+`src/flightMenu.ts` holds the choices: an exercise (the default) or free flight, three starts in the one lasting world, and the remembered last flight. Matt ruled out a separate practice page: exercises are the daily work, with real calls as interruptions. Practice ships and the Glens stay reachable by link. Matt rejected the first, flat look: it should be "like a realistic 70s Manila briefing doc and a set of real paper charts", with "grime and vignette". It is now a rendered manila folder on a desk, with folded charts printed from the game's own map data and a typed sheet; see `docs/asset-pipeline.md`. Special Elite (Apache 2.0) and Oswald (OFL) are bundled from `@fontsource`. Checked in headless Chrome at eight sizes from 1280x720 to 390x664; at 568x320 the choices scroll. Not checked on a real phone; user verdict pending.
+
 ## E08 · Inverness, and taking off from Kinloss · 2026-12-30
 
 Matt asked for more roadmap steps; the project coordinator picked Kinloss and Inverness as usable fields. Kinloss could already be landed at.

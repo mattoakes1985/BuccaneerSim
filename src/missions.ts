@@ -9,6 +9,7 @@ export const starts = {
   approach: "Ark Royal · final",
 };
 export const objectives = {
+  exercise: "Exercise",
   free: "Free flight",
   ark: "Land on Ark Royal",
   /** The first one was Lossiemouth, and links still say so. `Stores.landing` says which airfield and runway. */

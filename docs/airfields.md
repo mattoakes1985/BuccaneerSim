@@ -39,7 +39,7 @@ The satellite tiles are drawn 25 m east and 25 m north of the National Grid posi
 
 ## Taking off from Kinloss or Inverness
 
-Choose **Kinloss** or **Inverness** as the start, or use `?region=moray&start=kinloss` or `start=inverness`. In tests a loaded Buccaneer is airborne from Inverness 06 with about 830 m left, and a hands-off landing with full braking stops with about 400 m left.
+Use `?region=moray&start=kinloss` or `start=inverness`. The start menu does not offer them yet. In tests a loaded Buccaneer is airborne from Inverness 06 with about 830 m left, and a hands-off landing with full braking stops with about 400 m left.
 
 ## Choosing a runway
 

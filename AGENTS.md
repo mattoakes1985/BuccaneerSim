@@ -1,11 +1,22 @@
 # Buccaneer Sim agent instructions
 
-Read `.ai-game/CURRENT.md` and `.ai-game/config.yaml` before changing code. Use the roadmap, module notes, DECISIONS.md and foundation-reset plan only for relevant architectural decisions or task constraints. Search STATE.md and ITERATION_LOG.csv for relevant history; do not load them wholesale by default. If a historical constraint is uncertain, inspect its source before editing.
+Read [DIRECTION.md](.ai-game/DIRECTION.md) first: it is one page, and all gameplay work follows it. If a task conflicts with it, stop and ask Matt; only Matt changes it. Then read `.ai-game/CURRENT.md` and `.ai-game/config.yaml` before changing code. Use the roadmap, module notes, DECISIONS.md and foundation-reset plan only for relevant architectural decisions or task constraints. Search STATE.md and ITERATION_LOG.csv for relevant history; do not load them wholesale by default. If a historical constraint is uncertain, inspect its source before editing.
+
+## Where things are written
+
+| Kind | Answers | Where |
+|---|---|---|
+| Direction | What the game is and how it should feel | [DIRECTION.md](.ai-game/DIRECTION.md). One page; only Matt changes it. Keep it short: build detail goes below. |
+| Roadmap | What to build next, and when it is done | [northern-spear-roadmap.md](.ai-game/plans/northern-spear-roadmap.md) |
+| Technical documentation | How the systems work | [docs/](docs/) |
+| Research | Evidence and references behind choices | [.ai-game/research/](.ai-game/research/README.md) |
+
+Priorities can change in the roadmap without changing the direction. Put a fact in one of these and link to it from the others.
 
 ## Task discovery
 
 - Start with [CURRENT.md](.ai-game/CURRENT.md) and [config.yaml](.ai-game/config.yaml).
-- [Northern Spear Roadmap II](.ai-game/plans/northern-spear-roadmap.md) is the canonical functional backlog. Select a milestone ID and read its acceptance conditions before implementation. For carrier work (E25), also read [carrier.md](docs/carrier.md).
+- [Northern Spear Roadmap II](.ai-game/plans/northern-spear-roadmap.md) is the canonical functional backlog, in order: take work from Now before Next. Select a milestone ID and read its acceptance conditions before implementation. For carrier work (E25), also read [carrier.md](docs/carrier.md).
 - Verify the current branch, open PRs and relevant implementation before relying on handover status. Distinguish planned, implemented, tested and user-accepted work. Record newly agreed scope in the roadmap, not only in chat or historical logs.
 
 ## Asset delivery (mandatory for asset changes)

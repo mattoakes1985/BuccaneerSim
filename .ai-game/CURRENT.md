@@ -2,12 +2,16 @@
 Updated 2026-12-30. This is the short handover, not a historical log.
 
 ## Product
-Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
+Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
-E08 Inverness (Dalcross) is in review on `claude/project-thread-3sgbqt`: the field as it was before its 1974 runway extension, runway 06/24, with landing, tower, talk-down and navigator; `?start=kinloss` and `?start=inverness` take off from the other fields. `inverness()` in `scripts/build-airfields.py` holds the traced figures. The talk-down controller now works from the airfield being landed at. Known: satellite tiles are drawn 25 m north-east of everything else over all of Moray; not changed. Next: user flight, then add both starts to the redesigned menu (PR #93).
+E08 Inverness (Dalcross) is in review on `claude/project-thread-3sgbqt`: the field as it was before its 1974 runway extension, runway 06/24, with landing, tower, talk-down and navigator; `?start=kinloss` and `?start=inverness` take off from the other fields. `inverness()` in `scripts/build-airfields.py` holds the traced figures. The talk-down controller now works from the airfield being landed at. Known: satellite tiles are drawn 25 m north-east of everything else over all of Moray; not changed. Next: user flight.
 
-E09.3 missions on the map is merged (PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight. Next: orders from the world (E12, E20) through `assign`.
+E20.6 first exercise is in review on `claude/project-thread-fu4jnw`: `src/exercise.ts` holds the tasking, surprises, hulk and debrief; `exerciseTask` and `onExercise` are how a real call sets it aside and it is taken up again. User flight pending. Exercises are to be most of the game, with real calls interrupting them (Matt, 2026-12-30). Next: real calls during an exercise, recorded voices, mock fighter attacks.
+
+E09.3 missions on the map (merged in PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight. Next: orders from the world (E12, E20) through `assign`.
+
+Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. An exercise is the default task, with free flight beside it. The menu must not say what an exercise holds.
 
 E11.4 threat-first radar controller is in review on `claude/project-thread-2tdy4j`: Moray Radar reports only `strangers` (range, height, heading, steer, updates as they move), from Lossiemouth when the player is below cover. Known friendlies are not announced; collision warnings are unchanged. Calls are in `radar()` in `src/radioTraffic.ts`.
 
