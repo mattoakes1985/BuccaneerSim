@@ -54,3 +54,15 @@ The BASE readout and the navigator's spoken bearings still use the true position
 Coast, lochs and heights: OS Terrain 50, Open Government Licence. Town positions are National Grid references, checked against OS building data (Helmsdale has none to check against). The colours and symbols are original, after the general look of period topographical air charts; no chart was scanned or traced. The purple airfield symbols and height bands are not claimed to match a particular edition.
 
 Provisional game values: all navigation errors and fix accuracies, twelve waypoints, arrival within 0.5 NM, contact life of 30 minutes.
+
+## Exercises
+
+Open `?region=moray&start=airborne&objective=exercise`. The start menu does not offer exercises yet. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
+
+- Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
+- After four minutes of searching near the reported position you are given a better one.
+- Two hits stop her. You are then told where to land. Landing, or losing the aircraft, ends the exercise and pauses on a debrief. **NEXT EXERCISE** starts another.
+- The mission line begins with **EXERCISE**. Taking another task on the map or over the radio sets the exercise aside with its clock stopped, at no cost. Choose it on the map to carry on.
+- It is flown in the saved Moray world with your real fuel and bombs. Hits on the hulk do not change tension. Bombs on any other ship are real, and the debrief says so.
+
+Add `&exercise=<number>` to repeat one, and `&inspect=exercise` to look at the hulk. The rules are in `src/exercise.ts`. All positions, limits and wording are game choices, and the new wording is captions only.

@@ -909,6 +909,14 @@ Pass condition: missions are chosen in one place; a contact reported by Moray Ra
 
 The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.
 
+## E20.6 · First exercise · 2026-12-30
+
+Matt wants most flying to be exercises treated as if real, "almost blind", with real calls interrupting them; exercises do not move tension.
+
+Pass condition: one exercise runs from tasking to debrief in the saved world; the tasking does not give away the position or the surprises; the target can be bombed and is unmistakable before release; it can be set aside for another task and resumed at no cost; tension is untouched.
+
+`src/exercise.ts` is plain data and pure functions. The hulk is in `stores.others` but never registered as a ship, so the theatre, radar and guns do not know her. Being set aside is read from the chosen task, so a real call only has to assign its own task and give back `exerciseTask` afterwards. Unit tests fly whole exercises by placing the aircraft; headless Chrome checked the tasking, setting aside, resuming, a loss, the debrief and the next exercise. A complete flight with bombs and a landing has not been flown by hand. User verdict pending.
+
 ## UI · Start menu · 2026-12-30
 
 Matt asked for another look at the game menu, and for it to be "visually appealing and in keeping with a 1972 Cold War feel".
