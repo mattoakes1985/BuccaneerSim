@@ -11,14 +11,14 @@ export interface RadioStation {
   /** Beyond this range a listener is assumed to be on another frequency. Provisional. */
   readonly serviceNm?: number;
 }
-const LOSSIEMOUTH = { north: 0, east: 0, altitude: 35 };
+const LOSSIEMOUTH = { north: 0, east: 0, altitude: 35 }, KINLOSS = { north: -6626, east: -13_589, altitude: 30 };
 /** Fictional working callsigns; historical allocations and frequencies are not asserted. */
 export const morayRadioStations: readonly RadioStation[] = [
   {id:"navigator",role:"navigator",callsign:"Navigator",voiceId:"navigator-recorded"},
   {id:"lossiemouth-ground",role:"ground",callsign:"Lossie Ground",voiceId:"ground-lossie",site:LOSSIEMOUTH,serviceNm:5},
   {id:"lossiemouth-tower",role:"tower",callsign:"Lossie Tower",voiceId:"tower-lossie",site:LOSSIEMOUTH,serviceNm:15},
   {id:"kinloss-ground",role:"ground",callsign:"Kinloss Ground",voiceId:"ground-kinloss"},
-  {id:"kinloss-tower",role:"tower",callsign:"Kinloss Tower",voiceId:"tower-kinloss"},
+  {id:"kinloss-tower",role:"tower",callsign:"Kinloss Tower",voiceId:"tower-kinloss",site:KINLOSS,serviceNm:15},
   {id:"moray-approach",role:"approach",callsign:"Moray Approach",voiceId:"approach-moray"},
   {id:"moray-radar",role:"radar",callsign:"Moray Radar",voiceId:"radar-moray",site:LOSSIEMOUTH,serviceNm:60},
   {id:"aircraft:phantom-patrol-1",role:"aircraft",callsign:"Sabre One",voiceId:"pilot-sabre"},

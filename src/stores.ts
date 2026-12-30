@@ -2,6 +2,7 @@ import { bayStations, createBay, stepBay, travelTicks } from "./bombBay.ts";
 import { advancePatrol, contacts, createPatrol, shipMotion, type PatrolShip, type StrikeId } from "./fleet.ts";
 import { strikeHit } from "./shipDamage.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
+import type { LandingRunway } from "./landing.ts";
 import { defaultLoadout, type Loadout, type Objective } from "./missions.ts";
 import { rotate, SIMULATION_STEP_SECONDS, type FlightState, type Vec3 } from "./simulation.ts";
 import {
@@ -43,6 +44,8 @@ export const createStores = (
   /** Where bombs went off in the latest step. */
   impacts: [] as Vec3[],
   objective,
+  /** The runway to land on. Lossiemouth 05 when nobody has chosen. */
+  landing: undefined as LandingRunway | undefined,
 });
 export type Stores = ReturnType<typeof createStores>;
 /** A bomb this close to a ship outside the patrol is an attack on her, even if it misses. Provisional. */

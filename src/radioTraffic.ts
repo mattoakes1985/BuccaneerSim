@@ -20,7 +20,19 @@ export interface RadioListener {
   north: number; east: number; altitude: number; heading: number;
   northMps: number; eastMps: number;
   onGround: boolean;
-  /** Metres to the aiming point while on final to `runway`. */
+  /** The runway the listener is landing on, or happens to be lined up with. */
+  landing?: ListenerLanding;
+}
+export interface ListenerLanding {
+  /** Changes when the listener picks another runway. */
+  id: string;
+  /** The listener asked for this runway, so the tower talks to them about it. */
+  requested: boolean;
+  tower: string;
+  /** Phrases for reporting inbound and for being told to join. */
+  inbound: string; join: string;
+  runway: Runway; crossing: readonly Runway[]; elevation: number;
+  /** Metres to the aiming point while on final. */
   finalRange?: number;
 }
 export interface RadioWorld {
@@ -50,8 +62,6 @@ export interface RadioTrafficOptions {
   patrols: readonly { id: string; radar: string }[];
   /** A ship that controls her own deck, and the aircraft she operates. The ship is also in `ships`. */
   carrier?: { ship: string; aircraft: string };
-  /** Runway the listener's `finalRange` refers to, its tower, and the runways that cross it. */
-  landing?: { tower: string; runway: Runway; crossing: readonly Runway[]; elevation: number };
   radar: string;
   /** Names the radar controller can speak. */
   identities: Readonly<Record<string, string>>;
@@ -73,7 +83,7 @@ const SERVICE_COOLDOWN = 30, TOWER_NM = 5;
 const UPDATE_COOLDOWN = 60, UPDATE_CLOSED_NM = 3, UPDATE_NEAREST_NM = 2;
 /** Close enough, for long enough, to recognise a large aircraft. Provisional; cloud and view direction are ignored. */
 const SIGHT_NM = 1, SIGHT_SECONDS = 5, FORGET_SECONDS = 120, FORGET_NM = 5;
-const ATTACK_COOLDOWN = 40, TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, WAVE_OFF_COOLDOWN = 20;
+const ATTACK_COOLDOWN = 40, TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, FINALS_METRES = 5000, LAST_CLEARANCE_METRES = 500, WAVE_OFF_COOLDOWN = 20;
 const NM = 1852, FEET = 0.3048;
 
 /** Closest approach within 40 s, passing within 1 km and 1,000 ft. Slow closure, as when joining formation, is ignored. */
@@ -104,6 +114,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const pending: TheatreEvent[] = [];
   let observedAt = -Infinity, identified = false;
   let world: RadioWorld;
+  /** How far the listener's arrival has got with the tower. */
+  let circuit: { id: string; inbound: boolean; finals: boolean; cleared: boolean } | undefined;
 
   const stranger = (id: string) => !!options.strangers?.[id] && !known.has(id);
   const name = (id: string) => known.has(id) ? options.strangers![id].identity : options.identities[id];
@@ -292,18 +304,36 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (chased && report(chased, "unknownAt")) updatedNm.set(chased.id, chased.rangeNm);
   }
 
+  /** The tower's side of the listener's arrival: join, clearance to land, and going around when the runway is not clear. */
   function landing() {
-    const { landing } = options, { listener, time } = world;
-    if (!landing || listener.finalRange === undefined || listener.finalRange > GO_AROUND_METRES) return;
-    const { runway: r, elevation } = landing;
+    const { listener, time } = world, { landing } = listener;
+    if (landing?.requested !== true) circuit = undefined;
+    else if (!circuit) circuit = { id: "", inbound: false, finals: false, cleared: false };
+    // Having landed, nobody is inbound until they have been out of the tower's range.
+    if (circuit && listener.onGround) circuit = { id: landing!.id, inbound: true, finals: false, cleared: false };
+    if (!landing || listener.onGround) return;
+    const { runway: r, crossing, elevation, tower, finalRange } = landing, me = listener.stationId;
+    if (circuit && finalRange === undefined) {
+      circuit.finals = circuit.cleared = false;
+      if (!inService(tower)) circuit = { id: "", inbound: false, finals: false, cleared: false };
+      else if (circuit.id !== landing.id && call(tower, "circuit", [...(circuit.inbound ? [] : [line(me, tower, landing.inbound)]), line(tower, me, landing.join)], 20, "prompt"))
+        circuit = { ...circuit, id: landing.id, inbound: true };
+    }
+    if (finalRange === undefined || finalRange > FINALS_METRES) return;
     const blocked = world.aircraft.some(({ state: s }) => {
       if (s.altitude > elevation + 30) return false;
       const x = s.east - r.centre[0], z = s.north - r.centre[1], sin = Math.sin(r.heading), cos = Math.cos(r.heading);
       const onRunway = Math.abs(x * cos - z * sin) < r.width / 2 + 15 && Math.abs(x * sin + z * cos) < r.length / 2;
-      return onRunway || ((s.phase === "takeoff" || s.phase === "landing") && landing.crossing.some(c => runwayBusy(c, elevation, s, true)));
+      return onRunway || ((s.phase === "takeoff" || s.phase === "landing") && crossing.some(c => runwayBusy(c, elevation, s, true)));
     });
-    if (blocked && network.ready("runway", GO_AROUND_COOLDOWN, time))
-      call(landing.tower, "runway", [line(landing.tower, listener.stationId, "playerAround")], 4, "urgent");
+    if (circuit && !circuit.cleared && finalRange > LAST_CLEARANCE_METRES) {
+      const wait = blocked || world.aircraft.some(({ state: s }) => runwayBusy(r, elevation, s, true));
+      if (!circuit.finals) {
+        if (call(tower, "finals", [line(me, tower, "finals"), line(tower, me, wait ? "playerContinue" : "playerLand")], 10, "prompt")) { circuit.finals = true; circuit.cleared = !wait; }
+      } else if (!wait && network.ready("finals", 5, time) && call(tower, "finals", [line(tower, me, "playerLand")], 6, "prompt")) circuit.cleared = true;
+    }
+    if (blocked && finalRange <= GO_AROUND_METRES && network.ready("runway", GO_AROUND_COOLDOWN, time))
+      call(tower, "runway", [line(tower, me, "playerAround")], 4, "urgent");
   }
 
   return {

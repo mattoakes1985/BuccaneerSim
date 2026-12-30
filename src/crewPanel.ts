@@ -1,10 +1,11 @@
-import type { CommandSink } from "./inputCommands";
+import type { CommandSink, InputCommand } from "./inputCommands";
 import { canToggleWingFold, deckTaxiStatus, wingsExtended } from "./carrier";
 import { toggleBay, travelTicks } from "./bombBay";
 import { contacts, contactIds, CRUISER_TARGET, strikeName } from "./fleet";
 import type { FlightState } from "./simulation";
 import { canRelease, selectedShip, strikeShips, type Stores, type StrikeGuide } from "./stores";
 import type { Airfield } from "./airfieldGeometry";
+import { fieldName, findLanding, landingRunway, landingRunways, nearestFields, shortName, type LandingRunway } from "./landing";
 import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./navRadio";
 import type { createFlightAudio } from "./flightAudio";
 import { objectives, type Objective } from "./missions";
@@ -53,7 +54,26 @@ export function createCrewPanel(
     if (holding || wing.disabled) return;
     command("wingFold");
   };
-  const short = { ark: "ARK", lossiemouth: "LOSSIE", target: "STRIKE", free: "FREE" };
+  const short = { ark: "ARK", target: "STRIKE", free: "FREE" };
+  const landing = () => stores.landing ?? (base && landingRunway(base));
+  const landingText = ({ field, number }: LandingRunway) => `${shortName(field)} ${number}`;
+  /** Everywhere to land, nearest airfield first and the runway into wind first at each. */
+  const landings = () => nearestFields(fields, flight.positionNed.x, flight.positionNed.y).flatMap(field => landingRunways(field));
+  const land = (chosen: LandingRunway) => {
+    stores.landing = chosen;
+    stores.objective = "lossiemouth";
+    showMenu(false);
+    clear();
+    if (radio.mode === "quiet") deliver({ keys: [], caption: `${fieldName(chosen.field)} · Runway ${chosen.number}` });
+    else deliver(radio.ask(chosen.field.id === "kinloss" ? "kinloss" : "lossiemouth", flight, stores));
+  };
+  const landOnArk = () => options.find(b => b.dataset.objective === "ark")!.click();
+  /** One button for controllers: the suggested runway first, then each of the others, then Ark Royal. */
+  const nextRunway = () => {
+    const all = landings(), at = stores.objective === "lossiemouth" ? all.findIndex(l => l.id === landing()?.id) : -1;
+    if (at === all.length - 1 && flight.carrier) landOnArk();
+    else land(all[(at + 1) % all.length]);
+  };
   const options = (Object.keys(objectives) as Objective[]).map((id, index) => {
     const button = document.createElement("button");
     button.dataset.objective = id;
@@ -61,6 +81,7 @@ export function createCrewPanel(
     button.title = String(index + 1);
     button.onclick = () => {
       if (holding || button.disabled) return;
+      if (id === "lossiemouth") { showRunways(); return; }
       stores.objective = id;
       showMenu(false);
       clear();
@@ -85,6 +106,29 @@ export function createCrewPanel(
   row.className = "ships";
   row.append(...shipButtons);
   tasks.prepend(row);
+  const runwayButtons: HTMLButtonElement[] = [];
+  /** Swaps the objective list for the runways. */
+  function showRunways(open = true) {
+    for (const element of [row, ...options]) element.hidden = open;
+    for (const button of runwayButtons.splice(0)) button.remove();
+    if (!open) return;
+    const add = (text: string, pick: () => void, pressed = false) => {
+      const button = document.createElement("button");
+      button.textContent = text;
+      button.title = String(runwayButtons.length + 1);
+      button.setAttribute("aria-pressed", String(pressed));
+      button.onclick = () => { if (!holding) pick(); };
+      runwayButtons.push(button);
+      tasks.append(button);
+    };
+    let field = "";
+    for (const l of landings()) {
+      const current = stores.objective === "lossiemouth" && l.id === landing()?.id;
+      add(`${fieldName(l.field)} ${l.number}${l.field.id === field ? "" : " · into wind"}`, () => land(l), current);
+      field = l.field.id;
+    }
+    if (flight.carrier) add("Ark Royal", landOnArk, stores.objective === "ark");
+  }
   document.body.append(tasks);
   const menu = document.createElement("section");
   menu.id = "nav-menu";
@@ -233,6 +277,12 @@ export function createCrewPanel(
           showMenu(false);
         };
       }
+      const field = role === "tower" ? fields.find(f => station.id === f.id + "-tower") : undefined;
+      if (field) {
+        b.textContent = station.callsign + " · choose runway";
+        b.disabled = false;
+        b.onclick = () => { if (!navAvailable || holding) return; showMenu(false); openTasks(); showRunways(); };
+      }
       menu.append(b);
       stationButtons.push(b);
     }
@@ -300,11 +350,15 @@ export function createCrewPanel(
     if (holding) return;
     const open = tasks.hidden;
     showMenu(false);
+    if (open) openTasks();
+  };
+  function openTasks() {
     const controls = document.querySelector<HTMLElement>(".t-menu");
     if (controls) controls.hidden = true;
-    tasks.hidden = !open;
-    route.setAttribute("aria-expanded", String(open));
-  };
+    showRunways(false);
+    tasks.hidden = false;
+    route.setAttribute("aria-expanded", "true");
+  }
   panel.addEventListener("click", (event) => (event.target as HTMLElement).blur());
   document.addEventListener("pointerdown", (event) => {
     if (!tasks.hidden && !tasks.contains(event.target as Node) && event.target !== route) showMenu(false);
@@ -316,9 +370,9 @@ export function createCrewPanel(
     else if ((!menu.hidden || !tasks.hidden) && event.code === "Escape") {
       event.preventDefault();
       showMenu(false);
-    } else if (!holding && !tasks.hidden && /^Digit[1-8]$/.test(event.code)) {
-      const button = [...options, ...shipButtons][Number(event.code.slice(-1)) - 1];
-      if (!button.hidden) button.click();
+    } else if (!holding && !tasks.hidden && /^Digit[1-9]$/.test(event.code)) {
+      const button = (runwayButtons.length ? runwayButtons : [...options, ...shipButtons])[Number(event.code.slice(-1)) - 1];
+      if (button && !button.hidden) button.click();
     }
     else if (!menu.hidden && /^Digit[1-9]$/.test(event.code))
       (page==="root" ? rootButtons : page==="stations" ? [...stationButtons,backButton] : menu.classList.contains("follow") ? questions : [...buttons,backButton])
@@ -326,11 +380,22 @@ export function createCrewPanel(
         [Number(event.code.slice(-1)) - 1]?.click();
     else if (event.code === "KeyY") buttons[7].click();
     else if (holding) return;
+    else if (event.code === "Digit9") nextRunway();
     else if (event.code === "KeyI") bay.click();
     else if (event.code === "KeyM") mode?.click();
     else if (event.code === "KeyN") route?.click();
   });
   return {
+    /** The runway being landed on, if landing at an airfield is the objective. */
+    get landing() { return stores?.objective === "lossiemouth" ? landing() : undefined; },
+    /** Picks a runway by name, as from the map. */
+    land(id: string) { const chosen = findLanding(fields, id); if (chosen && navAvailable && !holding) land(chosen); },
+    /** Controller buttons. True when this panel used the press. */
+    command(id: InputCommand): boolean {
+      if (id !== "runway") return false;
+      if (navAvailable && !holding) nextRunway();
+      return true;
+    },
     clear() {
       holding = true;
       picture.hidden = true;
@@ -371,7 +436,7 @@ export function createCrewPanel(
       bay.classList.toggle("lit", ticks > 0);
       bay.disabled = busy || state.onGround || stores.seconds < stores.bay.clearAt;
       const complete = guide?.complete;
-      const dest = (complete && stores.objective === "target" ? "NEXT" : short[stores.objective]) + " ▾";
+      const dest = (complete && stores.objective === "target" ? "NEXT" : stores.objective === "lossiemouth" ? (landing() ? landingText(landing()!).toUpperCase() : "LAND") : short[stores.objective]) + " ▾";
       if (route.textContent !== dest) route.textContent = dest;
       if (!tasks.hidden) {
         for (const [i, button] of shipButtons.entries()) {

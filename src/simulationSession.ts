@@ -10,6 +10,7 @@ import { stepAirframeDamage } from "./airframeDamage.ts";
 import { createShipGuns, type ShipGuns } from "./shipGuns.ts";
 import { stepStores, type Stores } from "./stores.ts";
 import { stepDeckService, type DeckService } from "./deckService.ts";
+import { landingRun } from "./sortie.ts";
 import type { FlightState, FlightControls, FlightEnvironment } from "./simulation.ts";
 
 export function createSimulationSession(initialFlight: FlightState, stores: Stores, missionsEnabled: boolean, service?: DeckService) {
@@ -50,9 +51,11 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
         const before = entities.flight;
         entities.flight = state;
         clock.advance();
+        const { landing } = stores;
         const player = { north: state.positionNed.x, east: state.positionNed.y, altitude: -state.positionNed.z,
           speed: Math.hypot(state.velocityNed.x, state.velocityNed.y),
-          northMps: state.velocityNed.x, eastMps: state.velocityNed.y, climbMps: -state.velocityNed.z };
+          northMps: state.velocityNed.x, eastMps: state.velocityNed.y, climbMps: -state.velocityNed.z,
+          landing: landing && stores.objective === "lossiemouth" ? landingRun(state, landing.field, landing.runway) : undefined };
         for (const aircraft of autonomous.values()) {
           if (aircraft.sortie) stepSortie(aircraft, SIMULATION_STEP_SECONDS, player, id => autonomous.get(id), state.simulationTime);
           else stepAutonomousAircraft(aircraft, SIMULATION_STEP_SECONDS);

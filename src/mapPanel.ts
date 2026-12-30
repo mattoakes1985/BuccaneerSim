@@ -7,7 +7,8 @@ import type { radarReports } from "./radarPicture";
 import type { InputCommand } from "./inputCommands";
 import type { FlightState } from "./simulation";
 import type { TerrainStore } from "./terrain";
-import type { Airfield } from "./airfieldGeometry";
+import { offset, type Airfield } from "./airfieldGeometry";
+import type { LandingRunway } from "./landing";
 import "./mapPanel.css";
 
 /** Printed pixels per sampled cell, so 15 per kilometre. */
@@ -70,10 +71,12 @@ export interface MapOptions {
   places: () => readonly ChartPoint[];
   /** Asks the radar controller for positions, which arrive through `plot`. Left out where there is no radar. */
   askRadar?: () => void;
+  /** Runways that can be landed on, the one in use, and how to pick another. */
+  runways?: { all: readonly LandingRunway[]; current: () => LandingRunway | undefined; pick: (id: string) => void };
 }
 export type MapPanel = ReturnType<typeof createMapPanel>;
 
-export function createMapPanel({ terrain, seed, fields, towns, places, askRadar }: MapOptions) {
+export function createMapPanel({ terrain, seed, fields, towns, places, askRadar, runways }: MapOptions) {
   const airfields: ChartPoint[] = fields.map(f => ({ id: f.id, name: f.id[0].toUpperCase() + f.id.slice(1), kind: "airfield", north: f.runways[0].centre[1], east: f.runways[0].centre[0] }));
   let nav = createNavigation(), edits = 0, savedEdits = 0;
   const corner = chartCorner(terrain);
@@ -98,11 +101,29 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar 
     <button data-do="centre" title="Centre on aircraft (Home)">CENTRE</button><button data-do="next" title="Next point (E)">NEXT</button>
     <button data-do="mark" title="Waypoint at the middle of the map (Enter)">MARK</button><button data-do="remove" title="Remove this waypoint (Delete)">REMOVE</button>
     ${askRadar ? '<button data-do="radar" title="Ask Moray Radar for positions">RADAR</button>' : ""}<button data-do="close" aria-label="Close map" title="Close (T)">×</button></div>
-    <canvas></canvas><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
+    <canvas></canvas><div class="map-tools" data-runways hidden></div><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
   document.body.append(root);
   const canvas = root.querySelector("canvas")!, c = canvas.getContext("2d")!, line = root.querySelector<HTMLElement>(".map-line")!;
   const watchButton = root.querySelector<HTMLButtonElement>("[data-do=watch]")!;
   const remove = root.querySelector<HTMLButtonElement>("[data-do=remove]")!;
+
+  const runwayRow = root.querySelector<HTMLElement>("[data-runways]")!;
+  /** Offers the runways of the airfield being steered for. */
+  function drawRunways(): void {
+    const here = runways?.all.filter(r => r.field.id === nav.selected) ?? [];
+    if (runwayRow.dataset.runways !== (here[0]?.field.id ?? "")) {
+      runwayRow.dataset.runways = here[0]?.field.id ?? "";
+      runwayRow.hidden = !here.length;
+      runwayRow.replaceChildren(...here.map((r, i) => {
+        const pick = document.createElement("button");
+        pick.dataset.runway = r.id;
+        pick.textContent = `LAND ${r.number}${i ? "" : " · INTO WIND"}`;
+        pick.onclick = () => { runways!.pick(r.id); pick.blur(); stale = true; };
+        return pick;
+      }));
+    }
+    for (const pick of runwayRow.querySelectorAll<HTMLElement>("[data-runway]")) pick.setAttribute("aria-pressed", String(pick.dataset.runway === runways?.current()?.id));
+  }
 
   const points = () => chartPoints(nav, [...airfields, ...places()], now);
   const middle = () => centre ?? own;
@@ -269,6 +290,18 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar 
       }
     }
 
+    const final = runways?.current()?.runway;
+    if (final) {
+      // The way in: five miles of centreline out from the threshold.
+      const [e, n] = offset(final.centre, final.heading, -final.length / 2), [oe, on] = offset(final.centre, final.heading, -final.length / 2 - 5 * NM);
+      c.strokeStyle = PURPLE;
+      c.lineWidth = 2;
+      c.setLineDash([10, 4]);
+      c.beginPath(); c.moveTo(x(oe), y(on)); c.lineTo(x(e), y(n)); c.stroke();
+      c.setLineDash([]);
+      label(final.numbers[0], x(oe), y(on), PURPLE, "700 13px", "center");
+    }
+
     const all = points();
     const route = nav.waypoints;
     c.strokeStyle = PENCIL;
@@ -401,6 +434,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar 
       setText(button, `${running === undefined ? "" : `◷ ${timeText(running)} · `}${s ? `${s.point.name.toUpperCase()} ${describe(s)}` : open ? "MAP ▴" : "MAP ▾"}`);
       if (!open) return;
       setText(watchButton, `◷ ${timeText(running ?? 0)}`);
+      drawRunways();
       remove.disabled = !nav.waypoints.some(w => w.id === nav.selected);
       setText(line, wall < noteUntil ? note : s ? `${s.point.name}: steer ${describe(s)}${s.seconds === undefined ? "" : " to go"}` : "Tap the map to add a waypoint, or tap a mark to steer for it.");
       draw();
