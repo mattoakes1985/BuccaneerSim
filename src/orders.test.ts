@@ -187,3 +187,9 @@ test("following a call ends when the player does something else, without giving 
   assert.deepEqual(followCall("a", "a", done), { over: true });
   assert.deepEqual(followCall(undefined, "a", done), { call: undefined, over: false });
 });
+
+test("a player shadowing the ship is not asked to look at an aircraft as well", () => {
+  const { lines } = sortie(["Investigating", "Shadowing"], { seconds: 270 });
+  assert.ok(lines.some(l => l.includes("Keep clear.")), "the aircraft was reported");
+  assert.ok(!lines.some(l => l.includes("Can you investigate")));
+});
