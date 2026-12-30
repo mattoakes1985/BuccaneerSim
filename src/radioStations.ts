@@ -20,6 +20,7 @@ export const morayRadioStations: readonly RadioStation[] = [
   {id:"kinloss-ground",role:"ground",callsign:"Kinloss Ground",voiceId:"ground-kinloss"},
   {id:"kinloss-tower",role:"tower",callsign:"Kinloss Tower",voiceId:"tower-kinloss",site:KINLOSS,serviceNm:15},
   {id:"moray-approach",role:"approach",callsign:"Moray Approach",voiceId:"approach-moray"},
+  {id:"moray-talkdown",role:"approach",callsign:"Moray Talkdown",voiceId:"talkdown-moray",site:LOSSIEMOUTH,serviceNm:30},
   {id:"moray-radar",role:"radar",callsign:"Moray Radar",voiceId:"radar-moray",site:LOSSIEMOUTH,serviceNm:60},
   {id:"aircraft:phantom-patrol-1",role:"aircraft",callsign:"Sabre One",voiceId:"pilot-sabre"},
   {id:"aircraft:phantom-patrol-2",role:"aircraft",callsign:"Sabre Two",voiceId:"pilot-sabre-two"},

@@ -64,10 +64,23 @@ export function createCrewPanel(
     stores.objective = "lossiemouth";
     showMenu(false);
     clear();
+    if (stores.talkdown) return;
     if (radio.mode === "quiet") deliver({ keys: [], caption: `${fieldName(chosen.field)} · Runway ${chosen.number}` });
     else deliver(radio.ask(chosen.field.id === "kinloss" ? "kinloss" : "lossiemouth", flight, stores));
   };
   const landOnArk = () => options.find(b => b.dataset.objective === "ark")!.click();
+  /** Asks the radar controller for a talk-down, or ends it. */
+  const talkdown = () => {
+    if (stores.talkdown) { stores.talkdown = false; clearRadio(); refresh(); return; }
+    const chosen = stores.objective === "lossiemouth" ? landing() : landings()[0];
+    if (!chosen || flight.onGround) return;
+    // The controller needs to be told which runway, even if it is the usual one.
+    stores.landing = chosen;
+    stores.objective = "lossiemouth";
+    stores.talkdown = true;
+    clear();
+    refresh();
+  };
   /** One button for controllers: the suggested runway first, then each of the others, then Ark Royal. */
   const nextRunway = () => {
     const all = landings(), at = stores.objective === "lossiemouth" ? all.findIndex(l => l.id === landing()?.id) : -1;
@@ -207,6 +220,7 @@ export function createCrewPanel(
     button.onclick = () => {
       if (!navAvailable) return;
       if (command === "voice") audio.toggle();
+      else if (command === "guide" && (stores.talkdown || (requestPicture && radio.mode !== "guided" && stores.objective === "lossiemouth" && !flight.onGround))) talkdown();
       else {
         deliver(radio.ask(command, flight, stores));
         if (["target", "ark", "kinloss", "lossiemouth"].includes(command)) {
@@ -277,6 +291,11 @@ export function createCrewPanel(
           showMenu(false);
         };
       }
+      if(station.id==="moray-talkdown" && requestPicture){
+        b.textContent=stores.talkdown ? "End talkdown" : "Request talkdown";
+        b.disabled=flight.onGround;
+        b.onclick=()=>{ if(!navAvailable || holding) return; talkdown(); showMenu(false); };
+      }
       const field = role === "tower" ? fields.find(f => station.id === f.id + "-tower") : undefined;
       if (field) {
         b.textContent = station.callsign + " · choose runway";
@@ -316,11 +335,11 @@ export function createCrewPanel(
       quiet = radio.mode === "quiet";
     currentMode.textContent = quiet ? "ON REQUEST" : guided ? "GUIDING" : "NORMAL";
     nav.textContent =
-      (quiet ? "COMMS QUIET" : guided ? "COMMS GUIDE" : "COMMS") +
+      (stores.talkdown ? "TALKDOWN" : quiet ? "COMMS QUIET" : guided ? "COMMS GUIDE" : "COMMS") +
       (audio.muted || !audio.available ? " · TXT" : "") +
       (menu.hidden ? " ▾" : " ▴");
-    nav.classList.toggle("active", !menu.hidden || guided);
-    labels[4].textContent = guided
+    nav.classList.toggle("active", !menu.hidden || guided || stores.talkdown);
+    labels[4].textContent = stores.talkdown ? "End talkdown" : guided
       ? "End guidance"
       : stores.objective === "ark" || stores.objective === "lossiemouth"
         ? "Talk me down"
@@ -419,6 +438,8 @@ export function createCrewPanel(
       stores = current;
       holding = paused;
       navAvailable = !warming;
+      // It ends on landing, or when the player decides to do something else.
+      if (stores.talkdown && (state.onGround || stores.objective !== "lossiemouth")) { stores.talkdown = false; refresh(); }
       if (changed) refresh();
       const label = (stores.ripple ? "RIPPLE" : "SINGLE") + " · " + stores.remaining;
       if (mode.textContent !== label) mode.textContent = label;
@@ -475,7 +496,7 @@ export function createCrewPanel(
       const message = radio.update(state, stores, guide);
       if (message) deliver(message);
       else if (!caption.hidden && state.simulationTime >= until) clear();
-      const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" });
+      const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" || stores.talkdown });
       if (call) receive(call);
       else if (!traffic.hidden && state.simulationTime >= radioUntil) traffic.hidden = true;
     },

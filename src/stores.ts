@@ -46,6 +46,8 @@ export const createStores = (
   objective,
   /** The runway to land on. Lossiemouth 05 when nobody has chosen. */
   landing: undefined as LandingRunway | undefined,
+  /** The player asked for the radar controller to talk them down to it. */
+  talkdown: false,
 });
 export type Stores = ReturnType<typeof createStores>;
 /** A bomb this close to a ship outside the patrol is an attack on her, even if it misses. Provisional. */

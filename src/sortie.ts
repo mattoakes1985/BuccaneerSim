@@ -2,6 +2,7 @@ import { offset, runwayStart, type Airfield, type Point } from "./airfieldGeomet
 import { shortName } from "./landing.ts";
 import { createCarrierFlight, createFlightState, createFinalFlight, type FlightState } from "./simulation.ts";
 import type { Start } from "./missions.ts";
+import type { Steer } from "./talkdown.ts";
 
 const slope = Math.tan(Math.PI / 60);
 const touchdown = 300; // game aiming point past the threshold
@@ -44,8 +45,8 @@ export function startMoray(
   return { ...flight, simulationTime, carrier: { phase: "flying", hook: false, hookPosition: 0, elapsed: 0 } };
 }
 
-/** Guidance to one end of a runway, which faces the way it is landed on. */
-export function runwayApproach(state: FlightState, field: Airfield, r = field.runways[0]) {
+/** Guidance to one end of a runway, which faces the way it is landed on. `reach` is how far out final begins, in metres. */
+export function runwayApproach(state: FlightState, field: Airfield, r = field.runways[0], reach = 6000) {
   const east = state.positionNed.y - r.centre[0],
     north = state.positionNed.x - r.centre[1];
   const right = east * Math.cos(r.heading) - north * Math.sin(r.heading);
@@ -54,7 +55,7 @@ export function runwayApproach(state: FlightState, field: Airfield, r = field.ru
   const onRunway = state.onGround && Math.abs(right) <= r.width / 2 && Math.abs(along) <= r.length / 2;
   const inbound = Math.cos(state.headingRadians - r.heading) > 0.75;
   const overStrip = inbound && range <= 0 && along <= r.length / 2 && Math.abs(right) < 100;
-  const final = !state.onGround && inbound && range > 0 && range < 6000 && Math.abs(right) < 60 + range * 0.24;
+  const final = !state.onGround && inbound && range > 0 && range < reach && Math.abs(right) < 60 + range * 0.24;
   const above = state.altitudeMeters - field.elevation - 2.58;
   const error = above - range * slope;
   // Game tolerances around the existing 68 m/s practice start. Keep the same
@@ -122,7 +123,7 @@ export function landingRun(state: FlightState, field: Airfield, r = field.runway
   return { centre: r.centre, heading: r.heading, range };
 }
 
-export function runwayReadout(state: FlightState, a: RunwayApproach, degrees: (angle: number) => string) {
+export function runwayReadout(state: FlightState, a: RunwayApproach, degrees: (angle: number) => string, talkdown?: Steer | null) {
   const heading = degrees(a.course);
   if (a.onRunway) {
     const rolling = state.indicatedAirspeedKnots > 20 && state.throttle < 0.65;
@@ -133,6 +134,15 @@ export function runwayReadout(state: FlightState, a: RunwayApproach, degrees: (a
   }
   if (a.goAround) return { text: `RWY ${a.number} · GO AROUND`, cue: "GO AROUND" };
   if (a.flare) return { text: `RWY ${a.number} · EASE BACK · HOLD CENTRE`, cue: "EASE BACK" };
+  if (talkdown === null) return { text: "TALKDOWN · NO CONTACT", cue: "NO CONTACT" };
+  if (talkdown && (!a.final || !talkdown.descending)) {
+    // Level, and flown on the controller's headings.
+    const course = degrees(talkdown.heading) + "°", turn = Math.sin(talkdown.heading - state.headingRadians);
+    return {
+      text: `TALKDOWN ${a.number} · ${Math.abs(turn) < 0.05 ? "" : turn > 0 ? "→ " : "← "}${course}\n${talkdown.heightFt.toLocaleString("en-GB")} FT${a.final ? ` · ${(a.range / 1852).toFixed(1)} NM` : ""}`,
+      cue: "TALKDOWN " + course,
+    };
+  }
   if (!a.final) {
     const turn = degrees(a.bearing) + "°";
     return {

@@ -13,6 +13,7 @@ import type { RadarTrack } from "./radarSensor.ts";
 import type { TheatreEvent } from "./theatre.ts";
 import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
+import { createTalkdown, type Steer, type TalkdownFix } from "./talkdown.ts";
 import { radioStation, type RadioTransmission } from "./radioStations.ts";
 
 export interface RadioListener {
@@ -34,6 +35,8 @@ export interface ListenerLanding {
   runway: Runway; crossing: readonly Runway[]; elevation: number;
   /** Metres to the aiming point while on final. */
   finalRange?: number;
+  /** Where the listener is on the approach, once they have asked to be talked down. */
+  talkdown?: Pick<TalkdownFix, "number" | "range" | "right" | "error" | "safeFt">;
 }
 export interface RadioWorld {
   time: number;
@@ -46,6 +49,7 @@ export interface RadioWorld {
   /** The listener is about to land on a deck that is in use. */
   foulDeck?: boolean;
 }
+const TALKDOWN = "moray-talkdown";
 /** Which stations a formation talks to, and where it calls. */
 export interface RadioFlight { leader: string; wingman: string; ground: string; tower: string; radar: string }
 /** What the listener has already been told, so a new flight does not start the introductions again. */
@@ -116,6 +120,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   let world: RadioWorld;
   /** How far the listener's arrival has got with the tower. */
   let circuit: { id: string; inbound: boolean; finals: boolean; cleared: boolean } | undefined;
+  /** The radar controller, while the listener is being talked down. */
+  let controller: ReturnType<typeof createTalkdown> | undefined, inContact = false;
 
   const stranger = (id: string) => !!options.strangers?.[id] && !known.has(id);
   const name = (id: string) => known.has(id) ? options.strangers![id].identity : options.identities[id];
@@ -142,6 +148,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     ({ stationId, recipientId, clips, simulationTime: world.time, text: phraseText(radioStation(stationId)!.voiceId, clips) });
   function call(controller: string, topic: string, lines: RadioTransmission[], expires = 20, priority: QueuedRadio["priority"] = "routine"): boolean {
     if (!inService(controller)) return false;
+    // A talk-down has a frequency to itself, so only calls that matter to the listener come through.
+    if (world.listener.landing?.talkdown && !world.listener.onGround && priority === "routine") return false;
     const [first, ...replies] = lines.filter(l => isAi(l.stationId) && audible(l.stationId));
     return !!first && network.submit({ ...first, replies, topic, priority, expiresAt: world.time + expires }, world.time);
   }
@@ -304,6 +312,36 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (chased && report(chased, "unknownAt")) updatedNm.set(chased.id, chased.rangeNm);
   }
 
+  /** Someone is on the listener's runway, or moving on one that crosses it. */
+  function runwayBlocked({ runway: r, crossing, elevation }: ListenerLanding) {
+    return world.aircraft.some(({ state: s }) => {
+      if (s.altitude > elevation + 30) return false;
+      const x = s.east - r.centre[0], z = s.north - r.centre[1], sin = Math.sin(r.heading), cos = Math.cos(r.heading);
+      const onRunway = Math.abs(x * cos - z * sin) < r.width / 2 + 15 && Math.abs(x * sin + z * cos) < r.length / 2;
+      return onRunway || ((s.phase === "takeoff" || s.phase === "landing") && crossing.some(c => runwayBusy(c, elevation, s, true)));
+    });
+  }
+  const runwayWanted = ({ runway, elevation }: ListenerLanding) => world.aircraft.some(({ state: s }) => runwayBusy(runway, elevation, s, true));
+
+  /** The controller speaks for the tower too, so the listener hears one voice all the way down. True while in contact. */
+  function talkdown(): boolean {
+    const { listener, time } = world, { landing } = listener;
+    if (!landing?.talkdown || listener.onGround) { controller = undefined; return inContact = false; }
+    inContact = inService(TALKDOWN) && audible(TALKDOWN);
+    if (!inContact) return true;
+    if (!controller) {
+      controller = createTalkdown();
+      call(TALKDOWN, "request", [line(listener.stationId, TALKDOWN, "talkdown")], 5, "prompt");
+    }
+    const blocked = runwayBlocked(landing);
+    const next = controller.observe({ ...landing.talkdown, time, id: landing.id, runwayHeading: landing.runway.heading, heading: listener.heading,
+      speed: Math.hypot(listener.northMps, listener.eastMps), altitudeFt: listener.altitude / FEET, blocked, wait: blocked || runwayWanted(landing) });
+    // A newer call replaces one still waiting, and none waits long, so what is heard is true when it is heard.
+    if (next && (!next.urgent || network.ready("goAround", GO_AROUND_COOLDOWN, time)))
+      call(TALKDOWN, next.urgent ? "goAround" : "talkdown", [line(TALKDOWN, listener.stationId, ...next.keys)], 0.6, next.urgent ? "urgent" : "prompt");
+    return true;
+  }
+
   /** The tower's side of the listener's arrival: join, clearance to land, and going around when the runway is not clear. */
   function landing() {
     const { listener, time } = world, { landing } = listener;
@@ -312,7 +350,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     // Having landed, nobody is inbound until they have been out of the tower's range.
     if (circuit && listener.onGround) circuit = { id: landing!.id, inbound: true, finals: false, cleared: false };
     if (!landing || listener.onGround) return;
-    const { runway: r, crossing, elevation, tower, finalRange } = landing, me = listener.stationId;
+    const { tower, finalRange } = landing, me = listener.stationId;
     if (circuit && finalRange === undefined) {
       circuit.finals = circuit.cleared = false;
       if (!inService(tower)) circuit = { id: "", inbound: false, finals: false, cleared: false };
@@ -320,14 +358,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         circuit = { ...circuit, id: landing.id, inbound: true };
     }
     if (finalRange === undefined || finalRange > FINALS_METRES) return;
-    const blocked = world.aircraft.some(({ state: s }) => {
-      if (s.altitude > elevation + 30) return false;
-      const x = s.east - r.centre[0], z = s.north - r.centre[1], sin = Math.sin(r.heading), cos = Math.cos(r.heading);
-      const onRunway = Math.abs(x * cos - z * sin) < r.width / 2 + 15 && Math.abs(x * sin + z * cos) < r.length / 2;
-      return onRunway || ((s.phase === "takeoff" || s.phase === "landing") && crossing.some(c => runwayBusy(c, elevation, s, true)));
-    });
+    const blocked = runwayBlocked(landing);
     if (circuit && !circuit.cleared && finalRange > LAST_CLEARANCE_METRES) {
-      const wait = blocked || world.aircraft.some(({ state: s }) => runwayBusy(r, elevation, s, true));
+      const wait = blocked || runwayWanted(landing);
       if (!circuit.finals) {
         if (call(tower, "finals", [line(me, tower, "finals"), line(tower, me, wait ? "playerContinue" : "playerLand")], 10, "prompt")) { circuit.finals = true; circuit.cleared = !wait; }
       } else if (!wait && network.ready("finals", 5, time) && call(tower, "finals", [line(tower, me, "playerLand")], 6, "prompt")) circuit.cleared = true;
@@ -353,13 +386,19 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       warnings();
       sightings();
       radar();
-      landing();
+      if (!talkdown()) landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },
     memory: (): RadioMemory => ({ known: [...known], reported: Object.fromEntries(reported), calledNm: Object.fromEntries(updatedNm) }),
     /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
     strangerName,
     report(events: readonly TheatreEvent[]): void { pending.push(...events); },
-    next: (now: number, channel: Channel) => network.next(now, channel),
+    next(now: number, channel: Channel) {
+      const sent = network.next(now, channel);
+      if (sent?.stationId === TALKDOWN) controller?.sent(sent.clips ?? [], now, sent.seconds);
+      return sent;
+    },
+    /** What the talk-down controller wants flown. Undefined until they have made contact. */
+    get steer(): Steer | undefined { return inContact ? controller?.steer : undefined; },
   };
 }

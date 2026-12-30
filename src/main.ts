@@ -45,6 +45,7 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
+import { TALKDOWN_REACH, type Steer } from "./talkdown";
 import { findLanding, landingRunway, landingRunways, type LandingRunway } from "./landing";
 import { createMapPanel, type MapPanel } from "./mapPanel";
 import { morayTowns } from "./navChart";
@@ -389,7 +390,7 @@ function updateFlightReadout(state: FlightState, landing?: LandingRunway): void 
   baseElement.textContent = home && base ? `${base.icao}${landing ? "/" + landing.number : ""} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
-function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling): string {
+function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling, steer?: Steer): string {
   if (state.fuelKg <= 0 && !state.onGround) {
     missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
     return "NO FUEL";
@@ -405,7 +406,7 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
     return "";
   }
   if (stores.objective === "lossiemouth" && lossie) {
-    const runway = runwayReadout(state, runwayApproach(state, stores.landing?.field ?? lossie, stores.landing?.runway), headingText);
+    const runway = runwayReadout(state, runwayApproach(state, stores.landing?.field ?? lossie, stores.landing?.runway, steer?.stage === "final" ? TALKDOWN_REACH : undefined), headingText, stores.talkdown ? steer ?? null : undefined);
     missionElement.textContent = runway.text;
     return runway.cue;
   }
@@ -670,7 +671,7 @@ async function start(): Promise<void> {
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
-  const createLoad = () => { const load = createStores(plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); placeShips(world, load); return load; };
+  const createLoad = () => { const load = createStores(plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown"); placeShips(world, load); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   let service = createSupplies();
@@ -915,7 +916,7 @@ async function start(): Promise<void> {
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
-      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing); });
+      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown); });
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
     chase.jolt = fire.jolt;
     for (const { loudness, delay } of fire.heard) sound?.thump(loudness, delay);
@@ -941,7 +942,7 @@ async function start(): Promise<void> {
     updateFlightReadout(session.flight, panel?.landing);
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
-    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling) : "";
+    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
     const damage = session.flight.lost ? "AIRCRAFT LOST" : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;

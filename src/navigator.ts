@@ -184,6 +184,8 @@ export function createNavigator() {
           said.clear();
           landing = false;
         }
+        // The radar controller gives the headings.
+        if (stores.talkdown) return null;
         if (
           a.leg !== "downwind" &&
           a.nm < 3 &&
@@ -206,7 +208,7 @@ export function createNavigator() {
         if (warning) return warning;
       }
       if (a.flare) return state.verticalSpeedMps < -1 ? call("roundOut", Infinity, true) : null;
-      if (a.range < 220) return null;
+      if (a.range < 220 || stores.talkdown) return null;
       // Give one correction at a time. Keep less urgent items available while
       // an earlier warning is cooling down, without calling an unstable pass good.
       const corrections: [Call, string][] = [];

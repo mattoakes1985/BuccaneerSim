@@ -44,6 +44,22 @@ The Phantoms keep clear of the runway you chose once you are lined up within 10 
 
 `src/landing.ts` holds the choice. `?land=kinloss-26` picks a runway in a link, and with `start=lossie-final` starts you on its final approach.
 
+## Being talked down
+
+A radar controller, Moray Talkdown, can talk you down to the runway you chose. In flight within 30 NM of Lossiemouth, press **Q**, then **Approach**, then **Request talkdown**. With an airfield as the objective, **Q**, **Navigator**, **Talk me down** does the same. The same button ends it, and so does landing or choosing another objective.
+
+1. **Headings and heights.** The controller takes you out and round to a final of about six miles, at 2,000 ft and then 1,500 ft, higher where the ground is. The readout shows the heading and height to fly.
+2. **Final.** You hear when to begin the descent, each mile to touchdown, and where you are against the centreline and a three degree glidepath, with a heading to put it right. The readout shows the same, all the way in.
+3. **Decision height.** At about 200 ft the controller tells you to look ahead, and the landing is yours.
+
+The controller also gives the landing clearance. If the runway is still in use, or you are dangerously far off the line or path, they send you around and bring you back for another try. The navigator leaves the headings to them and still calls the gear and the round out. Other routine radio traffic goes quiet.
+
+**TALKDOWN · NO CONTACT** means you are out of range or too low for the radio. The controller cannot see your speed, wheels or flaps, so watch the prompts on the readout.
+
+This is modelled loosely on precision approach radar. The station, wording, distances and tolerances are game choices, not checked against RAF procedure of the period. `src/talkdown.ts` decides what to say. `?region=moray&start=airborne&objective=lossiemouth&land=kinloss-26&talkdown` starts with the request made.
+
+Ark Royal has no talk-down of this kind. She keeps her own approach guidance.
+
 ## Mapping, licence and reproduction
 
 * Contains OS data © Crown copyright and database right 2026. [OS Terrain 50](https://www.ordnancesurvey.co.uk/products/os-terrain-50) and [OS OpenMap Local](https://www.ordnancesurvey.co.uk/products/os-open-map-local) under the [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Every modelled hangar centre falls in an existing OS building box. Generic building boxes are culled using their half-diagonal, so close neighbours may also be removed. The check on the affected tiles removed 48 records at Lossiemouth and 24 at Kinloss.

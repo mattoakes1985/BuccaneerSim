@@ -803,3 +803,9 @@ The user asked to choose runways at airfields when landing.
 Pass condition: in flight, with keyboard, mouse, touch or a controller, the player picks any runway end at either airfield, and the guidance, navigator, map and tower follow it, while the Phantoms stay clear.
 
 Tests fly finals to all four Lossiemouth ends from every 20 seconds of a Phantom sortie. They found an inbound pair passing 23 m from a player on 28, so the pair now passes 300 m higher. Menu, number keys, the 9 key and the tower menu were tried in headless Chrome, and the touch list was seen on a phone-sized screen. No controller was tried. User verdict pending.
+
+## E07.2 Radar talk-down (2026-12-30)
+
+Pass condition: a pilot who sees nothing and only follows the controller arrives at decision height on the centreline and glidepath, for every runway, from anywhere in range.
+
+A simulated pilot who reacts two seconds late, holds headings half a degree off and descends 12% too fast or too slow was flown from six starting points to all six runway ends. Every one of the 36 reached decision height within 20 m of the centreline and 12 m of the glidepath, and never came within 150 m of the ground before final. The simulated pilot has simple turning and no wind, so a person in the full flight model will do worse. Wording and tolerances are provisional and no period source was checked. No voice yet. User verdict pending.
