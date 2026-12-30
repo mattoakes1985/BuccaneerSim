@@ -59,6 +59,8 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
       if (answering === topic) replies = [];
       return queue.withdraw(topic);
     },
+    /** Something on this topic is waiting, being said or being answered. */
+    pending: (topic: string, now: number) => queue.has(topic, now) || (answering === topic && (now < until || replies.length > 0)),
     /** Nothing on this topic is waiting, or was sent within the cooldown. */
     ready: (topic: string, cooldown: number, now: number) => !queue.has(topic, now) && now - (sentAt.get(topic) ?? -Infinity) >= cooldown,
     next(now: number, channel: Channel): SentRadio | undefined {

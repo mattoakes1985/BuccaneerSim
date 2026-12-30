@@ -87,7 +87,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     /** The air picture, with how nervous the theatre is. */
     picture: () => `Alert state: ${state.alert}.\n${radio.picture()}`,
     observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], runway?: LandingRunway, talkdown = false, task?: PlayerTask) {
-      radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? "exercise" : landing(task) ? "landing" : undefined));
+      radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined));
       soviets(flight, aircraft(), ships?.() ?? []);
       const steppedAt = state.steppedAt;
       const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(), player: task && player(flight, task, ships?.() ?? []),

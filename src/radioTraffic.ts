@@ -48,8 +48,8 @@ export interface RadioWorld {
   tracks: readonly RadarTrack[];
   /** Ships the listener might recognise by eye. */
   ships?: readonly { id: string; north: number; east: number; altitude?: number }[];
-  /** What the listener is doing. On an exercise, real calls open with "no duff". One on the way to land is not sent to look at anything. */
-  busy?: "exercise" | "landing";
+  /** What the listener is doing. On an exercise, real calls open with "no duff". One on the way to land, or already on a call, is not sent to look at anything else. */
+  busy?: "exercise" | "engaged";
   /** The listener is about to land on a deck that is in use. */
   foulDeck?: boolean;
 }
@@ -422,7 +422,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     // Aircraft are for the fighters. Once they are on their way the listener hears so, and is asked to look if they can be there first.
     const covered = (t: typeof contacts[number]) => !!own && !t.surface && stranger(t.id) && !requested.has(t.id) && fightersAfter(t.id);
     const report = (t: typeof contacts[number]) => {
-      const news = covered(t), look = news && world.busy !== "landing" && firstThere(own!, t);
+      const news = covered(t), look = news && world.busy !== "engaged" && firstThere(own!, t);
       if (news && !look && reported.has(t.id)) {
         if (call(station, "contact", [line(station, listener.stationId, "player", "keepClear")], 30, "prompt")) requested.add(t.id);
         return;
@@ -436,11 +436,11 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         ...(fresh && !look ? ["contact"] : stranger(t.id) ? ["unknownAt"] : [identity, "bearing"]), ...digits(bearing, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles",
         ...(own ? [] : ["fromLossie"]),
         ...(t.surface ? ["surface"] : [...(!height ? [] : t.altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(t.altitudeFt / 1000))]), ...(turned ? ["heading", ...heading(course)] : [])]),
-        ...(look || !fresh ? [] : [!stranger(t.id) ? identity : t.surface && world.busy !== "landing" ? "unknown" : news ? "keepClear" : "standBy"]),
+        ...(look || !fresh ? [] : [!stranger(t.id) ? identity : t.surface && world.busy !== "engaged" ? "unknown" : news ? "keepClear" : "standBy"]),
         ...(steer !== undefined && turn(compass(listener.heading), steer) > ON_COURSE_DEGREES && turn(t.bearing, steer) >= SAME_STEER ? ["steer", ...heading(steer)] : []), ...(look ? ["look"] : [])),
         contact: { id: t.id, name: contactName(t.id, strangerName), friendly: false, surface: !!t.surface, position: { bearing, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } }], 30, fresh || news ? "prompt" : "routine");
       if (!accepted) return;
-      if (fresh && t.surface && stranger(t.id) && world.busy !== "landing") foundAt.set(t.id, time);
+      if (fresh && t.surface && stranger(t.id) && world.busy !== "engaged") foundAt.set(t.id, time);
       if (news) requested.add(t.id);
       reported.set(t.id, time);
       called.set(t.id, { at: time, bearing: t.bearing, rangeNm: t.rangeNm, own: !!own, heading: turned ? course : last!.heading, altitudeFt: height ? t.altitudeFt : last!.altitudeFt });
@@ -604,6 +604,13 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     reaches,
     /** The listener has had a report of this contact on this flight. */
     told: (id: string) => called.has(id),
+    /** How near a stranger must be to be recognised, for how long, and how long it has been that near. */
+    inSight(id: string): { seconds?: number; needed: number; rangeNm: number } {
+      const since = sighted.get(id);
+      return { needed: SIGHT_SECONDS, rangeNm: options.strangers?.[id]?.sightNm ?? SIGHT_NM, ...(since === undefined ? {} : { seconds: observedAt - since }) };
+    },
+    /** A call about a contact, or an order, has yet to be heard to its end. */
+    closing: () => pending.length > 0 || asked.length > 0 || ["contact", "order", "handOver", "answer"].some(topic => network.pending(topic, observedAt)),
     /** The listener has agreed to look at this contact and has not been released. */
     looking: (id: string) => looking.has(id),
     /** Asks on the listener's behalf. False when the station is out of range or does not exist, so nobody will answer. */

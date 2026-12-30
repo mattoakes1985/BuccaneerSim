@@ -91,10 +91,3 @@ export function followCall(call: string | undefined, heading: string | undefined
   if (call && call === heading && !engaged(call)) return { over: true };
   return { call: heading && (heading === call || accepted(heading)) ? heading : undefined, over: false };
 }
-
-/** The order in a few words, for the mission line. */
-export function orderText({ kind, held }: Order): string {
-  if (kind === "identify") return "FLY PAST AND IDENTIFY HER";
-  const left = Math.max(0, Math.ceil(SHADOW_SECONDS - held));
-  return `STAY WITHIN ${SHADOW_NM} NM · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} LEFT`;
-}

@@ -7,7 +7,8 @@ import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createMorayTheatre, type PlayerTask } from "./morayTheatre.ts";
 import { newWorld, restoreWorld, saveWorld } from "./morayWorld.ts";
-import { followCall, orderText, SHADOW_SECONDS, stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
+import { createCallWatch } from "./callStatus.ts";
+import { followCall, SHADOW_SECONDS, stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
 import { HULK } from "./fleet.ts";
 import type { SentRadio } from "./radioNetwork.ts";
 import { needsDecision, radioReplies } from "./radioReplies.ts";
@@ -67,19 +68,14 @@ test("orders wait while the player is parked, busy, out of touch or unaware of h
   assert.equal(lost.order, undefined);
 });
 
-test("the mission line says what is wanted and how long is left", () => {
-  const order = { target: CRUISER_ID, accepted: true, idle: 0, held: 89.5 };
-  assert.equal(orderText({ ...order, kind: "shadow" }), "STAY WITHIN 5 NM · 2:31 LEFT");
-  assert.match(orderText({ ...order, kind: "identify" }), /IDENTIFY/);
-});
-
 /** The whole Moray area with the Nimrod finding the cruiser. The player answers each call as told, and flies to her once they have agreed to. */
 function sortie(answers: string[], { seconds = 700, task: start }: { seconds?: number; task?: Partial<PlayerTask> } = {}) {
   const aircraft = createMorayAirTraffic(0, undefined, 1), cruiser = createCruiser(true), theatre = createMorayTheatre(field, () => 0, 1), base = createFlightState("airborne", 0);
   const find = (id: string) => aircraft.find(a => a.id === id)?.state;
   const calls: SentRadio[] = [], replies = [...answers];
   const task: PlayerTask = { objective: "free", contact: undefined, selected: "alpha", training: false, ...start }, resumed: number[] = [];
-  let going = false, call: string | undefined;
+  const watch = createCallWatch(), shown: string[] = [];
+  let going = false;
   for (let i = 1; i <= seconds * 10; i++) {
     const time = i / 10;
     for (const { state } of aircraft) state.sortie ? stepSortie(state, 0.1, undefined, find, time) : stepAutonomousAircraft(state, 0.1);
@@ -87,8 +83,10 @@ function sortie(answers: string[], { seconds = 700, task: start }: { seconds?: n
     const near = going ? cruiser.motion.north - 1500 : -2000, east = going ? cruiser.motion.east : -4000;
     theatre.observe({ ...base, simulationTime: time, onGround: false, altitudeMeters: 1500, heightAboveGroundMeters: 1500, positionNed: { x: near, y: east, z: -1500 }, velocityNed: { x: 0, y: 0, z: 0 } },
       () => aircraft, () => [{ id: CRUISER_ID, state: cruiser }], undefined, false, task);
-    const { over, ...on } = followCall(call, task.objective === "contact" ? task.contact : undefined, theatre);
-    call = on.call;
+    const { over, status } = watch(theatre, CRUISER_ID, task.objective === "contact" ? task.contact : undefined, "NEXT", time);
+    // The countdowns are left out, so each stage appears once.
+    const stage = status && `${status.state}: ${status.todo.replace(/ · [\d:]+( LEFT)?$/, "")}`;
+    if (stage && stage !== shown.at(-1)) shown.push(stage);
     if (over) { Object.assign(task, { objective: "free", contact: undefined }, start); resumed.push(time); }
     const sent = theatre.next(time, { busy: false, routine: true });
     if (!sent) continue;
@@ -99,7 +97,7 @@ function sortie(answers: string[], { seconds = 700, task: start }: { seconds?: n
     assert.ok(theatre.ask({ reply, to: sent }, sent.stationId));
     if (label !== "Unable") { going = true; Object.assign(task, { objective: "contact", contact: CRUISER_ID }); }
   }
-  return { theatre, cruiser, aircraft, task, resumed, calls, lines: calls.map(c => c.text) };
+  return { theatre, cruiser, aircraft, task, resumed, shown, calls, lines: calls.map(c => c.text) };
 }
 function inOrder(lines: string[], wanted: string[]) {
   let at = -1;
@@ -111,7 +109,10 @@ function inOrder(lines: string[], wanted: string[]) {
 }
 
 test("in the running theatre the player finds the cruiser, is told to shadow her, and is relieved", () => {
-  const { theatre, lines } = sortie(["Investigating", "Shadowing"]);
+  const { theatre, lines, shown, task } = sortie(["Investigating", "Shadowing"]);
+  assert.deepEqual(shown, ["open: IDENTIFY THE SHIP · FLY WITHIN 2 NM", "counting: IN SIGHT · STAY CLOSE", "counting: IDENTIFIED · WAIT FOR ORDERS",
+    "open: NEW ORDER · SHADOW THE SHIP · ANSWER IN COMMS", "counting: SHADOWING · STAY WITHIN 5 NM", "done: JOB DONE · SOVIET CRUISER SHADOWED"]);
+  assert.equal(task.objective, "free");
   inOrder(lines, ["Unidentified. Investigate.", "Jackal One, investigating.", "One Soviet cruiser", "Shadow the ship", "Jackal One, shadowing.", "The contact is yours", "You are relieved"]);
   assert.equal(lines.filter(l => l.includes("Investigate.")).length, 1, "asked once to find her");
   assert.deepEqual([theatre.order, theatre.state.alert], [undefined, "normal"]);
@@ -164,7 +165,8 @@ test("turning a real call down leaves the exercise running", () => {
 });
 
 test("a call about the ship that goes no further than naming her gives the exercise back too", () => {
-  const { resumed, theatre } = sortie(["Investigating", "Unable"], { seconds: 400, task: looking });
+  const { resumed, theatre, shown } = sortie(["Investigating", "Unable"], { seconds: 400, task: looking });
+  assert.equal(shown.at(-1), "done: JOB DONE · SOVIET CRUISER IDENTIFIED");
   assert.equal(resumed.length, 1);
   assert.equal(theatre.order, undefined);
 });
@@ -186,4 +188,10 @@ test("following a call ends when the player does something else, without giving 
   assert.deepEqual(followCall("a", undefined, agreed), { call: undefined, over: false });
   assert.deepEqual(followCall("a", "a", done), { over: true });
   assert.deepEqual(followCall(undefined, "a", done), { call: undefined, over: false });
+});
+
+test("a player shadowing the ship is not asked to look at an aircraft as well", () => {
+  const { lines } = sortie(["Investigating", "Shadowing"], { seconds: 270 });
+  assert.ok(lines.some(l => l.includes("Keep clear.")), "the aircraft was reported");
+  assert.ok(!lines.some(l => l.includes("Can you investigate")));
 });
