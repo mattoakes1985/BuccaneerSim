@@ -1000,3 +1000,9 @@ Pass condition: the same kind of exercise generated from two different states of
 Pass condition: on an ordinary flight more of radar's calls are to others than to the player, they answer, and none asks the player for anything.
 
 Six simulated half-hour flights (three seeds, at 100 m and 900 m): 72 to 80% of radar's calls went to the player before, 11 to 31% after. The radio is in use 20 to 29% of the time, up from 14 to 17%. The cooldowns are guesses to be judged by ear. Not flown by anyone.
+
+## One layout for the flying screen · 2026-12-30
+
+Pass condition: one line for the job, one place for voices, a small map by default, and no two items overlapping on phone or desktop.
+
+Headless Chrome measured every on-screen item for overlap in the chase and cockpit views, airborne and on the deck, with two people talking at once, at 844x372, 740x325, 390x700, 1280x720 and 1000x620. Left over: on the shortest phone held sideways, the job line can touch the corner of the small map; the TAP FOR SOUND button, gone after the first touch, can cross a caption. Not tried on a real iPhone or flown by anyone. Which items are hidden, and when, is the agent's choice.

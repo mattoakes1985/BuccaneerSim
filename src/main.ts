@@ -79,7 +79,7 @@ import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
 import { judgeExercise, readMeasures } from "./measures";
-import { createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
+import { createNews, createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
 import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, randomFrom, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
 import { addResult, EXERCISE_KINDS, nextKind, record, termsFor, USUAL, type ExerciseResult } from "./exerciseResults";
 import { createRangeMarks } from "./rangeView";
@@ -757,6 +757,8 @@ async function start(): Promise<void> {
   document.body.appendChild(cover);
   const pauseText = document.createElement("div");
   cover.append(pauseText);
+  // The keys and credits are for reading while stopped, not while flying.
+  if (missionsEnabled) cover.append(hint);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
   const askRadar = () => map?.radar(radioTraffic?.reports());
   const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? (request, station) => { if (request === "picture") askRadar(); return radioTraffic?.ask(request, station) ?? false; } : undefined, (now, channel) => {
@@ -811,7 +813,7 @@ async function start(): Promise<void> {
   };
   beginExercise();
   const awaitingOrders = () => !!exercise && exercise.elapsed < 1 && exerciseNews.length > 0;
-  const showTask = createTaskHold();
+  const showTask = createTaskHold(), taskNews = createNews(), waitingNews = createNews();
   /** How the job in hand stands, from whoever owns it. */
   const taskStatus = (): TaskStatus | undefined => realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : undefined);
   /** The crew hears the news once the panel is ready for it. */
@@ -1045,14 +1047,19 @@ async function start(): Promise<void> {
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
     if (guide && exercise && exercise.phase !== "done") missionElement.textContent = awaitingOrders() ? "EXERCISE · STAND BY FOR ORDERS" : onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall.call ? "REAL · " + missionElement.textContent
-      : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
+      : missionElement.textContent + (waitingNews(stores.objective, session.flight.simulationTime) ? "\nEXERCISE WAITING · CHOOSE IT ON MAP" : "");
     const job = guide ? showTask(taskStatus(), session.flight.simulationTime) : undefined;
-    if (job) missionElement.textContent = taskText(missionElement.textContent ?? "", job);
+    if (job) {
+      const line = missionElement.textContent ?? "";
+      const guiding = document.body.classList.contains("is-on-deck") || ["ark", "lossiemouth"].includes(stores.objective) || / \d+ M · /.test(line);
+      missionElement.textContent = taskText(line, job, { fresh: taskNews(job.todo, session.flight.simulationTime), guiding });
+    }
     missionElement.dataset.task = job?.state ?? "";
     document.body.classList.toggle("has-task", !!job);
     document.body.classList.toggle("has-result", isResult(job));
     map?.task(job);
-    if (guide && damage) missionElement.textContent += "\n" + damage;
+    // In the cockpit the warning line says it, except on the deck, where there is none.
+    if (guide && damage && (cameraMode !== PILOT || document.body.classList.contains("is-on-deck"))) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
     const doing = exercise && exercise.phase !== "done" && onExercise(stores) ? "EXERCISE" : objectiveText(stores.objective, stores.training);

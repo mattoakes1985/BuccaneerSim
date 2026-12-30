@@ -1,4 +1,4 @@
-/** Which phone buttons are worth their space right now. Everything else stays behind the ••• button. */
+/** Which buttons are worth their space right now. On a phone everything else stays behind the ••• button; on a computer the keys always work. */
 export interface PhoneFlight {
   onGround: boolean;
   knots: number;
@@ -21,3 +21,6 @@ export const showConfiguration = (f: PhoneFlight, shown: boolean) =>
 /** The hook: near the ship, when going back to her, and always while it is down. */
 export const showHook = (f: PhoneFlight, shown: boolean) =>
   f.hookDown || f.landingOnCarrier || (f.carrierMetres !== undefined && f.carrierMetres < (shown ? HOOK_HIDE : HOOK_SHOW));
+
+/** Weapons: when there is something to attack or go and look at, and for as long as the bay is open or bombs are falling. */
+export const showWeapons = (objective: string, busy: boolean) => busy || objective === "target" || objective === "contact";

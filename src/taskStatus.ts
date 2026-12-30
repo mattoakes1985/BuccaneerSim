@@ -36,9 +36,30 @@ export function createTaskHold() {
   };
 }
 
-/** The mission line with the task under it. A result takes the whole line. */
-export function taskText(line: string, status?: TaskStatus): string {
+/** How long the crew's words stay up in full after they change. */
+export const NEWS_SECONDS = 9;
+/** True for a while after the words change. A number counting down in them is not news. */
+export function createNews() {
+  let last: string | undefined, from = 0;
+  return (words: string, now: number): boolean => {
+    const key = words.replace(/\d+/g, "#");
+    if (key !== last || now < from) { last = key; from = now; }
+    return now - from < NEWS_SECONDS;
+  };
+}
+
+/** Whether the job is an exercise or real is never left out. */
+const TAG = /^(?:EXERCISE|REAL) · /, STEER = /\d{3}° · [\d.]+ NM/;
+/**
+ * One line for the job in hand: what is left to do, and where. While it is `fresh` it also says what comes next. When the line is
+ * already guiding the player, on the deck, on an approach or on a bombing run, the job goes under it only while it is fresh or counting.
+ * A result takes the whole line.
+ */
+export function taskText(line: string, status: TaskStatus | undefined, { fresh = true, guiding = false } = {}): string {
   if (!status) return line;
-  const { state, todo, next } = status, words = [(state === "done" ? "✓ " : "") + todo, ...(next ? [next] : [])];
-  return (isResult(status) ? words : [line, ...words]).join("\n");
+  const { state, todo, next } = status;
+  if (isResult(status)) return [(state === "done" ? "✓ " : "") + todo, ...(next ? [next] : [])].join("\n");
+  if (guiding) return fresh || state === "counting" ? `${line}\n${todo}` : line;
+  const steer = STEER.exec(line)?.[0], tag = TAG.exec(line)?.[0] ?? "";
+  return [...(steer ? [`${tag}${todo} · ${steer}`] : [line, todo]), ...(fresh && next ? [next] : [])].join("\n");
 }

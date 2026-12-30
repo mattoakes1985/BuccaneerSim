@@ -16,7 +16,7 @@ import { lineText } from "./navSpeech";
 import { needsDecision, radioReplies } from "./radioReplies";
 import type { RadioRequest } from "./radioTraffic";
 import { captionPages, pageAt } from "./captionPages";
-import { showHook } from "./phoneControls";
+import { showHook, showWeapons } from "./phoneControls";
 import "./crewPanel.css";
 
 /** How long after a call its replies stay at the top of the menu. */
@@ -65,7 +65,7 @@ export function createCrewPanel(
   panel.className = "crew-panel";
   panel.innerHTML =
     '<button data-nav aria-expanded="false" aria-controls="nav-menu" aria-label="Communications" title="Communications (Q)">COMMS ▾</button>' +
-    '<button data-mode title="Single or ripple (M)"></button><button data-hook title="Toggle hook (O)"></button><button data-bay title="Rotate bomb bay (I)"></button><button data-wing-fold title="Toggle wing fold (Z)" hidden></button>';
+    '<div class="crew-now"><button data-mode title="Single or ripple (M)"></button><button data-hook title="Toggle hook (O)"></button><button data-bay title="Rotate bomb bay (I)"></button><button data-wing-fold title="Toggle wing fold (Z)" hidden></button></div>';
   const bay = panel.querySelector<HTMLButtonElement>("[data-bay]")!;
   bay.onclick = () => {
     if (holding || bay.disabled) return;
@@ -185,8 +185,10 @@ export function createCrewPanel(
     traffic.classList.toggle("overheard", message.recipientId !== playerRadioStation.id && message.stationId !== playerRadioStation.id);
     radioUntil = flight.simulationTime + message.seconds + 1.2;
     const takes = radioClips(radioStation(message.stationId)?.voiceId ?? "", message.clips);
-    if (takes) audio.transmit(takes, urgent);
-    else audio.stopRadio();
+    const heard = !!takes && audio.transmit(takes, urgent);
+    if (!takes) audio.stopRadio();
+    // Other people's calls are background. Hearing them is enough, so the words are only for when they can't be heard.
+    traffic.classList.toggle("only-heard", heard);
     if (radioReplies(message).length) offer(message);
   };
   const deliver = (message: Reply) => {
@@ -374,7 +376,8 @@ export function createCrewPanel(
     const guided = radio.mode === "guided",
       quiet = radio.mode === "quiet";
     currentMode.textContent = quiet ? "ON REQUEST" : guided ? "GUIDING" : "NORMAL";
-    nav.textContent =
+    const phone = document.body.classList.contains("is-touch");
+    nav.textContent = phone ? (toAnswer && needsDecision(toAnswer) ? "ANSWER" : "COMMS") :
       (toAnswer && needsDecision(toAnswer) ? "ANSWER" : stores.talkdown ? "TALKDOWN" : quiet ? "COMMS QUIET" : guided ? "COMMS GUIDE" : "COMMS") +
       (audio.muted || !audio.available ? " · TXT" : "") +
       (menu.hidden ? " ▾" : " ▴");
@@ -495,20 +498,22 @@ export function createCrewPanel(
       wing.disabled = !canToggleWingFold(state);
       const wingAction = state.carrier?.wingFold?.selected ? "EXTEND WINGS" : "FOLD WINGS";
       if (wing.textContent !== wingAction) wing.textContent = wingAction;
-      if (release) {
+      const all = document.body.classList.contains("all-controls"), wanted = showWeapons(stores.objective, busy || ticks > 0);
+      const ship = state.carrier && carrierPose(state.simulationTime);
+      hookShown = showHook({ onGround: state.onGround, knots: state.indicatedAirspeedKnots, gearDown: state.gearDown, flapSetting: state.flapSetting, hookDown: !!state.carrier?.hook,
+        landingOnCarrier: stores.objective === "ark", carrierMetres: ship && Math.hypot(ship.north - state.positionNed.x, ship.east - state.positionNed.y) }, hookShown);
+      hook.hidden = !(hookShown || all || ready || taxi || stopped);
+      if (!release) mode.hidden = bay.hidden = state.onGround || !wanted;
+      else {
         release.disabled = !canRelease(stores, state);
-        const all = document.body.classList.contains("all-controls"), open = !state.onGround && (armed || all);
+        const open = !state.onGround && ((armed && wanted) || all);
         release.hidden = !open;
         document.getElementById("weapon-keys")!.hidden = !open;
-        weapons!.hidden = state.onGround;
+        weapons!.hidden = state.onGround || !(wanted || all);
         const text = `WEAPONS ${stores.remaining} ${open ? "▴" : "▾"}`;
         if (weapons!.textContent !== text) weapons!.textContent = text;
         weapons!.classList.toggle("lit", open);
         weapons!.setAttribute("aria-expanded", String(open));
-        const ship = state.carrier && carrierPose(state.simulationTime);
-        hookShown = showHook({ onGround: state.onGround, knots: state.indicatedAirspeedKnots, gearDown: state.gearDown, flapSetting: state.flapSetting, hookDown: !!state.carrier?.hook,
-          landingOnCarrier: stores.objective === "ark", carrierMetres: ship && Math.hypot(ship.north - state.positionNed.x, ship.east - state.positionNed.y) }, hookShown);
-        hook.hidden = !(hookShown || all || ready || taxi || stopped);
       }
       if (holding) return;
       const message = radio.update(state, stores, guide);
