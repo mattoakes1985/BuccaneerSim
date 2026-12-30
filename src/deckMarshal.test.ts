@@ -5,7 +5,7 @@ import { createArkBuccaneer } from "./arkBuccaneer.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { CAT_START, CAT_X, SERVICE_BAY, carrierAction, carrierPose, deckPoint, deckTaxiStatus, localPoint, pushBack } from "./carrier.ts";
 import { marshalPosts, stations } from "./deckLayout.ts";
-import { createMarshal, type Marshalling } from "./deckMarshal.ts";
+import { createMarshal, withoutKeys, type Marshalling } from "./deckMarshal.ts";
 import { createDeckService, requestFuel, requestStores, servicing } from "./deckService.ts";
 import { deckUse } from "./deckTraffic.ts";
 import { FUEL_CAPACITY_KG, createCarrierFlight, flatFlightEnvironment, neutralControls, stepFlight, type FlightControls, type FlightState } from "./simulation.ts";
@@ -131,7 +131,7 @@ function taxiOut(rudder: number, delay: number, listens: boolean) {
     assert.ok(m, `lost the aircraft (${session.flight.carrier?.phase}) after ${calls.at(-1)?.text}`);
     calls.push(m);
     if (m.text.includes("ATTACH")) break;
-    if (listens && m.text.includes("PUSH BACK")) session.flight = pushBack(session.flight);
+    if (listens && m.canPushBack) session.flight = pushBack(session.flight);
     const heard = calls[Math.max(0, i - Math.round(delay * 30))], full = listens && /FULL|HARDER/.test(heard.text), controls = obey(heard, session.flight);
     if (session.flight.carrier?.push) controls.throttle = -1;
     session.advance({ ...controls, roll: Math.sign(controls.roll) * (full ? 1 : rudder) }, 1 / 30, flatFlightEnvironment, () => 0);
@@ -163,4 +163,14 @@ test("a parked aircraft stays put on the moving deck, and can be pushed back", (
   assert.ok(Math.abs(deckTaxiStatus(later).headingError - deckTaxiStatus(parked).headingError) < 0.01);
   const pushed = step(pushBack(later), 15);
   assert.ok(Math.abs(Math.hypot(at(pushed).x - at(later).x, at(pushed).z - at(later).z) - 12) < 0.2 && !pushed.carrier?.push);
+});
+
+test("a stopped aircraft with no room to turn is offered a push back, and touch screens are not told to press keys", () => {
+  const marshal = createMarshal(), service = createDeckService();
+  // Hard against the port edge of the bow, facing over it.
+  const call = marshal.update(taxiing(-10, 114, -0.9, 0, FUEL_CAPACITY_KG), 8, service)!;
+  assert.ok(call.canPushBack && call.signal === "stop", call.text);
+  assert.equal(withoutKeys(call.text), "MARSHAL · STOP · PUSH BACK");
+  assert.equal(withoutKeys("MARSHAL · STOP · BRAKES (W)"), "MARSHAL · STOP · BRAKES");
+  assert.equal(withoutKeys("MARSHAL · STOP · ATTACH WITH SPACE"), "MARSHAL · STOP · ATTACH");
 });

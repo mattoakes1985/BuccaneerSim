@@ -34,7 +34,7 @@ import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer";
 import { createArkBuccaneerView } from "./arkBuccaneerView";
 import { catapultFree, deckAdvice, deckUse, foulDeck, type DeckUse } from "./deckTraffic";
-import { createMarshal, type Marshal, type Marshalling } from "./deckMarshal";
+import { createMarshal, withoutKeys, type Marshal, type Marshalling } from "./deckMarshal";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -396,7 +396,7 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
   }
   if (state.carrier && (state.carrier.phase !== "flying" || stores.objective === "ark")) {
     const service = serviceGuidance(state), traffic = deckAdvice(state, deck);
-    missionElement.textContent = marshalling ? marshalling.text + (traffic && "\n" + traffic)
+    missionElement.textContent = marshalling ? (document.body.classList.contains("is-touch") ? withoutKeys(marshalling.text) : marshalling.text) + (traffic && "\n" + traffic)
       : guidance(state) + (service && "\n" + service) + (traffic && "\n" + traffic);
     return foulDeck(state, deck) ? "GO AROUND" : carrierCue(state);
   }
@@ -899,8 +899,9 @@ async function start(): Promise<void> {
     const carrierPhase = session.flight.carrier?.phase;
     const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
     const hookAction = hook && (carrierPhase === "stopped" || (!session.flight.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
-    if (hookAction || (deckAction && catapultFree(session.flight, arkUse()))) {
-      session.flight = carrierPhase === "taxi" && /PUSH BACK/.test(marshalling?.text ?? "") ? pushBack(session.flight) : carrierAction(session.flight);
+    if (deckAction && marshalling?.canPushBack) session.flight = pushBack(session.flight);
+    else if (hookAction || (deckAction && catapultFree(session.flight, arkUse()))) {
+      session.flight = carrierAction(session.flight);
       if (session.flight.carrier?.phase === "power") touch?.reset();
     }
     const padRead = pad.read(session.flight.throttle);
@@ -950,7 +951,7 @@ async function start(): Promise<void> {
     if (session.flight.lost) aircraft.setEnabled(false);
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
     if (alerts.call) panel?.warn(alerts.call, session.flight.simulationTime);
-    panel?.update(session.flight, stores, guide, holding, warming);
+    panel?.update(session.flight, stores, guide, holding, warming, marshalling?.canPushBack);
     map?.update(session.flight, warming);
     servicePanel?.(session.flight, stores, service, holding);
     for (let i=0;i<traffic.length;i++) {

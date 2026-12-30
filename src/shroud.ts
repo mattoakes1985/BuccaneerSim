@@ -30,9 +30,9 @@ export const TOP_MOUNTS = {
   // (small green LOS dial and the big radar altimeter in one housing), the square crosshair box, the pressure-gauge pair.
   los: { x: 0.062, r: 0.017 },
   radar: { x: 0.112, r: 0.026 },
-  timer: { x: 0.184, r: 0.028 },
-  psiLeft: { x: 0.25, r: 0.026 },
-  psiRight: { x: 0.308, r: 0.026 },
+  timer: { x: 0.184, r: 0.026 },
+  psiLeft: { x: 0.25, r: 0.021 },
+  psiRight: { x: 0.308, r: 0.021 },
 } as const;
 export const mountY = (m: { x: number; r: number }): number => outerY(m.x) + m.r + 0.004;
 
@@ -44,33 +44,46 @@ export const PSI_TILT = Math.atan2(mountY(TOP_MOUNTS.psiRight) - mountY(TOP_MOUN
 /** One powder-coat finish for every authored casing, housing and wall in the cockpit: dark, slightly blue, matt metal. */
 export const POWDER_COAT = { r: 0.1, g: 0.115, b: 0.15, metallic: 0.1, roughness: 0.75 } as const;
 
-/** The pilot's resting eye in the detailed cockpit, and the plane of the dial faces on the coaming (model metres). */
+/** The rear edge of the windscreen glass, port to starboard: the bow frame rises from it (metres, model frame). */
+export const WINDSCREEN_ARCH = [
+  [-0.452, 0.76, -5.683], [-0.438, 0.868, -5.707], [-0.41, 1.002, -5.743], [-0.355, 1.109, -5.769], [-0.287, 1.199, -5.791],
+  [-0.196, 1.263, -5.809], [-0.107, 1.289, -5.812], [-0.032, 1.297, -5.815], [0.042, 1.294, -5.813], [0.132, 1.263, -5.809],
+  [0.222, 1.199, -5.789], [0.29, 1.109, -5.767], [0.345, 1.002, -5.741], [0.372, 0.868, -5.705], [0.387, 0.76, -5.681],
+];
+/** Control points of a side pane's outer edge: down the canopy bow, along the sill and in to the foot of the centre pane. */
+export const windscreenWing = (side: -1 | 1, foot: readonly number[]): number[][] =>
+  [...(side < 0 ? WINDSCREEN_ARCH.slice(1, 8).reverse() : WINDSCREEN_ARCH.slice(7, 14)), [-0.033 + side * .31, .70, -6.53], [...foot]];
+
+/** The pilot's resting eye in the detailed cockpit (model metres). */
 export const RESTING_EYE = { x: -0.033, y: 1.102, z: -5.3 };
-export const COAMING_FACE_Z = -5.811;
-/** Height at the dial plane below which the coaming hides things from the resting eye. */
-export const coamingEdge = (x: number): number => {
-  const k = (RESTING_EYE.z - COAMING_FACE_Z) / (RESTING_EYE.z - (SHROUD.zRear - SHROUD.t / 2));
+/** Height below which the coaming hides things at depth z from the resting eye. */
+export const coamingEdge = (x: number, z: number): number => {
+  const k = Math.max(1, (RESTING_EYE.z - z) / (RESTING_EYE.z - (SHROUD.zRear - SHROUD.t / 2)));
   return RESTING_EYE.y - (RESTING_EYE.y - outerY(RESTING_EYE.x + (x - RESTING_EYE.x) / k)) * k;
 };
 
 /**
  * The coaming row in the detailed cockpit. Each case stands square on the edge the pilot sees, so nothing sinks
- * behind the coaming or runs under the canopy bow. `dials` are offsets from the case centre along its own width.
+ * behind the coaming. The windscreen closes in on the starboard end, so the pressure gauges stand further aft in a
+ * shallow case, following the coaming down inside the glass as in the museum photographs.
+ * `dials` are offsets from the case centre along its own width; `z` is the case origin and `back` its rear face.
  */
 const ROW = {
-  asi: { x: -0.222, halfW: 0.048, halfH: 0.05, dials: { asi: 0 } },
-  placard: { x: -0.1415, halfW: 0.012, halfH: 0.025, dials: {} },
-  radar: { x: 0.1035, halfW: 0.0535, halfH: 0.038, dials: { los: -0.0295, radar: 0.0205 } },
-  timer: { x: 0.204, halfW: 0.037, halfH: 0.038, dials: { timer: 0 } },
-  psi: { x: 0.308, halfW: 0.0595, halfH: 0.036, dials: { psiLeft: -0.0275, psiRight: 0.0275 } },
+  asi: { x: -0.222, z: -5.833, back: -0.025, halfW: 0.048, halfH: 0.05, dials: { asi: 0 } },
+  placard: { x: -0.1415, z: -5.833, back: -0.025, halfW: 0.012, halfH: 0.025, dials: {} },
+  radar: { x: 0.099, z: -5.833, back: -0.025, halfW: 0.051, halfH: 0.038, dials: { los: -0.029, radar: 0.02 } },
+  timer: { x: 0.187, z: -5.825, back: -0.02, halfW: 0.0325, halfH: 0.034, dials: { timer: 0 } },
+  psi: { x: 0.267, z: -5.779, back: -0.008, halfW: 0.047, halfH: 0.028, dials: { psiLeft: -0.0228, psiRight: 0.0228 } },
 } as const;
+/** Case depths ahead of the origin: the dial mounting face and the hood's rim, and the nod towards the pilot. */
+export const CASE = { face: 0.018, rim: 0.033, pitch: -0.19 };
 /** How far each case base is tucked behind the edge, so it looks seated rather than balanced. */
 const TUCK = 0.004;
-export interface CoamingCase { x: number; y: number; tilt: number; yaw: number; halfW: number; halfH: number; dials: Partial<Record<keyof typeof TOP_MOUNTS, number>> }
+export interface CoamingCase { x: number; y: number; z: number; back: number; tilt: number; yaw: number; halfW: number; halfH: number; dials: Partial<Record<keyof typeof TOP_MOUNTS, number>> }
 export function coamingCase(name: keyof typeof ROW): CoamingCase {
-  const { x, halfW, halfH, dials } = ROW[name];
-  const tilt = Math.atan2(coamingEdge(x + halfW) - coamingEdge(x - halfW), 2 * halfW), rise = halfH - TUCK;
-  return { x: x - Math.sin(tilt) * rise, y: coamingEdge(x) + Math.cos(tilt) * rise, tilt, yaw: (RESTING_EYE.x - x) * 0.3, halfW, halfH, dials };
+  const { x, z, back, halfW, halfH, dials } = ROW[name], edge = (at: number): number => coamingEdge(at, z + CASE.face);
+  const tilt = Math.atan2(edge(x + halfW) - edge(x - halfW), 2 * halfW), rise = halfH - TUCK;
+  return { x: x - Math.sin(tilt) * rise, y: edge(x) + Math.cos(tilt) * rise, z, back, tilt, yaw: (RESTING_EYE.x - x) * 0.3, halfW, halfH, dials };
 }
 
 /** Each top-mounted instrument has its own casing: real ones differ in squareness, depth, hood length and how they sit. */
