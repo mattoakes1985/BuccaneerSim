@@ -843,7 +843,7 @@ async function start(): Promise<void> {
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);
-      }, {...plan,objective:stores.training || !["contact","target"].includes(stores.objective) ? stores.objective : "free",target:stores.selected},region.id);
+      }, plan);
     };
     const actions = document.createElement("div");
     actions.className = "flight-actions";
