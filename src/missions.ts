@@ -35,6 +35,8 @@ export interface Plan {
   start: Start;
   objective: Objective;
   target?: StrikeId;
+  /** A training flight has a world of its own and leaves the saved one alone. */
+  training?: boolean;
 }
 
 export function readPlan(params: URLSearchParams): Plan {
@@ -56,6 +58,7 @@ export function readPlan(params: URLSearchParams): Plan {
   else if (id === "cruiser") plan.target = CRUISER_TARGET;
   const loadout = loadouts.find((n) => String(n) === params.get("loadout"));
   if (loadout) plan.loadout = loadout;
+  if (params.has("training")) plan.training = true;
   const sea = seaStates.find(s => s === params.get("sea"));
   if (sea) plan.sea = sea;
   const weather = params.get("weather");
@@ -77,6 +80,8 @@ export function setPlan(url: URL, plan: Plan) {
   else url.searchParams.delete("loadout");
   if (plan.target) url.searchParams.set("target", plan.target === CRUISER_TARGET ? "cruiser" : plan.target);
   else url.searchParams.delete("target");
+  if (plan.training) url.searchParams.set("training", "1");
+  else url.searchParams.delete("training");
   url.searchParams.set("start", plan.start);
   url.searchParams.set("objective", plan.objective);
 }

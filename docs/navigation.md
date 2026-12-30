@@ -21,7 +21,7 @@ The row above the chart is the only place missions are chosen. With nothing sele
 - **Investigate** a reported ship, or **Strike** the cruiser once she is identified.
 - **Land** on Ark Royal, or on a runway at Lossiemouth or Kinloss.
 - **Steer to** an aircraft. Aircraft are the Phantoms' work, so this only asks the navigator for bearings.
-- **Practise on** Alpha, Bravo or Charlie, only in a flight briefed as **Training · practice ships**.
+- **Practise on** Alpha, Bravo or Charlie, only in a flight begun from **Training**.
 
 Tapping a contact, or answering "Investigating" to a radar call, also makes it the navigator's target. From then on the map, the mission line, the navigator's voice and **Comms → Navigator → Target** all use its last reported position. A contact with no report for 30 minutes goes, and the mission line says so. A red ring marks the mission while you steer for something else, such as a waypoint on the way.
 

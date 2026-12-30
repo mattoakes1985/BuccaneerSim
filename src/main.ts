@@ -823,7 +823,8 @@ async function start(): Promise<void> {
     change.className = "sim-retry";
     change.onclick = () => {
       showAreaSelect((area,next) => {
-        if (area !== region.id) {
+        // Training and the lasting world are separate worlds, so changing between them loads afresh.
+        if (area !== region.id || !!next.training !== !!plan.training) {
           const url = new URL(location.origin + location.pathname);
           url.searchParams.set("region", area);
           setPlan(url, next);
@@ -843,7 +844,7 @@ async function start(): Promise<void> {
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);
-      }, {...plan,objective:stores.training || !["contact","target"].includes(stores.objective) ? stores.objective : "free",target:stores.selected},region.id);
+      }, { ...plan, target: stores.selected }, region.id);
     };
     const actions = document.createElement("div");
     actions.className = "flight-actions";

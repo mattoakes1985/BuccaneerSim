@@ -1,328 +1,127 @@
+/* The start menu: a buff RAF briefing form of about 1972, on a dark operations-room desk. Colours match the in-flight map. */
 .area-select {
+  --ink: #26313a;
+  --rule: #26313a80;
+  --red: #a3271f;
+  --type: "Courier Prime", "Courier New", monospace;
+  box-sizing: border-box;
   margin: auto;
   width: min(1020px, 96vw);
   max-width: none;
   max-height: 100dvh;
-  padding: clamp(16px, 4vh, 42px);
-  color: #eef6f7;
-  background: #101f29;
-  border: 1px solid #344750;
-  border-radius: 18px;
-  font:
-    500 15px/1.25 system-ui,
-    sans-serif;
+  padding: clamp(16px, 3vh, 30px);
+  overflow: auto;
+  color: var(--ink);
+  background: #d9d3bb linear-gradient(100deg, #fff3, #0000 35%, #5a4a2014);
+  border: 0;
+  border-top: 7px solid var(--red);
+  border-radius: 3px;
+  box-shadow: 0 3px 0 #b9b196, 0 6px 0 #a39b80, 0 24px 60px #000a;
+  font: 600 16px/1.25 "Gill Sans", "Gill Sans MT", Cabin, system-ui, sans-serif;
 }
-.area-select::backdrop {
-  background: radial-gradient(ellipse at 24% 60%, #172e38, #07111a 78%);
-}
-.area-select header,
-.area-select footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.area-select h2 {
-  font-size: clamp(22px, 3vw, 34px);
-  margin: 4px 0 0;
-  font-weight: 580;
-  letter-spacing: -0.03em;
-}
-.area-select small,
-.area-select h3 {
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #edb263;
-}
-.area-select h3 {
-  color: #b2c8d2;
-  margin: 0 0 10px;
-}
-.brief-grid {
+.area-select::backdrop { background: radial-gradient(ellipse at 50% 30%, #2f3d36, #10170f 85%); }
+.area-select [hidden] { display: none !important; }
+.area-select[open] {
   display: grid;
-  grid-template-columns: 1.12fr 1fr;
-  gap: clamp(12px, 3vw, 36px);
-  margin: clamp(16px, 4vh, 35px) 0;
+  grid-template: "head head" auto "chart choices" minmax(0, 1fr) "chart foot" auto / 1.05fr 1fr;
+  gap: clamp(12px, 2.4vh, 22px) clamp(16px, 2.6vw, 32px);
 }
-.chart {
-  background: linear-gradient(145deg, #1b4052, #142f3e);
-  border-radius: 10px;
-  position: relative;
-  overflow: hidden;
-  border: 1px solid #36505a;
-}
-.chart canvas,
-.chart svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.chart span {
-  position: absolute;
-  bottom: 3px;
-  left: 6px;
-  opacity: 0.75;
-  font-size: 8px;
-}
-.chart text {
-  fill: #eef7f9;
-  font: 550 14px system-ui;
-  paint-order: stroke;
-  stroke: #142b33;
-  stroke-width: 3px;
-}
-.chart .sea-name {
-  letter-spacing: 0.22em;
-  fill: #8db4c5;
-  font-size: 12px;
-  stroke: none;
-}
-.choices {
-  display: grid;
-  gap: 24px;
-}
-.choices [data-list],
-.area-select .areas {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 7px;
-}
-.choices [data-start="airborne"] {
-  grid-column: 1/-1;
-}
-.area-select button {
-  touch-action: manipulation;
-  cursor: pointer;
-  padding: 6px 13px;
-  min-height: 48px;
-  color: #dfebed;
-  border: 1px solid #3c505c;
-  background: #1a2c37;
-  border-radius: 8px;
-  font: inherit;
-  text-align: left;
-}
-.area-select button:hover {
-  border-color: #a4bac2;
-}
-.area-select button[aria-pressed="true"] {
-  background: #2e3e39;
-  border-color: #d4eb79;
-  color: #e1f694;
-}
-.area-select .areas {
-  background: #081721;
-  padding: 4px;
-  border-radius: 10px;
-}
-.area-select .areas button {
-  text-align: center;
-  min-height: 35px;
-  border-color: transparent;
-  background: transparent;
-}
-.area-select footer span {
-  color: #afc3ce;
-  font-size: 13px;
-}
-.area-select [data-fly] {
-  background: #daef7d;
-  color: #182418;
-  font-weight: 700;
-  text-align: center;
-  min-width: 190px;
-  white-space: pre;
-}
-@media (max-width: 880px), (max-height: 600px) {
-  .area-select {
-    padding: 15px;
-    font-size: 13px;
-  }
-  .choices {
-    gap: 12px;
-  }
-  .area-select button {
-    padding: 4px 8px;
-    min-height: 40px;
-  }
-  .choices [data-list] {
-    gap: 5px;
-  }
-  .brief-grid {
-    margin: 12px 0;
-    grid-template-columns: 0.85fr 1.15fr;
-  }
-  .area-select h3 {
-    margin-bottom: 5px;
-    font-size: 10px;
-  }
-}
+.area-select header { grid-area: head; display: flex; align-items: center; gap: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+.area-select .title { flex: 1; }
+.area-select h2 { margin: 0; font-size: clamp(24px, 3.2vw, 36px); line-height: 1; letter-spacing: .1em; text-transform: uppercase; }
+.area-select .title small { font: 700 14px var(--type); }
+.area-select h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.area-select .stamp { padding: 3px 9px; border: 3px solid var(--red); border-radius: 3px; color: var(--red); font: 700 17px var(--type); letter-spacing: .12em; text-transform: uppercase;
+  transform: rotate(-5deg); opacity: .72; }
+
+.area-select button { min-height: 46px; padding: 5px 12px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 2px; background: #efebd9; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; touch-action: manipulation; }
+.area-select button:hover { background: #f8f5e8; }
+.area-select :is(button, select):focus-visible { outline: 3px solid #1f4e8c; outline-offset: 1px; }
+.area-select button small { display: block; font: 700 13px/1.15 var(--type); opacity: .85; }
+
+.pages { display: flex; }
+.area-select .pages button { min-width: 112px; text-align: center; }
+.area-select .pages button + button { border-left: 0; }
+.area-select .pages button[aria-pressed="true"] { background: var(--ink); color: #f3eedb; }
+
+/* Boxes to mark on a form: the choice is crossed in ink. */
+.ticks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.area-select .tick { position: relative; display: flex; flex-direction: column; justify-content: center; }
+.tick b { padding-right: 20px; }
+.tick b, .tick small { overflow-wrap: anywhere; }
+.tick small::first-letter { text-transform: uppercase; }
+.tick::after { content: ""; position: absolute; top: 8px; right: 8px; width: 15px; height: 15px; border: 1.5px solid var(--ink); background: #fffc; font: 700 23px/17px var(--type); text-align: center; text-indent: -1px; }
+.tick[aria-pressed="true"] { background: #fffdf3; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.tick[aria-pressed="true"]::after { content: "X"; color: #1d3557; }
+
+.chart { grid-area: chart; position: relative; min-height: 340px; overflow: hidden; background: #c3d3d1; border: 1px solid var(--ink); outline: 1px solid var(--rule); outline-offset: 3px; }
+.chart :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.chart canvas { opacity: .95; }
+.chart span { position: absolute; bottom: 3px; left: 6px; right: 6px; font-size: 9px; }
+.chart text { fill: var(--ink); font: 600 14px "Gill Sans", Cabin, sans-serif; paint-order: stroke; stroke: #e9e6d2; stroke-width: 3px; }
+.chart .sea-name { letter-spacing: .22em; fill: #1f4e8c; font-size: 12px; stroke: none; }
+
+.choices { grid-area: choices; display: flex; flex-direction: column; gap: clamp(9px, 2vh, 18px); }
+.page { display: flex; flex-direction: column; gap: inherit; }
+.situation { margin: 0; font: 700 16px/1.3 var(--type); }
+.area-select .fit-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; background: none; border-width: 1px 0; padding: 5px 2px; }
+.fit-line b { font: 700 15px/1.2 var(--type); }
+.area-select .fit-line small { font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+#fit-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+#fit-form .ticks { grid-column: 1 / -1; }
+#fit-form label { display: flex; align-items: center; gap: 8px; }
+#fit-form select { flex: 1; min-width: 0; height: 44px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 2px; background: #efebd9; color: inherit; font: 700 16px var(--type); color-scheme: light; }
+.area-select .afresh { align-self: flex-start; min-height: 40px; padding: 4px 2px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+
+.area-select footer { grid-area: foot; display: flex; gap: 8px; }
+.area-select [data-fly] { flex: 1; min-height: 60px; border: 0; background: var(--red); color: #fff8e6; font-size: 22px; letter-spacing: .14em; text-align: center; text-transform: uppercase; box-shadow: 0 3px 0 #6f1812; }
+/* Enter flies at once, so this button has the focus when the menu opens. */
+.area-select [data-fly]:focus-visible { outline: 2px solid #fff8e6; outline-offset: -7px; }
+.area-select [data-fly]:hover { background: #b52f26; }
+.area-select [data-fly]:active { transform: translateY(2px); box-shadow: 0 1px 0 #6f1812; }
+
+.confirm { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; background: #10170fb0; }
+.confirm > div { box-sizing: border-box; width: min(420px, 90vw); padding: 20px; background: #efebd9; border-top: 5px solid var(--red); }
+.confirm h3 { font-size: 16px; }
+.confirm p { margin: 0 0 14px; font: 700 16px/1.3 var(--type); }
+.confirm button + button { margin-left: 8px; color: var(--red); border-color: var(--red); }
+
+/* A phone on its side: the form fills the screen and the choices stand beside the chart. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .area-select {
-    width: 100vw;
-    max-height: 100dvh;
-    height: 100dvh;
-    padding: 10px max(env(safe-area-inset-right), 14px) max(env(safe-area-inset-bottom), 10px)
-      max(env(safe-area-inset-left), 14px);
-    border: none;
-    border-radius: 0;
-    font-size: clamp(11px, 1.6vw, 14px);
-  }
-  .area-select[open] {
-    display: grid;
-    grid-template-columns: 0.83fr 1.17fr;
-    grid-template-rows: auto 1fr auto;
-    gap: 8px 18px;
-  }
-  .area-select header,
-  .area-select footer {
-    grid-column: 1;
-  }
-  .area-select header small,
-  .area-select footer span:not(:has(button)) {
-    display: none;
-  }
-  .area-select header h2 {
-    font-size: clamp(14px, 2.4vw, 20px);
-  }
-  .brief-grid {
-    display: contents;
-  }
-  .chart {
-    grid-column: 1;
-    min-height: 95px;
-  }
-  .choices {
-    grid-column: 2;
-    grid-row: 1/4;
-    align-self: center;
-  }
-  .choices {
-    gap: clamp(6px, 3vh, 16px);
-  }
-  .area-select button {
-    min-height: clamp(33px, 12dvh, 50px);
-  }
-  .area-select .areas button {
-    min-height: 28px;
-  }
-  .area-select [data-fly] {
-    min-width: 0;
-    flex: 1;
-  }
-  .area-select footer {
-    grid-row: 3;
-  }
-  .chart span {
-    font-size: 6px;
-  }
+  .area-select { width: 100vw; height: 100dvh; border-radius: 0; border-top-width: 4px; font-size: 14px; overflow: hidden;
+    padding: 6px max(env(safe-area-inset-right), 14px) max(env(safe-area-inset-bottom), 8px) max(env(safe-area-inset-left), 14px); }
+  .area-select[open] { grid-template-columns: .72fr 1.28fr; gap: 7px 16px; }
+  .area-select header { padding-bottom: 5px; gap: 14px; }
+  .area-select h2 { font-size: 20px; }
+  .area-select .title small { font-size: 11px; }
+  .area-select .stamp { font-size: 12px; border-width: 2px; }
+  .area-select .pages button { min-height: 38px; }
+  .area-select h3 { margin-bottom: 3px; font-size: 11px; }
+  .chart { min-height: 0; }
+  .chart span { font-size: 7px; }
+  .choices { gap: 7px; overflow-y: auto; overscroll-behavior: contain; }
+  .page { flex: none; }
+  .page[data-shows="training"] { display: grid; grid-template-columns: 2fr 1fr; gap: 7px 10px; }
+  .page[data-shows="training"] section:first-child { grid-column: 1 / -1; }
+  /* The open form takes the place of the other choices until it is done. */
+  .choices:has(#fit-form:not([hidden])) > :is(.page, .afresh) { display: none; }
+  .area-select button { min-height: 42px; padding-block: 3px; }
+  .area-select button small { font-size: 12px; }
+  .situation, .fit-line b { font-size: 14px; }
+  .area-select [data-fly] { min-height: 46px; font-size: 19px; margin-bottom: 3px; }
 }
 @media (orientation: portrait) and (max-width: 750px) {
-  .area-select {
-    padding: 14px;
-  }
-  .area-select h2 {
-    font-size: 20px;
-  }
-  .brief-grid {
-    grid-template-columns: 1fr;
-  }
-  .chart {
-    height: clamp(128px, 31dvh, 310px);
-  }
-  .area-select footer span:not(:has(button)) {
-    display: none;
-  }
-  .area-select [data-fly] {
-    flex: 1;
-  }
+  .area-select { width: 100vw; height: 100dvh; border-radius: 0; font-size: 15px; overflow: hidden;
+    padding: max(env(safe-area-inset-top), 10px) 14px max(env(safe-area-inset-bottom), 12px); }
+  .area-select[open] { grid-template: "head" auto "chart" minmax(90px, 26dvh) "choices" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 12px; }
+  .area-select header { flex-wrap: wrap; gap: 8px; }
+  .area-select h2 { font-size: 21px; }
+  .area-select .stamp { font-size: 12px; border-width: 2px; }
+  .pages { width: 100%; }
+  .area-select .pages button { flex: 1; }
+  .chart { min-height: 0; }
+  .choices { overflow-y: auto; gap: 12px; }
+  .area-select .tick { padding-inline: 8px; }
+  .area-select .tick::after { right: 5px; top: 6px; width: 12px; height: 12px; font-size: 19px; line-height: 14px; }
 }
-
-.chart .targets {
-  display: flex;
-  position: absolute;
-  inset: auto 3% 16px;
-  gap: 5px;
-}
-.chart .targets button {
-  flex: 1;
-  text-align: center;
-  padding: 3px 0;
-  font-weight: 650;
-  min-height: clamp(34px, 8dvh, 48px);
-}
-.targets small { display: block; opacity: .8; font-weight: 450; text-transform: capitalize; }
-@media (max-height: 420px), (orientation: portrait) {
-  .chart:has(.mission-plot) :is(canvas,svg) { height: calc(100% - 31px); }
-}
-
-.loadouts {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: 6px;
-}
-.area-select .loadouts button {
-  text-align: center;
-  padding: 5px 1px;
-}
-.loadouts span {
-  display: block;
-  font-size: .85em;
-  opacity: .82;
-  margin-top: 2px;
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  .choices { gap: clamp(4px, 2dvh, 10px); }
-  .area-select .choices button { min-height: clamp(32px,10.5dvh,45px); }
-  .area-select .loadouts button { padding: 2px 1px; }
-}
-@media (orientation: landscape) and (max-height: 345px) {
-  .choices [data-list] { gap: 3px; }
-  .area-select h3 { margin-bottom: 3px; }
-}
-
-.sky-choice { margin-left: auto; }
-:is(.sky-choice, .sea-choice) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #b2c8d2;
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  font-weight: 700;
-}
-:is(.sky-choice, .sea-choice) select {
-  color-scheme: dark;
-  background: #1a2c37;
-  color: #dfebed;
-  border: 1px solid #526d7d;
-  border-radius: 8px;
-  font: 500 14px system-ui;
-  padding: 0 8px;
-  height: 42px;
-  cursor: pointer;
-}
-@media (orientation: landscape) and (max-height: 500px), (max-width: 680px) {
-  .area-select footer { display: grid; grid-template-columns: auto 1fr; gap: 5px; }
-  .area-select footer span { grid-area: 2 / 1; }
-  .area-select [data-fly] { grid-area: 2 / 2; min-width: 0; }
-  .area-select footer:not(:has([data-back])) [data-fly] { grid-column: 1 / -1; }
-  :is(.sky-choice, .sea-choice) { gap: 4px; font-size: 10px; margin: 0; }
-  :is(.sky-choice, .sea-choice) select { flex: 1; min-width: 0; font-size: 12px; padding: 0 2px; height: 34px; }
-}
-
-@media (max-width: 880px), (max-height: 600px) {
-  .area-select .world button { min-height: 30px; padding: 2px 8px; }
-  .area-select .world h3 { margin-bottom: 3px; }
-}
-@media (orientation: portrait) and (max-width: 750px) {
-  .choices { gap: 9px; }
-}
-
-/* The practice ships belong to training flights only. */
-.area-select:not(.is-training) :is(.targets, .mission-plot [data-ship]) { display: none; }
