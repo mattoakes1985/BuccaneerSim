@@ -858,3 +858,11 @@ The user reported that radar call text takes over the screen on a phone, and ask
 Pass condition: on a phone in flight, radio and navigator text is at most two short lines, touches no control, and loses no words; the AI contacts panel, button and marker are gone and MAP is still offered.
 
 `src/captionPages.ts` splits a call into pages shown in turn while it is spoken. The large "Request air picture" panel is being replaced separately. `airContactOverlay.ts` and `?contacts` are removed. Checked in headless Chrome at 844x390, 667x375, 640x360, 390x844 and 360x740 for size and overlap. Not checked on a real phone; user verdict pending. The panel showed every aircraft's true position; the map shows only what has been reported.
+
+## UI · Phone layout on the deck · 2026-12-30
+
+The user reported from an iPhone that the marshal could not be read and "the whole screen is in conflict". Their screenshot showed the guidance box stretched down the screen, because a desktop rule set its top and a phone rule its bottom, and buttons drawn over its text.
+
+Pass condition: at iPhone and small Android sizes, with the notch and Safari's bars, both ways up, no text or button overlaps another, and the marshal's line is clear of the sight.
+
+`src/touch.css` now gives each item one place: instruments, pause and VIEW on top, crew buttons below, then guidance or warning, radio and navigator in one column between the side controls. On the deck, SINGLE and an unusable ATTACH CAT are hidden. Checked at eleven sizes in headless Chrome with simulated safe areas and the longest texts. An open menu still covers what is under it. Not checked on a real iPhone; user verdict pending.
