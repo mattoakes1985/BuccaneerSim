@@ -9,15 +9,16 @@ Take work from **Now** before **Next**, and **Next** before **Later**. Bugs Matt
 
 | Milestone | Scope | Acceptance condition |
 |---|---|---|
-| E26.1 Buccaneer exercises | Build on the first exercise (E20.6): practice bombing at Tain, Rosehearty and Garvie Island, strikes on hulks and target vessels, red team attacks on friendly ships (simulated only), low-level navigation, carrier qualification. Results are kept in the saved world. | At least three kinds of exercise play differently, the briefing does not give the surprises away, and each ends in a debrief with a result that is still there next flight. |
-| E17.2 Ship incidents | Build on orders (E20.3) and the cruiser (E17.1): real calls about Soviet ships, mid-exercise too, with ships that react to the player. | A real call interrupts an exercise and cannot be mistaken for part of it. The ship behaves differently when shadowed calmly and when pressed, and can be made to leave without a shot. The exercise can then be resumed. |
+| E26.1 Buccaneer exercises | Build on the first exercise (E20.6): practice bombing at Tain, Rosehearty and Garvie Island, strikes on hulks and target vessels, red team attacks on friendly ships (simulated only), low-level navigation, carrier landings. Each is generated from the saved world: available ships and aircraft, weather, opposition and stores. Results go into a flying record in the save. | At least three kinds of exercise play differently. The same kind, generated from two different states of the world, differs in more than position. The briefing does not give the surprises away, and each ends in a debrief with a result that is still there next flight. |
+| E17.2 Ship incidents | Build on orders (E20.3) and the cruiser (E17.1): real calls about Soviet ships, mid-exercise too, with ships that have their own task and react to the player. | A Soviet ship carries out her own task from start to finish with no player involved. A real call interrupts an exercise and cannot be mistaken for part of it. The ship behaves differently when shadowed calmly and when pressed, and can be made to leave without a shot. The exercise can then be resumed. |
 | E12.6 Soviet confidence and tension | Two separate values in the saved world. Unanswered incursions raise confidence; aggression raises tension; high tension can tip into a local skirmish. Exercises change neither. | Tests show each value moving without the other. After a flight the player is told what changed and why. A skirmish can start, end by breaking off, and leave lasting losses. |
-| E27.1 Operations room | Turn the start menu into the squadron operations room: flying programme, signals, readiness, exercise results, and what happened while the player was away. | The menu looks different after a quiet spell and after an incident, without meters. One tap still starts a flight, and it is readable on a phone. |
+| E27.1 Operations room | Turn the start menu into the squadron operations room: flying programme, signals, readiness, exercise results, the flying record, and what happened while the player was away. | The menu looks different after a quiet spell and after an incident, without meters. One tap still starts a flight, and it is readable on a phone. |
 
 ### Next
 
 1. **E15.1 Flyable Phantom.** Interceptions become the player's work. Acceptance: take off, find and identify a Bear under fighter control, see her off, and land, in an aircraft that does not feel like the Buccaneer.
 2. **E14.1 Buccaneer navigator's seat.** Acceptance: fly an exercise from the rear seat with radar, stopwatch, chart and moving map while an AI pilot follows instructions.
+3. **E26.2 Qualifications and trust.** Personal and squadron records, aircraft qualifications, commendations, and trust that brings harder tasks. Acceptance: a good record changes what the player is asked to do, and no aircraft or weapon is locked behind it.
 
 ### Later, in this order
 
@@ -28,7 +29,7 @@ Roles, stations and bases for these are in [direction-reference.md](direction-re
 
 ### Not in the order
 
-- **Multiplayer (E21)** is a separate decision for Matt. Do not build for it until it is taken.
+- **Multiplayer (E21)** is a separate decision for Matt. Do not build for it until it is taken. The crew command rule under Design principles is the only preparation.
 - **Foundations (F01 to F24)** are done when a milestone above needs one, not for their own sake.
 - Any epic below that is not named above is unscheduled.
 
@@ -89,6 +90,9 @@ Roles, stations and bases for these are in [direction-reference.md](direction-re
 
 ## Design principles
 [DIRECTION.md](../DIRECTION.md) holds the gameplay principles. For the build: one persistent theatre independent of the player, scalable browser rendering and simulation LOD, and no speculative abstractions without a concrete use.
+
+- **Full working life.** Every operational aircraft, the player's included, is prepared, launched, tasked, recovered, refuelled, rearmed and sent out again. Extend the shared lifecycle in `src/aiSortie.ts` and the deck service rules; do not start a second one. New aircraft types are not finished until they complete the cycle. Applies to work as it is done; it is not a milestone of its own.
+- **Crew commands.** Any new crew action is a command that the simulation carries out in the same way whether the player or an AI crew member gives it, as the map, radio menu and keys already share `assign(task)` in `src/crewPanel.ts`. Do not put the action's logic in a button or key handler. This needs no networking, accounts or shared sessions.
 
 ## Operational Moray refinements (2026-12-29)
 - E10.4a AI configuration and rigging: explicit flight phases, gear/flap commands, model-specific animation bindings. The Nimrod and Shackleton GLBs have a single body mesh, apart from the undercarriage and the Shackleton's propellers (split out 2026-12-29); Phantom has 22 meshes, no animation clips. Inspect and rig offline; no blind mesh hiding.
