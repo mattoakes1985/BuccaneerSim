@@ -892,3 +892,11 @@ Matt asked why a Buccaneer was told to intercept while the Phantoms were scrambl
 - "Unable" ends it: "Leave it to Sabre", with fewer updates and no steers.
 - Ships stay the player's job: "Investigate", with a steer.
 - The player's replies never change whether the Phantoms go. Scramble time and speeds used in the comparison are estimates.
+
+## UI · Only the phone controls needed now · 2026-12-30
+
+The user reported that the on-screen controls get in the way on a phone, that there are "too many" buttons along the top, and showed a radio caption across the aircraft.
+
+Pass condition: fast and clean, a phone shows only COMMS, MAP, WEAPONS and AIRBRAKE besides stick, throttle and trim; every other control is at most two taps away; nothing overlaps; outside views keep text off the aircraft.
+
+`src/phoneControls.ts` decides when gear and flaps (slow, or out) and the hook (near or returning to the ship, or down) show. WEAPONS opens SINGLE/RIPPLE, BAY and RELEASE; choosing a strike opens it. ALL CONTROLS behind ••• shows everything. Fixed buttons keep their places. Speeds and distances are provisional. Checked at ten phone sizes in headless Chrome. Desktop unchanged. User verdict pending.
