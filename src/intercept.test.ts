@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import type { Airfield } from "./airfieldGeometry.ts";
+import { stepSortie } from "./aiSortie.ts";
+import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAircraft.ts";
+import { BEAR_ID } from "./bearPatrol.ts";
+import { createMorayAirTraffic } from "./morayAirTraffic.ts";
+import { createMorayTheatre } from "./morayTheatre.ts";
+import type { SentRadio } from "./radioNetwork.ts";
+import { needsDecision, radioReplies } from "./radioReplies.ts";
+import { transmissionCaption } from "./radioStations.ts";
+import { createFlightState } from "./simulation.ts";
+
+const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8"));
+const STEP = 1 / 30, NM = 1852, base = createFlightState("runway", 0);
+
+/** The player starts `out` miles from the Bear on its far side, answers ten seconds after being asked, and flies to it only if they agreed. */
+function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, seconds = 900 } = {}) {
+  const aircraft = createMorayAirTraffic(0, 0, 1), theatre = createMorayTheatre(field, () => 0, 1), lines: string[] = [], calls: SentRadio[] = [];
+  const find = (id: string) => aircraft.find(a => a.id === id)?.state, bear = find(BEAR_ID)!;
+  const at = near ? { north: 25 * NM, east: 18 * NM, altitude: 3000 } : { north: -30 * NM, east: 0, altitude: 3000 };
+  let asked: SentRadio | undefined, answered = false;
+  let north = 0, east = 200;
+  const chase = (target: AutonomousAircraft) => {
+    // Holds 600 m off its left side once there.
+    const n = target.north - at.north, e = target.east - 600 - at.east, range = Math.hypot(n, e), go = Math.min(range, 230 * STEP);
+    north = range > 0 ? n / range * go / STEP : 0;
+    east = range > 0 ? e / range * go / STEP : 0;
+    if (range > 0) { at.north += n / range * go; at.east += e / range * go; }
+    at.altitude += Math.max(-20, Math.min(20, target.altitude - at.altitude)) * STEP;
+  };
+  for (let i = 1; i <= seconds / STEP; i++) {
+    const t = i * STEP;
+    if (answered && answer === "Investigating") chase(bear);
+    const flight = { ...base, simulationTime: t, onGround: false, altitudeMeters: at.altitude, positionNed: { x: at.north, y: at.east, z: -at.altitude }, velocityNed: { x: north, y: east, z: 0 } };
+    const other = { north: at.north, east: at.east, altitude: at.altitude, speed: Math.hypot(north, east), northMps: north, eastMps: east, climbMps: 0 };
+    for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, other, find) : stepAutonomousAircraft(state, STEP);
+    theatre.observe(flight, () => aircraft);
+    const sent = theatre.next(t, { busy: false, routine: true });
+    if (sent) { lines.push(transmissionCaption(sent)); calls.push(sent); }
+    if (sent && needsDecision(sent) && sent.contact?.id === BEAR_ID) asked ??= sent;
+    if (asked && answer && !answered && t > asked.simulationTime + 10) {
+      answered = true;
+      theatre.ask({ reply: radioReplies(asked).find(r => r.label === answer)!, to: asked }, asked.stationId);
+    }
+  }
+  if (process.env.SHOW) for (const c of calls) console.log(c.simulationTime.toFixed(0).padStart(5), transmissionCaption(c));
+  return { lines, asked, scrambles: theatre.state.scrambles };
+}
+const inOrder = (lines: string[], texts: string[]) => {
+  let at = -1;
+  for (const text of texts) {
+    const next = lines.findIndex((l, i) => i > at && l.includes(text));
+    assert.ok(next > at, `"${text}" missing or out of order in:\n${lines.join("\n")}`);
+    at = next;
+  }
+};
+
+test("the Phantoms go first, then a player who can be there sooner is asked to look, stays, and is released", () => {
+  const { lines } = sortie("Investigating");
+  inOrder(lines, ["Unidentified. Stand by.", "Scramble, scramble", "Can you investigate", "Jackal One, investigating", "Moray Radar. Roger.", "One Soviet Bear",
+    "Stay with it until Sabre arrives", "Sabre, Moray Radar. Soviet Bear", "we have the contact. You are released", "Roger, Jackal One"]);
+  assert.equal(lines.filter(l => l.includes("Can you investigate")).length, 1);
+  assert.equal(lines.filter(l => l.includes("You are released")).length, 1);
+});
+
+test("a player who says no is not asked again, and the Phantoms still deal with it", () => {
+  const { lines, scrambles } = sortie("Unable");
+  inOrder(lines, ["Scramble, scramble", "Can you investigate", "Jackal One, unable", "Leave it to Sabre", "Sabre, visual. One Soviet Bear"]);
+  assert.equal(scrambles, 1);
+  assert.equal(lines.filter(l => l.includes("Can you investigate")).length, 1);
+  assert.ok(!lines.some(l => l.includes("released") || l.includes("Steer")), lines.join("\n"));
+});
+
+test("a player who is farther away than the Phantoms is told to keep clear, not asked", () => {
+  const { lines, asked } = sortie(undefined, { near: false, seconds: 500 });
+  assert.equal(asked, undefined);
+  inOrder(lines, ["Scramble, scramble", "on the way to the unknown contact. Keep clear."]);
+});
