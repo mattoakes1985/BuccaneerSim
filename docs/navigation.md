@@ -75,7 +75,7 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 ## Exercises
 
-Open `?region=moray&start=airborne&objective=exercise`. The start menu does not offer exercises yet. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
+Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
 
 - Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
 - After four minutes of searching near the reported position you are given a better one.
