@@ -78,6 +78,7 @@ import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
+import { createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
 import { createExercise, debriefText, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
@@ -791,6 +792,9 @@ async function start(): Promise<void> {
     }
   };
   beginExercise();
+  const showTask = createTaskHold();
+  /** How the job in hand stands, from whoever owns it. */
+  const taskStatus = (): TaskStatus | undefined => undefined;
   /** The crew hears the news once the panel is ready for it. */
   const tellCrew = () => {
     for (const { plot, assign, say, debrief } of exerciseNews.splice(0)) {
@@ -1016,6 +1020,12 @@ async function start(): Promise<void> {
     cockpitWarning.classList.toggle("flash", alerts.attention);
     if (guide && exercise && exercise.phase !== "done") missionElement.textContent = onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall ? "REAL · " + missionElement.textContent + "\nEXERCISE WAITING"
       : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
+    const job = guide ? showTask(taskStatus(), session.flight.simulationTime) : undefined;
+    if (job) missionElement.textContent = taskText(missionElement.textContent ?? "", job);
+    missionElement.dataset.task = job?.state ?? "";
+    document.body.classList.toggle("has-task", !!job);
+    document.body.classList.toggle("has-result", isResult(job));
+    map?.task(job);
     if (guide && damage) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");

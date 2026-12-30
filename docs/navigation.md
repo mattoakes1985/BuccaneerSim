@@ -47,6 +47,10 @@ A higher alert state turns the Phantoms round faster and sends them farther out.
 
 The plain arrow keys still fly the aircraft. A HOTAS binds "Map" and "Next map point" under **K**.
 
+## The job in hand
+
+While there is a job to do, a short line under the mission line says what is still wanted. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`.
+
 ## Your position is an estimate
 
 The aircraft on the map is where the navigator thinks you are. Each stretch flown is measured with up to 3.5% error in distance and 2.5° in track, both wandering slowly, so after a quarter of an hour at 400 kt the estimate is typically about a mile out. The dashed circle is the navigator's allowance for that, and is right nearly all the time. Bearings, times and waypoint changes all use the estimate.
