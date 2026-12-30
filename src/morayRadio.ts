@@ -1,4 +1,5 @@
 import { runwayApproach } from "./sortie.ts";
+import { fieldName, landingRunway, type LandingRunway } from "./landing.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
@@ -14,6 +15,7 @@ import { PLAYER_ENTITY_ID } from "./sessionEntities.ts";
 import { CRUISER_ID, SURFACE_TARGET_HEIGHT, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
 import type { FlightState } from "./simulation.ts";
 
+const SAFE_FEET = 800;
 const NIMROD = "aircraft:nimrod-patrol-1", SHACKLETON = "aircraft:shackleton-patrol-1", RADAR = "moray-radar";
 
 /**
@@ -30,7 +32,7 @@ export const morayRadarSpec: RadarSpec = {
 
 /** Who talks to whom in the Moray area, heard from the player's cockpit. `ground` takes north, east. */
 export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number, memory?: RadioMemory) {
-  const [main, ...crossing] = lossiemouth.runways, tower = "lossiemouth-tower";
+  const tower = "lossiemouth-tower";
   const radar = createRadarSensor(morayRadarSpec, ground);
   // The Nimrod reports ships to Moray Radar, which knows where the player is.
   let nimrod: AutonomousAircraft | undefined;
@@ -40,7 +42,6 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
   const traffic = createRadioTraffic({
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
     patrols: [{ id: NIMROD, radar: RADAR }, { id: SHACKLETON, radar: RADAR }],
-    landing: { tower, runway: main, crossing, elevation: lossiemouth.elevation },
     carrier: { ship: "ark-royal", aircraft: ARK_BUCCANEER_ID },
     radar: RADAR,
     memory,
@@ -50,16 +51,25 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
       [CRUISER_ID]: { report: "cruiser", reply: "cruiserReply", identity: "cruiser", name: "Soviet cruiser", sightNm: 2 },
     },
   });
-  const listen = (flight: FlightState): RadioListener => {
-    const approach = runwayApproach(flight, lossiemouth);
+  const unasked = landingRunway(lossiemouth);
+  const listen = (flight: FlightState, chosen?: LandingRunway, talkdown = false): RadioListener => {
+    const { id, field, runway, number } = chosen ?? unasked, approach = runwayApproach(flight, field, runway);
+    /** Clear of the ground by a margin for the next eight kilometres. */
+    const safeFt = (heading: number) => {
+      let highest = 0;
+      for (let d = 0; d <= 8000; d += 500) highest = Math.max(highest, ground(flight.positionNed.x + d * Math.cos(heading), flight.positionNed.y + d * Math.sin(heading)));
+      return highest / 0.3048 + SAFE_FEET;
+    };
     return {
       stationId: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters,
       heading: flight.headingRadians, northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, onGround: flight.onGround,
-      finalRange: approach.final ? approach.range : undefined,
+      landing: { id, requested: !!chosen, tower: field.id + "-tower", inbound: "inbound" + fieldName(field), join: "join" + number,
+        runway, crossing: field.runways.filter(r => r.centre !== runway.centre), elevation: field.elevation, finalRange: approach.final ? approach.range : undefined,
+        talkdown: chosen && talkdown ? { number, range: approach.range, right: approach.right, error: approach.error, safeFt } : undefined },
     };
   };
   return {
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => []) {
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => [], landing?: LandingRunway, talkdown = false) {
       const ships = () => all().filter(({ state }) => !isFinite(state.sunkAt));
       const time = now = flight.simulationTime;
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
@@ -70,12 +80,14 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         nimrod = aircraft().find(a => a.id === NIMROD)?.state;
         return nimrod ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
       });
-      traffic.observe(time, () => ({ time, listener: listen(flight), aircraft: aircraft(), tracks: tracks(time),
+      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown), aircraft: aircraft(), tracks: tracks(time),
         foulDeck: foulDeck(flight, deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time)),
         ships: [{ id: "ark-royal", ...carrierPose(time), altitude: DECK + 30 },
           ...ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east }))] }));
     },
     next: traffic.next,
+    /** What the talk-down controller wants flown. */
+    steer: () => traffic.steer,
     /** What the radar itself holds, without the ships the Nimrod reports, for the controller's decisions. */
     tracks: () => radar.tracks(now),
     /** Orders and reports to put on the air. */

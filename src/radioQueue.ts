@@ -36,6 +36,12 @@ export function createRadioQueue(capacity = 12) {
     },
     hasPrompt(now: number){prune(now);return waiting.some(m=>m.priority==="prompt");},
     has(topic: string, now: number){prune(now);return waiting.some(m=>m.topic===topic);},
+    /** Drops a call that no longer applies. True if one was waiting. */
+    withdraw(topic: string): boolean {
+      const at=waiting.findIndex(m=>m.topic===topic);
+      if(at>=0) waiting.splice(at,1);
+      return at>=0;
+    },
     clear(){waiting.length=0;},
     get size(){return waiting.length;}
   };

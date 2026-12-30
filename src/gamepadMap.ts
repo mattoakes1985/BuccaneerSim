@@ -43,6 +43,7 @@ export const PAD_ACTIONS: ReadonlyArray<PadAction> = [
   { id: "nextPoint", label: "Next map point", code: "KeyE", mode: "tap" },
   { id: "onTop", label: "Fix position (on top)", code: "Digit0", mode: "tap" },
   { id: "stopwatch", label: "Stopwatch", code: "KeyS", mode: "tap" },
+  { id: "runway", label: "Next landing runway", code: "Digit9", mode: "tap" },
   { id: "brake", label: "Wheel brake (hold)", code: "KeyW", mode: "hold" },
   { id: "trimDown", label: "Trim nose down (hold)", code: "BracketLeft", mode: "hold" },
   { id: "trimUp", label: "Trim nose up (hold)", code: "BracketRight", mode: "hold" },
@@ -60,7 +61,7 @@ export function standardProfile(): PadProfile {
     lookY: { index: 3, invert: false },
     buttons: {
       release: 5, airbrake: 4, brake: 2, gear: 3, blow: 10, view: 11, pause: 9,
-      flapDown: 12, flapUp: 13, trimDown: 14, trimUp: 15, map: 8, nextPoint: null, onTop: null, stopwatch: null,
+      flapDown: 12, flapUp: 13, trimDown: 14, trimUp: 15, map: 8, nextPoint: null, onTop: null, stopwatch: null, runway: null,
     },
   };
 }

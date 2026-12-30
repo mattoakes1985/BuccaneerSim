@@ -45,6 +45,8 @@ import { keyboardAxisTargets } from "./controlMap";
 import { selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
 import { createFlightAudio } from "./flightAudio";
 import { createCrewPanel } from "./crewPanel";
+import { TALKDOWN_REACH, type Steer } from "./talkdown";
+import { findLanding, landingRunway, landingRunways, type LandingRunway } from "./landing";
 import { createMapPanel, type MapPanel } from "./mapPanel";
 import { morayTowns } from "./navChart";
 import { createDeckService, serviceGuidance } from "./deckService";
@@ -357,7 +359,7 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
   onePercentElement.textContent = `${percentile(sorted, 0.99).toFixed(1)} MS`;
 }
 
-function updateFlightReadout(state: FlightState): void {
+function updateFlightReadout(state: FlightState, landing?: LandingRunway): void {
   airspeedElement.textContent = `${Math.round(state.indicatedAirspeedKnots)} KIAS`;
   altitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT`;
   // Aircrew Manual limits, clean below 0.88M up to 44,000 lb: +6.0 / -3.1 G.
@@ -384,11 +386,11 @@ function updateFlightReadout(state: FlightState): void {
   headingElement.textContent = `${bearing(state.headingRadians)}°`;
   const { x: north, y: east } = state.positionNed;
   if (state.carrier?.phase === "flying" && state.onGround && state.throttle < 0.25 && state.airspeedKnots > 3) configurationElement.textContent += " · HOLD W TO BRAKE";
-  const home = BASE && baseVector(BASE, north, east);
-  baseElement.textContent = home && BASE ? `${BASE.icao} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
+  const base = landing?.field ?? BASE, home = base && baseVector(base, north, east);
+  baseElement.textContent = home && base ? `${base.icao}${landing ? "/" + landing.number : ""} ${bearing(home.bearing)}° ${home.nauticalMiles.toFixed(1)} NM` : "–";
 }
 
-function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling): string {
+function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling, steer?: Steer): string {
   if (state.fuelKg <= 0 && !state.onGround) {
     missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
     return "NO FUEL";
@@ -404,7 +406,7 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
     return "";
   }
   if (stores.objective === "lossiemouth" && lossie) {
-    const runway = runwayReadout(state, runwayApproach(state, lossie), headingText);
+    const runway = runwayReadout(state, runwayApproach(state, stores.landing?.field ?? lossie, stores.landing?.runway, steer?.stage === "final" ? TALKDOWN_REACH : undefined), headingText, stores.talkdown ? steer ?? null : undefined);
     missionElement.textContent = runway.text;
     return runway.cue;
   }
@@ -615,22 +617,26 @@ async function start(): Promise<void> {
 
   let map: MapPanel | undefined;
   const pad = createGamepadControls(command => {
-    if (map?.command(command)) return;
+    if (map?.command(command) || panel?.command(command)) return;
     if (command === "pause") { if (!document.querySelector(".area-select")) togglePaused(); }
     else input.command(command);
   });
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
   const headTrackingUi = touch ? undefined : createHeadTrackingUi(headTracking);
   const groundHeight = (northMetres: number, eastMetres: number) => terrain.groundHeight(eastMetres, northMetres);
+  /** `?land=kinloss-26` picks a runway. Otherwise it is the one the final lines up with, or the one into wind. */
+  const briefedLanding = (start: Start): LandingRunway | undefined => findLanding(region.airfields, params.get("land"))
+    ?? (lossie && (start === "lossie-final" ? landingRunway(lossie) : landingRunways(lossie)[0]));
   const flightAt = (start: Start, time: number): FlightState => {
     if (!missionsEnabled || !lossie) return createFlightState("airborne", 0, AIR_START);
-    const field = start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie;
+    const final = start === "lossie-final" ? briefedLanding(start) : undefined;
+    const field = final?.field ?? (start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie);
     const ship = targetMotion(world, strikeTarget(world, plan.target));
     const air = plan.objective === "target"
       ? { ...region.strikeStart, headingRadians: Math.atan2(ship.east - region.strikeStart.eastMetres, ship.north - region.strikeStart.northMetres) }
       : AIR_START;
     // A damaged aircraft starts at about 6,000 ft, so there is time to feel what is wrong with her.
-    return startMoray(start, field, air, params.get("damage") ? 1_830 : air.altitudeMetres, time);
+    return startMoray(start, field, air, params.get("damage") ? 1_830 : air.altitudeMetres, time, final?.runway);
   };
   const startFlight = (start: Start): FlightState => {
     repairShips(world);
@@ -665,7 +671,7 @@ async function start(): Promise<void> {
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
-  const createLoad = () => { const load = createStores(plan.objective, strikeTarget(world, plan.target), plan.loadout); placeShips(world, load); return load; };
+  const createLoad = () => { const load = createStores(plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown"); placeShips(world, load); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   let service = createSupplies();
@@ -708,7 +714,7 @@ async function start(): Promise<void> {
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
-    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · T MAP · E NEXT POINT · 0 FIX POSITION · S STOPWATCH · Y VOICE");
+    hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N OBJECTIVE · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
   } else {
     document.querySelector("h1")!.textContent = region.label;
     document.querySelector(".hud__brand p")!.textContent = "FREE FLIGHT";
@@ -737,6 +743,7 @@ async function start(): Promise<void> {
   const brief = () => stores.ships.map(({ id, motion: { north, east } }) => ({ id, name: contacts[id].name + " (briefed)", kind: "target" as const, north, east }));
   let briefed = brief();
   if (panel) map = createMapPanel({ terrain, seed: world.seed + world.time, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
+    runways: { all: region.airfields.flatMap(field => landingRunways(field)), current: () => panel.landing, pick: panel.land },
     places: () => [{ id: "ark-royal", name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...(stores.objective === "target" ? briefed : [])] });
   map?.reset(world.navigation);
   const servicePanel = panel && createDeckServicePanel();
@@ -810,8 +817,10 @@ async function start(): Promise<void> {
         air.weather = plan.weather ?? defaultWeather;
         refit();
         params.delete("base");
+        params.delete("land");
         const url = new URL(location.href);
         url.searchParams.delete("base");
+        url.searchParams.delete("land");
         setPlan(url, plan);
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
@@ -907,7 +916,7 @@ async function start(): Promise<void> {
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
-      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips); });
+      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown); });
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
     chase.jolt = fire.jolt;
     for (const { loudness, delay } of fire.heard) sound?.thump(loudness, delay);
@@ -930,10 +939,10 @@ async function start(): Promise<void> {
     updateExhaust(session.clock.seconds, session.flight.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds, alerts);
     headTrackingUi?.update();
-    updateFlightReadout(session.flight);
+    updateFlightReadout(session.flight, panel?.landing);
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
-    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling) : "";
+    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
     const damage = session.flight.lost ? "AIRCRAFT LOST" : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
