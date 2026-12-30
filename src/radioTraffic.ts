@@ -72,6 +72,8 @@ const UPDATE_COOLDOWN = 60, SLOW_COOLDOWN = 120, MOVED_NM = 3, MOVED_SHARE = 0.2
 const FIND_SECONDS = 20;
 /** Plots jump about, so a course is averaged over about this long before it is spoken. */
 const COURSE_SECONDS = 20, SLOWEST_INTERCEPT = 150, ON_COURSE_DEGREES = 15;
+/** Spoken numbers are slow, so a steer close to the bearing goes unsaid, and an update leaves out a height or heading that has hardly changed. */
+const SAME_STEER = 20, SAME_HEADING = 30, SAME_FEET = 3000;
 /** Close enough, for long enough, to recognise a large aircraft. Provisional; cloud and view direction are ignored. */
 const SIGHT_NM = 1, SIGHT_SECONDS = 5, FORGET_SECONDS = 120, FORGET_NM = 5;
 const ATTACK_COOLDOWN = 40, TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, WAVE_OFF_COOLDOWN = 20;
@@ -117,7 +119,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const seen = new Map<string, Seen>(), reported = new Map<string, number>(Object.entries(options.memory?.reported ?? {})), held = new Set<string>();
   const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>();
   /** The last call about each threat on this flight, and whether its position was from the listener. */
-  const called = new Map<string, { at: number; bearing: number; rangeNm: number; own: boolean }>(), courses = new Map<string, { northMps: number; eastMps: number }>();
+  const called = new Map<string, { at: number; bearing: number; rangeNm: number; own: boolean; heading: number; altitudeFt: number }>(), courses = new Map<string, { northMps: number; eastMps: number }>();
   const pending: TheatreEvent[] = [];
   let observedAt = -Infinity, identified = false, unseenSince: number | undefined, coursesAt = -Infinity;
   let world: RadioWorld;
@@ -216,7 +218,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     }
     const { type, target } = event;
     const { leader, radar } = options.flights[0], { time, tracks } = world;
-    if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 25);
+    if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 45, "prompt");
     if (type === "vector") {
       const own = tracks.find(t => t.id === leader), contact = tracks.find(t => t.id === target);
       if (!own || !contact || known.has(target)) return;
@@ -298,17 +300,19 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     const report = (t: typeof contacts[number]) => {
       const { identity } = options.strangers![t.id], fresh = !reported.has(t.id), miles = Math.max(1, Math.round(t.rangeNm)), bearing = Math.round(t.bearing) % 360;
       const steer = own && stranger(t.id) ? interceptHeading(own, t) : undefined, search = options.surfaceSearch;
+      const last = called.get(t.id), course = compass(Math.atan2(t.eastMps, t.northMps));
+      const height = !last || Math.abs(t.altitudeFt - last.altitudeFt) >= SAME_FEET, turned = !last || turn(course, last.heading) >= SAME_HEADING;
       const found = t.surface && search && fresh && stranger(t.id) ? [line(search, station, "surface")] : [];
       const sent = call(station, "contact", [...found, { ...line(station, listener.stationId, "player",
         ...(fresh ? ["contact"] : stranger(t.id) ? ["unknownAt"] : [identity, "bearing"]), ...digits(bearing, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles",
         ...(own ? [] : ["fromLossie"]),
-        ...(t.surface ? ["surface"] : [...(t.altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(t.altitudeFt / 1000))]), "heading", ...heading(compass(Math.atan2(t.eastMps, t.northMps)))]),
+        ...(t.surface ? ["surface"] : [...(!height ? [] : t.altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(t.altitudeFt / 1000))]), ...(turned ? ["heading", ...heading(course)] : [])]),
         ...(fresh ? [stranger(t.id) ? "unknown" : identity] : []),
-        ...(steer !== undefined && turn(compass(listener.heading), steer) > ON_COURSE_DEGREES ? ["steer", ...heading(steer)] : [])),
+        ...(steer !== undefined && turn(compass(listener.heading), steer) > ON_COURSE_DEGREES && turn(t.bearing, steer) >= SAME_STEER ? ["steer", ...heading(steer)] : [])),
         contact: { id: t.id, name: contactName(t.id, strangerName), friendly: false, surface: !!t.surface, position: { bearing, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } }], 30, fresh ? "prompt" : "routine");
       if (!sent) return;
       reported.set(t.id, time);
-      called.set(t.id, { at: time, bearing: t.bearing, rangeNm: t.rangeNm, own: !!own });
+      called.set(t.id, { at: time, bearing: t.bearing, rangeNm: t.rangeNm, own: !!own, heading: turned ? course : last!.heading, altitudeFt: height ? t.altitudeFt : last!.altitudeFt });
     };
     const due = (t: typeof contacts[number]) => {
       const last = called.get(t.id);

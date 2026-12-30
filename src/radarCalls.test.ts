@@ -7,7 +7,8 @@ import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createMorayTheatre } from "./morayTheatre.ts";
 import type { RadarTrack } from "./radarSensor.ts";
-import type { SentRadio } from "./radioNetwork.ts";
+import { radioClips, type SentRadio } from "./radioNetwork.ts";
+import phrases from "./radioPhrases.json" with { type: "json" };
 import { createRadioTraffic, interceptHeading, type RadioListener, type RadioMemory } from "./radioTraffic.ts";
 import { createFlightState } from "./simulation.ts";
 import { createCruiser, CRUISER_ID, stepSurfaceShip } from "./sovietCruiser.ts";
@@ -87,4 +88,13 @@ test("ordinary flights hear about threats within the first two minutes, high or 
     }
     assert.ok(lines.some(l => l.includes("Unidentified")) && !lines.some(l => l.includes("Friendly")), `${altitude} m: ${lines.join("\n")}`);
   }
+});
+
+test("everything the radar controller can say has been recorded, since one missing take silences the whole call", () => {
+  assert.deepEqual(Object.keys(phrases["radar-moray"]).filter(key => !radioClips("radar-moray", [key])), []);
+});
+
+test("an update leaves out a height and heading that have not changed", () => {
+  const { lines } = listen(100, t => [track(RAIDER, 0, 45 * NM - 150 * t, { eastMps: -150 })]);
+  assert.match(lines[1], /^Unidentified contact, bearing 090 range \d+ miles\.$/);
 });

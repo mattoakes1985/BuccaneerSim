@@ -17,7 +17,7 @@ export function phraseText(voiceId: string, keys: readonly string[]): string {
     text += (digits && /^[A-Z]/.test(word) ? "." : "") + (text && !(digits && digit) ? " " : "") + word;
     digits = !!digit;
   }
-  return digits ? text + "." : text;
+  return digits ? text + "." : text.replace(/,$/, ".");
 }
 /** Every take needed, or undefined when this call is caption only. */
 export function radioClips(voiceId: string, keys: readonly string[] = []): RadioClip[] | undefined {
