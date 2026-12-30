@@ -988,3 +988,9 @@ Cause found: bursts aimed below the sea were lifted to 5 m, so they gathered whe
 Pass condition: at least three kinds of exercise play differently, the briefing does not give the surprises away, and each ends in a debrief with a result still there next flight.
 
 Tain range and an attack on Ark Royal as the enemy join the search for a hulk. Unit tests place the aircraft through each kind, its surprises, setting aside and saving. Headless Chrome checked the first call of both new kinds, a loss on the range, the debrief and the saved result. One picture confirmed the range marks. No one has flown a complete range or attack sortie, so difficulty is a guess. New wording is captions only.
+
+## E06.6 · Radar talks to other aircraft · 2026-12-30
+
+Pass condition: on an ordinary flight more of radar's calls are to others than to the player, they answer, and none asks the player for anything.
+
+Six simulated half-hour flights (three seeds, at 100 m and 900 m): 72 to 80% of radar's calls went to the player before, 11 to 31% after. The radio is in use 20 to 29% of the time, up from 14 to 17%. The cooldowns are guesses to be judged by ear. Not flown by anyone.

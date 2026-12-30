@@ -8,6 +8,7 @@ import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createMorayTheatre } from "./morayTheatre.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 import { radioClips, type SentRadio } from "./radioNetwork.ts";
+import { radioReplies } from "./radioReplies.ts";
 import phrases from "./radioPhrases.json" with { type: "json" };
 import { createRadioTraffic, interceptHeading, type RadioListener, type RadioMemory } from "./radioTraffic.ts";
 import { createFlightState } from "./simulation.ts";
@@ -91,7 +92,33 @@ test("ordinary flights hear about threats within the first two minutes, high or 
 });
 
 test("everything the radar controller can say has been recorded, since one missing take silences the whole call", () => {
-  assert.deepEqual(Object.keys(phrases["radar-moray"]).filter(key => !radioClips("radar-moray", [key])), []);
+  assert.deepEqual(Object.entries(phrases).flatMap(([voice, lines]) => Object.keys(lines).filter(key => !radioClips(voice, [key])).map(key => voice + " " + key)), []);
+});
+
+test("radar works the other aircraft too: most of its calls are to them, each is answered, and none asks anything of the player", () => {
+  const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8")), base = createFlightState("airborne", 0);
+  // With a Bear on its way from the start, and on an ordinary flight.
+  for (const [seed, bear] of [[2, 0], [7, undefined]] as const) {
+    const aircraft = createMorayAirTraffic(0, bear, seed), cruiser = createCruiser(), theatre = createMorayTheatre(field, () => 0, seed), calls: SentRadio[] = [];
+    const find = (id: string) => aircraft.find(a => a.id === id)?.state;
+    for (let i = 1; i <= 9000; i++) {
+      const time = i / 10, turn = time / 150;
+      for (const { state } of aircraft) state.sortie ? stepSortie(state, 0.1, undefined, find, time) : stepAutonomousAircraft(state, 0.1);
+      stepSurfaceShip(cruiser, 0.1, time);
+      theatre.observe({ ...base, simulationTime: time, onGround: false, altitudeMeters: 900, heightAboveGroundMeters: 900, positionNed: { x: 10_000 + 15_000 * Math.sin(turn), y: 5000 - 15_000 * Math.cos(turn), z: -900 },
+        velocityNed: { x: 100 * Math.cos(turn), y: 100 * Math.sin(turn), z: 0 } }, () => aircraft, () => [{ id: CRUISER_ID, state: cruiser }]);
+      const call = theatre.next(time, { busy: false, routine: true });
+      if (call) calls.push(call);
+    }
+    const radar = calls.filter(c => c.stationId === "moray-radar"), others = radar.filter(c => c.recipientId !== ME), all = calls.map(c => c.text).join("\n");
+    assert.ok(others.length > radar.length / 2, `${others.length} of ${radar.length}:\n${all}`);
+    assert.ok(others.every(c => !c.text.includes("Jackal") && !c.contact && !radioReplies(c).length));
+    for (const id of ["aircraft:nimrod-patrol-1", "aircraft:shackleton-patrol-1"]) assert.ok(others.some(c => c.recipientId === id) && calls.some(c => c.stationId === id && c.text.startsWith("Roger")), all);
+    // The fighters are kept up to date, and a player told to keep clear hears no more about it until they go home.
+    if (bear === 0) assert.ok(calls.filter(c => c.text === "Sabre, looking.").length >= 2, all);
+    const clear = calls.findIndex(c => c.text.includes("Keep clear")), seen = calls.findIndex(c => c.text.includes("returning to base"));
+    if (clear >= 0) assert.ok(!calls.slice(clear + 1, seen < 0 ? undefined : seen).some(c => c.recipientId === ME && /(Unidentified contact|Soviet Bear\.).*(angels|heading)/.test(c.text)), all);
+  }
 });
 
 test("an update leaves out a height and heading that have not changed", () => {

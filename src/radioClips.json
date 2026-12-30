@@ -103,6 +103,10 @@
   "takeOver": {
    "at": 416.82726,
    "seconds": 3.27705
+  },
+  "looking": {
+   "at": 493.7639,
+   "seconds": 0.93338
   }
  },
  "pilot-sabre-two": {
@@ -207,6 +211,14 @@
   "digit9": {
    "at": 201.13061,
    "seconds": 0.8429
+  },
+  "roger": {
+   "at": 494.80612,
+   "seconds": 1.30032
+  },
+  "visual": {
+   "at": 496.21528,
+   "seconds": 1.61379
   }
  },
  "pilot-watchman": {
@@ -281,6 +293,14 @@
   "digit9": {
    "at": 220.97179,
    "seconds": 0.96363
+  },
+  "roger": {
+   "at": 497.93791,
+   "seconds": 1.40481
+  },
+  "visual": {
+   "at": 499.45156,
+   "seconds": 1.8576
   }
  },
  "ground-lossie": {
@@ -647,6 +667,22 @@
   "seenOff": {
    "at": 460.99111,
    "seconds": 2.83896
+  },
+  "marinerCall": {
+   "at": 501.418,
+   "seconds": 1.86535
+  },
+  "watchmanCall": {
+   "at": 503.3922,
+   "seconds": 2.12526
+  },
+  "lanceCall": {
+   "at": 505.6263,
+   "seconds": 1.68481
+  },
+  "keepWatch": {
+   "at": 507.41995,
+   "seconds": 1.86367
   }
  },
  "pilot-jackal": {
@@ -767,6 +803,10 @@
   "around": {
    "at": 158.01011,
    "seconds": 1.73365
+  },
+  "airborne": {
+   "at": 509.39247,
+   "seconds": 3.33206
   }
  },
  "maritime-ark": {
