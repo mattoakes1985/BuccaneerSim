@@ -778,6 +778,10 @@ Pass condition: she never fires unless bombs hit or land near her on this flight
 
 Guns live with the flight, not the save, so an old attack never makes shadowing dangerous. Bursts are aimed at where a steady course would take the player. In 60 simulated 40-second passes at 1,500 m, most steady ones were damaged and far fewer weaving ones. Sources cover the armament only; the rest is provisional. User verdict pending.
 
+## E25.1 third pass · 2026-12-30
+
+A second check on real hardware found the marshal let a gently steered aircraft go off the bow, and gave a call at the shuttle that could not be followed. The marshal now looks along the aircraft's path and calls stop while a full turn at a crawl still fits. In sixty simulated taxis with steering from a quarter to full and delays up to 0.8 s, none left the deck; all thirty that did as told reached the catapult. A parked aircraft used to creep about 3 cm a second in the wind and turn as the ship did; it now holds still. User verdict pending.
+
 ## E13.2, E20.3 · Crashes end the flight, and gunfire is noticeable · 2026-12-30
 
 Pass condition: hitting the sea or ground the wrong way ends the flight with a clear choice to restart, and being shot at is plain in chase and cockpit views without changing how dangerous she is.
@@ -799,3 +803,11 @@ The user reported that being shot at did not register except in outside views, w
 Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
 
 The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
+
+## E01.3 · Cockpit gauge layout · 2026-12-30
+
+The user reported that the engine gauges look cut off by the canopy and the gauges on the dash do not sit well.
+
+Pass condition: from the resting eye at 16:9 and 16:10 every dial is whole, the coaming cases sit on the coaming with clear gaps, and the engine cluster is evenly spaced.
+
+Cause: the pressure-gauge case was set by the coaming's surface height, not by the edge the pilot sees, so its base sank behind the coaming and its right end ran towards the canopy bow. The clock was overlapped by the sight's foot and leftovers of the source model's gauges showed around the dials. `coamingCase` in `src/shroud.ts` now seats each case on the visible edge; the dials stay upright. `src/cockpitGauges.test.ts` checks clearances (characterisation, not sourced). Positions were fitted by eye, not to a Buccaneer drawing. [Before and after](evidence/E01.3-gauge-layout.jpg), checked in software WebGL2 only. User verdict pending.
