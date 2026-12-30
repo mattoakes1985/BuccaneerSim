@@ -82,6 +82,9 @@ body.is-touch #weapon-keys[hidden] { display: none; }
 /* In the cockpit the guidance line shares the slot under the sight with warnings, which win. */
 body.is-touch.strike.is-pilot-view .hud__brand { top: auto; bottom: calc(env(safe-area-inset-bottom) + var(--guide)); left: var(--column); max-width: var(--column-width); }
 body.is-touch.is-pilot-view:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand, body.is-touch.is-idle .hud__brand { display: none; }
+/* The end of a job is never hidden by a warning. */
+body.is-touch.is-pilot-view.has-result.strike:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand { display: block; bottom: calc(env(safe-area-inset-bottom) + var(--guide) + 62px); }
+body.is-touch.strike #mission[data-task=counting] { color: #d5ee55; }
 /* From outside, words go in the sky under the buttons, not across the aircraft. */
 body.is-touch.strike:not(.is-pilot-view) .hud__brand { top: calc(env(safe-area-inset-top) + var(--sky)); bottom: auto; left: var(--column); max-width: var(--column-width); }
 body.is-touch:not(.is-pilot-view, .has-map) .radio-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below)); bottom: auto; }

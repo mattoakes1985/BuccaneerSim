@@ -37,13 +37,18 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 
 .hud__hint { position: absolute; right: clamp(1rem, 2.2vw, 2.5rem); left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
 
-/* From the cockpit, only the deck guidance stays, and only on the deck. */
-body:not(.is-touch).is-pilot-view.is-on-deck .hud__brand { display: block; position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: .35rem .8rem; border: 0; border-radius: .4rem; background: rgba(8, 19, 27, .62); text-align: center; }
-body:not(.is-touch).is-pilot-view.is-on-deck .hud__brand > :not(#mission) { display: none; }
-body:not(.is-touch).is-pilot-view.is-on-deck #mission { white-space: pre-line; color: #eaf5f3; font-size: .85rem; font-weight: 650; }
-.is-pilot-view .readout, .is-pilot-view:not(.is-on-deck) .hud__brand, .is-pilot-view .hud__hint { display: none; }
+/* From the cockpit, only the mission line stays, and only on the deck or while there is a job to do. */
+body:not(.is-touch).is-pilot-view:is(.is-on-deck, .has-task) .hud__brand { display: block; position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: .35rem .8rem; border: 0; border-radius: .4rem; background: rgba(8, 19, 27, .62); text-align: center; }
+body:not(.is-touch).is-pilot-view:is(.is-on-deck, .has-task) .hud__brand > :not(#mission) { display: none; }
+body:not(.is-touch).is-pilot-view:is(.is-on-deck, .has-task) #mission { white-space: pre-line; color: #eaf5f3; font-size: .85rem; font-weight: 650; }
+.is-pilot-view .readout, .is-pilot-view:not(.is-on-deck, .has-task) .hud__brand, .is-pilot-view .hud__hint { display: none; }
 .cockpit-warning { display: none; position: fixed; z-index: 20; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: .4rem .9rem; border: 2px solid #ff5a3c; border-radius: .4rem; background: rgba(40, 6, 4, .78); color: #ffd9cf; font: 750 .92rem/1.35 system-ui, sans-serif; letter-spacing: .06em; text-align: center; white-space: pre-line; pointer-events: none; }
 .is-pilot-view:not(.is-on-deck) .cockpit-warning:not(:empty) { display: block; }
+/* A warning takes the top place, and the job goes under it. */
+body:not(.is-touch).is-pilot-view.has-task:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand { top: calc(max(10px, env(safe-area-inset-top)) + 136px); }
+#mission[data-task=counting] { color: #d5ee55; }
+body #mission#mission[data-task=done], body #mission#mission[data-task=ended] { padding: .4rem .8rem; border-radius: .4rem; background: #1f6b34; color: #fff; font-weight: 750; }
+body #mission#mission[data-task=ended] { background: #e9ac59; color: #17212a; }
 .cockpit-warning.flash { animation: cockpit-warning .5s steps(2, jump-none) infinite; }
 @keyframes cockpit-warning { to { background: #c4200c; color: #fff; } }
 #renderCanvas { cursor: grab; touch-action: none; }
