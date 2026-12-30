@@ -15,7 +15,7 @@ import { CRUISER_ID } from "./sovietCruiser.ts";
 import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
 import { createSkirmish, skirmishStatus, stepSkirmish, type SkirmishEvent } from "./skirmish.ts";
 import { chance } from "./bearPatrol.ts";
-import { createSovietState, noteFight, noteUncleared, stepSoviets, type SovietEvent, type SovietState } from "./sovietForces.ts";
+import { createSovietState, noteFight, stepSoviets, type SovietEvent, type SovietState } from "./sovietForces.ts";
 
 const options: TheatreOptions = {
   base: morayRadarSpec.site, leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID,
@@ -41,7 +41,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   const radio = createMorayRadio(lossiemouth, ground, saved?.radio, (id, time) => id === CRUISER_ID && time < (state.lostUntil ?? 0));
   let answer: "accept" | "decline" | undefined;
   const skirmish = createSkirmish();
-  let reply: "engage" | "decline" | undefined, bombs: number | undefined, downed = false;
+  let reply: "engage" | "decline" | undefined, downed = false;
   /** What the controller needs to know before giving the player an order. */
   function player(flight: FlightState, task: PlayerTask, ships: readonly { id: string; state: SurfaceShip }[]) {
     const { objective, contact, training } = task, ship = ships.find(s => s.id === CRUISER_ID && !isFinite(s.state.disabledAt) && soviet?.ship.aim !== "away");
@@ -51,6 +51,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
       airborne: !flight.onGround, free: !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || exercising(task)), inTouch: radio.inTouch(), answer,
     };
   }
+  /** The player may bomb her, or the bombs were already falling when that ended. */
+  const released = (time: number) => !!skirmish.fight?.released || time < skirmish.leaveUntil;
   /** The Soviets think once a second, before the people on the ground do. */
   function soviets(flight: FlightState, aircraft: readonly { id: string; state: AutonomousAircraft }[], ships: readonly { id: string; state: SurfaceShip }[]) {
     const time = flight.simulationTime, bear = aircraft.find(a => a.id === BEAR_ID)?.state, ship = ships.find(s => s.id === CRUISER_ID)?.state;
@@ -58,15 +60,13 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     soviet ??= createSovietState(seed, bear?.route.map(w => ({ ...w })), bear?.waypoint, ship ? ship.hits + ship.nearMisses : 0, time);
     const fighters = aircraft.filter(a => a.id === PHANTOM_PATROL_ID || a.id === PHANTOM_WINGMAN_ID).map(a => a.state);
     const { x: north, y: east } = flight.positionNed;
-    doings = stepSoviets(soviet, { time, seconds: Math.min(5, time - soviet.at), bear, ship, fighters, measures, heat: state,
+    doings = stepSoviets(soviet, { time, seconds: Math.min(5, time - soviet.at), bear, ship, fighters, measures, heat: state, cleared: released(time),
       player: flight.onGround || flight.lost ? undefined : { north, east, altitude: flight.altitudeMeters } });
   }
   /** Between the two sides: warnings, fire and Command's leave to attack. Thinks when the Soviets do. */
   function standoff(flight: FlightState, aircraft: readonly { id: string; state: AutonomousAircraft }[], ship: SurfaceShip | undefined, doors: boolean, seconds: number): SkirmishEvent[] {
     if (!soviet) return [];
-    const { x: north, y: east } = flight.positionNed, was = bombs, dice = soviet;
-    bombs = ship ? ship.hits + ship.nearMisses : 0;
-    if (was !== undefined && bombs > was && !skirmish.fight?.released && flight.simulationTime > skirmish.leaveUntil) noteUncleared(soviet);
+    const { x: north, y: east } = flight.positionNed, dice = soviet;
     const lost = !!flight.lost && !downed;
     downed = !!flight.lost;
     const events = stepSkirmish(skirmish, { time: flight.simulationTime, seconds, ship, lost, inTouch: radio.inTouch(), confidence: measures.confidence, trust: measures.trust, heat: state,
@@ -121,7 +121,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
       radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined), talkdown && task?.objective === "ark" && !!flight.carrier);
       const before = soviet?.at;
       soviets(flight, aircraft(), ships?.() ?? []);
-      const cleared = !!skirmish.fight?.released || flight.simulationTime < skirmish.leaveUntil;
+      const cleared = released(flight.simulationTime);
       const shots = soviet && soviet.at !== before ? standoff(flight, aircraft(), ships?.().find(s => s.id === CRUISER_ID)?.state, (task?.bay?.ticks ?? 0) > 0, before === undefined ? 0 : Math.min(5, soviet.at - before)) : [];
       const steppedAt = state.steppedAt;
       const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(), player: task && player(flight, task, ships?.() ?? []),

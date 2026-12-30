@@ -19,7 +19,7 @@ import type { QueuedRadio } from "./radioQueue.ts";
 import { ARK_STATION, type DeckFix } from "./shipTalkdown.ts";
 import { createTalkdown, type Steer, type TalkdownFix } from "./talkdown.ts";
 import { acknowledgement, type RadioReply } from "./radioReplies.ts";
-import { radioStation, type RadioTransmission } from "./radioStations.ts";
+import { cruiserRadioStation, radioStation, type RadioTransmission } from "./radioStations.ts";
 
 export interface RadioListener {
   stationId: string;
@@ -203,7 +203,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const place = (stationId: string) => {
     const { landing } = world.listener;
     if (stationId === TALKDOWN) return landing && { north: landing.runway.centre[1], east: landing.runway.centre[0], altitude: landing.elevation + 20 };
-    const ship = world.ships?.find(s => s.id === stationId);
+    const ship = world.ships?.find(s => s.id === (radioStation(stationId)?.ship ?? stationId));
     return radioStation(stationId)?.site ?? state(stationId) ?? (ship && { ...ship, altitude: ship.altitude ?? 0 });
   };
   /** Within radio line of sight of the speaker. */
@@ -361,7 +361,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   function skirmish(event: SkirmishEvent) {
     const { target } = event, station = options.radar, me = world.listener.stationId, search = options.surfaceSearch;
     if (event.type === "warned") {
-      call(target, "guard", [line(target, me, event.last ? "lastWarning" : "warnOff")], 12, "urgent");
+      call(cruiserRadioStation.id, "guard", [line(cruiserRadioStation.id, me, event.last ? "lastWarning" : "warnOff")], 12, "urgent");
       if (event.last) call(station, "skirmish", [line(station, me, ...hail(), "openOut")], 20, "prompt");
       return;
     }

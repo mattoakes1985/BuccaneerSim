@@ -103,7 +103,7 @@ test("every line of advice fits on the screen", () => {
     const status = skirmishStatus(s, 100)!;
     assert.ok(status.todo.length <= 58 && status.mark!.id === CRUISER_ID, status.todo);
   }
-  assert.equal(cruiserRadioStation.id, CRUISER_ID);
+  assert.equal(cruiserRadioStation.ship, CRUISER_ID);
 });
 
 test("her guns obey: warning shots fall harmlessly ahead, and a cease fire stops her", () => {
@@ -169,7 +169,7 @@ test("bombing her without leave still brings the old answer, and costs trust", (
 
 test("the ship speaks for herself, and what a fight leaves behind outlasts the flight", () => {
   const { heard, theatre, world, ship, stores, time } = fly(400, t => ({ metres: t < 150 ? 400 : 8 * NM, altitude: 100 }), { tension: 75 });
-  assert.equal(heard.find(h => h.clips?.includes("warnOff"))?.stationId, CRUISER_ID);
+  assert.equal(heard.find(h => h.clips?.includes("warnOff"))?.stationId, cruiserRadioStation.id);
   assert.ok(theatre.state.floor && theatre.state.peaceUntil, "she fired");
   assert.equal(theatre.measures.encounters.at(-1)?.verdict, "provoked");
   const saved = saveWorld(world, { time, aircraft: createMorayAirTraffic().map(({ id, state }) => ({ id, state })), ships: stores.ships, cruiser: ship, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: { ...theatre.state, lost: 1 }, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() });
