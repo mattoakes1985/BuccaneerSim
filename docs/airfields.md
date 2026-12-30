@@ -48,13 +48,13 @@ The Phantoms keep clear of the runway you chose once you are lined up within 10 
 
 A radar controller, Moray Talkdown, can talk you down to the runway you chose. In flight within 30 NM of Lossiemouth, press **Q**, then **Approach**, then **Request talkdown**. With an airfield as the objective, **Q**, **Navigator**, **Talk me down** does the same. The same button ends it, and so does landing or choosing another objective.
 
-1. **Headings and heights.** The controller takes you out and round to a final of about six miles, at 2,000 ft and then 1,500 ft, higher where the ground is. The readout shows the heading and height to fly.
-2. **Final.** You hear when to begin the descent, each mile to touchdown, and where you are against the centreline and a three degree glidepath, with a heading to put it right. The readout shows the same, all the way in.
+1. **Headings and heights.** The controller takes you out and round to a final of about six miles, at 2,000 ft and then 1,500 ft, higher where the ground is. They ask for 250 knots, then for your landing checks and 130 knots with room to slow down, and give you a range or a word every 40 seconds or so. If you start too fast or too high for a straight run in, they take you round first. The readout shows the heading and height to fly.
+2. **Final.** You hear when to begin the descent once you are lined up, each mile to touchdown, and where you are against the centreline and a three degree glidepath, with a heading to put it right. The readout shows the same, all the way in.
 3. **Decision height.** At about 200 ft the controller tells you to look ahead, and the landing is yours.
 
-The controller also gives the landing clearance. If the runway is still in use, or you are dangerously far off the line or path, they send you around and bring you back for another try. The navigator leaves the headings to them and still calls the gear and the round out. Other routine radio traffic goes quiet.
+The controller also gives the landing clearance. If the runway is still in use, or you are too fast or too far off the line or path, they break off the approach from about four miles in and bring you back for another try. The navigator leaves the headings to them and still calls the gear and the round out. Other routine radio traffic goes quiet.
 
-**TALKDOWN · NO CONTACT** means you are out of range or too low for the radio. The controller cannot see your speed, wheels or flaps, so watch the prompts on the readout.
+**TALKDOWN · NO CONTACT** means you are out of range or too low for the radio. The controller judges your speed over the ground but cannot see your wheels or flaps, so watch the prompts on the readout.
 
 This is modelled loosely on precision approach radar. The station, wording, distances and tolerances are game choices, not checked against RAF procedure of the period. `src/talkdown.ts` decides what to say. `?region=moray&start=airborne&objective=lossiemouth&land=kinloss-26&talkdown` starts with the request made.
 
