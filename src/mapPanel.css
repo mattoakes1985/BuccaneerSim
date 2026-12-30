@@ -27,4 +27,5 @@ body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
 @media (orientation: portrait) {
   .is-touch #nav-map { top: calc(env(safe-area-inset-top) + 182px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 280px); }
   .is-touch.has-map :is(.radio-caption, .nav-caption) { top: auto; bottom: calc(env(safe-area-inset-bottom) + 350px); }
+  .is-touch.has-map .radio-caption { bottom: calc(env(safe-area-inset-bottom) + 394px); }
 }

@@ -26,7 +26,6 @@ import {
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
-import { createAirContactOverlay } from "./airContactOverlay";
 import { createMorayTheatre } from "./morayTheatre";
 import { clearTheStart, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
@@ -678,7 +677,6 @@ async function start(): Promise<void> {
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
   const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark"].indexOf(params.get("inspect") ?? "");
-  const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
   const patrolViews = traffic.map((a,i) => a.id === ARK_BUCCANEER_ID && arkView ? (state: AutonomousAircraft | undefined, eye: Vector3) => arkView(state, eye, session.flight.simulationTime) : createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const { cruiser } = world;
   const already = scene.materials.length;
@@ -970,7 +968,6 @@ async function start(): Promise<void> {
     drawFlak(session.guns.flatMap(g => g.bursts), fire.rounds, session.flight, session.clock.seconds);
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();
-    updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined), i => !!traffic[i].unidentified && !radioTraffic?.recognised(traffic[i].id));
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {
