@@ -1021,7 +1021,7 @@ async function start(): Promise<void> {
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
-    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = onExercise(stores) ? "EXERCISE · " + missionElement.textContent : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
+    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = exercise.elapsed < 1 && exerciseNews.length ? "EXERCISE · STAND BY FOR ORDERS" : onExercise(stores) ? "EXERCISE · " + missionElement.textContent : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
     if (guide && damage) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
