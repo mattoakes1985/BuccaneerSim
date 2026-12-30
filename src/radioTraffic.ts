@@ -88,6 +88,8 @@ const UPDATE_COOLDOWN = 60, UPDATE_CLOSED_NM = 3, UPDATE_NEAREST_NM = 2;
 /** Close enough, for long enough, to recognise a large aircraft. Provisional; cloud and view direction are ignored. */
 const SIGHT_NM = 1, SIGHT_SECONDS = 5, FORGET_SECONDS = 120, FORGET_NM = 5;
 const ATTACK_COOLDOWN = 40, TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, FINALS_METRES = 5000, LAST_CLEARANCE_METRES = 500, WAVE_OFF_COOLDOWN = 20;
+/** The listener may be stepping through the runways, so the tower waits for them to settle on one. */
+const SETTLED_SECONDS = 4;
 const NM = 1852, FEET = 0.3048;
 
 /** Closest approach within 40 s, passing within 1 km and 1,000 ft. Slow closure, as when joining formation, is ignored. */
@@ -120,6 +122,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   let world: RadioWorld;
   /** How far the listener's arrival has got with the tower. */
   let circuit: { id: string; inbound: boolean; finals: boolean; cleared: boolean } | undefined;
+  /** The runway the listener last asked for, and when. */
+  let destination: { id?: string; since: number } = { since: -Infinity };
   /** The radar controller, while the listener is being talked down. */
   let controller: ReturnType<typeof createTalkdown> | undefined, inContact = false;
 
@@ -342,6 +346,19 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     return true;
   }
 
+  /** Calls about a runway the listener no longer wants are dropped before they go out. */
+  function redirect() {
+    const { listener: { landing }, time } = world, id = landing?.requested ? landing.id : undefined;
+    if (id === destination.id) return;
+    // The first choice of a flight was made before it began.
+    destination = { id, since: destination.since === -Infinity ? time - SETTLED_SECONDS : time };
+    const unsaid = network.withdraw("circuit");
+    network.withdraw("finals");
+    network.withdraw("request");
+    network.withdraw("talkdown");
+    if (circuit) circuit = { id: "", inbound: circuit.inbound && !unsaid, finals: false, cleared: false };
+  }
+
   /** The tower's side of the listener's arrival: join, clearance to land, and going around when the runway is not clear. */
   function landing() {
     const { listener, time } = world, { landing } = listener;
@@ -354,7 +371,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (circuit && finalRange === undefined) {
       circuit.finals = circuit.cleared = false;
       if (!inService(tower)) circuit = { id: "", inbound: false, finals: false, cleared: false };
-      else if (circuit.id !== landing.id && call(tower, "circuit", [...(circuit.inbound ? [] : [line(me, tower, landing.inbound)]), line(tower, me, landing.join)], 20, "prompt"))
+      else if (circuit.id !== landing.id && time - destination.since >= SETTLED_SECONDS && call(tower, "circuit", [...(circuit.inbound ? [] : [line(me, tower, landing.inbound)]), line(tower, me, landing.join)], 20, "prompt"))
         circuit = { ...circuit, id: landing.id, inbound: true };
     }
     if (finalRange === undefined || finalRange > FINALS_METRES) return;
@@ -386,6 +403,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       warnings();
       sightings();
       radar();
+      redirect();
       if (!talkdown()) landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },

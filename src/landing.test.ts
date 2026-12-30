@@ -120,3 +120,20 @@ test("an occupied runway delays the clearance, and it comes once the runway is c
   }
   assert.deepEqual(lines, ["Jackal One, finals.", "Jackal One, Lossie Tower, continue approach. Runway in use.", "Jackal One, Lossie Tower, clear to land."]);
 });
+
+test("stepping through the runways leaves no clearances behind, and only the last choice is cleared", () => {
+  // Overhead the field, so both towers are listening. Another flight's call keeps the radio busy while the player steps.
+  const f = { ...startMoray("airborne", lossie, AIR_START), positionNed: { x: -3000, y: -5000, z: -900 }, altitudeMeters: 900 };
+  const steps = ["lossiemouth-28", "lossiemouth-23", "lossiemouth-05", "lossiemouth-10", "kinloss-26", "kinloss-08"].map(pick);
+  for (const pause of [0.5, 1, 3, 6]) for (const settle of [undefined, pick("lossiemouth-23")]) {
+    const theatre = createMorayTheatre(lossie, () => 0), after: string[] = [], done = steps.length * pause;
+    for (let t = 0; t < done + 60; t += 0.25) {
+      theatre.observe({ ...f, simulationTime: t }, () => [], () => [], t < done ? steps[Math.floor(t / pause)] : settle);
+      const call = theatre.next(t, { busy: false, routine: true });
+      if (call && t > done && /tower|player/.test(call.stationId)) after.push(call.text);
+    }
+    const joins = after.filter(l => l.includes("clear to join"));
+    assert.deepEqual(joins, settle ? ["Jackal One, Lossie Tower, clear to join, runway two three."] : [], `${pause} s apart: ${after.join(" / ")}`);
+    if (!settle) assert.deepEqual(after, []);
+  }
+});

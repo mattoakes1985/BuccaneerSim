@@ -38,7 +38,7 @@ You can land on any end of any runway: 05, 23, 10 and 28 at Lossiemouth, 08 and 
 
 The runway most into wind is listed first. The flight model has no wind, so this follows the drift of the clouds, a westerly. It makes no difference to the landing. It gives 28 at Lossiemouth, which the Phantoms use, and 26 at Kinloss.
 
-The choice drives the guidance line, the BASE bearing and distance, the navigator, the centreline on the map and the tower. The tower clears you to join within 15 NM and to land on final. If the runway is in use it says to continue, and sends you around if it is still blocked.
+The choice drives the guidance line, the BASE bearing and distance, the navigator, the centreline on the map and the tower. The tower clears you to join within 15 NM and to land on final. If the runway is in use it says to continue, and sends you around if it is still blocked. It waits until you have kept a choice for four seconds, and drops calls about a runway you have left.
 
 The Phantoms keep clear of the runway you chose once you are lined up within 10 km. They wait to take off, go around rather than land in front of you, and pass 300 m higher on their way in. These distances are game values, tested against finals begun at 20-second intervals through a sortie. The other AI aircraft do not use the airfields.
 

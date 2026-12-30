@@ -41,7 +41,7 @@ const ROUTINE_GAP = 4, REPLY_GAP = 0.6;
 export function createRadioNetwork(seconds: (message: RadioTransmission) => number) {
   const queue = createRadioQueue();
   const sentAt = new Map<string, number>();
-  let replies: RadioTransmission[] = [], current: SentRadio | undefined, until = -Infinity;
+  let replies: RadioTransmission[] = [], answering: string | undefined, current: SentRadio | undefined, until = -Infinity;
   const send = (message: RadioTransmission, priority: QueuedRadio["priority"], now: number): SentRadio => {
     current = { stationId: message.stationId, recipientId: message.recipientId, text: message.text, clips: message.clips,
       ...(message.contact ? { contact: message.contact } : {}),
@@ -51,6 +51,11 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
   };
   return {
     submit: (message: QueuedRadio, now: number) => queue.enqueue(message, now),
+    /** Drops what is waiting on this topic, answers included. True if it had not gone out at all. */
+    withdraw(topic: string): boolean {
+      if (answering === topic) replies = [];
+      return queue.withdraw(topic);
+    },
     /** Nothing on this topic is waiting, or was sent within the cooldown. */
     ready: (topic: string, cooldown: number, now: number) => !queue.has(topic, now) && now - (sentAt.get(topic) ?? -Infinity) >= cooldown,
     next(now: number, channel: Channel): SentRadio | undefined {
@@ -66,6 +71,7 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
       if (!message) return undefined;
       if (message.topic) sentAt.set(message.topic, now);
       replies = [...message.replies ?? []];
+      answering = message.topic;
       return send(message, message.priority, now);
     },
   };
