@@ -639,6 +639,10 @@
   "goesUnwatched": {
    "at": 457.11234,
    "seconds": 2.31143
+  },
+  "seenOff": {
+   "at": 459.53261,
+   "seconds": 2.83896
   }
  },
  "pilot-jackal": {
