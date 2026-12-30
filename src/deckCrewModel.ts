@@ -110,6 +110,9 @@ export const cuff: Shape[] = [
   [padding, 0, [[.837, .05, .046], [.881, .047, .045], [1.015, .047, .044]]],
 ];
 
+/** A bright bat in each hand, round so that it reads the same from any side. Metres from the wrist. */
+export const bat: Shape[] = [["#ff5a14", 0, [[0, .02, .02], [.2, .02, .02], [.24, .08, .08], [.34, .125, .125], [.46, .125, .125], [.56, .08, .08], [.59, .02, .02]]]];
+
 export const glove: Shape[] = [
   ["#53534b", 0, [
     [-.07, .036, .029], [.166, .04, .036], [.37, .046, .035],

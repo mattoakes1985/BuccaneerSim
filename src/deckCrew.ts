@@ -6,7 +6,7 @@ import { DECK, carrierPose, localPoint } from "./carrier";
 import { SUN_TOWARD } from "./sun";
 import { loadDeckCrewSkin } from "./deckCrewSkin";
 import face from "./deckCrewFace.json";
-import { boots, cuff, glove, headgear, helmet, jacket, shins, sleeve, trousers, vest, type Shape } from "./deckCrewModel";
+import { bat, boots, cuff, glove, headgear, helmet, jacket, shins, sleeve, trousers, vest, type Shape } from "./deckCrewModel";
 
 // Articulated deck crew. Each articulated part is one draw across the
 // entire deck. Positions are always local to the ship, even during a turn.
@@ -154,13 +154,17 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
   const upperArm = make("sleeves", sleeve, true, true);
   const forearm = make("cuffs", cuff, true, true);
   const hand = make("gloves", glove, true, false, "gear");
+  const glow = new StandardMaterial("marshal-bats", scene);
+  glow.emissiveColor = new Color3(.75, .24, .04);
+  glow.specularColor = Color3.Black();
+  const bats = part(scene, group, glow, "bats", bat, true, false, "gear");
   const shade = new StandardMaterial("crew-shadow", scene);
   shade.diffuseColor = shade.specularColor = Color3.Black();
   shade.disableLighting = true;
   shade.alpha = .52;
   shade.backFaceCulling = false;
   const shadow = part(scene, group, shade, "shadow", [], false, false, "shadow");
-  const parts = [body, harness, head, crown, thigh, shin, shoe, upperArm, forearm, hand, shadow];
+  const parts = [body, harness, head, crown, thigh, shin, shoe, upperArm, forearm, hand, bats, shadow];
   let skin: Awaited<ReturnType<typeof loadDeckCrewSkin>> | undefined;
   const replaced = [body, harness, head, thigh, shin, shoe, upperArm, forearm, hand];
   let loading = false;
@@ -332,6 +336,9 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
           at(shift + s * v[0], shoulder.y - DECK + v[1], 0.461 * Math.sin(lean) + v[2] - s * 0.21 * Math.sin(twist));
         const mid = shoulder.add(arm(elbow).subtract(shoulder).normalize().scale(0.313));
         const end = mid.add(arm(wrist).subtract(mid).normalize().scale(0.267));
+        // Only the marshal in charge carries them; the others are drawn at no size.
+        bats.place(j, end, 0, 0, 0);
+        if (directing) bats.link(j, end, end.add(end.subtract(mid).normalize()));
         if (skin) skin.arm(i, Number(s > 0), shoulder, mid, end, yaw + twist);
         else {
           upperArm.link(j, shoulder, mid);
@@ -340,7 +347,7 @@ export function createDeckCrew(scene: Scene, ship: Mesh) {
         }
       }
     });
-    for (const p of (skin ? [crown, shadow] : parts)) p.flush();
+    for (const p of (skin ? [crown, bats, shadow] : parts)) p.flush();
     skin?.flush();
   };
 }
