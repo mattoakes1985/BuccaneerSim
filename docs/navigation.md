@@ -63,6 +63,8 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. There are three kinds, and the same kind never comes twice running. Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
 
+The line under the mission always says what to do now and what comes next, and turns green when a stage is finished. An exercise is over when you have landed where you were told and stopped; the debrief then opens. The map opens with both you and the job in view, until you move or zoom it. While you search, the ring is the area of the last report, not where the ship is.
+
 ### Attack on Ark Royal
 
 You are the enemy. Fly to **Attack start** on the map, then attack her. The release is simulated: no bomb leaves the aircraft while the exercise is on, and tension does not change. You are judged on where the bombs would have fallen and on how long she had you on radar before the release, which should be 100 seconds or less. Low flying keeps you hidden longer; an aircraft unseen for 20 seconds has to be found again. The debrief says when you were seen, and by whom. If you take a real task instead, your bombs are real again.

@@ -815,7 +815,7 @@ async function start(): Promise<void> {
       if (say) panel?.warn({ keys: [], caption: say }, session.flight.simulationTime);
       // The world may have been kept already at this very moment, without the result.
       if (result) { world.exercises = addResult(world.exercises, result); keptAt = -1; keepWorld(); }
-      if (debrief) { map?.rub(HULK); if (!session.flight.lost) setPaused(true); }
+      if (debrief) { map?.rub(HULK); map?.close(); if (!session.flight.lost) setPaused(true); }
     }
   };
   const servicePanel = panel && createDeckServicePanel();

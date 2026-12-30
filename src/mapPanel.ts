@@ -17,6 +17,8 @@ import "./mapPanel.css";
 /** Printed pixels per sampled cell, so 15 per kilometre. */
 const PRINT = 3;
 const MIN_ZOOM = 2.5, MAX_ZOOM = 30, START_ZOOM = 8;
+/** Room left round the aircraft and the job when both are fitted on the chart, pixels, and the smallest scale for doing it. */
+const FIT_MARGIN = 34, FIT_TOP = 60, FIT_ZOOM = 1.2;
 const FEET = 0.3048;
 type Rgb = readonly [number, number, number];
 const SEA: Rgb = [198, 217, 219], COAST: Rgb = [62, 92, 108], CONTOUR: Rgb = [168, 128, 84];
@@ -90,6 +92,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   let truth: Place | undefined, own: Reckoning = createReckoning({ north: 0, east: 0 }, 0, seed), watch: Stopwatch = {}, parked = false;
   let heading = 0, speed = 0, now = 0, note = "", noteUntil = 0;
   let doing: string | undefined;
+  /** The chart keeps the aircraft and the job in view until the player moves it. */
+  let fitting = true;
   let zoom = START_ZOOM, centre: Place | undefined, open = false, drawnAt = 0, stale = true, warming = true;
 
   const button = document.createElement("button");
@@ -179,7 +183,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     root.hidden = !open;
     document.body.classList.toggle("has-map", open);
     button.setAttribute("aria-expanded", String(open));
-    if (open) print ??= createPrint(terrain);
+    if (open) { print ??= createPrint(terrain); fitting = true; }
     stale = true;
   }
   /** Everything drawn on the chart that a crew could recognise below them. */
@@ -192,6 +196,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   }
   function mark(at: Place): void { edits++; listing = false; if (!addWaypoint(nav, at)) say("All twelve waypoints are in use."); }
   function pan(x: number, y: number): void {
+    fitting = false;
     const from = middle(), limit = CHART_CELLS * CHART_CELL;
     centre = { north: Math.max(corner.north - limit, Math.min(corner.north, from.north + y * 1000 / zoom)),
       east: Math.max(corner.west, Math.min(corner.west + limit, from.east + x * 1000 / zoom)) };
@@ -200,13 +205,14 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   /** Zooms about a point on the canvas, measured from its middle, so the ground under a finger stays put. */
   function scale(factor: number, x = 0, y = 0): void {
     const before = zoom;
+    fitting = false;
     zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
     if (x || y) pan(x * (zoom / before - 1), -y * (zoom / before - 1));
     stale = true;
   }
   function stepOn(): void { selectNext(nav, points()); select(nav.selected); }
   const actions: Record<string, () => void> = {
-    in: () => scale(1.4), out: () => scale(1 / 1.4), centre: () => { centre = undefined; }, next: () => stepOn(),
+    in: () => scale(1.4), out: () => scale(1 / 1.4), centre: () => { centre = undefined; fitting = false; }, next: () => stepOn(),
     mark: () => mark(middle()), remove: () => { edits++; if (nav.selected) removeWaypoint(nav, nav.selected); }, close: () => setOpen(false),
     radar: () => askRadar!(), onTop, watch: () => { watch = pressWatch(watch, now); },
   };
@@ -287,6 +293,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     const ratio = Math.min(2, window.devicePixelRatio || 1), width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
+    const job = fitting && points().find(p => p.id === (task?.mark && !isResult(task) ? task.mark.id : tasks && taskPoint(tasks.stores())));
+    if (job) {
+      // The strip over the top of the chart must not hide the job.
+      const north = Math.abs(job.north - own.north) / 1000, east = Math.abs(job.east - own.east) / 1000, room = Math.max(40, height - FIT_TOP - FIT_MARGIN);
+      zoom = Math.max(FIT_ZOOM, Math.min(START_ZOOM, room / Math.max(0.1, north), Math.max(40, width - 2 * FIT_MARGIN) / Math.max(0.1, east)));
+      centre = { north: (job.north + own.north) / 2 + (FIT_TOP - FIT_MARGIN) / 2 * 1000 / zoom, east: (job.east + own.east) / 2 };
+    } else if (fitting) centre = undefined;
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.fillStyle = `rgb(${SEA.join(",")})`;
     c.fillRect(0, 0, width, height);
@@ -456,6 +469,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     plot(calls: readonly ContactCall[]): void { for (const call of calls) plotContact(nav, call, own, now); stale = true; },
     /** Rubs a contact out. */
     rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); results.delete(id); if (nav.selected === id) nav.selected = undefined; stale = true; },
+    close(): void { if (open) setOpen(false); },
     /** How the job in hand stands. Its mark is ringed on the chart, and a finished one is ticked until there is something new to do there. */
     task(status: TaskStatus | undefined): void {
       if (status === task) return;
@@ -505,7 +519,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     /** The route has changed since it was last saved, perhaps while paused. */
     get edited() { return edits !== savedEdits; },
     /** A new flight takes the world's chart. Without one the route stays, but the old sightings go. */
-    reset(saved?: NavigationState, time = 0): void { now = time; doing = task = undefined; results.clear(); listing = false; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
+    reset(saved?: NavigationState, time = 0): void { now = time; doing = task = undefined; results.clear(); listing = false; fitting = true; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
     update(state: FlightState, loading: boolean): void {
       warming = loading;
       const at = { north: state.positionNed.x, east: state.positionNed.y }, time = state.simulationTime;
