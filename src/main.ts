@@ -30,6 +30,7 @@ import { createMorayTheatre } from "./morayTheatre";
 import { lineText } from "./navSpeech";
 import { createCallWatch, type CallWatch } from "./callStatus";
 import { clearTheStart, liveBetweenFlights, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
+import { isLost, lossesFromLink, missing } from "./losses";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
 import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
@@ -727,9 +728,13 @@ async function start(): Promise<void> {
   const cruiserView = cruiser && createShip(scene, cruiser.kind, cruiser.id, air, cruiser.speedMps);
   shadeScenery(scene.materials.slice(already), air);
   const surfaceShips = () => { const state = session.registry.get(CRUISER_ID)?.state as SurfaceShip | undefined; return state ? [{ id: CRUISER_ID, state }] : []; };
-  const spawnTraffic = () => { for (const a of world.aircraft) session.addAircraft(a.id, a.state); if (world.cruiser) session.addShip(CRUISER_ID, world.cruiser); };
+  /** What has been lost in fights and not replaced. `?lost=nimrod,buccaneer` begins without them. */
+  const losses = () => params.has("lost") ? lossesFromLink(params.get("lost")) : world.saved?.theatre.losses;
+  const spawnTraffic = () => { for (const a of world.aircraft) if (!missing(losses()).has(a.id)) session.addAircraft(a.id, a.state); if (world.cruiser) session.addShip(CRUISER_ID, world.cruiser); };
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
+  /** An aircraft that was shot down is gone once it reaches the sea. */
+  const clearWrecks = () => { for (const { id, state } of trafficStates()) if (state.down && state.altitude <= 0) session.removeAircraft(id); };
   const arkUse = () => deckUse(session.registry.get(ARK_BUCCANEER_ID)?.state as AutonomousAircraft | undefined, session.flight.simulationTime);
   const marshal = createMarshal();
   let marshalling: Marshalling | undefined;
@@ -738,6 +743,7 @@ async function start(): Promise<void> {
     const theatre = createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved);
     // `?tension=0..100` begins on edge, and `?skirmish` has the cruiser open fire on the Nimrod soon after the start.
     if (params.has("tension")) theatre.state.tension = Math.max(0, Math.min(100, Number(params.get("tension")) || 0));
+    if (params.has("lost")) theatre.state.losses = lossesFromLink(params.get("lost"));
     if (params.has("skirmish")) theatre.startFight(world.time + 25);
     return theatre;
   };
@@ -814,7 +820,7 @@ async function start(): Promise<void> {
     // `?kind=` asks for one kind. Otherwise it is never the same kind twice running.
     const mood = readMeasures(world.saved);
     const kind = EXERCISE_KINDS.find(k => k === params.get("kind")) ?? (params.has("exercise") ? "ship" : nextKind(randomFrom(seed), flownBefore, mood));
-    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind, params.has("exercise") ? USUAL : termsFor(mood));
+    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind, params.has("exercise") ? USUAL : termsFor(mood, isLost(losses(), "buccaneer")));
     stores.others.push(exercise.target);
     const first = exerciseTask(exercise);
     Object.assign(stores, first.kind === "contact" ? { objective: "contact", contact: first.contact } : { objective: "target", selected: exercise.target.id });
@@ -956,6 +962,7 @@ async function start(): Promise<void> {
       }
     }
     const holding = warming || paused;
+    clearWrecks();
     const requestedStart = input.consumeStart();
     if (requestedStart) {
       setCruisePilot(false);

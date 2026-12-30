@@ -58,7 +58,8 @@
     "digit9": "nine",
     "roger": "Roger, Mariner One.",
     "visual": "Mariner One, traffic in sight.",
-    "firedOn": "Moray Radar, Mariner One. We are being fired on by the cruiser. Breaking off."
+    "firedOn": "Moray Radar, Mariner One. We are being fired on by the cruiser. Breaking off.",
+    "ditching": "Mayday, mayday, mayday. Mariner One is hit. We are ditching."
   },
   "pilot-watchman": {
     "normal": "Moray Radar, Watchman One, operations normal, continuing patrol.",
@@ -80,7 +81,9 @@
     "digit8": "eight",
     "digit9": "nine",
     "roger": "Roger, Watchman One.",
-    "visual": "Watchman One, traffic in sight."
+    "visual": "Watchman One, traffic in sight.",
+    "surface": "Moray Radar, Watchman One, unidentified surface contact.",
+    "sunk": "Moray Radar, Watchman One. Surface contact has gone down."
   },
   "pilot-jackal": {
     "bear": "Moray Radar, Jackal One, visual with your contact. One Soviet Bear.",
@@ -223,6 +226,9 @@
     "shadow": "Shadow the ship. Stay within five miles until relieved.",
     "seenOff": "It is going home. You are released, good work.",
     "relieved": "You are relieved. Mariner One has the ship. Good work.",
+    "relievedByWatchman": "You are relieved. Watchman One has the ship. Good work.",
+    "marinerDown": "Mariner One is down. Rescue is on its way.",
+    "marinerGone": "Mariner One was lost. Watchman One is searching for ships.",
     "unwatched": "You have left the ship. Nobody is watching it.",
     "goesUnwatched": "Roger. Nobody will be watching the ship.",
     "marinerCall": "Mariner One, Moray Radar.",

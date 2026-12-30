@@ -69,7 +69,7 @@ export interface ShipVenture extends Venture {
   lost: boolean;
 }
 export const NOTES = ["arkSeen", "arkStayed", "arkTurned", "probeUnmet", "probeDeeper", "probeMet", "probeTurned", "deeperMet", "deeperTurned", "passed", "cruiserVisit", "bearCrowded",
-  "shipWatch", "shipTrail", "shipCoast", "shipLeft", "shipShadowed", "shipStubborn", "shipBombed", "shipFired", "shipFiredNimrod", "shipBrokeOff", "shipStopped", "shipDowned"] as const;
+  "shipWatch", "shipTrail", "shipCoast", "shipLeft", "shipShadowed", "shipStubborn", "shipBombed", "shipFired", "shipFiredNimrod", "shipBrokeOff", "shipStopped", "shipDowned", "nimrodDowned"] as const;
 export type Note = (typeof NOTES)[number];
 export interface SovietState {
   seed: number;
@@ -446,6 +446,11 @@ export function noteFight(soviet: SovietState, e: SkirmishEvent): void {
   if (e.type !== "fightOver") return;
   if (e.how === "lost") note(soviet, "shipDowned");
   if (e.how === "stopped") note(soviet, "shipStopped");
+  if (e.how === "nimrod") {
+    // One story, not two.
+    soviet.notes = soviet.notes.filter((n, i, all) => n.note !== "shipFiredNimrod" || i !== all.map(o => o.note).lastIndexOf("shipFiredNimrod"));
+    note(soviet, "nimrodDowned");
+  }
   if (e.how === "ship") {
     note(soviet, "shipBrokeOff");
     if (plan.aim !== "away") setAim(soviet, "away");

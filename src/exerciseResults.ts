@@ -45,12 +45,14 @@ export interface Terms {
   standard: "steady" | "usual" | "hard";
   /** Things are tense, so everyone is kept close to home. */
   near: boolean;
+  /** The squadron has lost an aircraft in a fight and is keeping the rest close. Then `near` is set too. */
+  short?: boolean;
 }
 export const USUAL: Terms = { standard: "usual", near: false };
 /** The three measures, each from 0 to 1. See measures.ts. */
 export interface Mood { confidence: number; tension: number; trust: number }
 const LOW_TRUST = 0.4, HIGH_TRUST = 0.62, TENSE = 0.4;
-export const termsFor = ({ tension, trust }: Mood): Terms => ({ standard: trust < LOW_TRUST ? "steady" : trust > HIGH_TRUST ? "hard" : "usual", near: tension > TENSE });
+export const termsFor = ({ tension, trust }: Mood, short = false): Terms => ({ standard: trust < LOW_TRUST ? "steady" : trust > HIGH_TRUST ? "hard" : "usual", near: tension > TENSE || short, ...(short ? { short } : {}) });
 
 /** How likely each kind is. Nothing is ever ruled out, so that no day can be read off the last one. Provisional. */
 export function kindOdds({ confidence, tension, trust }: Mood): Record<ExerciseKind, number> {
@@ -69,6 +71,6 @@ export function nextKind(chance: number, results: readonly ExerciseResult[], moo
   return kinds.find(k => (left -= odds[k]) < 0) ?? kinds.at(-1)!;
 }
 /** Why the exercise is as it is, in words. A player on usual terms is told nothing. */
-export const reason = ({ standard, near }: Terms): string => [
+export const reason = ({ standard, near, short }: Terms): string => [
   standard === "hard" ? "Command trusts you with a harder one." : standard === "steady" ? "Command wants to see a steady one from you." : "",
-  near ? "Things are tense, so you are staying close to home." : ""].filter(Boolean).join(" ");
+  short ? "The squadron is an aircraft short, so you are staying close to home." : near ? "Things are tense, so you are staying close to home." : ""].filter(Boolean).join(" ");

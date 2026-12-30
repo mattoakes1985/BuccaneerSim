@@ -69,3 +69,5 @@ export const surfaceSearchSpec: RadarSpec = {
   minElevation: -Math.PI / 2, beamWidth: 2.5 * Math.PI / 180, rangeResolution: 300,
   rangeError: 150, bearingError: 0.4 * Math.PI / 180, heightError: 0,
 };
+/** A Shackleton standing in. That she sees less far is a game value, not a sourced one. */
+export const standInSearchSpec: RadarSpec = { ...surfaceSearchSpec, rangeNm: 25 };

@@ -44,9 +44,25 @@ The start menu says what they did and, where it is known, why (`src/sovietSignal
 | Weapons released | By radio, 8 seconds after she fires. With low trust, or if you pressed on after a warning, it takes 40. If you bombed her without leave it never comes. |
 | End | She breaks off (a roll every 20 seconds, likelier with each hit, a timid captain or low confidence), you stay 5 NM clear for 20 seconds, she is stopped, you are lost, or Command calls a cease fire. |
 
-What it leaves: one verdict for the visit (`defended`, `provoked` or `attacked`), the tension floor, a sunk ship, and a count of Buccaneers lost that is never made good and is shown on the start menu. A fight in progress is not saved; its consequences are, as they happen. The Nimrod always gets away, and the Bear and the Phantoms take no part yet.
+What it leaves: one verdict for the visit (`defended`, `provoked` or `attacked`), the tension floor, and whatever was lost. A fight in progress is not saved; its consequences are, as they happen. The Bear and the Phantoms take no part yet.
 
 To try it: `?region=moray&start=airborne&objective=free&cruiser=close&skirmish` has her fire on the Nimrod after 25 seconds. `&tension=70` instead of `&skirmish` starts on edge, so that flying close brings the warnings.
+
+## Losses
+
+`src/losses.ts` holds what Britain has lost and for how long. `losses` on the theatre state is saved with the world.
+
+| Lost | For about | What changes meanwhile |
+|---|---|---|
+| Nimrod | 4 flights (16 h of the Soviets' clock) | A Shackleton looks for ships, out to 25 NM instead of 40. Moray Radar says so if you call Mariner One. After you are relieved, the next order to shadow comes in half the time. |
+| Buccaneer, yours, in a fight | 6 flights (24 h) | Ark Royal's own Buccaneer is lent to your squadron, so it is not on her deck or in the air. Exercises stay close to home. You always have an aircraft. |
+| Cruiser, stopped or sunk | 2 hours of flying | She is gone from the sea by your next flight, and the Soviets send another only later. |
+
+When she fires on the Nimrod she may bring her down: not in the first 90 seconds, then a 6% chance every 20 seconds while nobody else is within 5 NM of the cruiser. Left alone, that is roughly one fight in three. Getting within 5 NM draws her fire onto you instead. If the Nimrod is hit she glides into the sea in about a minute, tension goes to its highest and Command calls a cease fire.
+
+Replacements arrive only between flights, and the start menu says so once. Losing the aircraft outside a fight does not count here.
+
+To try it: `?lost=nimrod,buccaneer` opens the start menu with both gone, and flies that way without touching the saved world.
 
 ## Using them elsewhere
 

@@ -13,7 +13,7 @@ import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
 import { radioStation } from "./radioStations.ts";
 import { createRadioTraffic, type RadioListener, type RadioMemory, type RadioWorld } from "./radioTraffic.ts";
 import { PLAYER_ENTITY_ID } from "./sessionEntities.ts";
-import { CRUISER_ID, SURFACE_TARGET_HEIGHT, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
+import { CRUISER_ID, SURFACE_TARGET_HEIGHT, standInSearchSpec, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
 import type { FlightState } from "./simulation.ts";
 
 const SAFE_FEET = 800;
@@ -38,8 +38,10 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
   const tower = "lossiemouth-tower";
   const radar = createRadarSensor(morayRadarSpec, ground);
   // The Nimrod reports ships to Moray Radar, which knows where the player is.
-  let nimrod: AutonomousAircraft | undefined;
-  const search = createRadarSensor(surfaceSearchSpec, ground, () => nimrod ?? surfaceSearchSpec.site);
+  // Once she is lost, a Shackleton takes over with a set of its own.
+  let searcher: AutonomousAircraft | undefined, standIn = false;
+  const site = () => searcher ?? surfaceSearchSpec.site, sets = [createRadarSensor(surfaceSearchSpec, ground, site), createRadarSensor(standInSearchSpec, ground, site)];
+  const search = { observe: (...seen: Parameters<typeof sets[0]["observe"]>) => sets[Number(standIn)].observe(...seen), tracks: (time: number) => sets[Number(standIn)].tracks(time) };
   const followed = (time: number) => search.tracks(time).filter(t => !lost(t.id, time));
   const tracks = (time: number) => [...radar.tracks(time), ...followed(time).map(t => ({ ...t, surface: true }))];
   let now = 0;
@@ -47,13 +49,13 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
     patrols: [{ id: NIMROD, radar: RADAR }, { id: SHACKLETON, radar: RADAR }],
     friends: {
-      [PHANTOM_PATROL_ID]: { ask: "askSabre", name: "sabre", call: "sabreCall" }, [NIMROD]: { ask: "askMariner", name: "mariner", call: "marinerCall" },
+      [PHANTOM_PATROL_ID]: { ask: "askSabre", name: "sabre", call: "sabreCall" }, [NIMROD]: { ask: "askMariner", name: "mariner", call: "marinerCall", gone: "marinerGone" },
       [SHACKLETON]: { ask: "askWatchman", name: "watchman", call: "watchmanCall" }, [ARK_BUCCANEER_ID]: { name: "lance", call: "lanceCall" },
     },
     carrier: { ship: "ark-royal", aircraft: ARK_BUCCANEER_ID },
     radar: RADAR,
     memory,
-    surfaceSearch: NIMROD,
+    get surfaceSearch() { return standIn ? SHACKLETON : NIMROD; },
     strangers: {
       [BEAR_ID]: { report: "bear", reply: "bearSeen", identity: "bear", name: "Soviet Bear" },
       [CRUISER_ID]: { report: "cruiser", reply: "cruiserReply", identity: "cruiser", name: "Soviet cruiser", sightNm: 2 },
@@ -85,9 +87,11 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
       radar.observe(time, () => [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
         // A stranger comes next, so escorts flying beside it do not hide it.
         ...[...aircraft()].sort((a, b) => Number(b.id === BEAR_ID) - Number(a.id === BEAR_ID)).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
+      const flying = (id: string) => aircraft().find(a => a.id === id && !a.state.down)?.state;
+      standIn = !flying(NIMROD);
       search.observe(time, () => {
-        nimrod = aircraft().find(a => a.id === NIMROD)?.state;
-        return nimrod ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
+        searcher = flying(standIn ? SHACKLETON : NIMROD);
+        return searcher ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
       });
       const use = () => deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time);
       traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown, deck ? { use: use() } : undefined), busy, aircraft: aircraft(), tracks: tracks(time),
