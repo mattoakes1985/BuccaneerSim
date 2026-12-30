@@ -97,3 +97,33 @@ export function outerHeight(x: number, z: number, box: MappedBox, style: OuterTe
   if (style.trainingCoast && z > box.north) return trainingHeight(x, z, height, box.north, airfields);
   return landness === 0 ? Math.min(height, 0) : height;
 }
+
+/** Depth given to every open-sea post, metres. Far enough down that a shore slopes cleanly through the surface. */
+const SEABED_METRES = -4;
+
+/**
+ * Posts and triangles of the ground from the mapped edge out to OUTER_REACH_METRES past it. It overlaps the mapped
+ * area by one cell, well below it, so the mapped chunks cover the join. Open sea has no triangles: a bed only metres
+ * down cannot be told apart from the sea surface at a distance, and the two flicker through each other.
+ */
+export function outerGrid(box: MappedBox, height: (x: number, z: number) => number) {
+  const cell = 1_000;
+  const west = box.west - OUTER_REACH_METRES, south = box.south - OUTER_REACH_METRES;
+  const side = Math.ceil((box.east - box.west + 2 * OUTER_REACH_METRES) / cell) + 1;
+  const inner = { west: box.west + cell, south: box.south + cell, east: box.east - cell, north: box.north - cell };
+  const heights = new Float32Array(side * side), indices: number[] = [];
+  for (let j = 0; j < side; j += 1) for (let i = 0; i < side; i += 1) {
+    const x = west + i * cell, z = south + j * cell;
+    const inside = x > box.west && x < box.east && z > box.south && z < box.north;
+    const h = height(x, z) - (inside ? 60 : 0);
+    heights[j * side + i] = h > 0 ? h : SEABED_METRES;
+  }
+  for (let j = 0; j < side - 1; j += 1) for (let i = 0; i < side - 1; i += 1) {
+    const x0 = west + i * cell, z0 = south + j * cell;
+    if (x0 >= inner.west && x0 + cell <= inner.east && z0 >= inner.south && z0 + cell <= inner.north) continue;
+    const a = j * side + i;
+    for (const triangle of [[a, a + 1, a + side], [a + 1, a + side + 1, a + side]])
+      if (triangle.some(post => heights[post] > 0)) indices.push(...triangle);
+  }
+  return { cell, west, south, side, heights, indices };
+}

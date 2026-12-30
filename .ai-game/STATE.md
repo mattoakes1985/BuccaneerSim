@@ -811,3 +811,11 @@ The user reported that the engine gauges look cut off by the canopy and the gaug
 Pass condition: from the resting eye at 16:9 and 16:10 every dial is whole, the coaming cases sit on the coaming with clear gaps, and the engine cluster is evenly spaced.
 
 Cause: the pressure-gauge case was set by the coaming's surface height, not by the edge the pilot sees, so its base sank behind the coaming and its right end ran towards the canopy bow. The clock was overlapped by the sight's foot and leftovers of the source model's gauges showed around the dials. `coamingCase` in `src/shroud.ts` now seats each case on the visible edge; the dials stay upright. `src/cockpitGauges.test.ts` checks clearances (characterisation, not sourced). Positions were fitted by eye, not to a Buccaneer drawing. [Before and after](evidence/E01.3-gauge-layout.jpg), checked in software WebGL2 only. User verdict pending.
+
+## E03.2 · Sea flicker past the map edge · 2026-12-30
+
+The user reported awful flickering when flying out to sea towards the edge of the map, and expects the sea to go on more or less for ever.
+
+Pass condition: no dark patches, visible edge or flicker over open sea past the mapped area, low or high, in both regions, with the coast and frame rate unchanged.
+
+Past the mapped area the outer ground carried a seabed 0 to 4 m under the sea, too close for the depth buffer. It broke through in dark bands that moved with the eye. Open sea now has no bed there, as was already the rule inside the map. On an M2 Pro in Chrome, pixels that jump between two near-identical views at 1,000 m, 10 km past the edge, fell from 2.0% to 0.12%, against 0.10% near the coast. Views stay clean to 1,400 km in WebGPU, and to 125 km in WebGL2 at up to 11,000 m. Flights across the north and east edges held 60 fps. Beyond about 800 km the airframe itself starts to look slightly rough from rounding. The generated land past the edge still meets the mapped land in blocky steps. User verdict pending.
