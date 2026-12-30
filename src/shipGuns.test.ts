@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createShipGuns } from "./shipGuns.ts";
+import { createShipGuns, followRange } from "./shipGuns.ts";
 import { strikeHit } from "./shipDamage.ts";
 import { createFlightState, type FlightState } from "./simulation.ts";
 import { createCruiser, stepSurfaceShip } from "./sovietCruiser.ts";
@@ -49,4 +49,35 @@ test("her fire is a risk, not a certainty, and weaving helps", () => {
   const steady = hurt(false), weaving = hurt(true);
   if (process.env.SHOW) console.log({ steady, weaving });
   assert.ok(steady > 15 && steady < 55 && weaving < steady * 0.7, `${steady} steady, ${weaving} weaving, of 60`);
+});
+
+/** Attacks her overhead, then runs straight out at the given height for 50 seconds. */
+function escape(seed: number, height: (t: number) => number) {
+  const ship = createCruiser(), guns = createShipGuns(ship, seed * 7919), base = createFlightState("airborne", 0, { altitudeMetres: 300 }), tracked: boolean[] = [];
+  let hit = false, splashes = 0;
+  for (let i = 1; i <= 50 * 30; i++) {
+    const t = i / 30;
+    stepSurfaceShip(ship, 1 / 30, t);
+    if (i === 1) ship.nearMisses++;
+    const flight: FlightState = { ...base, simulationTime: t, headingRadians: 0, positionNed: { x: ship.motion.north + t * 200, y: ship.motion.east, z: -height(t) }, velocityNed: { x: 200, y: 0, z: 0 } };
+    guns.step(flight);
+    hit ||= !!flight.airframe;
+    splashes += guns.bursts.filter(b => b.at > t - 1 / 30 && b.at <= t && b.splash).length;
+    tracked.push(guns.tracking(t));
+  }
+  return { hit, splashes, tracked };
+}
+const hits = (metres: number, runs = 100) => Array.from({ length: runs }, (_, i) => escape(i + 1, () => metres)).filter(r => r.hit).length;
+
+test("getting away low is much safer than getting away high, all the way down to the sea", () => {
+  const low = [15, 30, 60].map(m => hits(m)), high = hits(300);
+  if (process.env.SHOW) console.log({ low, high });
+  assert.ok(low.every(n => n <= 10) && high >= 15, `${low} low, ${high} high, of 100`);
+});
+
+test("going low breaks her radar's hold, coming back up lets her find you again after a few seconds, and wild shells splash", () => {
+  const { tracked, splashes } = escape(1, t => t < 25 ? 30 : 400), at = (t: number) => tracked[t * 30];
+  assert.ok(at(8) && !at(20) && !at(26) && at(29), `${at(8)} ${at(20)} ${at(26)} ${at(29)}`);
+  assert.ok(splashes > 0);
+  assert.ok(followRange(15) < 3000 && followRange(150) === 7000 && followRange(75) > followRange(30));
 });

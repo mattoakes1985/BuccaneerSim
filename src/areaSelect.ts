@@ -60,7 +60,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
         <div class="top-line"><p class="situation"></p><button class="afresh">Start a new world</button></div>
         <ul class="signals"></ul>
         <section><h3>Today</h3><div class="ticks">${Object.entries(duties).map(([id, d]) => box("objective", id, d.label, d.note)).join("")}</div></section>
-        <section><h3>Start from</h3><div class="ticks">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
+        <section><h3>Start from</h3><div class="ticks starts">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
       </div>
       <section class="fit"><button class="fit-line" aria-expanded="false" aria-controls="fit-form"><b></b><small>Change</small></button>
         <div id="fit-form" hidden>

@@ -966,3 +966,11 @@ Matt asked for more roadmap steps; the project coordinator picked Kinloss and In
 Pass condition: Inverness as it was in 1972 can be chosen, landed on and taken off from like the other fields; both can be a start.
 
 Runway 06/24 is 1,673 m, before the 1974 extension, placed from the published 05 threshold. Pavement is traced from the satellite tile after finding that the tiles are drawn 25 m north and east of the grid; mapped buildings on five tiles and the published runway ends agree on that offset. In the flight model a loaded take-off leaves about 830 m and a hands-off landing stops with about 400 m left. The talk-down lost contact west of Inverness because its aerial was at Lossiemouth, so it now sits at the field in use. Sources and inferences: docs/airfields.md. User verdict pending.
+
+## E20.5 · Harder to hit, especially low · 2026-12-30
+
+The user found it very easy to get shot and asked for it to be harder, at least at low level.
+
+Pass condition: getting away low is far safer than high at every height down to the sea, high flight stays a real risk, and climbing back lets her find you again.
+
+Cause found: bursts aimed below the sea were lifted to 5 m, so they gathered where a low aircraft flies. Straight escapes at 200 m/s for 50 s after an attack were hit in 84% of 200 runs at 15 m, against 44% at 300 m. Those shells now splash harmlessly. Sea clutter shortens her tracking range and widens her spread below 150 m, and her basic spread is a little wider. The same runs now give 2% at 15 m, 4% at 60 m and 28% at 300 m. Her radar horizon is well beyond gun range, so clutter does the work. All figures are provisional. User verdict pending.

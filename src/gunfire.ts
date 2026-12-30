@@ -27,14 +27,14 @@ export function createGunfire(random: () => number = Math.random) {
       state.rounds = rounds;
       if (!seconds || flight.lost) return state;
       const { x: north, y: east } = flight.positionNed, altitude = -flight.positionNed.z, v = flight.velocityNed;
-      for (const { bursts, firing, muzzle } of guns) {
+      for (const { bursts, engaging, muzzle } of guns) {
         for (const b of bursts) if (b.at > from && b.at <= now) {
           const range = Math.hypot(b.north - north, b.east - east, b.altitude - altitude);
-          if (range < FELT_METRES) state.jolt = Math.min(1, state.jolt + (1 - range / FELT_METRES) ** 1.5);
+          if (range < FELT_METRES && !b.splash) state.jolt = Math.min(1, state.jolt + (1 - range / FELT_METRES) ** 1.5);
           if (range < HEARD_METRES) state.heard.push({ loudness: (1 - range / HEARD_METRES) ** 2, delay: range / SOUND_MPS });
         }
         const gun = muzzle(), range = Math.hypot(gun.north - north, gun.east - east, gun.altitude - altitude);
-        if (!firing(now) || flight.onGround || range > RANGE_METRES || range < 100) { due = 0; continue; }
+        if (!engaging(now) || flight.onGround || range > RANGE_METRES || range < 100) { due = 0; continue; }
         for (due += seconds * ROUNDS_PER_SECOND; due >= 1; due--) {
           // Laid to pass 15 to 60 m from the aircraft, then destroyed somewhere short of it or beyond.
           const flightTime = range / ROUND_MPS, turn = 2 * Math.PI * random(), miss = 15 + 45 * random();
