@@ -643,6 +643,10 @@
   "noDuff": {
    "at": 459.53261,
    "seconds": 1.34966
+  },
+  "seenOff": {
+   "at": 460.99111,
+   "seconds": 2.83896
   }
  },
  "pilot-jackal": {
