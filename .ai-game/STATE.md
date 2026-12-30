@@ -1012,3 +1012,11 @@ Sixty simulated approaches from random places, headings and speeds: none waved o
 Pass condition: one line for the job, one place for voices, a small map by default, and no two items overlapping on phone or desktop.
 
 Headless Chrome measured every on-screen item for overlap in the chase and cockpit views, airborne and on the deck, with two people talking at once, at 844x372, 740x325, 390x700, 1280x720 and 1000x620. Left over: on the shortest phone held sideways, the job line can touch the corner of the small map; the TAP FOR SOUND button, gone after the first touch, can cross a caption. Not tried on a real iPhone or flown by anyone. Which items are hidden, and when, is the agent's choice.
+
+## E13.1/E19.1/E20.2 · Harder to damage the Buccaneer, easier to damage a ship · 2026-12-30
+
+Matt, after flying: "it seems very easy to damage the aircraft - bombing a ship hurts me more than the ship, and turning hard rips the wings off!"
+
+Pass condition: a full-stick turn never bends her, including with take-off trim left on; a sustained overload does, after a visible warning; a level drop at 200 ft is free of her own blast; a bomb hit on the cruiser gives time to get clear.
+
+Causes found: (1) own blast reached 150 m while the ship exercise orders the player below 500 ft, and every bomb of a stick added up; (2) damage began at 6.5 G, but full stick with take-off trim left on reaches 8 G at about 560 kt, costing over a third of a wing in one turn, and nothing healed or warned. Now: blast 45 m, nearest bomb only; strain above 7.5 G must build up to 2 G-seconds, with OVER-G on the existing warning line; shells do 40% less; the cruiser is silenced for 20 s by each hit, stops at three and sinks from four. All figures are provisional game values. Not flown by anyone.
