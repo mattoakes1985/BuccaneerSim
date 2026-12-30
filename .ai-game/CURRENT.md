@@ -5,6 +5,8 @@ Updated 2026-12-30. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+E07.3 landing on Ark Royal, in review on `claude/project-thread-aut0fx`: `src/shipTalkdown.ts` turns the moving deck into a still runway for the talk-down controller, who starts by herself when the ship is chosen. `src/parking.ts` decides when a landed aircraft is parked, which now opens the exercise debrief. User flight pending.
+
 E12.7 Soviet forces with their own plans is in review on `claude/project-thread-g86phv`, on top of PR #95. `src/sovietForces.ts` decides what the Bear and cruiser do, `src/measures.ts` holds Soviet confidence, tension and trust with every amount. See [soviet-forces.md](../docs/soviet-forces.md). User verdict pending.
 
 E26.1 second part, in review on `claude/project-thread-fu4jnw`: the three measures choose and shape exercises (`kindOdds`, `termsFor` in `src/exerciseResults.ts`; `terms` on the exercise) and results move trust. Still open in E26.1: low-level navigation, carrier landings. User flight pending.

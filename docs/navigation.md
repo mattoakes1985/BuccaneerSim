@@ -88,7 +88,7 @@ The state of the world shapes the next exercise. It shifts the odds and never se
 - When Command trusts you, the first report is vaguer, the aims are tighter and there is always a surprise. When it does not, reports are better, the aims are easier and Tain range is more likely, which is a fair way back.
 - How well you do moves that trust a little, and losing the aircraft costs some. Exercises never move tension or Soviet confidence.
 
-The line under the mission always says what to do now and what comes next, and turns green when a stage is finished. An exercise is over when you have landed where you were told and stopped; the debrief then opens. The map opens with both you and the job in view, until you move or zoom it. While you search, the ring is the area of the last report, not where the ship is.
+The line under the mission always says what to do now and what comes next, and turns green when a stage is finished. An exercise is over when you have landed and slowed to taxi speed. Taxi in and park, and the debrief opens; pause to see it sooner. The map opens with both you and the job in view, until you move or zoom it. While you search, the ring is the area of the last report, not where the ship is.
 
 ### Attack on Ark Royal
 
@@ -104,7 +104,7 @@ You are told where a hostile ship was reported, to sink her within 15 minutes of
 
 - Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
 - After four minutes of searching near the reported position you are given a better one.
-- Two hits stop her. You are then told where to land. Landing, or losing the aircraft, ends the exercise and pauses on a debrief. **NEXT EXERCISE** starts another.
+- Two hits stop her. You are then told where to land. Landing ends the exercise, and the debrief opens once you have parked. Losing the aircraft opens it at once. **NEXT EXERCISE** starts another.
 - The mission line begins with **EXERCISE**. Taking another task on the map or over the radio sets the exercise aside with its clock stopped, at no cost. Choose it on the map to carry on.
 - A real call opens with "No duff, no duff", the services' words for "this is not part of the exercise". Agree to it and the mission line begins with **REAL**; the exercise waits and is taken up again by itself once the controller is done with you. Say "Unable" and the exercise carries on, with the usual cost of turning an order down.
 - It is flown in the saved Moray world with your real fuel and bombs. Hits on the hulk do not change tension. Bombs on any other ship are real, and the debrief says so.

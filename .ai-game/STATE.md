@@ -1000,3 +1000,9 @@ Pass condition: the same kind of exercise generated from two different states of
 Pass condition: on an ordinary flight more of radar's calls are to others than to the player, they answer, and none asks the player for anything.
 
 Six simulated half-hour flights (three seeds, at 100 m and 900 m): 72 to 80% of radar's calls went to the player before, 11 to 31% after. The radio is in use 20 to 29% of the time, up from 14 to 17%. The cooldowns are guesses to be judged by ear. Not flown by anyone.
+
+## E07.3 · Landing on Ark Royal and taxiing in · 2026-12-30
+
+Pass condition: from anywhere within 30 NM, doing only what the ship says brings the aircraft to the wires; after any landing the player can taxi in and park before the debrief.
+
+Sixty simulated approaches from random places, headings and speeds: none waved off, all within 8 m of the line and 7 m of the slope at 250 m. The trimmed approach start flown by the real flight model is talked to a wire with no wave-off. These used a simple simulated pilot, not a person. Tolerances and wording are guesses.

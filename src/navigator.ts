@@ -136,6 +136,7 @@ export function createNavigator() {
     }
     if (objective === "free") return null;
     if (c && objective === "ark") {
+      if (stores.talkdown) return null;
       const deck = deckApproach(state);
       if (!deck.final) return deck.range < 700 ? null : vector("ark", deck.bearing, deck.range / 1852);
       if (!state.gearDown || !c.hook)

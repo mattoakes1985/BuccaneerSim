@@ -20,6 +20,16 @@ After the aircraft stops on the wire, use **Release wire** and taxi clear. The g
 
 The fold mechanism holds the wheel brakes and idle power during travel. Power is limited to taxi while folded. Both catapult attachment and launch require the wings fully extended. Use the chase camera to see the fold.
 
+## Being talked down to the deck
+
+Choose **Land on Ark Royal** on the map, or press **9** until she comes up. Within 30 NM you call the ship and her controller brings you in without being asked: headings and heights to a six-mile final, then the centreline and glidepath by the mile, and in the last kilometre a call every couple of seconds until the wires. **Q**, **Approach** starts or ends it. Asking the navigator for quiet stops it starting by itself.
+
+- The line under the mission gives the heading and height to fly, then the distance, line, slope and anything still to do (**GEAR**, **HOOK**, **FAST**, **SLOW**, **FLAP 4**, **BLOW**). The sight shows the most useful one of these, such as **LEFT 352°** or **HIGH**.
+- The map draws five miles of the way in behind the ship.
+- A foul deck or an unsafe approach is a wave-off, and a bolter is called. Either way you are brought round again.
+
+The ship moves and turns, so `src/shipTalkdown.ts` works out where the deck will be when you arrive and gives `src/talkdown.ts` that as a still runway. Miles are miles to fly, about a fifth more than the distance to the ship. In tests a pilot who does only what they are told arrives within 8 m of the line and 7 m of the slope at 250 m, from 60 random starts up to 35 km away. Tolerances and wording are game choices, and Royal Navy practice has not been checked.
+
 ## Deck marshal
 
 Once you are stopped in the wires, a marshal in yellow comes out ahead of the nose. When you release the wire they walk ahead of you, facing you and signalling: come ahead, turn left, turn right, slow down, stop or hold. The guidance line repeats the signal and shows in the cockpit while you are on the deck. If you are below three-quarters fuel or have fewer than four bombs they bring you to the service bay first, then round to port, aft and up behind the shuttle, where the launch director takes over. Otherwise they send you straight round. They hold you while Ark Royal's own Buccaneer crosses ahead. You can ignore them; they pick you up again further along the route.

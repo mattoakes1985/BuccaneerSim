@@ -14,6 +14,7 @@ import type { OrderKind } from "./orders.ts";
 import type { TheatreEvent } from "./theatre.ts";
 import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
+import { ARK_STATION, type DeckFix } from "./shipTalkdown.ts";
 import { createTalkdown, type Steer, type TalkdownFix } from "./talkdown.ts";
 import { acknowledgement, type RadioReply } from "./radioReplies.ts";
 import { radioStation, type RadioTransmission } from "./radioStations.ts";
@@ -25,6 +26,8 @@ export interface RadioListener {
   onGround: boolean;
   /** The runway the listener is landing on, or happens to be lined up with. */
   landing?: ListenerLanding;
+  /** Where the listener is on the approach to the carrier, once her controller is bringing them in. */
+  deck?: DeckFix;
 }
 export interface ListenerLanding {
   /** Changes when the listener picks another runway. */
@@ -53,7 +56,11 @@ export interface RadioWorld {
   /** The listener is about to land on a deck that is in use. */
   foulDeck?: boolean;
 }
-const TALKDOWN = "moray-talkdown";
+const TALKDOWN = "moray-talkdown", ARK = ARK_STATION;
+/** Closer in than this there is no time to call the ship first. */
+const CALL_SHIP_METRES = 2500;
+/** Ark Royal talks an aircraft down from further out than she can otherwise be overheard. */
+const DECK_TALKDOWN_NM = 30;
 /** Which stations a formation talks to, and where it calls. */
 export interface RadioFlight { leader: string; wingman: string; ground: string; tower: string; radar: string }
 /** What the listener has already been told, so a new flight does not start the introductions again. */
@@ -184,7 +191,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** The runway the listener last asked for, and when. */
   let destination: { id?: string; since: number } = { since: -Infinity };
   /** The radar controller, while the listener is being talked down. */
-  let controller: ReturnType<typeof createTalkdown> | undefined, inContact = false;
+  let controller: ReturnType<typeof createTalkdown> | undefined, inContact = false, controllerStation = TALKDOWN;
 
   const stranger = (id: string) => !!options.strangers?.[id] && !known.has(id);
   const strangerName = (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified");
@@ -206,14 +213,14 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** The listener is close enough to a controller to be on its frequency. */
   const inService = (controller: string) => {
     const site = place(controller);
-    return !!site && distanceNm(site) <= (radioStation(controller)?.serviceNm ?? Infinity);
+    return !!site && distanceNm(site) <= (controller === ARK && world.listener.deck ? DECK_TALKDOWN_NM : radioStation(controller)?.serviceNm ?? Infinity);
   };
   const line = (stationId: string, recipientId: string, ...clips: string[]): RadioTransmission =>
     ({ stationId, recipientId, clips, simulationTime: world.time, text: phraseText(radioStation(stationId)!.voiceId, clips) });
   function call(controller: string, topic: string, lines: RadioTransmission[], expires = 20, priority: QueuedRadio["priority"] = "routine", next = false): boolean {
     if (!inService(controller)) return false;
     // A talk-down has a frequency to itself, so only calls that matter to the listener come through.
-    if (world.listener.landing?.talkdown && !world.listener.onGround && priority === "routine") return false;
+    if (((world.listener.landing?.talkdown && !world.listener.onGround) || (inContact && world.listener.deck && !world.listener.deck.caught)) && priority === "routine") return false;
     const heard = lines.filter(l => isAi(l.stationId) && audible(l.stationId)).map(l => l.contact && settled.has(l.contact.id) ? { ...l, answered: true } : l);
     const last = heard.at(-1), reply = last && acknowledgement(last);
     if (reply && isAi(last.recipientId)) heard.push(line(last.recipientId, last.stationId, reply));
@@ -310,7 +317,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   function deck() {
     if (!options.carrier) return;
     const { ship, aircraft } = options.carrier, s = state(aircraft), before = seen.get(aircraft), { time, listener } = world;
-    if (world.foulDeck && network.ready("foul", WAVE_OFF_COOLDOWN, time)) call(ship, "foul", [line(ship, listener.stationId, "waveOff")], 4, "urgent");
+    if (world.foulDeck && !(inContact && listener.deck) && network.ready("foul", WAVE_OFF_COOLDOWN, time)) call(ship, "foul", [line(ship, listener.stationId, "waveOff")], 4, "urgent");
     if (s && before) {
       if (!airborne(s)) departed.delete(aircraft);
       else if (before.phase === "takeoff") departed.add(aircraft);
@@ -534,26 +541,38 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
 
   /** The controller speaks for the tower too, so the listener hears one voice all the way down. True while in contact. */
   function talkdown(): boolean {
-    const { listener, time } = world, { landing } = listener;
-    if (!landing?.talkdown || listener.onGround) { controller = undefined; return inContact = false; }
-    inContact = inService(TALKDOWN) && audible(TALKDOWN);
+    const { listener, time } = world, { landing, deck } = listener, station = deck ? ARK : TALKDOWN;
+    if (station !== controllerStation) { controller = undefined; controllerStation = station; }
+    if (deck?.caught) {
+      if (controller && inContact) call(ARK, "talkdown", [line(ARK, listener.stationId, "aboard")], 8, "prompt");
+      controller = undefined;
+      return inContact = false;
+    }
+    if (!deck && (!landing?.talkdown || listener.onGround)) { controller = undefined; return inContact = false; }
+    inContact = inService(station) && audible(station);
+    // The airfield's tower stays quiet for someone bound for either controller.
     if (!inContact) return true;
     if (!controller) {
       controller = createTalkdown();
-      call(TALKDOWN, "request", [line(listener.stationId, TALKDOWN, "talkdown")], 5, "prompt");
+      if (!deck || Math.hypot(deck.range, deck.right) > CALL_SHIP_METRES) call(station, "request", [line(listener.stationId, station, deck ? "inboundArk" : "talkdown")], 5, "prompt");
     }
-    const blocked = runwayBlocked(landing);
-    const next = controller.observe({ ...landing.talkdown, time, id: landing.id, runwayHeading: landing.runway.heading, heading: listener.heading,
-      speed: Math.hypot(listener.northMps, listener.eastMps), altitudeFt: listener.altitude / FEET, blocked, wait: blocked || runwayWanted(landing) });
+    const own = { time, heading: listener.heading, speed: Math.hypot(listener.northMps, listener.eastMps), altitudeFt: listener.altitude / FEET };
+    let next;
+    if (deck) next = controller.observe({ ...own, range: deck.range, right: deck.right, error: deck.error, safeFt: deck.safeFt, blocked: deck.blocked, wait: deck.wait,
+      id: ARK, number: "", runwayHeading: deck.course, deck: { bolter: deck.bolter, unready: deck.unready } });
+    else {
+      const blocked = runwayBlocked(landing!);
+      next = controller.observe({ ...landing!.talkdown!, ...own, id: landing!.id, runwayHeading: landing!.runway.heading, blocked, wait: blocked || runwayWanted(landing!) });
+    }
     // A newer call replaces one still waiting, and none waits long, so what is heard is true when it is heard.
     if (next && (!next.urgent || network.ready("goAround", GO_AROUND_COOLDOWN, time)))
-      call(TALKDOWN, next.urgent ? "goAround" : "talkdown", [line(TALKDOWN, listener.stationId, ...next.keys)], 0.6, next.urgent ? "urgent" : "prompt");
+      call(station, next.urgent ? "goAround" : "talkdown", [line(station, listener.stationId, ...next.keys)], 0.6, next.urgent ? "urgent" : "prompt");
     return true;
   }
 
   /** Calls about a runway the listener no longer wants are dropped before they go out. */
   function redirect() {
-    const { listener: { landing }, time } = world, id = landing?.requested ? landing.id : undefined;
+    const { listener: { landing }, time } = world, id = world.listener.deck ? ARK : landing?.requested ? landing.id : undefined;
     if (id === destination.id) return;
     // The first choice of a flight was made before it began.
     destination = { id, since: destination.since === -Infinity ? time - SETTLED_SECONDS : time };
@@ -706,7 +725,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     report(events: readonly TheatreEvent[]): void { pending.push(...events); },
     next(now: number, channel: Channel) {
       const sent = network.next(now, channel);
-      if (sent?.stationId === TALKDOWN) controller?.sent(sent.clips ?? [], now, sent.seconds);
+      if (sent?.stationId === controllerStation && sent.recipientId === world.listener.stationId) controller?.sent(sent.clips ?? [], now, sent.seconds);
       return sent;
     },
     /** What the talk-down controller wants flown. Undefined until they have made contact. */

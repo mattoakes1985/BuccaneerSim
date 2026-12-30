@@ -50,7 +50,9 @@ import { findLanding, landingRunway, landingRunways, type LandingRunway } from "
 import { createMapPanel, type MapPanel } from "./mapPanel";
 import { ARK_POINT } from "./missionChoices";
 import { morayTowns } from "./navChart";
-import { createDeckService, serviceGuidance } from "./deckService";
+import { arkReadout } from "./shipTalkdown";
+import { taxiReadout } from "./parking";
+import { createDeckService, serviceGuidance, servicing } from "./deckService";
 import { createDeckServicePanel } from "./deckServicePanel";
 import { AIRFRAME_SHIFT, AIRFRAME_YAW, travelTicks } from "./bombBay";
 import { createStoreView } from "./storeView";
@@ -407,13 +409,23 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
     const service = serviceGuidance(state), traffic = deckAdvice(state, deck);
     missionElement.textContent = marshalling ? (document.body.classList.contains("is-touch") ? withoutKeys(marshalling.text) : marshalling.text) + (traffic && "\n" + traffic)
       : guidance(state) + (service && "\n" + service) + (traffic && "\n" + traffic);
-    return foulDeck(state, deck) ? "GO AROUND" : carrierCue(state);
+    if (foulDeck(state, deck)) return "GO AROUND";
+    const down = stores.talkdown && steer ? arkReadout(state, steer, headingText) : undefined;
+    if (!down) return carrierCue(state);
+    missionElement.textContent = down.text + (traffic && "\n" + traffic);
+    return down.cue;
   }
   if (stores.objective === "free") {
     missionElement.textContent = "FREE FLIGHT";
     return "";
   }
   if (stores.objective === "lossiemouth" && lossie) {
+    const field = stores.landing?.field ?? lossie;
+    if (state.onGround && !runwayApproach(state, field, stores.landing?.runway).onRunway) {
+      const taxi = taxiReadout(state, field, headingText);
+      missionElement.textContent = taxi.text;
+      return taxi.cue;
+    }
     const runway = runwayReadout(state, runwayApproach(state, stores.landing?.field ?? lossie, stores.landing?.runway, steer?.stage === "final" ? TALKDOWN_REACH : undefined), headingText, stores.talkdown ? steer ?? null : undefined);
     missionElement.textContent = runway.text;
     return runway.cue;
@@ -690,7 +702,7 @@ async function start(): Promise<void> {
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
   const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
-  const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown"); placeShips(world, load); return load; };
+  const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown") || (hasTraffic && plan.start === "approach"); placeShips(world, load); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   /** The exercise being flown, if the flight was briefed as one. */
@@ -1061,7 +1073,7 @@ async function start(): Promise<void> {
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
     if (alerts.call) panel?.warn(alerts.call, session.flight.simulationTime);
     panel?.update(session.flight, stores, guide, holding, warming, marshalling?.canPushBack);
-    if (!holding && exerciseNews.length) tellCrew();
+    if (!holding && exerciseNews.length && !(exercise?.phase === "done" && servicing(service))) tellCrew();
     map?.update(session.flight, warming);
     servicePanel?.(session.flight, stores, service, holding);
     for (let i=0;i<traffic.length;i++) {
