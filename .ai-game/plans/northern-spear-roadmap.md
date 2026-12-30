@@ -9,8 +9,9 @@ Take work from **Now** before **Next**, and **Next** before **Later**. Bugs Matt
 
 | Milestone | Scope | Acceptance condition |
 |---|---|---|
+| E12.7 Soviet forces with their own plans | Matt's top priority (2026-12-30). Soviet ships and aircraft choose their own tasks, routes and timing for their own reasons, carry them out in the saved world whether or not the player is involved, and change their minds in response to what British forces do. | Tests show two worlds with different seeds developing differently, and Soviet tasks starting, changing and finishing with no player involved. The player cannot predict from an earlier flight what will be there, but afterwards can see why it happened. |
 | E26.1 Buccaneer exercises | Build on the first exercise (E20.6): practice bombing at Tain, Rosehearty and Garvie Island, strikes on hulks and target vessels, red team attacks on friendly ships (simulated only), low-level navigation, carrier landings. Each is generated from the saved world: available ships and aircraft, weather, opposition and stores. Results go into a flying record in the save. | At least three kinds of exercise play differently. The same kind, generated from two different states of the world, differs in more than position. The briefing does not give the surprises away, and each ends in a debrief with a result that is still there next flight. |
-| E17.2 Ship incidents | Build on orders (E20.3) and the cruiser (E17.1): real calls about Soviet ships, mid-exercise too, with ships that have their own task and react to the player. | A Soviet ship carries out her own task from start to finish with no player involved. A real call interrupts an exercise and cannot be mistaken for part of it. The ship behaves differently when shadowed calmly and when pressed, and can be made to leave without a shot. The exercise can then be resumed. |
+| E17.2 Ship incidents | Build on orders (E20.3) and the cruiser (E17.1): real calls about Soviet ships, mid-exercise too, using the ships and aims from E12.7, with ships that react to the player. | A real call interrupts an exercise and cannot be mistaken for part of it. The ship behaves differently when shadowed calmly and when pressed, and can be made to leave without a shot. The exercise can then be resumed. |
 | E12.6 Soviet confidence and tension | Two separate values in the saved world. Unanswered incursions raise confidence; aggression raises tension; high tension can tip into a local skirmish. Exercises change neither. | Tests show each value moving without the other. After a flight the player is told what changed and why. A skirmish can start, end by breaking off, and leave lasting losses. |
 | E27.1 Operations room | Turn the start menu into the squadron operations room: flying programme, signals, readiness, exercise results, the flying record, and what happened while the player was away. | The menu looks different after a quiet spell and after an incident, without meters. One tap still starts a flight, and it is readable on a phone. |
 
@@ -18,12 +19,12 @@ Take work from **Now** before **Next**, and **Next** before **Later**. Bugs Matt
 
 1. **E15.1 Flyable Phantom.** Interceptions become the player's work. Acceptance: take off, find and identify a Bear under fighter control, see her off, and land, in an aircraft that does not feel like the Buccaneer.
 2. **E14.1 Buccaneer navigator's seat.** Acceptance: fly an exercise from the rear seat with radar, stopwatch, chart and moving map while an AI pilot follows instructions.
-3. **E26.2 Qualifications and trust.** Personal and squadron records, aircraft qualifications, commendations, and trust that brings harder tasks. Acceptance: a good record changes what the player is asked to do, and no aircraft or weapon is locked behind it.
 
 ### Later, in this order
 
 1. Shackleton and Nimrod operator stations (E15, E20).
 2. The other aircraft: Gannet, Lightning, Hunter, Canberra (E15).
+3. **E26.2 Qualifications and trust.** Personal and squadron records, aircraft qualifications, commendations, and trust that brings harder tasks. Acceptance: a good record changes what the player is asked to do, and no aircraft or weapon is locked behind it.
 
 Roles, stations and bases for these are in [direction-reference.md](direction-reference.md).
 
