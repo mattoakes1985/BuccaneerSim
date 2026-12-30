@@ -8,8 +8,7 @@
  */
 import type { ExerciseKind, ExerciseResult } from "./exerciseResults.ts";
 import { HULK, isExerciseTarget, RANGE_TARGET, shipMotion } from "./fleet.ts";
-import { carrierPose } from "./carrier.ts";
-import { fieldName, findLanding, landingRunways, nearestFields } from "./landing.ts";
+import { fieldName, landingRunways, nearestFields } from "./landing.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { ARK_POINT, START_POINT, type Task } from "./missionChoices.ts";
 import { timeText, type ChartPoint, type ContactCall, type Place } from "./navigation.ts";
@@ -36,7 +35,8 @@ const SIGHT_SECONDS = 5, AREA_NM = 10, RUN_IN_NM = 2, SEARCH_SECONDS = 240, SEAR
 /** A report leaves the plot after half an hour, so a slow crew is given another first. */
 const STALE_SECONDS = 1500;
 
-export interface Recovery { task: Task; name: string }
+/** `id` is its mark on the chart. */
+export interface Recovery { task: Task; name: string; id: string }
 export interface Exercise {
   kind: ExerciseKind;
   phase: "find" | "attack" | "recover" | "done";
@@ -71,7 +71,7 @@ export interface Exercise {
   wrongHits: number;
   sinkRate?: number;
   /** The stage just finished, kept up for a moment before the next instruction. */
-  finished?: { at: number; text: string; well: boolean };
+  finished?: { at: number; text: string; well: boolean; mark?: string };
   onGround: boolean;
   /** What only this kind of exercise needs. */
   range?: RangeWork;
@@ -100,8 +100,8 @@ const nmBetween = (a: Place, b: Place) => Math.hypot(a.north - b.north, a.east -
 const fromBase = ({ north, east }: Place) =>
   `${String(Math.round((Math.atan2(east, north) * 180 / Math.PI + 360) % 360) % 360).padStart(3, "0")}° and ${Math.round(Math.hypot(north, east) / NM)} miles from Lossiemouth`;
 
-const landAt = (field: Airfield): Recovery => ({ task: { kind: "land", runway: landingRunways(field)[0].id }, name: fieldName(field) });
-const ARK: Recovery = { task: { kind: "ark" }, name: "Ark Royal" };
+const landAt = (field: Airfield): Recovery => ({ task: { kind: "land", runway: landingRunways(field)[0].id }, name: fieldName(field), id: field.id });
+const ARK: Recovery = { task: { kind: "ark" }, name: "Ark Royal", id: ARK_POINT };
 
 export function createExercise(seed: number, time: number, fields: readonly Airfield[], from: "shore" | "ship", stores: Stores, kind: ExerciseKind = "ship"): Exercise {
   const random = randoms(seed), at = AREAS[Math.floor(random() * AREAS.length)], twists = TWISTS[kind], twist: Twist = twists[Math.floor(random() * twists.length)];
@@ -134,10 +134,10 @@ const report = (datum: Place, age = 0): ContactCall =>
   ({ id: HULK, name: "Hostile ship", friendly: false, surface: true, age, position: { bearing: 0, rangeNm: 0, from: datum } });
 
 /** Fixed places the exercise puts on the chart. */
-export const exerciseMarks = (exercise: Exercise): ChartPoint[] => exercise.phase === "done" || exercise.phase === "recover" ? [] : [...rangeMark(exercise), ...redMark(exercise)];
+export const exerciseMarks = (exercise: Exercise): ChartPoint[] => exercise.phase === "done" ? [] : [...rangeMark(exercise), ...redMark(exercise)];
 
-/** How long a finished stage stays up, seconds of flying. Provisional. */
-const FINISHED_SECONDS = 12;
+/** A finished stage is reported for this long, so that a slow frame cannot miss it. The display keeps it up for longer. */
+const FINISHED_SECONDS = 5;
 /** How far out a first report and a later one can be, as the crew understand it. A report that is worse than that is a surprise. */
 const FIRST_REPORT_NM = 5, LATER_REPORT_NM = 2;
 
@@ -145,26 +145,25 @@ const FIRST_REPORT_NM = 5, LATER_REPORT_NM = 2;
  * What to do now, whether it is done, and where. Nothing while the exercise is set aside.
  * It never tells more than the crew know: a search has the last report and its error, not the ship.
  */
-export function exerciseStatus(exercise: Exercise, stores: Stores, time: number, fields: readonly Airfield[]): TaskStatus | undefined {
+export function exerciseStatus(exercise: Exercise, stores: Stores): TaskStatus | undefined {
   const { phase, target, finished, debrief, range, red } = exercise;
   if (debrief) return { state: finished?.well ? "done" : "ended", todo: debrief.title.replace("DEBRIEF", "OVER"), next: "PAUSE FOR THE DEBRIEF AND THE NEXT ONE" };
   if (!onExercise(stores)) return undefined;
   const home = goHome(exercise);
   const here = (): TaskStatus => {
     if (phase === "recover") {
-      const field = home.task.kind === "land" ? findLanding(fields, home.task.runway)?.field : undefined, ark = carrierPose(time);
       return { state: "open", todo: exercise.onGround ? "STOP TO FINISH THE EXERCISE" : `LAND AT ${home.name.toUpperCase()} TO FINISH`,
-        mark: field ? { id: field.id, label: "LAND HERE", at: { north: field.runways[0].centre[1], east: field.runways[0].centre[0] } } : { id: ARK_POINT, label: "LAND HERE", at: { north: ark.north, east: ark.east } } };
+        mark: { id: home.id, label: "LAND HERE" } };
     }
-    if (range) return { state: "open", todo: rangeTodo(exercise, range), next: "THEN LAND", mark: { id: RANGE_TARGET, label: "BOMB HERE", at: range.mark } };
-    if (red) return phase === "find" ? { state: "open", todo: "FLY TO THE ATTACK START", next: "THEN ATTACK ARK ROYAL", mark: { id: START_POINT, label: "ATTACK START", at: red.start, rangeNm: AT_START_NM } }
-      : { state: "open", todo: "RELEASE ON ARK ROYAL · SIMULATED", next: "THEN LAND", mark: { id: ARK_POINT, label: "ATTACK HER", at: { north: target.motion.north, east: target.motion.east } } };
+    if (range) return { state: "open", todo: rangeTodo(exercise, range), next: "THEN LAND", mark: { id: RANGE_TARGET, label: "BOMB HERE" } };
+    if (red) return phase === "find" ? { state: "open", todo: "FLY TO THE ATTACK START", next: "THEN ATTACK ARK ROYAL", mark: { id: START_POINT, label: "ATTACK START", rangeNm: AT_START_NM } }
+      : { state: "open", todo: "RELEASE ON ARK ROYAL · SIMULATED", next: "THEN LAND", mark: { id: ARK_POINT, label: "ATTACK HER" } };
     if (phase === "find") return { state: exercise.insight > 0 ? "counting" : "open", todo: exercise.insight > 0 ? "SHIP IN SIGHT · STAY CLOSE" : "FIND THE SHIP · PASS WITHIN 2 NM OF HER", next: "THEN BOMB HER",
-      mark: { id: HULK, label: "REPORTED HERE", at: exercise.datum, rangeNm: exercise.reports ? LATER_REPORT_NM : FIRST_REPORT_NM } };
-    return { state: "open", todo: `BOMB THE ORANGE-BANDED SHIP · ${2 - target.hits} TO HIT`, next: "THEN LAND", mark: { id: HULK, label: "TARGET", at: { north: target.motion.north, east: target.motion.east } } };
+      mark: { id: HULK, label: "REPORTED HERE", rangeNm: exercise.reports ? LATER_REPORT_NM : FIRST_REPORT_NM } };
+    return { state: "open", todo: `BOMB THE ORANGE-BANDED SHIP · ${2 - target.hits} TO HIT`, next: "THEN LAND", mark: { id: HULK, label: "TARGET" } };
   };
   const now = here();
-  return finished && exercise.elapsed - finished.at < FINISHED_SECONDS ? { state: finished.well ? "done" : "ended", todo: finished.text, next: now.todo, mark: now.mark } : now;
+  return finished && exercise.elapsed - finished.at < FINISHED_SECONDS ? { state: finished.well ? "done" : "ended", todo: finished.text, next: now.todo, ...(finished.mark ? { mark: { id: finished.mark, label: finished.text } } : {}) } : now;
 }
 
 /** The first tasking, for the start of the flight. */
@@ -233,7 +232,7 @@ export function stepExercise(exercise: Exercise, flight: FlightState, stores: St
     if (toDatum < SEARCH_NM) exercise.searched += seconds;
     if (exercise.insight >= SIGHT_SECONDS) {
       exercise.phase = "attack";
-      stageOver(exercise, "Target found");
+      stageOver(exercise, "Target found", true, HULK);
       hulk.named = true;
       const { north, east } = hulk.motion;
       events.push({ plot: { ...report({ north, east }), name: "Exercise target" }, assign: exerciseTask(exercise), say: "Orange bands. That is the exercise target. Clear to attack." });
@@ -248,11 +247,11 @@ export function stepExercise(exercise: Exercise, flight: FlightState, stores: St
   return events;
 }
 
-const stageOver = (exercise: Exercise, text: string, well = true) => { exercise.finished = { at: exercise.elapsed, text: text.toUpperCase(), well }; };
+const stageOver = (exercise: Exercise, text: string, well = true, mark?: string) => { exercise.finished = { at: exercise.elapsed, text: text.toUpperCase(), well, mark }; };
 /** The work is over and it is time to land. */
 export function headHome(exercise: Exercise, result: string, well: boolean): ExerciseEvent {
   exercise.phase = "recover";
-  stageOver(exercise, result.replace(/\.$/, ""), well);
+  stageOver(exercise, result.replace(/\.$/, ""), well, exercise.red ? ARK_POINT : exercise.target.id);
   const { task, name } = goHome(exercise);
   return { assign: task, say: `${result} ${exercise.twist === "diverted" ? `${exercise.home.name} is closed. Divert to ${name}, and land there to finish.` : `Return to ${name}, and land there to finish.`}` };
 }

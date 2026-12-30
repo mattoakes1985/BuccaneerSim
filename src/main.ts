@@ -77,7 +77,8 @@ import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
-import { createExercise, debriefText, exerciseMarks, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
+import { createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
+import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
 import { addResult, EXERCISE_KINDS, nextKind, record, type ExerciseResult } from "./exerciseResults";
 import { createRangeMarks } from "./rangeView";
 import { damagedFrom, damageReport } from "./airframeDamage";
@@ -802,6 +803,10 @@ async function start(): Promise<void> {
     }
   };
   beginExercise();
+  const awaitingOrders = () => !!exercise && exercise.elapsed < 1 && exerciseNews.length > 0;
+  const showTask = createTaskHold();
+  /** How the job in hand stands, from whoever owns it. */
+  const taskStatus = (): TaskStatus | undefined => exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : undefined;
   /** The crew hears the news once the panel is ready for it. */
   const tellCrew = () => {
     for (const { plot, assign, say, debrief, result } of exerciseNews.splice(0)) {
@@ -1021,7 +1026,13 @@ async function start(): Promise<void> {
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
-    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = exercise.elapsed < 1 && exerciseNews.length ? "EXERCISE · STAND BY FOR ORDERS" : onExercise(stores) ? "EXERCISE · " + missionElement.textContent : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
+    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = awaitingOrders() ? "EXERCISE · STAND BY FOR ORDERS" : onExercise(stores) ? "EXERCISE · " + missionElement.textContent : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
+    const job = guide ? showTask(taskStatus(), session.flight.simulationTime) : undefined;
+    if (job) missionElement.textContent = taskText(missionElement.textContent ?? "", job);
+    missionElement.dataset.task = job?.state ?? "";
+    document.body.classList.toggle("has-task", !!job);
+    document.body.classList.toggle("has-result", isResult(job));
+    map?.task(job);
     if (guide && damage) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");

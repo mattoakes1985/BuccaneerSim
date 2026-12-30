@@ -183,11 +183,11 @@ test("hitting the exercise target leaves tension alone", () => {
 });
 
 test("at every stage the player is told what to do, where, and when it is done", () => {
-  const run = flyExercise(), status = () => exerciseStatus(run.exercise, run.stores, 0, fields)!;
-  const { datum, target } = run.exercise;
+  const run = flyExercise(), status = () => exerciseStatus(run.exercise, run.stores)!;
+  const { target } = run.exercise;
   assert.match(status().todo, /FIND THE SHIP/);
-  assert.deepEqual(status().mark, { id: HULK, label: "REPORTED HERE", at: datum, rangeNm: 5 }, "the report is marked, not the ship");
-  assert.deepEqual({ ...exerciseStatus(flyExercise("moved").exercise, run.stores, 0, fields), mark: 0 }, { ...status(), mark: 0 }, "nothing hints at a wrong report");
+  assert.deepEqual(status().mark, { id: HULK, label: "REPORTED HERE", rangeNm: 5 }, "the report is marked, not the ship");
+  assert.deepEqual({ ...exerciseStatus(flyExercise("moved").exercise, run.stores), mark: 0 }, { ...status(), mark: 0 }, "nothing hints at a wrong report");
   run.at(target.motion.north - NM, target.motion.east, 2);
   assert.equal(status().state, "counting");
   run.at(target.motion.north - NM, target.motion.east, 4);

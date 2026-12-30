@@ -11,6 +11,7 @@ import { offset, type Airfield } from "./airfieldGeometry";
 import type { LandingRunway } from "./landing";
 import { allChoices, ARK_POINT, pointChoices, taskPoint, type Choice, type Task } from "./missionChoices";
 import type { Mark, Stores } from "./stores";
+import { isResult, type TaskStatus } from "./taskStatus";
 import "./mapPanel.css";
 
 /** Printed pixels per sampled cell, so 15 per kilometre. */
@@ -21,7 +22,7 @@ type Rgb = readonly [number, number, number];
 const SEA: Rgb = [198, 217, 219], COAST: Rgb = [62, 92, 108], CONTOUR: Rgb = [168, 128, 84];
 /** Layer tints by height in feet, after the general look of 1960s and 1970s topographical air charts. Original colours, no scanned artwork. */
 const LAYERS: readonly (readonly [number, Rgb])[] = [[0, [229, 232, 205]], [500, [238, 229, 194]], [1000, [230, 211, 163]], [2000, [212, 183, 133]], [3000, [190, 153, 105]]];
-const PURPLE = "#6a3a78", INK = "#26313a", PENCIL = "#1f4e8c", RED = "#a32a22";
+const PURPLE = "#6a3a78", INK = "#26313a", PENCIL = "#1f4e8c", RED = "#a32a22", GREEN = "#1f6b34";
 const FONT = "'Gill Sans','Gill Sans MT',Optima,system-ui,sans-serif";
 
 /** Prints the chart a few rows at a time, so opening the map never stalls the flight. */
@@ -106,9 +107,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     <button data-do="centre" title="Centre on aircraft (Home)">CENTRE</button><button data-do="next" title="Next point (E)">NEXT</button>
     <button data-do="mark" title="Waypoint at the middle of the map (Enter)">MARK</button><button data-do="remove" title="Remove this waypoint (Delete)">REMOVE</button>
     ${askRadar ? '<button data-do="radar" title="Ask Moray Radar for positions">RADAR</button>' : ""}<button data-do="close" aria-label="Close map" title="Close (T)">×</button></div>
-    <div class="map-tools map-choices" data-choices aria-label="Missions"></div><canvas></canvas><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
+    <div class="map-tools map-choices" data-choices aria-label="Missions"></div><p class="map-task" hidden></p><canvas></canvas><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
   document.body.append(root);
   const canvas = root.querySelector("canvas")!, c = canvas.getContext("2d")!, line = root.querySelector<HTMLElement>(".map-line")!;
+  const taskLine = root.querySelector<HTMLElement>(".map-task")!;
+  /** The job in hand, and what came of earlier ones by the mark they were about. */
+  let task: TaskStatus | undefined;
+  const results = new Map<string, TaskStatus>();
   const watchButton = root.querySelector<HTMLButtonElement>("[data-do=watch]")!;
   const remove = root.querySelector<HTMLButtonElement>("[data-do=remove]")!;
 
@@ -393,6 +398,26 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       }
     }
 
+    // Where the job is, how close it needs us, and a tick where one has been finished.
+    const ringed = task && !isResult(task) ? task.mark : undefined;
+    for (const [id, mark, colour, tick] of [...[...results].map(([id, { mark, state }]) => [id, mark!, state === "done" ? GREEN : INK, state === "done"] as const),
+      ...(ringed ? [[ringed.id, ringed, task!.state === "counting" ? GREEN : RED, false] as const] : [])]) {
+      const p = all.find(point => point.id === id);
+      if (!p) continue;
+      const px = x(p.east), py = y(p.north), radius = Math.max(18, (mark.rangeNm ?? 0) * NM * metre);
+      if (!results.has(id)) {
+        c.strokeStyle = colour;
+        c.lineWidth = 2;
+        c.setLineDash([6, 4]);
+        ring(px, py, radius);
+        c.setLineDash([]);
+      }
+      // Under the mark, clear of its name and age, and never off the edge of the chart.
+      c.font = `700 12px ${FONT}`;
+      const text = (tick ? "✓ " : "") + mark.label, half = c.measureText(text).width / 2 + 6;
+      label(text, Math.max(half, Math.min(width - half, px)), py + 26, colour, "700 12px", "center");
+    }
+
     // The last fix, and the circle the navigator would expect to be inside.
     c.strokeStyle = c.fillStyle = INK;
     c.lineWidth = 1;
@@ -430,7 +455,14 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     /** Adds what was just heard to the plot. */
     plot(calls: readonly ContactCall[]): void { for (const call of calls) plotContact(nav, call, own, now); stale = true; },
     /** Rubs a contact out. */
-    rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); if (nav.selected === id) nav.selected = undefined; stale = true; },
+    rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); results.delete(id); if (nav.selected === id) nav.selected = undefined; stale = true; },
+    /** How the job in hand stands. Its mark is ringed on the chart, and a finished one is ticked until there is something new to do there. */
+    task(status: TaskStatus | undefined): void {
+      if (status === task) return;
+      if (status?.state !== task?.state || status?.todo !== task?.todo) stale = true;
+      task = status;
+      if (status?.mark) { if (isResult(status)) results.set(status.mark.id, status); else results.delete(status.mark.id); }
+    },
     /** What Moray Radar said when asked. Its position for us comes first, because the rest is laid off from it. */
     radar(report: ReturnType<typeof radarReports> | undefined): void {
       if (!report) return;
@@ -473,7 +505,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     /** The route has changed since it was last saved, perhaps while paused. */
     get edited() { return edits !== savedEdits; },
     /** A new flight takes the world's chart. Without one the route stays, but the old sightings go. */
-    reset(saved?: NavigationState, time = 0): void { now = time; doing = undefined; listing = false; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
+    reset(saved?: NavigationState, time = 0): void { now = time; doing = task = undefined; results.clear(); listing = false; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
     update(state: FlightState, loading: boolean): void {
       warming = loading;
       const at = { north: state.positionNed.x, east: state.positionNed.y }, time = state.simulationTime;
@@ -491,8 +523,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       drawnAt = wall;
       stale = false;
       // A task given anywhere, such as over the radio, is what the map steers for next.
-      const task = tasks && taskPoint(tasks.stores());
-      if (task !== doing) { doing = task; if (task) nav.selected = task; }
+      const point = tasks && taskPoint(tasks.stores());
+      if (point !== doing) { doing = point; if (point) nav.selected = point; }
       passWaypoint(nav, own);
       const s = steering();
       const running = watchSeconds(watch, now);
@@ -500,6 +532,9 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       if (!open) return;
       setText(watchButton, `◷ ${timeText(running ?? 0)}`);
       drawChoices();
+      taskLine.hidden = !task;
+      taskLine.dataset.state = task?.state ?? "";
+      setText(taskLine, task ? `${task.state === "done" ? "✓ " : ""}${task.todo}${task.next ? ` · ${task.next}` : ""}` : "");
       remove.disabled = !nav.waypoints.some(w => w.id === nav.selected);
       setText(line, wall < noteUntil ? note : s ? `${s.point.name}: steer ${describe(s)}${s.seconds === undefined ? "" : " to go"}` : "Choose a mission above, or tap a mark to steer for it. Tap empty map for a waypoint.");
       draw();

@@ -228,7 +228,7 @@ test("the record compares with the last time and the best, and kinds take turns"
 test("instructions fit a phone, count the bombs, and say nothing about being seen", () => {
   const texts = new Set<string>();
   for (const [kind, twist] of [["ship", "none"], ["range", "foul"], ["range", "second"], ["red", "picket"], ["red", "diverted"]] as const) {
-    const run = fly(kind, twist), note = () => { const s = exerciseStatus(run.exercise, run.stores, run.flight.simulationTime, fields); if (s) { texts.add(s.todo); if (s.next) texts.add(s.next); assert.ok(s.state === "done" || s.state === "ended" || s.mark); } };
+    const run = fly(kind, twist), note = () => { const s = exerciseStatus(run.exercise, run.stores); if (s) { texts.add(s.todo); if (s.next) texts.add(s.next); assert.ok(s.state !== "open" || s.mark); } };
     note();
     if (kind === "range") for (let i = 0; i < 4; i++) { run.pass(20); note(); run.at(0, 0, 14); note(); }
     if (kind === "red") { run.at(run.exercise.red!.start.north, run.exercise.red!.start.east, 0.1); note(); run.at(run.exercise.red!.start.north, run.exercise.red!.start.east, 13); note(); }

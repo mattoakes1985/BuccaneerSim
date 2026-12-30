@@ -16,6 +16,12 @@
 :is(.map-tools, .map-foot) button:is(:focus-visible, :active) { background: #fff; outline: 2px solid #1f4e8c; }
 .map-foot { display: flex; gap: 4px; align-items: center; }
 .map-line { flex: 1; margin: 0; min-height: 1.2em; font-variant-numeric: tabular-nums; font-size: 13px; }
+/* The job in hand, across the top of the chart. */
+.map-task { margin: 0; padding: 5px 8px; border: 1px solid currentColor; border-radius: 4px; background: #f3f1e2; color: #a32a22; font-size: 13px; font-weight: 700; }
+.map-task[hidden] { display: none; }
+.map-task:is([data-state=counting], [data-state=done]) { color: #1f6b34; }
+.map-task[data-state=done] { background: #1f6b34; color: #fff; }
+.map-task[data-state=ended] { background: #e9ac59; color: #26313a; }
 /* Usable while paused, to plan a route in peace. */
 body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
 /* Calls stay readable beside the open map. */
@@ -36,6 +42,7 @@ body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
   .is-touch #nav-map:not([hidden]) { display: grid; grid-template: "choices choices" auto "chart tools" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) 92px; }
   .is-touch #nav-map canvas { grid-area: chart; height: 100%; }
   .is-touch .map-choices { grid-area: choices; }
+  .is-touch .map-task { grid-area: chart; align-self: start; z-index: 1; padding: 2px 6px; font-size: 11px; }
   .is-touch .map-foot { grid-area: foot; }
   .is-touch .map-tools:not(.map-choices) { grid-area: tools; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); }
   .is-touch .map-tools:not(.map-choices) button { min-height: 0; }
