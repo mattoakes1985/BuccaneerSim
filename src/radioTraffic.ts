@@ -371,16 +371,17 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       known.add(target);
       reported.set(target, world.time);
       network.withdraw("guard");
-      network.withdraw("order");
+      // Nothing said about her before matters now.
+      for (const topic of ["order", "contact", "answer"]) network.withdraw(topic);
       // Bombs without leave have a call of their own.
       if (event.bombed) return;
       if (event.at === "player") call(station, "skirmish", [line(station, me, ...hail(), "underFire")], 20, "urgent");
-      else if (search) call(station, "skirmish", [line(search, station, "firedOn")], 30, "prompt");
+      else if (search) call(station, "skirmish", [line(search, station, "firedOn")], 30, "urgent");
       return;
     }
     if (event.type === "released") {
       const { clips, contact } = event.at === "nimrod" ? shipAt(target) : (settled.delete(target), { clips: [], contact: shipAt(target).contact });
-      call(station, "released", [{ ...line(station, me, ...hail(), ...clips, event.at === "nimrod" ? "firedOnMariner" : "cleared"), ...(contact ? { contact } : {}) }], 60, "prompt");
+      call(station, "released", [{ ...line(station, me, ...hail(), ...clips, event.at === "nimrod" ? "firedOnMariner" : "cleared"), ...(contact ? { contact } : {}) }], 60, "urgent");
       return;
     }
     network.withdraw("released");
@@ -736,6 +737,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     closing: () => pending.length > 0 || asked.length > 0 || ["contact", "order", "handOver", "answer"].some(topic => network.pending(topic, observedAt)),
     /** Where a stranger is from the listener. Only for one the crew is staying with. */
     whereabouts: (id: string): ContactCall | undefined => fromListener.get(id),
+    /** Command's leave to attack is waiting to be said. */
+    unsaid: () => network.waiting("released", observedAt) || pending.some(e => e.type === "released"),
     /** The call that lets the listener leave an aircraft has yet to go out. */
     releasing: () => network.waiting("handOver", observedAt),
     /** The listener has agreed to look at this contact and has not been released. */

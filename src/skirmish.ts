@@ -199,14 +199,14 @@ export function stepSkirmish(s: Skirmish, input: SkirmishInput): SkirmishEvent[]
   return events;
 }
 
-/** What the player needs to do about it. It goes ahead of any other job. */
-export function skirmishStatus({ warning, fight, over }: Skirmish, tension: number): TaskStatus | undefined {
+/** What the player needs to do about it. Leave to attack counts once it has been `heard`. It goes ahead of any other job. */
+export function skirmishStatus({ warning, fight, over }: Skirmish, tension: number, heard = true): TaskStatus | undefined {
   const id = "ship:sverdlov-1", mark = (label: string, rangeNm?: number) => ({ mark: { id, label, ...(rangeNm ? { rangeNm } : {}) } });
   if (over) {
     const why = over.how === "ship" ? "THE CRUISER BROKE OFF" : over.how === "player" ? "YOU BROKE OFF" : over.how === "stopped" ? "THE CRUISER IS OUT OF IT" : over.how === "lost" ? "AIRCRAFT LOST" : "CEASE FIRE";
     return { state: over.asked || over.how === "lost" ? "ended" : "done", todo: `FIGHT OVER · ${why}`, ...(over.asked ? { next: "COMMAND WILL ASK WHY IT STARTED" } : {}), ...mark("CEASE FIRE") };
   }
-  if (fight) return fight.released && !fight.declined ? { state: "open", todo: `CLEARED TO ATTACK · OR STAY ${REACH_NM} NM CLEAR`, ...mark("CLEARED TO ATTACK", REACH_NM) }
+  if (fight) return fight.released && heard && !fight.declined ? { state: "open", todo: `CLEARED TO ATTACK · OR STAY ${REACH_NM} NM CLEAR`, ...mark("CLEARED TO ATTACK", REACH_NM) }
     : fight.joined ? { state: "open", todo: `UNDER FIRE · BREAK OFF · GET ${REACH_NM} NM CLEAR`, ...mark("BREAK OFF", REACH_NM) }
     : { state: "open", todo: `CRUISER FIRING · STAY ${REACH_NM} NM CLEAR OF HER`, ...mark("FIRING", REACH_NM) };
   if (!warning) return undefined;

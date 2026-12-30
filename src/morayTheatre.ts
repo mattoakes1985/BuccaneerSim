@@ -82,7 +82,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     ...radio,
     state,
     /** A warning or a fight, and what the player should do about it. */
-    get danger() { return skirmishStatus(skirmish, state.tension); },
+    get danger() { return skirmishStatus(skirmish, state.tension, !radio.unsaid()); },
     /** Shots are being exchanged, or have only just stopped. */
     get fighting(): boolean { return !!skirmish.fight || !!skirmish.over; },
     /** For links that show a fight: she opens fire on the Nimrod after this many seconds, if the player is flying. */
