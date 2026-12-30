@@ -791,3 +791,9 @@ The user reported that being shot at did not register except in outside views, w
 Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
 
 The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
+
+## E06 · Navigator voice and wording · 2026-12-30
+
+Pass condition: the navigator speaks whole natural phrases in a voice no radio station has, repeats itself less, and says the being-shot-at and damage calls aloud.
+
+301 lines recorded with the Piper VCTK voice (speaker p287). `src/navSpeech.ts` turns heading, range and time tokens into recorded phrases and rotates alternatives. Headings are spoken exactly, ranges rounded, captions exact. Speech is decoded at 22.05 kHz, so the longer bank takes about the same memory as before. Light headset sound only, no radio effect. Tests cover every heading and range and that every line has a take. User verdict pending.
