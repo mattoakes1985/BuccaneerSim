@@ -989,6 +989,12 @@ Pass condition: at least three kinds of exercise play differently, the briefing 
 
 Tain range and an attack on Ark Royal as the enemy join the search for a hulk. Unit tests place the aircraft through each kind, its surprises, setting aside and saving. Headless Chrome checked the first call of both new kinds, a loss on the range, the debrief and the saved result. One picture confirmed the range marks. No one has flown a complete range or attack sortie, so difficulty is a guess. New wording is captions only.
 
+## E26.1 (second part) · The state of the world shapes exercises · 2026-12-30
+
+Pass condition: the same kind of exercise generated from two different states of the world differs in more than position; no kind is ever ruled out; the crew are told why in words; a finished exercise moves trust once and never tension or confidence.
+
+`termsFor` turns tension and trust into a standard and a distance, and `kindOdds` turns all three measures into odds. Reports, search time, aims and surprises follow the standard. A numbered link always uses the usual terms, so it repeats exactly. All 504 tests, typecheck and production build passed. Every threshold is a guess; nobody has flown it.
+
 ## E06.6 · Radar talks to other aircraft · 2026-12-30
 
 Pass condition: on an ordinary flight more of radar's calls are to others than to the player, they answer, and none asks the player for anything.

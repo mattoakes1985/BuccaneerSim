@@ -26,7 +26,7 @@ The start menu says what they did and, where it is known, why (`src/sovietSignal
 - Each encounter gets one verdict, once it is over. Repeating a pass earns nothing. Bombs are the exception for tension, which jumps as they fall.
 - The wait for a response runs from when an aircraft comes within Moray Radar's range, or a ship reaches her station, until anyone British is with them. A quick answer lowers confidence and a slow one raises it. It never touches trust.
 - Turning down a call costs no trust. Agreeing to a job and leaving it does.
-- Exercises move only trust, through `judgeExercise`.
+- Exercises move only trust, through `judgeExercise`, once, when the debrief opens. All three measures shape the next one (`kindOdds` and `termsFor` in `src/exerciseResults.ts`).
 - What happens between flights counts for a fifth as much, so the player's own flights matter most.
 - Tension fades over a flight or two, confidence over several, and trust slowest.
 - `warnedOff` has its amounts but nothing gives that verdict yet, because nobody warns the player yet.

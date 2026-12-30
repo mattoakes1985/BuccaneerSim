@@ -81,11 +81,18 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. There are three kinds, and the same kind never comes twice running. Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
 
+The state of the world shapes the next exercise. It shifts the odds and never settles them, and the crew are told why in words, never numbers:
+
+- Bold Soviets make the attack on Ark Royal more likely, because Command wants to know how well she is guarded.
+- When things are tense you stay closer to home, and Tain range is more likely.
+- When Command trusts you, the first report is vaguer, the aims are tighter and there is always a surprise. When it does not, reports are better, the aims are easier and Tain range is more likely, which is a fair way back.
+- How well you do moves that trust a little, and losing the aircraft costs some. Exercises never move tension or Soviet confidence.
+
 The line under the mission always says what to do now and what comes next, and turns green when a stage is finished. An exercise is over when you have landed where you were told and stopped; the debrief then opens. The map opens with both you and the job in view, until you move or zoom it. While you search, the ring is the area of the last report, not where the ship is.
 
 ### Attack on Ark Royal
 
-You are the enemy. Fly to **Attack start** on the map, then attack her. The release is simulated: no bomb leaves the aircraft while the exercise is on, and tension does not change. You are judged on where the bombs would have fallen and on how long she had you on radar before the release, which should be 100 seconds or less. Low flying keeps you hidden longer; an aircraft unseen for 20 seconds has to be found again. The debrief says when you were seen, and by whom. If you take a real task instead, your bombs are real again.
+You are the enemy. Fly to **Attack start** on the map, then attack her. The release is simulated: no bomb leaves the aircraft while the exercise is on, and tension does not change. You are judged on where the bombs would have fallen and on how long she had you on radar before the release, which should be 100 seconds or less (80 to 130, depending on trust). Low flying keeps you hidden longer; an aircraft unseen for 20 seconds has to be found again. The debrief says when you were seen, and by whom. If you take a real task instead, your bombs are real again.
 
 ### Tain range
 
@@ -102,4 +109,4 @@ You are told where a hostile ship was reported, to sink her within 15 minutes of
 - A real call opens with "No duff, no duff", the services' words for "this is not part of the exercise". Agree to it and the mission line begins with **REAL**; the exercise waits and is taken up again by itself once the controller is done with you. Say "Unable" and the exercise carries on, with the usual cost of turning an order down.
 - It is flown in the saved Moray world with your real fuel and bombs. Hits on the hulk do not change tension. Bombs on any other ship are real, and the debrief says so.
 
-Add `&exercise=<number>` to repeat one, and `&inspect=exercise` to look at the hulk. That link gives a ship to find unless `&kind=` says otherwise. The rules are in `src/exercise.ts`, `src/rangeExercise.ts`, `src/redExercise.ts` and `src/exerciseResults.ts`. All positions, limits and wording are game choices, and the new wording is captions only.
+Add `&exercise=<number>` to repeat one on the usual terms, whatever the state of the world, and `&inspect=exercise` to look at the hulk. That link gives a ship to find unless `&kind=` says otherwise. The rules are in `src/exercise.ts`, `src/rangeExercise.ts`, `src/redExercise.ts` and `src/exerciseResults.ts`. All positions, limits and wording are game choices, and the new wording is captions only.

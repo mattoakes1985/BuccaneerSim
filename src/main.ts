@@ -78,9 +78,10 @@ import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
+import { judgeExercise, readMeasures } from "./measures";
 import { createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
-import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
-import { addResult, EXERCISE_KINDS, nextKind, record, type ExerciseResult } from "./exerciseResults";
+import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, randomFrom, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
+import { addResult, EXERCISE_KINDS, nextKind, record, termsFor, USUAL, type ExerciseResult } from "./exerciseResults";
 import { createRangeMarks } from "./rangeView";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
@@ -788,8 +789,9 @@ async function start(): Promise<void> {
     const seed = params.has("exercise") ? Number(params.get("exercise")) || 0 : world.seed + Math.floor(world.time) + flights++ * 7919;
     flownBefore = world.exercises;
     // `?kind=` asks for one kind. Otherwise it is never the same kind twice running.
-    const kind = EXERCISE_KINDS.find(k => k === params.get("kind")) ?? (params.has("exercise") ? "ship" : nextKind(seed, flownBefore));
-    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind);
+    const mood = readMeasures(world.saved);
+    const kind = EXERCISE_KINDS.find(k => k === params.get("kind")) ?? (params.has("exercise") ? "ship" : nextKind(randomFrom(seed), flownBefore, mood));
+    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind, params.has("exercise") ? USUAL : termsFor(mood));
     stores.others.push(exercise.target);
     const first = exerciseTask(exercise);
     Object.assign(stores, first.kind === "contact" ? { objective: "contact", contact: first.contact } : { objective: "target", selected: exercise.target.id });
@@ -819,7 +821,7 @@ async function start(): Promise<void> {
       if (assign) panel?.assign(assign);
       if (say) panel?.warn({ keys: [], caption: say }, session.flight.simulationTime);
       // The world may have been kept already at this very moment, without the result.
-      if (result) { world.exercises = addResult(world.exercises, result); keptAt = -1; keepWorld(); }
+      if (result) { world.exercises = addResult(world.exercises, result); if (radioTraffic) judgeExercise(radioTraffic.measures, { met: result.met, judged: result.of, lost: !!result.lost }); keptAt = -1; keepWorld(); }
       if (debrief) { map?.rub(HULK); map?.close(); if (!session.flight.lost) setPaused(true); }
     }
   };
