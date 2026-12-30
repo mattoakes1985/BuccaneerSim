@@ -223,6 +223,10 @@
   "firedOn": {
    "at": 613.39637,
    "seconds": 4.69655
+  },
+  "ditching": {
+   "at": 653.79147,
+   "seconds": 3.88222
   }
  },
  "pilot-watchman": {
@@ -305,6 +309,14 @@
   "visual": {
    "at": 499.45156,
    "seconds": 1.8576
+  },
+  "surface": {
+   "at": 657.78254,
+   "seconds": 3.58748
+  },
+  "sunk": {
+   "at": 661.47887,
+   "seconds": 3.88934
   }
  },
  "ground-lossie": {
@@ -719,6 +731,18 @@
   "ceaseFire": {
    "at": 643.2566,
    "seconds": 2.86902
+  },
+  "relievedByWatchman": {
+   "at": 665.47705,
+   "seconds": 3.48454
+  },
+  "marinerDown": {
+   "at": 669.07043,
+   "seconds": 2.76299
+  },
+  "marinerGone": {
+   "at": 671.94227,
+   "seconds": 3.21973
   }
  },
  "pilot-jackal": {
