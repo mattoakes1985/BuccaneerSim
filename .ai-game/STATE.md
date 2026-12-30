@@ -777,3 +777,7 @@ A check on real hardware found the fixed marshals hard to see from the cockpit a
 Pass condition: she never fires unless bombs hit or land near her on this flight; once attacked she is a risk that turning reduces; one setting switches her off.
 
 Guns live with the flight, not the save, so an old attack never makes shadowing dangerous. Bursts are aimed at where a steady course would take the player. In 60 simulated 40-second passes at 1,500 m, most steady ones were damaged and far fewer weaving ones. Sources cover the armament only; the rest is provisional. User verdict pending.
+
+## E25.1 third pass · 2026-12-30
+
+A second check on real hardware found the marshal let a gently steered aircraft go off the bow, and gave a call at the shuttle that could not be followed. The marshal now looks along the aircraft's path and calls stop while a full turn at a crawl still fits. In sixty simulated taxis with steering from a quarter to full and delays up to 0.8 s, none left the deck; all thirty that did as told reached the catapult. A parked aircraft used to creep about 3 cm a second in the wind and turn as the ship did; it now holds still. User verdict pending.

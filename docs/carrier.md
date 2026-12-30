@@ -24,6 +24,8 @@ The fold mechanism holds the wheel brakes and idle power during travel. Power is
 
 Once you are stopped in the wires, a marshal in yellow comes out ahead of the nose. When you release the wire they walk ahead of you, facing you and signalling: come ahead, turn left, turn right, slow down, stop or hold. The guidance line repeats the signal and shows in the cockpit while you are on the deck. If you are below three-quarters fuel or have fewer than four bombs they bring you to the service bay first, then round to port, aft and up behind the shuttle, where the launch director takes over. Otherwise they send you straight round. They hold you while Ark Royal's own Buccaneer crosses ahead. You can ignore them; they pick you up again further along the route.
 
+If you turn too gently they ask for a harder turn, and call stop while a full turn would still keep you on the deck. Then creep round with full steering. If there is no room left, stop and press **Space**: the crew push you back 12 m. No tractor is shown. An aircraft at rest with idle power now stays where it is on the moving deck.
+
 `src/deckMarshal.ts` holds the route, the signals and the marshal's walk. Fixed marshals were tried first and were out of view for much of the taxi; measured along simulated taxis, even eleven well-placed ones covered only half of it. A test drives an aircraft that obeys only the signals from the wires to the catapult and checks that the marshal stays in view. The arm positions for ahead, turns, slow and stop follow [standard marshalling signals](https://baatraining.com/blog/10-most-common-aircraft-marshalling-signals); hold, the route and the walking marshal are game choices, and 1970s Royal Navy practice has not been checked.
 
 ## Refuel and rearm
