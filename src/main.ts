@@ -947,6 +947,8 @@ async function start(): Promise<void> {
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
     if (guide && damage) missionElement.textContent += "\n" + damage;
+    // Phones have no room to say that nothing is asked of the player.
+    document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     if (session.flight.lost) aircraft.setEnabled(false);
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
