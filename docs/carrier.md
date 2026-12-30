@@ -1,6 +1,6 @@
 # HMS Ark Royal training
 
-Choose **Moray → Ark Royal · catapult** and any objective or open `/?region=moray&carrier=deck`. The flight starts secured to the bow shuttle. The airspeed indicator reads about 23 knots because the ship is moving through still air.
+Choose **Ark Royal** in the start menu or open `/?region=moray&carrier=deck`. The flight starts secured to the bow shuttle. The airspeed indicator reads about 23 knots because the ship is moving through still air.
 
 | Control | Keyboard | What happens |
 | --- | --- | --- |

@@ -21,7 +21,7 @@ The row above the chart is the only place missions are chosen. With nothing sele
 - **Investigate** a reported ship, or **Strike** the cruiser once she is identified.
 - **Land** on Ark Royal, or on a runway at Lossiemouth or Kinloss.
 - **Steer to** an aircraft. Aircraft are the Phantoms' work, so this only asks the navigator for bearings.
-- **Practise on** Alpha, Bravo or Charlie, only in a flight briefed as **Training · practice ships**.
+- **Practise on** Alpha, Bravo or Charlie, only in a flight opened from a [practice link](strike.md).
 
 Tapping a contact, or answering "Investigating" to a radar call, also makes it the navigator's target. From then on the map, the mission line, the navigator's voice and **Comms → Navigator → Target** all use its last reported position. A contact with no report for 30 minutes goes, and the mission line says so. A red ring marks the mission while you steer for something else, such as a waypoint on the way.
 
@@ -57,7 +57,7 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 ## Exercises
 
-Open `?region=moray&start=airborne&objective=exercise`, or choose **Exercise** as the objective. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
+Open `?region=moray&start=airborne&objective=exercise`. The start menu does not offer exercises yet. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
 
 - Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
 - After four minutes of searching near the reported position you are given a better one.

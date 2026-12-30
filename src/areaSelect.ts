@@ -1,244 +1,145 @@
-import { fetchAsset } from "./assetUrls";
-import { defaultSea, seaStates, skies, defaultWeather, readPlan, type Weather, defaultLoadout, loadouts, objectives, starts, type Plan } from "./missions";
+import { loadouts, readPlan, seaStates, skies, type Plan, type SeaState, type Weather } from "./missions";
+import "@fontsource/special-elite/latin-400.css";
+import "@fontsource/oswald/latin-500.css";
+import morayChart from "./briefing/chart-moray.webp";
+import arkMark from "./briefing/mark-ark.webp";
+import arkName from "./briefing/mark-ark-name.webp";
+import jetMark from "./briefing/mark-jet.webp";
 import "./areaSelect.css";
-import { contacts, contactIds, type Contact, shipMotion, strikeHeading } from "./fleet";
+import { contacts, type Contact } from "./fleet";
 import { regionFor } from "./regions";
-import { trainingShore } from "./outerTerrain";
 import { carrierPose } from "./carrier";
+import { briefingFrom, chartSheet, flightFrom, readBriefing, worldStarts, type WorldStart } from "./flightMenu";
 import { forgetWorld, isSceneLink, readWorld, worldAge, worldSummary } from "./worldStore";
-type Area = "moray" | "glens";
+
+const LAST_FLIGHT = "buccaneer-briefing";
+const seaNames: Record<SeaState, string> = { calm: "Calm", breeze: "Breezy", rough: "Rough" };
+const alertNames = { normal: "Theatre calm", raised: "Alert raised", high: "High alert" };
 
 export const needsAreaChoice = () => {
   const params = new URLSearchParams(location.search);
   return !params.has("region") && !params.has("base") && !params.has("bench");
 };
 
-const px = 0.006;
-const plot = (east: number, north: number) => [205 + east * px, 247 - north * px];
-// Local grid, 6 px/km, origin near the runway midpoint. Draw the coast from
-// the same overview used in flight. No additional map tiles or web services.
-async function terrain(canvas: HTMLCanvasElement, area: Area) {
-  const path = area === "moray" ? "/terrain/overview.bin" : "/terrain-glens/overview.bin";
-  const samples = await fetchAsset(path, async response => new Int16Array(await response.arrayBuffer()));
-  if (!canvas.isConnected || canvas.dataset.area !== area) return;
-  const side = Math.round(Math.sqrt(samples.length));
-  const c = canvas.getContext("2d")!;
-  c.clearRect(0, 0, 440, 360);
-  const { manifest } = regionFor(area);
-  const glens = area === "glens",
-    size = Math.max(1, ((manifest.cellMetres * manifest.chunkCells * manifest.chunksPerSide) / (side - 1)) * px);
-  const mappedNorth = manifest.southMetres + manifest.cellMetres * manifest.chunkCells * manifest.chunksPerSide;
-  for (let x = 0; x < 440; x += size)
-    for (let y = 0; y < 360; y += size) {
-      const east = (x - 205) / px, north = (247 - y) / px;
-      if (glens && north >= mappedNorth) {
-        if (north < trainingShore(east)) {
-          c.fillStyle = "#374c3a";
-          c.fillRect(x, y, size + 0.2, size + 0.2);
-        }
-        continue;
-      }
-      const spacing = manifest.cellMetres * manifest.chunkCells * manifest.chunksPerSide / (side - 1);
-      const col = Math.round((east - manifest.westMetres) / spacing);
-      const row = Math.round((north - manifest.southMetres) / spacing);
-      if (col < 0 || col >= side || row < 0 || row >= side) continue;
-      const raw = samples[row * side + col];
-      if (raw & 1 || raw <= 0) continue;
-      const h = (raw >> 2) / 5;
-      const relief = Math.min(1, h / (glens ? 920 : 220));
-      c.fillStyle = "hsl(" + (166 - relief * 46) + " 19% " + (24 + relief * 20) + "%)";
-      c.fillRect(x, y, size + 0.2, size + 0.2);
-    }
-}
+/** The chart's drawing units: the whole printed sheet is 960 across. */
+const scale = 960 / (chartSheet.east - chartSheet.west);
+const plot = (east: number, north: number): [number, number] => [(east / 1000 - chartSheet.west) * scale, (chartSheet.north - north / 1000) * scale];
 
-export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, current?: Plan, initial?: Area) {
-  let area: Area = initial ?? "moray";
-  if (!initial)
-    try {
-      if (localStorage.getItem("buccaneer-area") === "glens") area = "glens";
-    } catch {}
-  const plan: Plan = { start: "airborne", objective: "free", loadout: defaultLoadout, weather: readPlan(new URLSearchParams(location.search)).weather, ...current };
-  // Offered only when there is a world to carry on with.
-  const saved = isSceneLink(new URLSearchParams(location.search)) ? undefined : worldSummary(readWorld());
-  let fresh = false;
-  const shown = () => area === "moray" && !fresh ? saved : undefined;
-  const point = (id: keyof typeof contacts) => { const at = shipMotion(contacts[id], shown()?.ships[id] ?? 0); return plot(at.east, at.north); };
-  const ark = () => { const at = carrierPose(shown()?.time ?? 0); return { at: plot(at.east, at.north), angle: at.heading * 180 / Math.PI }; };
-  // The cruiser is chosen in flight, not from the briefing.
-  const briefed = (): Contact => plan.target && plan.target in contacts ? plan.target as Contact : "alpha";
+const box = (attribute: string, id: string | number, label: string, note: string) =>
+  `<button class="tick" data-${attribute}="${id}"><i></i><b>${label}</b><small>${note}</small></button>`;
+const options = (names: Record<string, string>) => Object.entries(names).map(([id, label]) => `<option value="${id}">${label}</option>`).join("");
+
+/** The start menu. `current` is the flight in progress, when there is one to go back to. */
+export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, current?: Plan) {
+  const params = new URLSearchParams(location.search);
+  let kept: string | null = null;
+  try { kept = localStorage.getItem(LAST_FLIGHT); } catch {}
+  const last = readBriefing(kept), asked = readPlan(params);
+  const brief = current ? briefingFrom(current, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
+  const saved = isSceneLink(params) ? undefined : worldSummary(readWorld());
   const overlay = document.createElement("dialog");
   overlay.className = "area-select";
-  overlay.setAttribute("aria-label", "Plan flight");
+  overlay.setAttribute("aria-label", "Start menu");
   overlay.innerHTML = `
-    <header><div><small>BUCCANEER S.2</small><h2>Flight briefing</h2></div>
-    <div class="areas"><button data-area="moray">Moray</button><button data-area="glens">Glens</button></div></header>
-    <div class="brief-grid">
-      <div class="chart">
-        <canvas width="440" height="360"></canvas>
-        <svg viewBox="0 0 440 360" aria-hidden="true">
-          <defs><pattern id="grid" patternUnits="userSpaceOnUse" width="44" height="44"><path d="M0 44V0H44" stroke="#a5deef" stroke-opacity=".23" fill="none"/></pattern></defs>
-          <path fill="url(#grid)" d="M0 0H440V360H0Z"/>
-          <g class="mission-plot">
-            <text x="36" y="202" class="sea-name">MORAY FIRTH</text>
-            <circle cx="283" cy="109" r="72" stroke="#86aeba" opacity=".46" fill="none" stroke-dasharray="3 5"/>
-            <path d="M199 253l12 -12m-9 5l12 2M118 285l13 -4" stroke="#deebea" stroke-width="3"/>
-            <text x="91" y="273">Kinloss</text><text x="222" y="266">Lossiemouth</text>
-            <g class="ark"><path d="M-4 11V-9L0 -15L4 -9V11Z" fill="#deebea"/><text text-anchor="middle" y="42">HMS Ark Royal</text></g>
-            ${contactIds
-              .map(
-                (id) => `<g data-ship="${id}">
-            <text text-anchor="middle" y="-21">${contacts[id].name}</text><path d="M-3 7V-4L0 -8L3 -4V7Z" fill="#eca763"/></g>`,
-              )
-              .join("")}
-            <path class="leg" stroke="#efb267" stroke-width="2" stroke-dasharray="6 6" fill="none"/>
-            <circle class="goal" r="12" fill="none" stroke="#efb267" stroke-width="2"/>
-            <path class="jet" fill="#dbf474" stroke="#203538" stroke-width="1.2" d="M0 -16L3 -4L14 4V7L3 4L2 10L6 14H-6L-2 10L-3 4L-14 7V4L-3 -4Z"/>
-          </g>
-          <g fill="#bfd3d3" transform="translate(25 27)"><path d="M0 4l5 16 -5 -4 -5 4Z"/><text text-anchor="middle">N</text></g>
-        </svg>
-        <div class="targets" aria-label="Strike target"></div>
-        <span><b class="training-note"></b>Contains OS data © Crown copyright and database right 2026</span>
-      </div>
-      <div class="choices">
-        <section><h3>Start point</h3><div data-list="start"></div></section>
-        <section><h3>Objective</h3><div data-list="objective"></div></section>
-        <section><h3 id="loadout-label">Loadout · 1,000 lb bombs</h3>
-          <div class="loadouts" role="group" aria-labelledby="loadout-label"></div>
-        </section>
-        ${saved ? `<section class="world"><h3 id="world-label">World</h3><div data-list="world" role="group" aria-labelledby="world-label">
-          <button data-world="saved">Carry on · ${worldAge(saved.time)}</button><button data-world="fresh">Start a new world</button></div></section>` : ""}
-      </div>
+    <div class="folder">
+    <div class="tab" aria-hidden="true">Flight briefing</div>
+    <header><h2>Northern Spear</h2><i class="stamp" aria-hidden="true">Restricted</i></header>
+    <div class="chart">
+      <img src="${morayChart}" alt="">
+      <svg viewBox="0 0 960 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><filter id="ink"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="2.2" result="rough"/>
+          <feColorMatrix in="grain" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 3.6" result="gaps"/><feComposite in="rough" in2="gaps" operator="in"/></filter></defs>
+        <g data-at="ark"><image data-turns href="${arkMark}" x="-13" y="-25" width="26" height="50"/><image href="${arkName}" x="34" y="-17" width="124" height="31"/></g>
+        <g data-at="jet"><image data-turns href="${jetMark}" x="-24" y="-24" width="48" height="48"/></g>
+      </svg>
+      <span>Contains OS data © Crown copyright and database right 2026</span>
     </div>
-    <footer><span>${current ? "<button data-back>Cancel</button>" : "In flight, choose ships to find and places to land on the map."}</span>
-      <label class="sky-choice">Sky
-        <select aria-label="Weather">${Object.entries(skies).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}</select>
-      </label>
-      <label class="sea-choice">Sea
-        <select aria-label="Sea state">${seaStates.map(state => `<option value="${state}">${state === "breeze" ? "Breezy" : state === "rough" ? "Rough" : "Calm"}</option>`).join("")}</select>
-      </label>
-      <button data-fly>Fly Moray &nbsp; →</button></footer>`;
+    <div class="sheet"><i class="clip" aria-hidden="true"></i>
+    <div class="choices">
+      <div class="page">
+        <div class="top-line"><p class="situation"></p><button class="afresh">Start a new world</button></div>
+        <section><h3>Start from</h3><div class="ticks">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
+      </div>
+      <section class="fit"><button class="fit-line" aria-expanded="false" aria-controls="fit-form"><b></b><small>Change</small></button>
+        <div id="fit-form" hidden>
+          <div class="ticks" role="group" aria-label="1,000 lb bombs">${loadouts.map(n => box("loadout", n, `${n} bombs`, n === 4 ? "Bay only" : `4 bay, ${n - 4} wing`)).join("")}</div>
+          <label>Sky <select data-set="weather">${options(skies)}</select></label>
+          <label>Sea <select data-set="sea">${options(Object.fromEntries(seaStates.map(s => [s, seaNames[s]])))}</select></label>
+        </div></section>
+    </div>
+    <footer>${current ? "<button data-back>Back to flight</button>" : ""}<button data-fly><b></b></button></footer>
+    </div><i class="pencil" aria-hidden="true"></i></div>
+    <div class="confirm" role="alertdialog" aria-label="Start a new world?" hidden><div>
+      <h3>Start a new world?</h3><p>Your present world${saved && saved.time >= 60 ? `, with ${worldAge(saved.time)} flown,` : ""} will be lost for good.</p>
+      <button data-keep>Keep it</button><button data-forget>Start a new world</button></div></div>`;
   document.body.append(overlay);
-  const get = <T extends HTMLElement = HTMLElement>(s: string) => overlay.querySelector<T>(s)!;
-  const sky = get<HTMLSelectElement>(".sky-choice select");
-  sky.value = plan.weather ?? defaultWeather;
-  sky.onchange = () => { plan.weather = sky.value as Weather; };
-  const sea = get<HTMLSelectElement>(".sea-choice select");
-  sea.value = plan.sea ?? defaultSea;
-  sea.onchange = () => { plan.sea = seaStates[sea.selectedIndex]; };
-  const canvas = get<HTMLCanvasElement>("canvas");
-  for (const id of contactIds) {
-    const button = document.createElement("button");
-    button.dataset.target = id;
-    button.innerHTML = contacts[id].name + "<small>" + contacts[id].kind + "</small>";
-    button.onclick = () => {
-      plan.target = id;
-      plan.objective = "target";
-      paint();
-    };
-    get(".targets").append(button);
-  }
-  for (const count of loadouts) {
-    const button = document.createElement("button");
-    button.dataset.loadout = String(count);
-    button.innerHTML = `<b>${count} bombs</b><span>${count === 4 ? "Bay only" : "4 bay · " + (count - 4) + " wing"}</span>`;
-    button.onclick = () => {
-      plan.loadout = count;
-      paint();
-    };
-    get(".loadouts").append(button);
-  }
-  for (const b of overlay.querySelectorAll<HTMLButtonElement>("button[data-world]"))
-    b.onclick = () => { fresh = b.dataset.world === "fresh"; paint(); };
+  const get = <T extends Element = HTMLElement>(s: string) => overlay.querySelector<T>(s)!;
+  const all = (s: string) => overlay.querySelectorAll<HTMLElement>(s);
+  const chart = get(".chart");
+
   function paint() {
-    for (const b of overlay.querySelectorAll<HTMLElement>("button[data-world]"))
-      b.setAttribute("aria-pressed", String((b.dataset.world === "fresh") === fresh));
-    if (saved) get(".world").hidden = area !== "moray";
-    const carrier = ark(), arkAt = carrier.at;
-    get(".ark").setAttribute("transform", `translate(${arkAt.join(" ")})`);
-    get(".ark path").setAttribute("transform", `rotate(${carrier.angle})`);
-    for (const ship of contactIds) get(`[data-ship="${ship}"]`).setAttribute("transform", `translate(${point(ship).join(" ")})`);
-    for (const b of overlay.querySelectorAll<HTMLButtonElement>("button[data-loadout]"))
-      b.setAttribute("aria-pressed", String(b.dataset.loadout === String(plan.loadout)));
-    get("[data-fly]").textContent = (area === "moray" ? "Fly Moray" : "Fly Glens") + "   →";
-    if (canvas.dataset.area !== area) {
-      canvas.dataset.area = area;
-      void terrain(canvas, area).catch(() => {});
-    }
-    for (const b of overlay.querySelectorAll<HTMLButtonElement>(
-      "button[data-area],button[data-start],button[data-objective]",
-    ))
-      b.setAttribute(
-        "aria-pressed",
-        String(b.dataset.area === area || b.dataset.start === plan.start || b.dataset.objective === plan.objective),
-      );
-    const id = briefed();
-    overlay.classList.toggle("is-training", plan.objective === "target");
-    for (const b of overlay.querySelectorAll<HTMLElement>("button[data-target]"))
-      b.querySelector("small")!.textContent = contacts[b.dataset.target as Contact].kind + (shown()?.stopped.includes(b.dataset.target!) ? " · stopped" : "");
-    for (const b of overlay.querySelectorAll("button[data-target]"))
-      b.setAttribute("aria-pressed", String(plan.objective === "target" && b.getAttribute("data-target") === id));
-    // Exercises need the Moray world.
-    get('[data-objective="exercise"]').hidden = area !== "moray";
-    if (area !== "moray" && plan.objective === "exercise") plan.objective = "free";
-    get(".sea-name").textContent = area === "moray" ? "MORAY FIRTH" : "TRAINING COAST";
-    get(".training-note").textContent = area === "glens" ? "Fictional training coast · " : "";
-    const region = regionFor(area);
-    const air = plan.objective === "target" ? region.strikeStart : region.airStart;
-    const back = (carrier.angle - 8.5) * Math.PI / 180;
-    const astern = [arkAt[0] - 14 * Math.sin(back), arkAt[1] + 14 * Math.cos(back), carrier.angle - 8.5];
-    const [x, y, angle] = {
-      airborne: [
-        ...plot(air.eastMetres, air.northMetres),
-        (plan.objective === "target" ? strikeHeading(id, air, shown()?.ships[id]) : air.headingRadians) * 180 / Math.PI,
-      ],
-      deck: [...arkAt, carrier.angle],
-      approach: astern,
-      runway: [200, 252, 45],
-      "lossie-final": [187, 265, 45],
-    }[plan.start];
-    const goal = { ark: arkAt, lossiemouth: plot(0, 0), target: point(id), free: null, contact: null, exercise: null }[plan.objective];
-    const beyondChart = y > 360;
-    get(".jet").setAttribute("transform", beyondChart ? "scale(0)" : `translate(${x} ${y})rotate(${angle})`);
-    if (beyondChart) get(".training-note").textContent = "Highland start south of chart · ";
-    get(".goal").setAttribute("transform", goal ? `translate(${goal.join(" ")})` : "scale(0)");
-    get(".leg").setAttribute("d", goal && !beyondChart ? `M${x} ${y}L${goal.join(" ")}` : "");
-  }
-  for (const field of ["start", "objective"] as const) {
-    for (const [id, label] of Object.entries(field === "start" ? starts : objectives)) {
-      const b = document.createElement("button");
-      b.textContent = label;
-      b.dataset[field] = id;
-      b.onclick = () => {
-        Object.assign(plan, { [field]: id });
-        paint();
-      };
-      get('[data-list="' + field + '"]').append(b);
-    }
-  }
-  for (const b of overlay.querySelectorAll<HTMLButtonElement>("button[data-area]"))
-    b.onclick = () => {
-      area = b.dataset.area as Area;
-      paint();
+    const world = saved;
+    for (const key of ["start", "loadout"] as const)
+      for (const b of all(`button[data-${key}]`)) b.setAttribute("aria-pressed", String(b.dataset[key] === String(brief[key])));
+    get(".afresh").hidden = !world;
+    get(".situation").textContent = world ? [world.time < 60 ? "Just begun" : worldAge(world.time) + " flown", alertNames[world.alert], ...world.stopped.map(id => `${contacts[id as Contact]?.name ?? "Cruiser"} stopped`)].join(" · ")
+      : "A new world. It carries on from one flight to the next.";
+    get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
+    get(".fit-line b").textContent = `${brief.loadout} bombs · ${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
+
+    const pose = carrierPose(world?.time ?? 0), ark = plot(pose.east, pose.north), heading = pose.heading * 180 / Math.PI;
+    const air = regionFor("moray").airStart;
+    const jet = { airborne: [...plot(air.eastMetres, air.northMetres), air.headingRadians * 180 / Math.PI], runway: [...plot(0, 0), 45], deck: [...ark, heading] }[brief.start];
+    // Marks keep their size on the page however far the printed sheet is scaled to fit.
+    const size = 1 / Math.max(chart.clientWidth / 960, chart.clientHeight / 680, .1);
+    const mark = (name: string, [x, y, turn]: readonly number[]) => {
+      const group = get<SVGGElement>(`[data-at="${name}"]`);
+      group.setAttribute("transform", `translate(${x} ${y})scale(${size * (chart.clientWidth < 400 ? .72 : 1)})`);
+      group.querySelector("[data-turns]")!.setAttribute("transform", `rotate(${turn})`);
     };
+    mark("ark", [...ark, heading]);
+    mark("jet", jet);
+  }
+
+  const pick = (selector: string, set: (b: HTMLElement) => void) => { for (const b of all(selector)) b.onclick = () => { set(b); paint(); }; };
+  pick("button[data-start]", b => { brief.start = b.dataset.start as WorldStart; });
+  pick("button[data-loadout]", b => { brief.loadout = loadouts.find(n => String(n) === b.dataset.loadout)!; });
+  const sky = get<HTMLSelectElement>("[data-set=weather]"), sea = get<HTMLSelectElement>("[data-set=sea]");
+  sky.value = brief.weather;
+  sea.value = brief.sea;
+  sky.onchange = () => { brief.weather = sky.value as Weather; paint(); };
+  sea.onchange = () => { brief.sea = sea.value as SeaState; paint(); };
+  get(".fit-line").onclick = () => {
+    const form = get("#fit-form");
+    form.hidden = !form.hidden;
+    get(".fit-line").setAttribute("aria-expanded", String(!form.hidden));
+    get(".fit-line small").textContent = form.hidden ? "Change" : "Done";
+    if (!form.hidden) form.scrollIntoView({ block: "nearest" });
+  };
+
   const close = () => {
     overlay.close();
     overlay.remove();
   };
+  const fly = () => {
+    try { localStorage.setItem(LAST_FLIGHT, JSON.stringify(brief)); } catch {}
+    close();
+    onSelect("moray", flightFrom(brief));
+  };
+  const confirming = (on: boolean) => { get(".confirm").hidden = !on; get(on ? "[data-keep]" : ".afresh").focus(); };
+  get(".afresh").onclick = () => confirming(true);
+  get("[data-keep]").onclick = () => confirming(false);
+  get("[data-forget]").onclick = () => { forgetWorld(); fly(); };
+  get("[data-fly]").onclick = fly;
+  if (current) get("[data-back]").onclick = close;
   overlay.oncancel = (e) => {
     e.preventDefault();
-    if (current) close();
+    if (!get(".confirm").hidden) confirming(false);
+    else if (current) close();
   };
   overlay.onkeydown = (e) => e.stopPropagation();
-  if (current) get("[data-back]").onclick = close;
-  get("[data-fly]").onclick = () => {
-    try {
-      localStorage.setItem("buccaneer-area", area);
-    } catch {}
-    if (fresh && area === "moray") forgetWorld();
-    plan.target = plan.target && briefed();
-    close();
-    onSelect(area, plan);
-  };
   paint();
   overlay.showModal();
+  new ResizeObserver(paint).observe(chart);
+  get("[data-fly]").focus();
 }

@@ -45,3 +45,12 @@ Render hosts the application and multiplayer; Cloudflare R2 bucket `northern-spe
 5. Verify browser network requests use R2 for the new assets, and local fallback remains functional. Keep bundled local assets for rollback. Removing the Render environment variable and rebuilding disables R2.
 
 F11.3 merged in PR #46 (d80f13f); CI passed and PR browser tests verified remote delivery and fallback. Live Render network verification and measured bandwidth savings remain unconfirmed here. Deployment sequencing, retention, compression, selective loading and optional custom domain/CDN are non-blocking F11.4 follow-ups. Do not delete old releases without an agreed retention policy.
+
+## Start menu pictures
+
+The desk, manila folder, typed sheet, paper chart, wax pencil marks and small objects in `src/briefing/` are made by two scripts, not taken from anywhere:
+
+1. `python3 -I scripts/build-briefing-charts.py <font.ttf> <folder>` prints the chart from the game's own ground data. Any condensed sans serif font will do; Cabin (OFL) was used. The danger area and its limits are invented.
+2. `python3 scripts/build-briefing-props.py <folder> src/briefing` renders everything with Blender's Cycles (`pip install bpy`). Add names such as `sheet slip` to render only those, and set `DRAFT=50` for a quick look.
+
+They total about 500 kB and are bundled by Vite, not published to R2, because the menu is the first thing shown. The chart contains OS data © Crown copyright and database right 2026.

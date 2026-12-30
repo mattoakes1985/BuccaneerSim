@@ -878,7 +878,7 @@ async function start(): Promise<void> {
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);
-      }, {...plan,objective:plan.objective === "exercise" ? "exercise" : stores.training || !["contact","target"].includes(stores.objective) ? stores.objective : "free",target:stores.selected},region.id);
+      }, plan);
     };
     const actions = document.createElement("div");
     actions.className = "flight-actions";
