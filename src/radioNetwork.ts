@@ -8,15 +8,16 @@ const texts = phrases as Record<string, Record<string, string>>;
 const bank = clips as Record<string, Record<string, RadioClip>>;
 export const radioBankAvailable = Object.keys(bank).length > 0;
 
-/** Caption for a spoken sequence. Digits run together, so "zero four five" reads 045. */
+/** Caption for a spoken sequence. Digits run together, so "zero four five" reads 045, and a number can end a sentence. */
 export function phraseText(voiceId: string, keys: readonly string[]): string {
   let text = "", digits = false;
   for (const key of keys) {
     const digit = /^digit(\d)$/.exec(key)?.[1];
-    text += (text && !(digits && digit) ? " " : "") + (digit ?? texts[voiceId][key]);
+    const word = digit ?? texts[voiceId][key];
+    text += (digits && /^[A-Z]/.test(word) ? "." : "") + (text && !(digits && digit) ? " " : "") + word;
     digits = !!digit;
   }
-  return text;
+  return digits ? text + "." : text;
 }
 /** Every take needed, or undefined when this call is caption only. */
 export function radioClips(voiceId: string, keys: readonly string[] = []): RadioClip[] | undefined {

@@ -783,3 +783,11 @@ Guns live with the flight, not the save, so an old attack never makes shadowing 
 Pass condition: hitting the sea or ground the wrong way ends the flight with a clear choice to restart, and being shot at is plain in chase and cockpit views without changing how dangerous she is.
 
 A check on real hardware found the aircraft sliding inverted on the sea, and shell bursts in view only 6 to 10% of the time under fire. Tracer (cosmetic, never hits) now passes the aircraft, real bursts are heard and shake the view. In simulated steady passes something is in view ahead about 76% of the time on a full pass and over 90% flying away; the gap is while she is abeam. Gun range, rate and accuracy are unchanged. The crash, tracer and flames were seen in software WebGL2; the sound has not been heard. All limits are provisional. User verdict pending.
+
+## E11.4 · Threat-first radar controller · 2026-12-30
+
+User report: "the radar folk aren't helpful. they only announce friendlies!"
+
+Cause, measured over 30 simulated ten-minute flights in six new and saved worlds: every flight at 1,000 ft had unidentified calls (156 in all, against 34 friendly ones), but every one was silent, because its phrases had never been recorded. All the friendly calls were voiced. At 200 ft only one flight in 30 had an unidentified call, since the radar could not see the player and gave up. The number of Soviet visits was not the problem and is unchanged.
+
+Moray Radar now reports only aircraft and ships that are not friendly: bearing, range, height in thousands of feet ("angels"), heading and an intercept steer. Updates follow movement, at most one a minute, less often for ships and named contacts. A listener below cover gets positions from Lossiemouth. Contacts from an earlier flight are given again as updates. Friendly announcements are gone; collision warnings stay. Patrol check-ins are every 15 minutes instead of 7. Repeat of the measurement: threats in 30 of 30 flights at both 200 and 1,000 ft, first after about 20 seconds, no friendlies. User verdict pending.

@@ -256,7 +256,7 @@ function read(text: string): World {
     return Object.fromEntries(ids.filter(id => list[id] !== undefined).map(id => [id, num(list, id, 0, high)]));
   };
   world.saved = { theatre, radio: { known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)),
-    reported: heard("reported", time), calledNm: heard("calledNm", 1000) } };
+    reported: heard("reported", time) } };
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
     // Worlds saved before Ark Royal had her own aircraft get one now.
