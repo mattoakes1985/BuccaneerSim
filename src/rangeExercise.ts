@@ -38,6 +38,8 @@ export function createRange(base: Exercise, random: () => number, stores: Stores
     range: { mark, allowed: Math.min(RANGE_BOMBS, stores.remaining), drops: [], loaded: stores.remaining, lastAt: -Infinity, foulAt: Infinity, clearAt: Infinity, changeAfter: random() < 0.5 ? 1 : 2, closed: false } };
 }
 export const rangeTasking = () => `Exercise. Tain range is yours for ${RANGE_SECONDS / 60} minutes. ${RANGE_BOMBS} bombs, one on each pass. Drop from above 600 feet, clear of your own blast. Do as the range controller says.`;
+export const rangeTodo = ({ elapsed }: Exercise, range: RangeWork) => elapsed >= range.foulAt && elapsed < range.clearAt ? "RANGE FOUL · DO NOT DROP"
+  : `BOMB THE MARK, ONE EACH PASS · ${range.drops.filter(d => d.counted).length} OF ${range.allowed} DONE`;
 export const rangeMark = ({ range }: Exercise): ChartPoint[] => range ? [{ id: RANGE_TARGET, name: "Tain range", kind: "target", ...range.mark }] : [];
 
 function moveMark(exercise: Exercise, range: RangeWork, mark: Place) {
@@ -83,8 +85,8 @@ export function stepRange(exercise: Exercise, range: RangeWork, flight: FlightSt
   if (falling || stores.next || stores.bay.queued) return events;
   if (now >= RANGE_SECONDS) {
     range.closed = true;
-    events.push(headHome(exercise, "Tain range is closed to you."));
-  } else if (counted >= range.allowed || !stores.remaining) events.push(headHome(exercise, "Range work complete."));
+    events.push(headHome(exercise, "Tain range is closed to you.", false));
+  } else if (counted >= range.allowed || !stores.remaining) events.push(headHome(exercise, counted >= range.allowed ? "Range work complete." : "No bombs left.", counted >= range.allowed));
   return events;
 }
 

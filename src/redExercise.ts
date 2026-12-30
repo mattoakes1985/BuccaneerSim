@@ -15,7 +15,8 @@ import { hitRadius, missDistance } from "./strikeMission.ts";
 /** Where attacks can begin. At least one is always far enough from her. */
 export const RED_STARTS: readonly Place[] = [{ north: -22_000, east: -18_000 }, { north: -22_000, east: 32_000 }, { north: 63_000, east: 8_000 }, { north: 18_000, east: -45_000 }, { north: 18_000, east: 65_000 }];
 export const START_NM = 20, WARNING_SECONDS = 100, HIDDEN_FT = 200;
-const AT_START_NM = 2, TRACK_SECONDS = 6, LOST_SECONDS = 20, SIMULATED_BOMBS = 4, AFTER_SECONDS = 5;
+export const AT_START_NM = 2;
+const TRACK_SECONDS = 6, LOST_SECONDS = 20, SIMULATED_BOMBS = 4, AFTER_SECONDS = 5;
 
 /** How far off a ship's radar sees an aircraft at this height, NM. */
 export const seenFromNm = (heightFt: number) => 4 + 26 * Math.min(1, Math.max(0, heightFt) / 1500) ** 0.6;
@@ -83,7 +84,7 @@ export function stepRed(exercise: Exercise, red: RedWork, flight: FlightState, s
     red.judged++;
     exercise.bombs++;
   }
-  return red.releaseAt !== undefined && (now - red.releaseAt >= AFTER_SECONDS || exercise.bombs >= SIMULATED_BOMBS) ? [headHome(exercise, "Attack complete.")] : [];
+  return red.releaseAt !== undefined && (now - red.releaseAt >= AFTER_SECONDS || exercise.bombs >= SIMULATED_BOMBS) ? [headHome(exercise, "Attack complete.", true)] : [];
 }
 
 export function redLines(exercise: Exercise, red: RedWork): { lines: Lines; figure?: number } {
