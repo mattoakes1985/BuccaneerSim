@@ -5,6 +5,8 @@ Updated 2026-12-30. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+One layout for the flying screen (Matt, 2026-12-30: "the screen is now very busy"): `taskText` in `src/taskStatus.ts` makes the single mission line, `src/phoneControls.ts` decides which buttons show, the map opens small (`is-small`, `map-full` in `src/mapPanel.ts`), and voices share one place. Keys, credits and head tracking are on the pause screen. New on-screen text needs a place in this layout, not a new panel. User verdict pending.
+
 E12.7 Soviet forces with their own plans is in review on `claude/project-thread-g86phv`, on top of PR #95. `src/sovietForces.ts` decides what the Bear and cruiser do, `src/measures.ts` holds Soviet confidence, tension and trust with every amount. See [soviet-forces.md](../docs/soviet-forces.md). User verdict pending.
 
 E26.1 first part, built on E20.6 and not yet flown: bombing on Tain range (`src/rangeExercise.ts`) and a simulated attack on Ark Royal (`src/redExercise.ts`; `simulated` on the stores keeps every bomb aboard). Results are kept in the save (`src/exerciseResults.ts`, `exercises` on the world). `&kind=ship|range|red`. Still open in E26.1: exercises built from the state of the world (`nextKind` only avoids a repeat), Rosehearty and Garvie Island (outside the present terrain), low-level navigation, carrier qualification.

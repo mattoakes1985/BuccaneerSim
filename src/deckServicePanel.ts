@@ -24,7 +24,7 @@ export function createDeckServicePanel() {
   toggle.title = "Refuel and rearm (R)";
   toggle.hidden = true;
   toggle.setAttribute("aria-controls", "deck-service");
-  document.querySelector(".crew-panel")!.append(toggle);
+  document.querySelector(".crew-now")!.append(toggle);
 
   const menu = document.createElement("section");
   menu.id = "deck-service";

@@ -95,7 +95,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   let doing: string | undefined;
   /** The chart keeps the aircraft and the job in view until the player moves it. */
   let fitting = true;
-  let zoom = START_ZOOM, centre: Place | undefined, open = false, drawnAt = 0, stale = true, warming = true;
+  /** `full` is the whole chart with its tools. Otherwise an open map is a small one to glance at. */
+  let zoom = START_ZOOM, centre: Place | undefined, open = false, full = false, drawnAt = 0, stale = true, warming = true;
 
   const button = document.createElement("button");
   button.dataset.map = "";
@@ -138,6 +139,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     if (choice.point) nav.selected = choice.point;
     if (choice.task) tasks!.assign(choice.task);
     if (choice.ordered) tasks!.accept?.();
+    // The choice is made, so the chart gets out of the way.
+    if (open && choice.task) setOpen(true);
     stale = true;
   }
   /** Offers what can be done about the mark being steered for, or everything there is to do. */
@@ -179,9 +182,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     return point && { point, ...steer(own, speed, point) };
   };
 
-  function setOpen(value: boolean): void {
+  function setOpen(value: boolean, whole = false): void {
     if (value && warming) return;
     open = value;
+    full = open && whole;
+    root.classList.toggle("is-small", !full);
+    root.title = full ? "" : "Open the whole map (N)";
+    document.body.classList.toggle("map-full", full);
     root.hidden = !open;
     document.body.classList.toggle("has-map", open);
     button.setAttribute("aria-expanded", String(open));
@@ -235,6 +242,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   let moved = 0;
   canvas.addEventListener("pointerdown", event => {
     event.preventDefault();
+    if (!full) return;
     canvas.setPointerCapture(event.pointerId);
     if (!touches.size) moved = 0;
     touches.set(event.pointerId, fromMiddle(event));
@@ -265,6 +273,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   };
   canvas.addEventListener("pointerup", event => lift(event, true));
   canvas.addEventListener("pointercancel", event => lift(event, false));
+  // Any tap on the small chart opens the whole one. On the click, so that the same tap can't also leave a mark.
+  canvas.addEventListener("click", () => { if (!full) setOpen(true, true); });
   canvas.addEventListener("wheel", event => {
     event.preventDefault();
     const { x, y } = fromMiddle(event);
@@ -280,27 +290,27 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     const step = event.shiftKey ? arrows[event.code] : undefined;
     if (event.code === "KeyT") { if (!event.repeat) setOpen(!open); }
     else if (event.code === "KeyE") { if (!event.repeat && !warming) { stepOn(); stale = true; } }
-    else if (open && /^Digit[1-9]$/.test(event.code) && !document.querySelector("#nav-menu:not([hidden])") && choiceRow.children[Number(event.code.slice(-1)) - 1]) {
+    else if (full && /^Digit[1-9]$/.test(event.code) && !document.querySelector("#nav-menu:not([hidden])") && choiceRow.children[Number(event.code.slice(-1)) - 1]) {
       if (!event.repeat) (choiceRow.children[Number(event.code.slice(-1)) - 1] as HTMLElement).click();
     }
     else if (event.code === "Digit0" || event.code === "KeyS") { if (!event.repeat && !warming) { actions[event.code === "KeyS" ? "watch" : "onTop"](); stale = true; } }
-    else if (open && step) pan(...step);
-    else if (open && keys[event.code] && !(event.code === "Enter" && target.tagName === "BUTTON")) { if (!event.repeat || event.code.startsWith("Page")) actions[keys[event.code]](); stale = true; }
+    else if (full && step) pan(...step);
+    else if (open && (full || /^(Page|Escape)/.test(event.code)) && keys[event.code] && !(event.code === "Enter" && target.tagName === "BUTTON")) { if (!event.repeat || event.code.startsWith("Page")) actions[keys[event.code]](); stale = true; }
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
 
   function draw(): void {
-    const ratio = Math.min(2, window.devicePixelRatio || 1), width = canvas.clientWidth, height = canvas.clientHeight;
+    const ratio = Math.min(2, window.devicePixelRatio || 1), width = canvas.clientWidth, height = canvas.clientHeight, margin = full ? FIT_MARGIN : 20, top = full ? FIT_TOP : 24;
     if (!width || !height) return;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
     const job = fitting && points().find(p => p.id === (task?.mark && !isResult(task) ? task.mark.id : tasks && taskPoint(tasks.stores())));
     if (job) {
       // The strip over the top of the chart must not hide the job.
-      const north = Math.abs(job.north - own.north) / 1000, east = Math.abs(job.east - own.east) / 1000, room = Math.max(40, height - FIT_TOP - FIT_MARGIN);
-      zoom = Math.max(FIT_ZOOM, Math.min(START_ZOOM, room / Math.max(0.1, north), Math.max(40, width - 2 * FIT_MARGIN) / Math.max(0.1, east)));
-      centre = { north: (job.north + own.north) / 2 + (FIT_TOP - FIT_MARGIN) / 2 * 1000 / zoom, east: (job.east + own.east) / 2 };
+      const north = Math.abs(job.north - own.north) / 1000, east = Math.abs(job.east - own.east) / 1000, room = Math.max(40, height - top - margin);
+      zoom = Math.max(FIT_ZOOM, Math.min(START_ZOOM, room / Math.max(0.1, north), Math.max(40, width - 2 * margin) / Math.max(0.1, east)));
+      centre = { north: (job.north + own.north) / 2 + (top - margin) / 2 * 1000 / zoom, east: (job.east + own.east) / 2 };
     } else if (fitting) centre = undefined;
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.fillStyle = `rgb(${SEA.join(",")})`;
@@ -332,7 +342,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     };
     const ring = (px: number, py: number, radius: number) => { c.beginPath(); c.arc(px, py, radius, 0, Math.PI * 2); c.stroke(); };
     for (const t of towns) {
-      if (!t.major && zoom < 7) continue;
+      if (!t.major && (zoom < 7 || !full)) continue;
       c.fillStyle = INK;
       c.fillRect(x(t.east) - 2, y(t.north) - 2, 4, 4);
       label(t.name, x(t.east) + 6, y(t.north) + 1, INK, t.major ? "600 12px" : "11px");
@@ -492,7 +502,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       if (!point && open && listing) { setOpen(false); return; }
       if (point) nav.selected = point;
       listing = !point;
-      setOpen(true);
+      setOpen(true, true);
     },
     /** Where the plot has the contact the crew is after, or else the point being steered for. */
     fix(): Mark | undefined {
@@ -506,13 +516,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       if (command === "map") setOpen(!open);
       else if (command === "nextPoint") { if (!warming) stepOn(); }
       else if (command === "onTop" || command === "stopwatch") { if (!warming) actions[command === "onTop" ? "onTop" : "watch"](); }
-      else if (command === "view" && open) actions.mark();
+      else if (command === "view" && full) actions.mark();
       else return false;
       return stale = true;
     },
     /** Moves the chart with a controller's look stick while it is open. True when it did. */
     look(stick: { yaw: number; pitch: number } | undefined, seconds: number): boolean {
-      if (!open) return false;
+      if (!full) return false;
       if (stick) pan(stick.yaw * 400 * seconds, stick.pitch * 400 * seconds);
       return true;
     },
@@ -544,8 +554,9 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       passWaypoint(nav, own);
       const s = steering();
       const running = watchSeconds(watch, now);
-      setText(button, `${running === undefined ? "" : `◷ ${timeText(running)} · `}${s ? `${s.point.name.toUpperCase()} ${describe(s)}` : open ? "MAP ▴" : "MAP ▾"}`);
+      setText(button, `${running === undefined ? "" : `◷ ${timeText(running)} · `}${s && s.point.id !== doing ? `${s.point.name.toUpperCase()} ${describe(s)}` : open ? "MAP ▴" : "MAP ▾"}`);
       if (!open) return;
+      if (!full) { draw(); return; }
       setText(watchButton, `◷ ${timeText(running ?? 0)}`);
       drawChoices();
       taskLine.hidden = !task;

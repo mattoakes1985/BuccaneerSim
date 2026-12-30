@@ -2,6 +2,8 @@
 
 Press **T** for the map, **N** for the map with every mission listed, and **E** to step through the points you can steer for. The map works in flight and while paused.
 
+The map opens small, in a corner, showing the aircraft and the job. Tap it, or press **N**, for the whole chart with its tools. Choosing a mission shrinks it again.
+
 | Action | Keyboard | Mouse or touch | Controller |
 |---|---|---|---|
 | Choose a mission | N, then 1 to 9 | the row above the chart | – |
@@ -49,7 +51,7 @@ The plain arrow keys still fly the aircraft. A HOTAS binds "Map" and "Next map p
 
 ## The job in hand
 
-While there is a job to do, a short line under the mission line says what is still wanted. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`.
+While there is a job to do, the mission line says what is still wanted and the course and distance to it. What comes next is added for the first nine seconds. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`.
 
 ## Your position is an estimate
 

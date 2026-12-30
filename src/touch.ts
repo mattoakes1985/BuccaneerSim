@@ -24,7 +24,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
   const root = document.createElement("div");
   root.className = "touch";
   root.innerHTML = `
-    <div class="t-strip"><span><b data-r="ias">0</b>KT</span><span><b data-r="alt">0</b>FT</span><span><b data-r="hdg">000</b>HDG</span><span><b data-r="g">1.0</b>G</span><span><b data-r="fuel">0</b>% FUEL</span></div>
+    <div class="t-strip"><span><b data-r="ias">0</b>KT</span><span><b data-r="alt">0</b>FT</span><span><b data-r="hdg">000</b>HDG</span><span hidden><b data-r="g">1.0</b>G</span><span hidden><b data-r="fuel">0</b>% FUEL</span></div>
     <div class="t-top"><button data-tap="KeyC">VIEW</button><button data-menu>•••</button></div>
     <div class="t-menu" hidden>
       <button data-tap="KeyB">BLOW</button>
@@ -138,6 +138,17 @@ export function createTouchControls(command: CommandSink): TouchControls {
     if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
   }, { once: true });
 
+  // Buttons nobody is using fade back so the view stays clear.
+  let quietAt = 0;
+  const wake = () => {
+    document.body.classList.remove("is-quiet");
+    clearTimeout(quietAt);
+    quietAt = window.setTimeout(() => document.body.classList.add("is-quiet"), 5000);
+  };
+  // Not while flying with the stick or throttle, which would keep them bright all the time.
+  document.addEventListener("pointerdown", event => { if (!(event.target as Element).closest?.(".t-ring, .t-lever, .t-trim")) wake(); }, true);
+  wake();
+
   const text = (element: HTMLElement, value: string): void => { if (element.textContent !== value) element.textContent = value; };
   return {
     read: (throttle, seconds) => {
@@ -155,6 +166,9 @@ export function createTouchControls(command: CommandSink): TouchControls {
       text(readout("alt"), String(Math.round(state.heightAboveGroundMeters * 3.28084 / 10) * 10));
       text(readout("hdg"), String(Math.round(state.headingRadians * 180 / Math.PI + 360) % 360).padStart(3, "0"));
       text(readout("g"), state.loadFactor.toFixed(1));
+      const fuel = state.fuelKg / FUEL_CAPACITY_KG;
+      readout("g").parentElement!.hidden = state.loadFactor < 4;
+      readout("fuel").parentElement!.hidden = fuel > 0.3 && !state.onGround;
       text(readout("fuel"), String(Math.round(100 * state.fuelKg / FUEL_CAPACITY_KG)));
       const trim = Math.round(state.pitchTrim * 1000) / 10;
       text(readout("trim"), `${trim > 0 ? "+" : ""}${trim.toFixed(1)}%`);
