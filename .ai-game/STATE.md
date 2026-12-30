@@ -915,7 +915,7 @@ A small stutter was traced to whole ground tiles being built in one frame as the
 
 Pass condition: over two minutes at 600 m and 210 m/s on an M2 Pro, no more than two frames over 25 ms, with the finished ground unchanged and no slower to appear at the start of a flight.
 
-`rebuildChunk` in `src/worldView.ts` is now a job that `src/frameSlices.ts` runs for about 2 ms a frame. The old tile stays in view until the new one is swapped in whole. A job is dropped if the aircraft no longer wants it. While ground first loads, whole tiles are still built. Four or more tiles waiting raises the time allowed; twelve builds whole tiles again, because at a quarter of the processor speed a fixed 2 ms left more than 200 tiles waiting and coarse ground under the aircraft.
+`rebuildChunk` in `src/worldView.ts` is now a job that `src/frameSlices.ts` runs for about 2 ms a frame. The old tile stays in view until the new one is swapped in whole. A job is dropped if the aircraft no longer wants it. While ground first loads, whole tiles are still built. More than five tiles waiting raises the time allowed; twelve or more builds whole tiles again, because at a quarter of the processor speed a fixed 2 ms left more than 200 tiles waiting and coarse ground under the aircraft.
 
 Frames over 25 ms in 120 s, headless Chrome on the Mac: Moray 24 to 28 before (worst 61 to 101 ms), 1 after (28 ms). Glens 190 before (worst 91 ms), 1 after (25 ms). At a quarter speed over the Glens the backlog peaked at 14 and cleared. Finished tile geometry is identical in both regions. A real phone has not been tried.
 
