@@ -11,8 +11,18 @@
   display: flex;
   gap: 6px;
   left: max(16px, 2.2vw);
-  top: 9rem;
+  top: max(10px, env(safe-area-inset-top));
 }
+/* Buttons for this moment only, in a row of their own so the others never move. */
+.crew-now {
+  position: fixed;
+  display: flex;
+  gap: 6px;
+  left: max(16px, 2.2vw);
+  top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+}
+/* One place for whoever is speaking. A second voice goes above the first. */
+.radio-caption.overheard.only-heard { display: none; }
 body:has(.sim-cover:not(.is-hidden)) .crew-panel {
   z-index: 56;
 }
@@ -74,7 +84,7 @@ body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
   pointer-events: none;
   left: 50%;
   transform: translateX(-50%);
-  bottom: 12.6rem;
+  bottom: 9rem;
   max-width: 45vw;
   padding: 8px 12px;
   font-size: 0.94rem;
@@ -95,9 +105,14 @@ body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
 .radio-caption.urgent::before {
   color: #ff9d6b;
 }
+/* Between other people, so nothing for the player to act on. */
+.radio-caption.overheard { color: #c3cdd0; }
+.radio-caption.overheard::before { content: "OVERHEARD  "; color: #93a3a8; }
 .is-pilot-view .radio-caption {
-  bottom: 5.6rem;
+  bottom: 2rem;
 }
+body:not(.is-touch):has(.nav-caption:not([hidden])) .radio-caption { bottom: 12.6rem; }
+body:not(.is-touch).is-pilot-view:has(.nav-caption:not([hidden])) .radio-caption { bottom: 5.6rem; }
 .is-touch .radio-caption {
   bottom: calc(env(safe-area-inset-bottom) + 102px);
   font-size: 0.82rem;
@@ -145,52 +160,12 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   }
 }
 
-/* Reserve room for the mission line, pause and head tracking on desktop. */
-.strike .hud__brand {
-  flex: none;
-  max-width: 42vw;
-}
-.strike .readout {
-  margin-top: 2.6rem;
-  max-width: 46vw;
-  padding: 0.75rem;
-  background: rgba(10, 18, 24, 0.48);
-  border-radius: 0.6rem;
-  grid-template-columns: repeat(2, minmax(8rem, 1fr));
-}
-.strike .readout div:nth-child(-n + 4),
-.strike .readout div:nth-child(15) {
-  display: none;
-}
-.strike .readout div:last-child {
-  grid-column: span 2;
-}
-.strike .readout div:last-child dd {
-  font-size: 0.65rem;
-}
-@media (max-width: 870px) {
-  .strike .readout {
-    position: absolute;
-    right: 1rem;
-    top: 4rem;
-    margin: 0;
-    grid-template-columns: 1fr;
-    width: auto;
-  }
-  .strike .readout div:not(:nth-child(5), :nth-child(6), :nth-child(13)) {
-    display: none;
-  }
-  .strike .hud__hint {
-    display: none;
-  }
-}
+/* From outside, only what is needed to fly, and the load when it is too high. */
+.strike .readout { margin-top: 2.6rem; padding: 0.6rem 0.75rem; background: rgba(10, 18, 24, 0.48); border-radius: 0.6rem; grid-template-columns: minmax(9rem, auto); gap: 0.3rem; margin-left: auto; }
+.strike .readout div:not(:has(#airspeed, #altitude, #heading, #throttle, #fuel, #configuration, .is-warning)) { display: none; }
+.strike .readout #configuration { font-size: 0.65rem; }
 @media (max-height: 610px) {
-  .strike .hud__hint {
-    display: none;
-  }
-  .strike:not(.is-touch) .nav-caption {
-    bottom: 1rem;
-  }
+  .strike:not(.is-touch) .nav-caption { bottom: 1rem; }
 }
 
 .crew-panel [data-nav] {
@@ -203,7 +178,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 }
 :is(#nav-menu, #deck-service) {
   position: fixed;
-  top: 12rem;
+  top: 106px;
   left: max(16px, 2.2vw);
   z-index: 8;
   display: grid;
@@ -413,5 +388,6 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 }
 .is-touch .nav-caption { border-left-color: #e9ac59; }
 .is-touch .radio-caption.urgent { border-left-color: #ff9d6b; }
+.is-touch .radio-caption.overheard { border-left-color: #93a3a8; }
 /* A radio call names its station, and the edge colour tells the two apart. */
 .is-touch .radio-caption::before { content: none; }

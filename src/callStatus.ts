@@ -71,7 +71,7 @@ export function createCallWatch() {
       }
       if (surface) return { state: "counting", todo: "IDENTIFIED · WAIT FOR ORDERS", ...mark("IDENTIFIED") };
       if (releasing) return { state: "counting", todo: "IDENTIFIED · WAIT TO BE RELEASED", ...mark("IDENTIFIED") };
-      return (theatre.whereabouts(id)?.position?.rangeNm ?? 0) > SHADOW_NM ? { state: "open", todo: `TOO FAR AWAY · STAY WITHIN ${SHADOW_NM} NM UNTIL SABRE ARRIVES`, ...mark("STAY CLOSE", SHADOW_NM) }
+      return (theatre.whereabouts(id)?.position?.rangeNm ?? 0) > SHADOW_NM ? { state: "open", todo: `TOO FAR AWAY · CLOSE TO ${SHADOW_NM} NM`, ...mark("STAY CLOSE", SHADOW_NM) }
         : { state: "counting", todo: "IDENTIFIED · STAY UNTIL SABRE ARRIVES", ...mark("STAY CLOSE", SHADOW_NM) };
     }
     function result(): TaskStatus {

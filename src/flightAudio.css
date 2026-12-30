@@ -65,7 +65,7 @@
 .sim-sound {
   position: fixed;
   z-index: 60;
-  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+  bottom: max(10px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   min-height: 40px;

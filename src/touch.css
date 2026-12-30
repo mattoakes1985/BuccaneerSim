@@ -17,7 +17,9 @@
 
 .t-strip { top: var(--top); left: var(--left); display: flex; gap: 10px; padding: 7px 10px; font-size: .55rem; color: #9aa3ad; }
 .t-strip b { margin-right: 2px; font: 700 .85rem ui-monospace, Menlo, monospace; color: #fff; }
-.t-top { top: var(--top); right: var(--right); display: flex; gap: 6px; }
+.t-top { top: var(--top); right: var(--right); display: flex; gap: 52px; }
+.touch .t-top button { min-width: 44px; padding: 0 6px; }
+.touch .t-top [data-tap] { order: -1; }
 .t-menu { top: calc(var(--top) + 48px); right: var(--right); display: grid; z-index: 1; }
 
 .t-lever { left: var(--left); bottom: var(--bottom); width: 52px; height: min(190px, 48vh); height: min(190px, 48dvh); pointer-events: auto; touch-action: none; }
@@ -57,20 +59,33 @@
   .t-brake { bottom: calc(var(--bottom) + 210px); }
 }
 
-/* One place for each thing on a phone. Top row: instruments, pause, VIEW. Second row: crew buttons. Middle: clear, for the sight
-   and the deck marshal. Then one column between the side controls, from the top: guidance or warning, radio, navigator. */
+/* One place for each thing on a phone. Top row: instruments, COMMS, MAP, VIEW, pause and the menu. Under it, on the right, the buttons
+   for this moment only. Middle: clear, for the sight and the deck marshal. Then one column between the side controls, from the top:
+   guidance or warning, then whoever is speaking. A second voice pushes the others up. */
 body.is-touch { --column: calc(50% - 40px + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
-  --column-width: calc(100vw - 392px - env(safe-area-inset-left) - env(safe-area-inset-right)); --nav: 59px; --radio: 101px; --guide: 143px; }
+  --column-width: calc(100vw - 392px - env(safe-area-inset-left) - env(safe-area-inset-right)); --nav: 59px; --radio: var(--nav); --guide: calc(var(--nav) + 42px); }
+body.is-touch:has(.nav-caption:not([hidden])):has(.radio-caption:not([hidden], .only-heard)) { --radio: calc(var(--nav) + 42px); --guide: calc(var(--nav) + 84px); }
 body.is-touch .nav-caption { left: var(--column); bottom: calc(env(safe-area-inset-bottom) + var(--nav)); max-width: var(--column-width); }
 body.is-touch .radio-caption { left: var(--column); bottom: calc(env(safe-area-inset-bottom) + var(--radio)); max-width: var(--column-width); }
 body.is-touch.is-on-deck.strike .hud__brand, body.is-touch .cockpit-warning { top: auto; bottom: calc(env(safe-area-inset-bottom) + var(--guide));
   left: var(--column); transform: translateX(-50%); width: max-content; max-width: var(--column-width); }
 body.is-touch.is-on-deck.strike #mission { padding: 4px 9px; font-size: .75rem; letter-spacing: .02em; text-wrap: balance; }
 body.is-touch .cockpit-warning { padding: 3px 9px; font-size: .75rem; }
-body.is-touch .sim-pause { left: auto; transform: none; right: calc(env(safe-area-inset-right) + 142px); top: calc(env(safe-area-inset-top) + 8px); width: 40px; height: 40px; }
-body.is-touch .sim-sound { top: calc(env(safe-area-inset-top) + 8px); left: auto; right: calc(env(safe-area-inset-right) + 190px); transform: none; }
+body.is-touch .sim-pause { left: auto; transform: none; right: calc(env(safe-area-inset-right) + 60px); top: calc(env(safe-area-inset-top) + 8px); width: 40px; height: 40px; }
+body.is-touch .sim-sound { bottom: calc(env(safe-area-inset-bottom) + 10px); }
+/* The whole map says what the job is itself. */
+body.is-touch.map-full .hud__brand { display: none; }
 body.is-touch .sim-ai-control { top: calc(env(safe-area-inset-top) + 138px); }
 body.is-touch .crew-panel { gap: 5px; }
+body.is-touch .crew-panel:not(#weapon-keys) { left: auto; top: calc(env(safe-area-inset-top) + 8px); right: calc(env(safe-area-inset-right) + 158px); flex-wrap: nowrap; max-width: none; }
+body.is-touch .crew-now { gap: 5px; left: auto; right: calc(env(safe-area-inset-right) + 10px); top: calc(env(safe-area-inset-top) + 56px); }
+body.is-touch .crew-panel [data-nav] { min-width: 0; }
+body:has(.t-menu:not([hidden])) .crew-now { visibility: hidden; }
+/* Left alone for a while, the buttons fade back. Any touch brings them up, and one that wants an answer stays bright. */
+body.is-touch :is(.t-top button, .sim-pause, .crew-panel button, .t-strip) { transition: opacity .6s; }
+body.is-touch.is-quiet :is(.t-top button, .sim-pause, .crew-panel button:not(.active, .lit)) { opacity: .4; }
+/* Load and fuel only when they matter. */
+.t-strip span[hidden] { display: none; }
 /* On the deck, buttons that can do nothing yet make room for the ones that can. */
 body.is-touch.is-on-deck .crew-panel [data-hook]:disabled { display: none; }
 
@@ -87,16 +102,17 @@ body.is-touch.is-pilot-view.has-result.strike:not(.is-on-deck):has(.cockpit-warn
 body.is-touch.strike #mission[data-task=counting] { color: #d5ee55; }
 /* From outside, words go in the sky under the buttons, not across the aircraft. */
 body.is-touch.strike:not(.is-pilot-view) .hud__brand { top: calc(env(safe-area-inset-top) + var(--sky)); bottom: auto; left: var(--column); max-width: var(--column-width); }
-body.is-touch:not(.is-pilot-view, .has-map) .radio-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below)); bottom: auto; }
-body.is-touch:not(.is-pilot-view, .has-map) .nav-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below) + 41px); bottom: auto; }
-body.is-touch { --sky: 94px; --below: 50px; }
+body.is-touch:not(.is-pilot-view, .map-full) .radio-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below)); bottom: auto; }
+body.is-touch:not(.is-pilot-view, .map-full) .nav-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below) + 41px); bottom: auto; }
+body.is-touch { --sky: 54px; --below: 52px; }
 body.is-touch.is-idle { --below: 0px; }
-body.is-touch.is-on-deck { --below: 68px; }
-body.is-touch .crew-panel [data-map] { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+body.is-touch.is-on-deck { --sky: 102px; --below: 68px; }
+body.is-touch .crew-panel [data-map] { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 
 @media (orientation: portrait) {
-  body.is-touch { --column: 50%; --column-width: 86vw; --nav: 268px; --radio: 310px; --guide: 352px; }
-  body.is-touch { --sky: 180px; }
+  body.is-touch { --column: 50%; --column-width: 86vw; --nav: 268px; }
+  body.is-touch, body.is-touch.is-on-deck { --sky: 134px; --below: 66px; }
+  body.is-touch .sim-sound { bottom: calc(env(safe-area-inset-bottom) + 400px); }
   body.is-touch.is-on-deck .crew-panel [data-map] { max-width: 100px; }
   body.is-touch #weapon-keys { right: calc(env(safe-area-inset-right) + 88px); bottom: calc(env(safe-area-inset-bottom) + 224px); }
   .t-turn { top: auto; bottom: calc(var(--bottom) + 400px); margin: 0; }
@@ -104,15 +120,12 @@ body.is-touch .crew-panel [data-map] { max-width: 210px; overflow: hidden; text-
 @media (orientation: portrait) and (max-height: 700px) { .t-turn { display: none; } }
 /* The shortest phones held upright, with the browser's bars showing: everything closes up. */
 @media (orientation: portrait) and (max-height: 620px) {
-  body.is-touch { --column-width: 94vw; --nav: 260px; --radio: 300px; --guide: 340px; }
+  body.is-touch { --column-width: 94vw; --nav: 260px; }
   .t-strip { top: calc(var(--top) + 43px); }
   .t-trim, .strike .t-trim { bottom: calc(var(--bottom) + 134px); }
   .t-release { bottom: calc(var(--bottom) + 206px); }
   body.is-touch #weapon-keys { top: auto; bottom: calc(env(safe-area-inset-bottom) + 216px); }
-  body.is-touch { --sky: 163px; }
-  body.is-touch.is-on-deck { --below: 56px; }
   .t-brake { bottom: calc(var(--bottom) + 202px); }
-  body.is-touch .crew-panel { top: calc(env(safe-area-inset-top) + 83px); font-size: .6rem; }
   body.is-touch .crew-panel button { min-height: 36px; padding: 0 6px; }
 }
 /* Sideways, the service menu stays above the stick. Its text already says why it is not ready. */
@@ -120,4 +133,4 @@ body.is-touch .crew-panel [data-map] { max-width: 210px; overflow: hidden; text-
   body.is-touch #deck-service header { display: none; }
   body.is-touch #deck-service p { line-height: 1.25; padding-bottom: 0; }
 }
-@media (orientation: portrait) { body.is-touch .sim-sound { left: 10px; right: auto; } }
+

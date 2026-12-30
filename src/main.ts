@@ -79,9 +79,10 @@ import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
-import { createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
-import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
-import { addResult, EXERCISE_KINDS, nextKind, record, type ExerciseResult } from "./exerciseResults";
+import { judgeExercise, readMeasures } from "./measures";
+import { createNews, createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
+import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, randomFrom, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
+import { addResult, EXERCISE_KINDS, nextKind, record, termsFor, USUAL, type ExerciseResult } from "./exerciseResults";
 import { createRangeMarks } from "./rangeView";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
@@ -757,6 +758,8 @@ async function start(): Promise<void> {
   document.body.appendChild(cover);
   const pauseText = document.createElement("div");
   cover.append(pauseText);
+  // The keys and credits are for reading while stopped, not while flying.
+  if (missionsEnabled) cover.append(hint);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
   const askRadar = () => map?.radar(radioTraffic?.reports());
   const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? (request, station) => { if (request === "picture") askRadar(); return radioTraffic?.ask(request, station) ?? false; } : undefined, (now, channel) => {
@@ -789,8 +792,9 @@ async function start(): Promise<void> {
     const seed = params.has("exercise") ? Number(params.get("exercise")) || 0 : world.seed + Math.floor(world.time) + flights++ * 7919;
     flownBefore = world.exercises;
     // `?kind=` asks for one kind. Otherwise it is never the same kind twice running.
-    const kind = EXERCISE_KINDS.find(k => k === params.get("kind")) ?? (params.has("exercise") ? "ship" : nextKind(seed, flownBefore));
-    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind);
+    const mood = readMeasures(world.saved);
+    const kind = EXERCISE_KINDS.find(k => k === params.get("kind")) ?? (params.has("exercise") ? "ship" : nextKind(randomFrom(seed), flownBefore, mood));
+    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind, params.has("exercise") ? USUAL : termsFor(mood));
     stores.others.push(exercise.target);
     const first = exerciseTask(exercise);
     Object.assign(stores, first.kind === "contact" ? { objective: "contact", contact: first.contact } : { objective: "target", selected: exercise.target.id });
@@ -810,7 +814,7 @@ async function start(): Promise<void> {
   };
   beginExercise();
   const awaitingOrders = () => !!exercise && exercise.elapsed < 1 && exerciseNews.length > 0;
-  const showTask = createTaskHold();
+  const showTask = createTaskHold(), taskNews = createNews(), waitingNews = createNews();
   /** How the job in hand stands, from whoever owns it. */
   const taskStatus = (): TaskStatus | undefined => realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : undefined);
   /** The crew hears the news once the panel is ready for it. */
@@ -820,7 +824,7 @@ async function start(): Promise<void> {
       if (assign) panel?.assign(assign);
       if (say) panel?.warn({ keys: [], caption: say }, session.flight.simulationTime);
       // The world may have been kept already at this very moment, without the result.
-      if (result) { world.exercises = addResult(world.exercises, result); keptAt = -1; keepWorld(); }
+      if (result) { world.exercises = addResult(world.exercises, result); if (radioTraffic) judgeExercise(radioTraffic.measures, { met: result.met, judged: result.of, lost: !!result.lost }); keptAt = -1; keepWorld(); }
       if (debrief) { map?.rub(HULK); map?.close(); if (!session.flight.lost) setPaused(true); }
     }
   };
@@ -1045,14 +1049,19 @@ async function start(): Promise<void> {
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
     if (guide && exercise && exercise.phase !== "done") missionElement.textContent = awaitingOrders() ? "EXERCISE · STAND BY FOR ORDERS" : onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall.call ? "REAL · " + missionElement.textContent
-      : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
+      : missionElement.textContent + (waitingNews(stores.objective, session.flight.simulationTime) ? "\nEXERCISE WAITING · CHOOSE IT ON MAP" : "");
     const job = guide ? showTask(taskStatus(), session.flight.simulationTime) : undefined;
-    if (job) missionElement.textContent = taskText(missionElement.textContent ?? "", job);
+    if (job) {
+      const line = missionElement.textContent ?? "";
+      const guiding = document.body.classList.contains("is-on-deck") || ["ark", "lossiemouth"].includes(stores.objective) || / \d+ M · /.test(line);
+      missionElement.textContent = taskText(line, job, { fresh: taskNews(job.todo, session.flight.simulationTime), guiding });
+    }
     missionElement.dataset.task = job?.state ?? "";
     document.body.classList.toggle("has-task", !!job);
     document.body.classList.toggle("has-result", isResult(job));
     map?.task(job);
-    if (guide && damage) missionElement.textContent += "\n" + damage;
+    // In the cockpit the warning line says it, except on the deck, where there is none.
+    if (guide && damage && (cameraMode !== PILOT || document.body.classList.contains("is-on-deck"))) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
     const doing = exercise && exercise.phase !== "done" && onExercise(stores) ? "EXERCISE" : objectiveText(stores.objective, stores.training);

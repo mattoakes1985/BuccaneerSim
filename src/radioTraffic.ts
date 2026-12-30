@@ -68,8 +68,8 @@ export interface RadioTrafficOptions {
   flights: readonly RadioFlight[];
   /** Aircraft that check in with radar as they patrol. */
   patrols: readonly { id: string; radar: string }[];
-  /** Friendly aircraft the listener can call: how the listener asks, and how the radar station names them. */
-  friends?: Readonly<Record<string, { ask?: string; name: string }>>;
+  /** Friendly aircraft the listener can call: how the listener asks, how the radar station names them, and how it calls them up. */
+  friends?: Readonly<Record<string, { ask?: string; name: string; call?: string }>>;
   /** A ship that controls her own deck, and the aircraft she operates. The ship is also in `ships`. */
   carrier?: { ship: string; aircraft: string };
   radar: string;
@@ -84,7 +84,9 @@ export interface RadioTrafficOptions {
 }
 
 const OBSERVE_SECONDS = 0.25;
-const CONTACT_COOLDOWN = 12, CONTACT_MEMORY = 120, CHECK_IN_COOLDOWN = 900;
+const CONTACT_COOLDOWN = 12, CONTACT_MEMORY = 120, CHECK_IN_COOLDOWN = 420;
+/** Calls to other aircraft that the listener only overhears: how often each kind comes, and the quiet left between any two of them. */
+const VECTOR_COOLDOWN = 60, PASSED_COOLDOWN = 600, PASSED_NM = 40, PASSING_COOLDOWN = 300, PASSING_NM = 8, PASSING_FEET = 3000, IN_SIGHT_NM = 5, KEEP_CLEAR_NM = 6, CHATTER_GAP = 30;
 /** Close to the field the tower has the aircraft, so losing it from radar is not worth a call. */
 const SERVICE_COOLDOWN = 30, TOWER_NM = 5;
 /** Updates come when a threat has moved noticeably, one a minute at most, and less often for ships and once it has been named. */
@@ -162,13 +164,18 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const { isAi = () => true } = options;
   const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
   const seen = new Map<string, Seen>(), reported = new Map<string, number>(Object.entries(options.memory?.reported ?? {})), held = new Set<string>();
-  const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>(), whereabouts = new Map<string, ContactCall>();
+  const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>(), fromListener = new Map<string, ContactCall>();
   /** The last call about each threat on this flight, and whether its position was from the listener. */
   const called = new Map<string, { at: number; bearing: number; rangeNm: number; own: boolean; heading: number; altitudeFt: number }>(), courses = new Map<string, { northMps: number; eastMps: number }>();
   const pending: TheatreEvent[] = [];
   let observedAt = -Infinity, identified = false, unseenSince: number | undefined, coursesAt = -Infinity;
   /** Strangers the listener has answered about, those they are going to look at, and aircraft they have been asked to look at. */
   const settled = new Set<string>(), looking = new Set<string>(), requested = new Set<string>();
+  /** Aircraft the listener has been told to leave to the fighters. */
+  const left = new Set<string>();
+  /** When radar last had something to say to other aircraft, and who has taken off without checking in yet. */
+  let chatterAt = -Infinity;
+  const departed = new Set<string>();
   /** When the listener was last asked to find each ship. */
   const foundAt = new Map<string, number>();
   const asked: { request: RadioRequest; alert?: string }[] = [];
@@ -253,10 +260,62 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     }
   }
 
+  /** The controller's directions to the fighters, from their own position. */
+  function vector(target: string) {
+    const { leader, radar } = options.flights[0], own = world.tracks.find(t => t.id === leader && t.live), contact = world.tracks.find(t => t.id === target);
+    if (!own || !contact || known.has(target)) return;
+    call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "unknownAt", ...whereabouts(own, contact)), line(leader, radar, "looking")], 20);
+  }
+  /** Bearing, range and relative height of one track from another. */
+  function whereabouts(own: RadarTrack, other: RadarTrack) {
+    const { bearing, rangeNm, differenceFt } = airContact({ ...own, heading: 0 }, other), miles = Math.max(1, Math.round(rangeNm));
+    return [...digits(Math.round(bearing) % 360, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles", other.surface ? "surface" : vertical(differenceFt)];
+  }
+
+  /**
+   * Radar's other work, which the listener overhears: directions to the fighters, contacts passed to patrols, and traffic near them.
+   * It says only what its own tracks show, and never needs an answer from the listener.
+   */
+  function others() {
+    const { time, tracks, listener } = world, station = options.radar, { flights: [fighters], friends = {} } = options;
+    const target = mission()?.target;
+    if (fighters && target && fightersAfter(target) && state(fighters.leader)?.sortie?.leg === "away" && !mission()!.seen && network.ready(fighters.leader + ":mission", VECTOR_COOLDOWN, time)) vector(target);
+    // The channel is left clear for a listener about to see what an unknown contact is.
+    if (time - chatterAt < CHATTER_GAP || tracks.some(t => stranger(t.id) && t.live && distanceNm(t) < KEEP_CLEAR_NM)) return;
+    const say = (topic: string, lines: RadioTransmission[]) => { if (call(station, topic, lines)) chatterAt = time; };
+    for (const id of departed) if (friends[id]?.call && tracks.some(t => t.id === id && t.live)) {
+      departed.delete(id);
+      return say(id + ":airborne", [line(id, station, "airborne"), line(station, id, friends[id].call!, "identified")]);
+    }
+    const held = options.patrols.flatMap(({ id }) => {
+      const track = tracks.find(t => t.id === id && t.live), name = friends[id]?.call;
+      return track && name && id !== listener.stationId ? [{ id, track, name }] : [];
+    });
+    const near = (a: RadarTrack, b: RadarTrack) => Math.hypot(a.north - b.north, a.east - b.east) / NM;
+    // A contact goes to the patrol nearest to it. The one that finds ships knows about those already.
+    for (const t of tracks) {
+      if (!options.strangers?.[t.id] || !t.live || !reported.has(t.id) || !network.ready(t.id + ":passed", PASSED_COOLDOWN, time)) continue;
+      const nearest = held.filter(({ id, track }) => near(track, t) <= PASSED_NM && !(t.surface && id === options.surfaceSearch)).sort((a, b) => near(a.track, t) - near(b.track, t))[0];
+      if (nearest) return say(t.id + ":passed", [line(station, nearest.id, nearest.name, ...(stranger(t.id) ? ["unknownAt"] : [options.strangers[t.id].identity, "bearing"]), ...whereabouts(nearest.track, t)), line(nearest.id, station, "roger")]);
+    }
+    // Friendly traffic, the listener included.
+    for (const { id, track, name } of held) for (const t of tracks) {
+      if (t.id === id || !t.live || t.surface || options.strangers?.[t.id] || near(track, t) > PASSING_NM || Math.abs(t.altitude - track.altitude) > PASSING_FEET * FEET) continue;
+      // Only one of a pair is told, and only as they come together.
+      const pair = [id, t.id].sort().join("+") + ":passing";
+      const closing = (t.north - track.north) * (t.northMps - track.northMps) + (t.east - track.east) * (t.eastMps - track.eastMps) < 0;
+      if (closing && network.ready(pair, PASSING_COOLDOWN, time)) return say(pair, [line(station, id, name, "traffic", "bearing", ...whereabouts(track, t)), line(id, station, near(track, t) <= IN_SIGHT_NM ? "visual" : "roger")]);
+    }
+  }
+
   function deck() {
     if (!options.carrier) return;
     const { ship, aircraft } = options.carrier, s = state(aircraft), before = seen.get(aircraft), { time, listener } = world;
     if (world.foulDeck && network.ready("foul", WAVE_OFF_COOLDOWN, time)) call(ship, "foul", [line(ship, listener.stationId, "waveOff")], 4, "urgent");
+    if (s && before) {
+      if (!airborne(s)) departed.delete(aircraft);
+      else if (before.phase === "takeoff") departed.add(aircraft);
+    }
     if (!s?.sortie || before?.leg !== "air" || s.sortie.leg !== "air") return;
     const finals = s.sortie.plan.air.touchdown - 2500;
     if (before.along < finals && s.sortie.along >= finals) call(ship, aircraft + ":final", [line(aircraft, ship, "final"), line(ship, aircraft, "land")], 14);
@@ -304,15 +363,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       return;
     }
     const { type, target } = event;
-    const { leader, radar } = options.flights[0], { time, tracks } = world;
+    const { leader, radar } = options.flights[0], { time } = world;
     if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 45, "prompt");
-    if (type === "vector") {
-      const own = tracks.find(t => t.id === leader), contact = tracks.find(t => t.id === target);
-      if (!own || !contact || known.has(target)) return;
-      const { bearing, rangeNm, differenceFt } = airContact({ ...own, heading: 0 }, contact), miles = Math.max(1, Math.round(rangeNm));
-      call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "unknownAt", ...digits(Math.round(bearing) % 360, 3), "range",
-        ...digits(miles), miles === 1 ? "mile" : "miles", vertical(differenceFt))], 20);
-    }
+    if (type === "vector") vector(target);
     if (type === "identified") {
       call(radar, leader + ":mission", [{ ...line(leader, radar, "bear"), contact: { id: target, name: options.strangers?.[target]?.name ?? "Soviet Bear", friendly: false } }, line(radar, leader, "patrol")], 60);
       // The controller knows from now on, whether or not the listener was in range to hear it.
@@ -345,7 +398,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       const ship = world.ships?.find(other => other.id === id), s = ship ? { ...ship, altitude: 0 } : state(id);
       if (!s) continue;
       const rangeNm = Math.hypot(distanceNm(s), (s.altitude - listener.altitude) / NM);
-      whereabouts.set(id, { id, name: title, friendly: false, surface: !!ship, position: { bearing: airContact(listener, s).bearing, rangeNm: distanceNm(s) } });
+      fromListener.set(id, { id, name: title, friendly: false, surface: !!ship, position: { bearing: airContact(listener, s).bearing, rangeNm: distanceNm(s) } });
       if (!trackedAt.has(id) || tracks.some(t => t.id === id)) trackedAt.set(id, time);
       if (known.has(id)) {
         // Off radar and out of sight: whatever appears next is a new contact.
@@ -408,7 +461,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     }
     for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) {
       // Hidden in the plot of whoever is alongside, it is still the contact the fighters are after.
-      if (!fightersAfter(id)) for (const set of [settled, looking, requested]) set.delete(id);
+      if (!fightersAfter(id)) for (const set of [settled, looking, requested, left]) set.delete(id);
       reported.delete(id);
       called.delete(id);
       courses.delete(id);
@@ -426,7 +479,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     const report = (t: typeof contacts[number]) => {
       const news = covered(t), look = news && world.busy !== "engaged" && firstThere(own!, t);
       if (news && !look && reported.has(t.id)) {
-        if (call(station, "contact", [line(station, listener.stationId, "player", "keepClear")], 30, "prompt")) requested.add(t.id);
+        if (call(station, "contact", [line(station, listener.stationId, "player", "keepClear")], 30, "prompt")) { requested.add(t.id); left.add(t.id); }
         return;
       }
       const { identity } = options.strangers![t.id], fresh = !reported.has(t.id), miles = Math.max(1, Math.round(t.rangeNm)), bearing = Math.round(t.bearing) % 360;
@@ -442,8 +495,10 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         ...(steer !== undefined && turn(compass(listener.heading), steer) > ON_COURSE_DEGREES && turn(t.bearing, steer) >= SAME_STEER ? ["steer", ...heading(steer)] : []), ...(look ? ["look"] : [])),
         contact: { id: t.id, name: contactName(t.id, strangerName), friendly: false, surface: !!t.surface, position: { bearing, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } }], 30, fresh || news ? "prompt" : "routine");
       if (!accepted) return;
+      const finder = search && options.friends?.[search]?.call;
+      if (found.length && finder) call(station, "keepWatch", [line(station, search, finder, "keepWatch")], 60);
       if (fresh && t.surface && stranger(t.id) && world.busy !== "engaged") foundAt.set(t.id, time);
-      if (news) requested.add(t.id);
+      if (news) { requested.add(t.id); if (!look) left.add(t.id); }
       reported.set(t.id, time);
       called.set(t.id, { at: time, bearing: t.bearing, rangeNm: t.rangeNm, own: !!own, heading: turned ? course : last!.heading, altitudeFt: height ? t.altitudeFt : last!.altitudeFt });
     };
@@ -453,6 +508,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       if (!stranger(t.id) && t.surface && !looking.has(t.id)) return false;
       if (own && t.rangeNm <= UPDATE_NEAREST_NM) return false;
       if (covered(t)) return true;
+      // The fighters are told where it is now, not a listener who is not going there.
+      if (!t.surface && last && fightersAfter(t.id) && !looking.has(t.id) && (!own || left.has(t.id) || settled.has(t.id) || mission()!.seen >= TAKEN_OVER_SECONDS)) return false;
       if (!last) return true;
       if (time - last.at < (stranger(t.id) && !t.surface && (looking.has(t.id) || !settled.has(t.id)) ? UPDATE_COOLDOWN : SLOW_COOLDOWN)) return false;
       if (t.surface && last.own === !!own) {
@@ -614,7 +671,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     /** A call about a contact, or an order, has yet to be heard to its end. */
     closing: () => pending.length > 0 || asked.length > 0 || ["contact", "order", "handOver", "answer"].some(topic => network.pending(topic, observedAt)),
     /** Where a stranger is from the listener. Only for one the crew is staying with. */
-    whereabouts: (id: string): ContactCall | undefined => whereabouts.get(id),
+    whereabouts: (id: string): ContactCall | undefined => fromListener.get(id),
     /** The call that lets the listener leave an aircraft has yet to go out. */
     releasing: () => network.waiting("handOver", observedAt),
     /** The listener has agreed to look at this contact and has not been released. */
@@ -638,13 +695,14 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       for (const { id, radar: controller } of options.patrols) {
         const s = state(id), before = seen.get(id);
         if (s && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
-          call(controller, id + ":normal", [line(id, controller, "normal")], 40);
+          call(controller, id + ":normal", [line(id, controller, "normal"), ...(options.friends?.[id]?.call ? [line(controller, id, options.friends[id].call!, "roger")] : [])], 40);
       }
       deck();
       warnings();
       sightings();
       handOver();
       radar();
+      others();
       if (!talkdown()) landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },

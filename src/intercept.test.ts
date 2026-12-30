@@ -47,7 +47,7 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
     const { status, over, watched } = watch(theatre, CRUISER_ID, going ? BEAR_ID : undefined, "NEXT", t), stage = status && `${status.state}: ${status.todo.replace(/ · \d$/, "")}`;
     if (stage && stage !== shown.at(-1)) { shown.push(stage); if (status.state === "done") doneAt.push(t); }
     // The distance shown comes from the mark the navigator keeps, so the two must never disagree.
-    if (watched && status!.todo.includes("SABRE")) assert.equal(status!.todo.startsWith("TOO FAR"), watched.position!.rangeNm > 5);
+    if (watched && /SABRE|TOO FAR/.test(status!.todo)) assert.equal(status!.todo.startsWith("TOO FAR"), watched.position!.rangeNm > 5);
     if (watched) followed++;
     if (over) { going = false; overAt.push(t); givenBack.push(lines.length); }
     const sent = theatre.next(t, { busy: false, routine: true });
@@ -122,6 +122,6 @@ test("flying to the Bear without being asked has an end too", () => {
 test("a player who leaves the Bear before Sabre arrives is told to close in again", () => {
   const { shown, followed } = sortie("Investigating", { wander: true });
   assert.ok(followed > 100, "the mark is kept up to date");
-  assert.ok(shown.includes("open: TOO FAR AWAY · STAY WITHIN 5 NM UNTIL SABRE ARRIVES"), shown.join("\n"));
+  assert.ok(shown.includes("open: TOO FAR AWAY · CLOSE TO 5 NM"), shown.join("\n"));
   assert.equal(shown.at(-1), "done: JOB DONE · SOVIET BEAR IDENTIFIED");
 });

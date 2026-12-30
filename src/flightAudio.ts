@@ -154,15 +154,17 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
     for (const player of radioPlayers) player.stop();
     radioPlayers.clear();
   };
-  const transmit = (takes: readonly RadioClip[], urgent: boolean) => {
+  /** True when the call can be heard. */
+  const transmit = (takes: readonly RadioClip[], urgent: boolean): boolean => {
     stopRadio();
     radioUrgent = urgent;
-    if (!ctx || !radioBank || !radioVoice || !radioBus || !radioStatic || ctx.state !== "running" || document.hidden || muted || paused) return;
+    if (!ctx || !radioBank || !radioVoice || !radioBus || !radioStatic || ctx.state !== "running" || document.hidden || muted || paused) return false;
     radioVoice.gain.setValueAtTime(radioLevel(), ctx.currentTime);
     for (const player of scheduleTransmission(ctx, radioBus, radioBank, radioStatic, takes, ctx.currentTime + 0.01)) {
       player.addEventListener("ended", () => radioPlayers.delete(player));
       radioPlayers.add(player);
     }
+    return radioLevel() > 0;
   };
   const stop = () => {
     pending = undefined;
