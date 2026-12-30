@@ -8,7 +8,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { Atmosphere } from "./atmosphere";
 import { Swell } from "./swell";
-import { OUTLINE, shadowAlpha } from "./shadowShape";
+import { groundSlope, OUTLINE, shadowAlpha } from "./shadowShape";
 
 const PAD = 2;
 const PIXELS_PER_METRE = 6;
@@ -91,7 +91,7 @@ export function createAircraftShadow(scene: Scene, ground: (x: number, z: number
     const e = 8;
     const gy = ground(hx, hz);
     if (swell) swell.overWater = gy === 0;
-    const sx = (ground(hx + e, hz) - ground(hx - e, hz)) / (2 * e), sz = (ground(hx, hz + e) - ground(hx, hz - e)) / (2 * e);
+    const sx = groundSlope(ground(hx - e, hz), gy, ground(hx + e, hz), e), sz = groundSlope(ground(hx, hz - e), gy, ground(hx, hz + e), e);
     if (Number.isNaN(planeY) || Math.abs(gy - planeY) > 40) { planeY = gy; slopeX = sx; slopeZ = sz; }
     planeY += (gy - planeY) * blend; slopeX += (sx - slopeX) * blend; slopeZ += (sz - slopeZ) * blend;
     // y = planeY + slopeX (x - hx) + slopeZ (z - hz), lifted a little to sit on the grass.
