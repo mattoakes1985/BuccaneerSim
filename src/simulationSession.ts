@@ -5,6 +5,7 @@ import { SIMULATION_STEP_SECONDS } from "./simulation.ts";
 import { createSessionEntities } from "./sessionEntities.ts";
 import { createSimulationClock } from "./simulationClock.ts";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry.ts";
+import { crashed } from "./crash.ts";
 import { stepAirframeDamage } from "./airframeDamage.ts";
 import { createShipGuns, type ShipGuns } from "./shipGuns.ts";
 import { stepStores, type Stores } from "./stores.ts";
@@ -61,6 +62,10 @@ export function createSimulationSession(initialFlight: FlightState, stores: Stor
           stepStores(stores, state, ground);
           stepAirframeDamage(state, before, stores.impacts);
           for (const battery of guns) battery.step(state);
+        }
+        if (!state.lost) {
+          const lost = crashed(state, before, environment);
+          if (lost) state.lost = lost;
         }
         observeTick?.(state, clock.seconds);
       });

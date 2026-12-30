@@ -141,6 +141,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   try {
     muted = localStorage.getItem("buccaneer-nav-muted") === "yes";
   } catch {}
+  let blast: AudioBuffer | undefined, blastsUntil: number[] = [];
   const level = () => Number(nav?.value ?? 0) / 100;
   // Other stations: their own player set, so an intercom call does not cut them off.
   const radioPlayers = new Set<AudioBufferSourceNode>();
@@ -304,6 +305,29 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       paused = value;
       stop();
       stopRadio();
+    },
+    /** A shell bursting nearby: a dull thump with a crack in front when close. Made here, no recording. */
+    thump(loudness: number, delay: number) {
+      if (!ctx || ctx.state !== "running" || document.hidden || paused) return;
+      const now = ctx.currentTime, volume = Number(aircraft.value) / 100 * loudness;
+      blastsUntil = blastsUntil.filter(t => t > now);
+      if (volume < 0.01 || blastsUntil.length >= 8) return;
+      if (!blast) {
+        blast = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const samples = blast.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 6);
+      }
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain(), at = now + delay;
+      source.buffer = blast;
+      source.playbackRate.value = 0.7 + 0.4 * Math.random();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(200 + 2600 * loudness, at);
+      filter.frequency.exponentialRampToValueAtTime(90, at + 0.35);
+      gain.gain.value = 1.6 * volume;
+      source.connect(filter).connect(gain).connect(ctx.destination);
+      source.start(at);
+      source.stop(at + 0.95);
+      blastsUntil.push(at + 0.95);
     },
     update(state: FlightState, mode: number, holding: boolean) {
       if (ctx && radioVoice) radioVoice.gain.setTargetAtTime(radioLevel(), ctx.currentTime, 0.05);

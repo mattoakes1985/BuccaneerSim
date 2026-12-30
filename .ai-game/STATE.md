@@ -777,3 +777,9 @@ A check on real hardware found the fixed marshals hard to see from the cockpit a
 Pass condition: she never fires unless bombs hit or land near her on this flight; once attacked she is a risk that turning reduces; one setting switches her off.
 
 Guns live with the flight, not the save, so an old attack never makes shadowing dangerous. Bursts are aimed at where a steady course would take the player. In 60 simulated 40-second passes at 1,500 m, most steady ones were damaged and far fewer weaving ones. Sources cover the armament only; the rest is provisional. User verdict pending.
+
+## E13.2, E20.3 · Crashes end the flight, and gunfire is noticeable · 2026-12-30
+
+Pass condition: hitting the sea or ground the wrong way ends the flight with a clear choice to restart, and being shot at is plain in chase and cockpit views without changing how dangerous she is.
+
+A check on real hardware found the aircraft sliding inverted on the sea, and shell bursts in view only 6 to 10% of the time under fire. Tracer (cosmetic, never hits) now passes the aircraft, real bursts are heard and shake the view. In simulated steady passes something is in view ahead about 76% of the time on a full pass and over 90% flying away; the gap is while she is abeam. Gun range, rate and accuracy are unchanged. The crash, tracer and flames were seen in software WebGL2; the sound has not been heard. All limits are provisional. User verdict pending.

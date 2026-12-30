@@ -76,6 +76,8 @@ import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, strikeName } from "./fleet";
 import { damagedFrom, damageReport } from "./airframeDamage";
+import { lostText } from "./crash";
+import { createGunfire } from "./gunfire";
 import { createFlakView } from "./flakView";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
@@ -471,7 +473,7 @@ function aim(camera: FreeCamera, forward: Vector3, above: Vector3, yaw: number, 
 
 function updateFlightPresentation(
   aircraft: TransformNode, camera: FreeCamera, cockpit: PilotCockpit, state: FlightState, cameraMode: number,
-  look: { yaw: number; pitch: number }, chase: { state?: ChaseState }, head: { state: HeadState }, tracked: TrackedPose, seconds: number, ground: number,
+  look: { yaw: number; pitch: number }, chase: { state?: ChaseState; jolt?: number }, head: { state: HeadState }, tracked: TrackedPose, seconds: number, ground: number,
 ): void {
   const presentation = flightPresentation(state);
   aircraft.position.copyFromFloats(presentation.position.x, presentation.position.y, presentation.position.z);
@@ -496,7 +498,7 @@ function updateFlightPresentation(
   head.state = stepHead(head.state, {
     rollRate: state.angularVelocityBody.x, pitchRate: state.angularVelocityBody.y, yawRate: state.angularVelocityBody.z,
     loadFactor: state.loadFactor, speedMps: target.speedMps, angleOfAttackRadians: state.angleOfAttackRadians,
-    rollRadians: state.rollRadians, onGround: state.onGround,
+    rollRadians: state.rollRadians, onGround: state.onGround, jolt: chase.jolt,
   }, seconds);
 
   if (cameraMode === PILOT) {
@@ -538,6 +540,7 @@ function updateFlightPresentation(
     if (state.carrier) offset.y += 3.2 * state.carrier.hookPosition;
     offset.applyRotationQuaternionInPlace(spin);
     camera.position.copyFrom(aircraft.position.add(offset).add(v(view.up).scale(-look.pitch * 14)));
+    if (chase.jolt) camera.position.addInPlace(up.scale(Math.sin(state.simulationTime * 71) * chase.jolt * 0.35)).addInPlace(right.scale(Math.sin(state.simulationTime * 53) * chase.jolt * 0.25));
     camera.position.y = Math.max(camera.position.y, ground + 1.5);
     // A deliberate drag down to wheel height restores the close orbit.
     const side = Math.sin(look.yaw) * Math.max(0, 1 - Math.max(0, look.pitch) * 2.5);
@@ -603,7 +606,7 @@ async function start(): Promise<void> {
   const sight = createSight();
   const look = createLook(renderCanvas);
   let padLooking = false;
-  const chase: { state?: ChaseState } = {};
+  const chase: { state?: ChaseState; jolt?: number } = {};
   const head: { state: HeadState } = { state: createHead() };
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
@@ -612,7 +615,7 @@ async function start(): Promise<void> {
   let map: MapPanel | undefined;
   const pad = createGamepadControls(command => {
     if (map?.command(command)) return;
-    if (command === "pause") { if (!document.querySelector(".area-select")) setPaused(!paused); }
+    if (command === "pause") { if (!document.querySelector(".area-select")) togglePaused(); }
     else input.command(command);
   });
   // Head tracking needs a webcam and a pointer-and-keyboard setup; it never starts without being asked.
@@ -625,7 +628,8 @@ async function start(): Promise<void> {
     const air = plan.objective === "target"
       ? { ...region.strikeStart, headingRadians: Math.atan2(ship.east - region.strikeStart.eastMetres, ship.north - region.strikeStart.northMetres) }
       : AIR_START;
-    return startMoray(start, field, air, air.altitudeMetres, time);
+    // A damaged aircraft starts at about 6,000 ft, so there is time to feel what is wrong with her.
+    return startMoray(start, field, air, params.get("damage") ? 1_830 : air.altitudeMetres, time);
   };
   const startFlight = (start: Start): FlightState => {
     repairShips(world);
@@ -635,6 +639,7 @@ async function start(): Promise<void> {
   };
   const terrainEnvironment: FlightEnvironment = {
     groundHeightMetres: groundHeight,
+    isSea: (north, east) => !terrain.isLand(east, north),
   };
   // Repeatable benchmark flight (roadmap P0): ?bench=250 or ?bench=1000 (feet), optional &view=pilot (default chase).
   // Hands-off level flight from a fixed start over Lossiemouth; per-frame times go to window.__bench.
@@ -671,6 +676,7 @@ async function start(): Promise<void> {
   const { cruiser } = world;
   const already = scene.materials.length;
   const drawFlak = createFlakView(scene);
+  let gunfire = createGunfire();
   const cruiserView = cruiser && createShip(scene, cruiser.kind, cruiser.id, air, cruiser.speedMps);
   shadeScenery(scene.materials.slice(already), air);
   const surfaceShips = () => { const state = session.registry.get(CRUISER_ID)?.state as SurfaceShip | undefined; return state ? [{ id: CRUISER_ID, state }] : []; };
@@ -735,7 +741,7 @@ async function start(): Promise<void> {
   pauseButton.setAttribute("aria-label", "Pause");
   document.body.appendChild(pauseButton);
   let cruisePilot: ReturnType<typeof createCruisePilot> | undefined;
-  const cruiseEligible = () => stores.objective === "free" && canUseCruisePilot(session.flight);
+  const cruiseEligible = () => !session.flight.lost && stores.objective === "free" && canUseCruisePilot(session.flight);
   const takeControl = document.createElement("button");
   takeControl.className = "sim-ai-control";
   takeControl.type = "button";
@@ -757,6 +763,8 @@ async function start(): Promise<void> {
   let warming = !bench;
   let steadyFrames = 0;
   let paused = false;
+  /** When the aircraft was lost, on the page's clock. The end is shown a moment later. */
+  let lostAt = 0;
   const setPaused = (value: boolean): void => {
     if (warming) return;
     paused = value;
@@ -766,9 +774,11 @@ async function start(): Promise<void> {
     pauseButton.textContent = paused ? "▶" : "II";
     pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
     sound?.pause(paused);
-    pauseText.textContent = pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
+    pauseText.textContent = session.flight.lost ? lostText(session.flight.lost) : pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
     cover.classList.toggle("is-hidden", !paused);
   };
+  // A lost aircraft cannot be flown on, only replaced.
+  const togglePaused = () => setPaused(!paused || !!session.flight.lost);
   if (!bench) {
     const retry = document.createElement("button");
     retry.className = "sim-retry";
@@ -811,9 +821,9 @@ async function start(): Promise<void> {
     actions.append(retry, change, engagePilot);
     cover.append(actions);
   }
-  pauseButton.addEventListener("click", () => setPaused(!paused));
+  pauseButton.addEventListener("click", togglePaused);
   window.addEventListener("keydown", event => {
-    if (!document.querySelector(".area-select") && !event.defaultPrevented && (event.code === "KeyP" || event.code === "Escape") && !event.repeat) setPaused(!paused);
+    if (!document.querySelector(".area-select") && !event.defaultPrevented && (event.code === "KeyP" || event.code === "Escape") && !event.repeat) togglePaused();
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
 
@@ -829,6 +839,8 @@ async function start(): Promise<void> {
     const requestedStart = input.consumeStart();
     if (requestedStart) {
       setCruisePilot(false);
+      if (session.flight.lost && paused) setPaused(false);
+      gunfire = createGunfire();
       if (takeForgotten()) world = openWorld(1 + Math.floor(Math.random() * 1e6));
       else { keepWorld(); world = openWorld(); }
       const restartedFlight = startFlight(requestedStart);
@@ -864,8 +876,12 @@ async function start(): Promise<void> {
       if (code === "KeyZ") session.flight = toggleWingFold(session.flight);
       else if (!phase || phase === "flying" || phase === "bolter" || (phase === "taxi" && code !== "KeyG")) session.flight = applySelection(session.flight, code);
     }
-    const release = input.consumeRelease() && !holding;
-    const hook = input.consumeHook() && !holding;
+    const { lost } = session.flight;
+    if (!lost) lostAt = 0;
+    else if (!lostAt) { lostAt = performance.now(); setCruisePilot(false); }
+    else if (!paused && !bench && performance.now() - lostAt > 2500) setPaused(true);
+    const release = input.consumeRelease() && !holding && !lost;
+    const hook = input.consumeHook() && !holding && !lost;
     const carrierPhase = session.flight.carrier?.phase;
     const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
     const hookAction = hook && (carrierPhase === "stopped" || (!session.flight.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
@@ -885,6 +901,10 @@ async function start(): Promise<void> {
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
       (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips); });
+    const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
+    chase.jolt = fire.jolt;
+    for (const { loudness, delay } of fire.heard) sound?.thump(loudness, delay);
+    if (session.flight.lost && !lost) sound?.thump(1, 0);
     for (const { id, state } of surfaceShips()) state.named = radioTraffic?.recognised(id);
     if (session.flight.simulationTime - keptAt >= 5) keepWorld();
     updateStores?.(stores);
@@ -904,10 +924,11 @@ async function start(): Promise<void> {
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling) : "";
-    const damage = [session.guns.some(g => g.bursts.length) && "UNDER FIRE", damageReport(session.flight)].filter(Boolean).join("\n");
+    const damage = session.flight.lost ? "AIRCRAFT LOST" : [session.guns.some(g => g.bursts.length) && "UNDER FIRE", damageReport(session.flight)].filter(Boolean).join("\n");
     if (guide && damage) missionElement.textContent += "\n" + damage;
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
-    sound?.update(session.flight, cameraMode, holding);
+    if (session.flight.lost) aircraft.setEnabled(false);
+    sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
     panel?.update(session.flight, stores, guide, holding, warming);
     map?.update(session.flight, warming);
     servicePanel?.(session.flight, stores, service, holding);
@@ -923,7 +944,7 @@ async function start(): Promise<void> {
       camera.position.copyFromFloats(motion.east + 260, 60, motion.north - 160);
       camera.setTarget(new Vector3(motion.east, 10, motion.north));
     }
-    drawFlak(session.guns.flatMap(g => g.bursts), session.clock.seconds);
+    drawFlak(session.guns.flatMap(g => g.bursts), fire.rounds, session.flight, session.clock.seconds);
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();
     updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined), i => !!traffic[i].unidentified && !radioTraffic?.recognised(traffic[i].id));

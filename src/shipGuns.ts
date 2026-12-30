@@ -37,6 +37,8 @@ export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_
     /** Shells in the air and recent bursts. `at` is when each goes off. */
     bursts: bursts as readonly Burst[],
     firing,
+    /** Where her light guns' tracer comes from. */
+    muzzle: () => ({ north: ship.motion.north, east: ship.motion.east, altitude: 15 }),
     /** Call after the ship and the bombs have been stepped. */
     step(flight: FlightState) {
       const now = flight.simulationTime, total = ship.hits + ship.nearMisses;
