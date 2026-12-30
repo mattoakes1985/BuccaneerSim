@@ -219,6 +219,8 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         }
       }
     },
+    /** Something that cannot wait, even when the navigator was told to be quiet. */
+    interrupt: (reply: Reply, now: number) => acknowledge(reply, now),
     update(state: FlightState, stores: Stores, guide: StrikeGuide | null): Reply | null {
       // Continue tracking releases and impacts even during silence, so a
       // later request never causes a previous event to be announced.

@@ -791,3 +791,11 @@ User report: "the radar folk aren't helpful. they only announce friendlies!"
 Cause, measured over 30 simulated ten-minute flights in six new and saved worlds: every flight at 1,000 ft had unidentified calls (156 in all, against 34 friendly ones), but every one was silent, because its phrases had never been recorded. All the friendly calls were voiced. At 200 ft only one flight in 30 had an unidentified call, since the radar could not see the player and gave up. The number of Soviet visits was not the problem and is unchanged.
 
 Moray Radar now reports only aircraft and ships that are not friendly: bearing, range, height in thousands of feet ("angels"), heading and an intercept steer. Updates follow movement, at most one a minute, less often for ships and named contacts. A listener below cover gets positions from Lossiemouth. Contacts from an earlier flight are given again as updates. Friendly announcements are gone; collision warnings stay. Patrol check-ins are every 15 minutes instead of 7. Repeat of the measurement: threats in 30 of 30 flights at both 200 and 1,000 ft, first after about 20 seconds, no friendlies. All 29 unrecorded phrases now have takes. Spoken digits take 0.6 to 0.9 seconds each, so updates leave out an unchanged height or heading and a steer close to the bearing goes unsaid. A full first report still lasts up to about 18 seconds. User verdict pending.
+
+## E20.4 · Cockpit warnings under fire · 2026-12-30
+
+The user reported that being shot at did not register except in outside views, with no cockpit alarms.
+
+Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
+
+The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.

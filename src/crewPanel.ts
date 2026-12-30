@@ -345,6 +345,9 @@ export function createCrewPanel(
       radio = createNavRadio(fields, base, radio.mode);
       showMenu(false);
     },
+    warn(reply: Reply, now: number) {
+      if (!holding) deliver(radio.interrupt(reply, now));
+    },
     update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean, warming: boolean) {
       const changed = !stores || priorObjective !== current.objective;
       flight = state;
