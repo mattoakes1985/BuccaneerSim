@@ -42,3 +42,11 @@ export function shadowAlpha(heightMetres: number): number {
   return 0.75 * Math.max(0, Math.min(1, 1 - heightMetres / SHADOW_FADE_METRES));
 }
 
+/** Rise over run beyond which two ground samples are on different surfaces, such as a deck and the sea below it. */
+const EDGE_SLOPE = 1.2;
+
+/** Slope of the ground at a point, from samples `reach` metres either side. A side across a sheer edge is ignored. */
+export function groundSlope(before: number, here: number, after: number, reach: number): number {
+  const sides = [(here - before) / reach, (after - here) / reach].filter(slope => Math.abs(slope) <= EDGE_SLOPE);
+  return sides.length ? sides.reduce((sum, slope) => sum + slope, 0) / sides.length : 0;
+}
