@@ -9,7 +9,7 @@ import "./areaSelect.css";
 import { contacts, type Contact } from "./fleet";
 import { regionFor } from "./regions";
 import { carrierPose } from "./carrier";
-import { briefingFrom, chartSheet, flightFrom, readBriefing, worldStarts, type WorldStart } from "./flightMenu";
+import { briefingFrom, chartSheet, duties, flightFrom, readBriefing, worldStarts, type Duty, type WorldStart } from "./flightMenu";
 import { forgetWorld, isSceneLink, readWorld, worldAge, worldSummary } from "./worldStore";
 
 const LAST_FLIGHT = "buccaneer-briefing";
@@ -58,6 +58,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     <div class="choices">
       <div class="page">
         <div class="top-line"><p class="situation"></p><button class="afresh">Start a new world</button></div>
+        <section><h3>Today</h3><div class="ticks">${Object.entries(duties).map(([id, d]) => box("objective", id, d.label, d.note)).join("")}</div></section>
         <section><h3>Start from</h3><div class="ticks">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
       </div>
       <section class="fit"><button class="fit-line" aria-expanded="false" aria-controls="fit-form"><b></b><small>Change</small></button>
@@ -79,7 +80,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
 
   function paint() {
     const world = saved;
-    for (const key of ["start", "loadout"] as const)
+    for (const key of ["objective", "start", "loadout"] as const)
       for (const b of all(`button[data-${key}]`)) b.setAttribute("aria-pressed", String(b.dataset[key] === String(brief[key])));
     get(".afresh").hidden = !world;
     get(".situation").textContent = world ? [world.time < 60 ? "Just begun" : worldAge(world.time) + " flown", alertNames[world.alert], ...world.stopped.map(id => `${contacts[id as Contact]?.name ?? "Cruiser"} stopped`)].join(" · ")
@@ -102,6 +103,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
   }
 
   const pick = (selector: string, set: (b: HTMLElement) => void) => { for (const b of all(selector)) b.onclick = () => { set(b); paint(); }; };
+  pick("button[data-objective]", b => { brief.objective = b.dataset.objective as Duty; });
   pick("button[data-start]", b => { brief.start = b.dataset.start as WorldStart; });
   pick("button[data-loadout]", b => { brief.loadout = loadouts.find(n => String(n) === b.dataset.loadout)!; });
   const sky = get<HTMLSelectElement>("[data-set=weather]"), sea = get<HTMLSelectElement>("[data-set=sea]");

@@ -57,7 +57,7 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 ## Exercises
 
-There are three kinds, and the same kind never comes twice running. Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
+Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. There are three kinds, and the same kind never comes twice running. Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
 
 ### Attack on Ark Royal
 
@@ -69,7 +69,7 @@ Four bombs, one on each pass, within 15 minutes of flying. The range controller 
 
 ### Finding a ship
 
-Open `?region=moray&start=airborne&objective=exercise`. The start menu does not offer exercises yet. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
+You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
 
 - Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
 - After four minutes of searching near the reported position you are given a better one.
