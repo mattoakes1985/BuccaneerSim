@@ -1,0 +1,41 @@
+/**
+ * What the player's pilot says back to a call. Acknowledgements and readbacks are spoken without asking.
+ * Only calls that leave the player something to decide offer replies in the menu, most fitting first.
+ */
+import { playerRadioStation, type RadioTransmission } from "./radioStations.ts";
+
+export interface RadioReply {
+  /** What the menu shows. */
+  label: string;
+  /** The player's words, as a key into their voice's phrases. */
+  clip: string;
+  /** The caller has something to say back: an acknowledgement, or the same call again. */
+  answer?: "roger" | "repeat";
+}
+const unable: RadioReply = { label: "Unable", clip: "unable", answer: "roger" };
+const again: RadioReply = { label: "Say again", clip: "sayAgain", answer: "repeat" };
+const decisions: readonly [phrase: RegExp, replies: readonly RadioReply[]][] = [
+  [/^(playerAround|waveOff)$/, [{ label: "Going around", clip: "goingAround" }]],
+  [/^ceaseAttack$/, [{ label: "Ceasing attack", clip: "ceasing", answer: "roger" }, unable]],
+  [/^traffic$/, [{ label: "Traffic in sight", clip: "visual", answer: "roger" }, { label: "Looking", clip: "looking" }]],
+  [/^unknown(At)?$/, [{ label: "Investigating", clip: "investigating", answer: "roger" }, unable]],
+];
+const readbacks: readonly [phrase: RegExp, clip: string][] = [
+  [/^playerLand$/, "clearToLand"], [/^join\d\d$/, "joining"], [/^playerContinue$/, "continuing"], [/^(bear|cruiser)Reply$/, "wilco"],
+];
+const find = <T>(table: readonly (readonly [RegExp, T])[], clips: readonly string[]) => table.find(([phrase]) => clips.some(clip => phrase.test(clip)))?.[1];
+
+/** A call to the player that is part of a conversation. The talk-down controller asks for no answers, and a bare "roger" ends one. */
+const conversational = ({ stationId, recipientId, clips = [] }: RadioTransmission) =>
+  recipientId === playerRadioStation.id && stationId !== "moray-talkdown" && clips.length > 0 && clips.at(-1) !== "roger" && !/^(alert|state)/.test(clips[0]);
+
+/** The player has something to decide. */
+export const needsDecision = (call: RadioTransmission): boolean => conversational(call) && !call.answered && !!find(decisions, call.clips!);
+
+/** What the pilot says at once, when there is nothing to decide. */
+export const acknowledgement = (call: RadioTransmission): string | undefined =>
+  conversational(call) && !needsDecision(call) ? find(readbacks, call.clips!) ?? "roger" : undefined;
+
+/** Replies for the menu. A call already acknowledged can still be heard again. */
+export const radioReplies = (call: RadioTransmission): readonly RadioReply[] =>
+  !conversational(call) ? [] : needsDecision(call) ? [...find(decisions, call.clips!)!, again] : [again];

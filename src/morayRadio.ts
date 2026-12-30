@@ -42,6 +42,10 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
   const traffic = createRadioTraffic({
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
     patrols: [{ id: NIMROD, radar: RADAR }, { id: SHACKLETON, radar: RADAR }],
+    friends: {
+      [PHANTOM_PATROL_ID]: { ask: "askSabre", name: "sabre" }, [NIMROD]: { ask: "askMariner", name: "mariner" },
+      [SHACKLETON]: { ask: "askWatchman", name: "watchman" }, [ARK_BUCCANEER_ID]: { name: "lance" },
+    },
     carrier: { ship: "ark-royal", aircraft: ARK_BUCCANEER_ID },
     radar: RADAR,
     memory,
@@ -63,7 +67,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     return {
       stationId: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters,
       heading: flight.headingRadians, northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, onGround: flight.onGround,
-      landing: { id, requested: !!chosen, tower: field.id + "-tower", inbound: "inbound" + fieldName(field), join: "join" + number,
+      landing: { id, requested: !!chosen, tower: field.id + "-tower", inbound: "inbound" + fieldName(field), join: "join" + number, ask: "ask" + fieldName(field),
         runway, crossing: field.runways.filter(r => r.centre !== runway.centre), elevation: field.elevation, finalRange: approach.final ? approach.range : undefined,
         talkdown: chosen && talkdown ? { number, range: approach.range, right: approach.right, error: approach.error, safeFt } : undefined },
     };
@@ -90,6 +94,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     steer: () => traffic.steer,
     /** What the radar itself holds, without the ships the Nimrod reports, for the controller's decisions. */
     tracks: () => radar.tracks(now),
+    request: traffic.request,
     /** Orders and reports to put on the air. */
     report: traffic.report,
     /** Air picture on request, from the radar's tracks and the ships the Nimrod reports. */

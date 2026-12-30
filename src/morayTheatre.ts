@@ -4,7 +4,7 @@ import { BEAR_ID } from "./bearPatrol.ts";
 import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import type { LandingRunway } from "./landing.ts";
-import type { RadioMemory } from "./radioTraffic.ts";
+import type { RadioMemory, RadioRequest } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
@@ -22,6 +22,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   return {
     ...radio,
     state,
+    /** Asks a station something for the player. False when nobody will answer. */
+    ask: (request: RadioRequest, station: string) => radio.request(request, station, state.alert),
     /** The air picture, with how nervous the theatre is. */
     picture: () => `Alert state: ${state.alert}.\n${radio.picture()}`,
     observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], landing?: LandingRunway, talkdown = false) {

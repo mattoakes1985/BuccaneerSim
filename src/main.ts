@@ -734,7 +734,7 @@ async function start(): Promise<void> {
   cover.append(pauseText);
   const sound = bench ? undefined : createFlightAudio(missionsEnabled, cover);
   const askRadar = () => map?.radar(radioTraffic?.reports());
-  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? () => { askRadar(); return radioTraffic?.picture() ?? "No radar contacts."; } : undefined, (now, channel) => {
+  const panel = sound && missionsEnabled ? createCrewPanel(sound, region.airfields, input.command, lossie, region.id === "moray" ? (request, station) => { if (request === "picture") askRadar(); return radioTraffic?.ask(request, station) ?? false; } : undefined, (now, channel) => {
     const call = radioTraffic?.next(now, channel);
     if (call?.contact) map?.plot([call.contact]);
     return call;
