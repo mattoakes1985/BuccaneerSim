@@ -1,742 +1,301 @@
-{
-  "check": {
-    "text": "Yep, I've got you.",
-    "at": 0.0,
-    "seconds": 1.03311
-  },
-  "cat": {
-    "text": "Right, on the cat. All yours.",
-    "at": 1.14195,
-    "seconds": 2.03451
-  },
-  "bolter": {
-    "text": "Go round, go round!",
-    "at": 3.28531,
-    "seconds": 1.08186
-  },
-  "trap1": {
-    "text": "First wire. We're down.",
-    "at": 4.47601,
-    "seconds": 1.6683
-  },
-  "trap2": {
-    "text": "Second wire. We're down.",
-    "at": 6.25315,
-    "seconds": 1.78871
-  },
-  "trap3": {
-    "text": "Three wire. Nicely done.",
-    "at": 8.1507,
-    "seconds": 1.92172
-  },
-  "trap4": {
-    "text": "Fourth wire. That was close.",
-    "at": 10.18127,
-    "seconds": 2.04499
-  },
-  "gear": {
-    "text": "Check your gear.",
-    "at": 12.3351,
-    "seconds": 0.92027
-  },
-  "hook": {
-    "text": "Hook's still up.",
-    "at": 13.36422,
-    "seconds": 0.81805
-  },
-  "both": {
-    "text": "Gear and hook, mate.",
-    "at": 14.29111,
-    "seconds": 1.02839
-  },
-  "high": {
-    "text": "We're a bit high.",
-    "at": 15.42834,
-    "seconds": 0.98073
-  },
-  "low": {
-    "text": "Mind the ramp, we're low.",
-    "at": 16.51791,
-    "seconds": 1.18907
-  },
-  "left": {
-    "text": "Left a touch.",
-    "at": 17.81583,
-    "seconds": 0.88127
-  },
-  "right": {
-    "text": "Right a touch.",
-    "at": 18.80594,
-    "seconds": 0.93964
-  },
-  "stable": {
-    "text": "That's it. Hold her there.",
-    "at": 19.85442,
-    "seconds": 1.60984
-  },
-  "hit": {
-    "text": "That's a hit. She's smoking.",
-    "at": 21.57311,
-    "seconds": 1.83347
-  },
-  "away3": {
-    "text": "Away. Three left.",
-    "at": 23.51542,
-    "seconds": 1.58639
-  },
-  "away2": {
-    "text": "Away. Two left.",
-    "at": 25.21066,
-    "seconds": 1.44626
-  },
-  "away1": {
-    "text": "Away. One left.",
-    "at": 26.76576,
-    "seconds": 1.63406
-  },
-  "away0": {
-    "text": "That's the lot away.",
-    "at": 28.50866,
-    "seconds": 0.99964
-  },
-  "miss": {
-    "text": "Missed him. Fancy another go?",
-    "at": 29.61714,
-    "seconds": 1.84354
-  },
-  "empty": {
-    "text": "Missed him. We're clean, let's head back.",
-    "at": 31.56952,
-    "seconds": 2.26385
-  },
-  "field": {
-    "text": "We're over the field.",
-    "at": 33.94222,
-    "seconds": 1.00576
-  },
-  "fieldGear": {
-    "text": "Field's just ahead. Check your gear.",
-    "at": 35.05683,
-    "seconds": 2.29778
-  },
-  "release": {
-    "text": "Now!",
-    "at": 37.46345,
-    "seconds": 0.45433
-  },
-  "past": {
-    "text": "We've gone past. Come round again.",
-    "at": 38.02662,
-    "seconds": 1.99224
-  },
-  "easeRight": {
-    "text": "Ease her right a bit.",
-    "at": 40.12771,
-    "seconds": 1.12404
-  },
-  "easeLeft": {
-    "text": "Ease her left a bit.",
-    "at": 41.36059,
-    "seconds": 0.92703
-  },
-  "standby": {
-    "text": "Steady now, stand by.",
-    "at": 42.39646,
-    "seconds": 1.29905
-  },
-  "run": {
-    "text": "That's good. Keep her there.",
-    "at": 43.80435,
-    "seconds": 1.68553
-  },
-  "arkLeft": {
-    "text": "Ark's round to port.",
-    "at": 45.59873,
-    "seconds": 1.06127
-  },
-  "arkRight": {
-    "text": "Ark's round to starboard.",
-    "at": 46.76884,
-    "seconds": 1.20939
-  },
-  "arkAhead": {
-    "text": "There's the ship, dead ahead.",
-    "at": 48.08707,
-    "seconds": 1.20458
-  },
-  "lossiemouthLeft": {
-    "text": "Come left for Lossie.",
-    "at": 49.4005,
-    "seconds": 0.98091
-  },
-  "lossiemouthRight": {
-    "text": "Come right for Lossie.",
-    "at": 50.49025,
-    "seconds": 1.14603
-  },
-  "lossiemouthAhead": {
-    "text": "Lossie's straight ahead.",
-    "at": 51.74512,
-    "seconds": 1.14562
-  },
-  "kinlossLeft": {
-    "text": "Left for Kinloss.",
-    "at": 52.99959,
-    "seconds": 1.04812
-  },
-  "kinlossRight": {
-    "text": "Right for Kinloss.",
-    "at": 54.15655,
-    "seconds": 1.08562
-  },
-  "kinlossAhead": {
-    "text": "Kinloss, straight ahead.",
-    "at": 55.35102,
-    "seconds": 1.31039
-  },
-  "targetLeft": {
-    "text": "Target's off to the left.",
-    "at": 56.77025,
-    "seconds": 1.28735
-  },
-  "targetRight": {
-    "text": "Target's off to the right.",
-    "at": 58.16644,
-    "seconds": 1.2044
-  },
-  "targetAhead": {
-    "text": "Got him, straight ahead.",
-    "at": 59.47968,
-    "seconds": 1.14091
-  },
-  "stableAlt": {
-    "text": "Lovely. Keep that coming.",
-    "at": 60.72943,
-    "seconds": 1.67356
-  },
-  "rightAlt": {
-    "text": "Bit more right.",
-    "at": 62.51184,
-    "seconds": 0.85043
-  },
-  "leftAlt": {
-    "text": "Bit more left.",
-    "at": 63.47111,
-    "seconds": 0.93977
-  },
-  "highAlt": {
-    "text": "Still a bit high.",
-    "at": 64.51973,
-    "seconds": 1.13184
-  },
-  "lowAlt": {
-    "text": "Bring her up a bit.",
-    "at": 65.76041,
-    "seconds": 1.08104
-  },
-  "runAlt": {
-    "text": "Yeah, that's good.",
-    "at": 66.95029,
-    "seconds": 0.81542
-  },
-  "standbyAlt": {
-    "text": "Nearly there.",
-    "at": 67.87456,
-    "seconds": 0.77587
-  },
-  "missAlt": {
-    "text": "Ah, just missed him.",
-    "at": 68.75927,
-    "seconds": 1.08027
-  },
-  "toArk": {
-    "text": "Ark Royal, steer",
-    "at": 69.94839,
-    "seconds": 0.87288
-  },
-  "toTarget": {
-    "text": "Target, steer",
-    "at": 70.93011,
-    "seconds": 0.80308
-  },
-  "toLossie": {
-    "text": "Lossie, steer",
-    "at": 71.84204,
-    "seconds": 0.82476
-  },
-  "toKinloss": {
-    "text": "Kinloss, steer",
-    "at": 72.77565,
-    "seconds": 0.91846
-  },
-  "miles": {
-    "text": "miles.",
-    "at": 73.80295,
-    "seconds": 0.61347
-  },
-  "aboard": {
-    "text": "We're on the ship.",
-    "at": 74.52526,
-    "seconds": 0.64984
-  },
-  "overhead": {
-    "text": "We're right over it.",
-    "at": 75.28395,
-    "seconds": 0.91256
-  },
-  "guideDeck": {
-    "text": "Right, I'll talk you down.",
-    "at": 76.30535,
-    "seconds": 1.0312
-  },
-  "guideRun": {
-    "text": "Right, I'll talk you in.",
-    "at": 77.4454,
-    "seconds": 0.99832
-  },
-  "guideHome": {
-    "text": "Right, let's get you home.",
-    "at": 78.55256,
-    "seconds": 1.02
-  },
-  "routine": {
-    "text": "Right, back to normal.",
-    "at": 79.68141,
-    "seconds": 0.90649
-  },
-  "quiet": {
-    "text": "Right. Give us a shout if you need me.",
-    "at": 80.69673,
-    "seconds": 2.00689
-  },
-  "nothing": {
-    "text": "Nothing yet, mate.",
-    "at": 82.81247,
-    "seconds": 0.94
-  },
-  "gearUp": {
-    "text": "Gear up.",
-    "at": 83.86132,
-    "seconds": 0.502
-  },
-  "gearDown": {
-    "text": "Gear down.",
-    "at": 84.47215,
-    "seconds": 0.52898
-  },
-  "hookUp": {
-    "text": "Hook up.",
-    "at": 85.10998,
-    "seconds": 0.43383
-  },
-  "hookDown": {
-    "text": "Hook down.",
-    "at": 85.65265,
-    "seconds": 0.57497
-  },
-  "moving": {
-    "text": "Gear travelling.",
-    "at": 86.33646,
-    "seconds": 0.6805
-  },
-  "hookMoving": {
-    "text": "Hook travelling.",
-    "at": 87.1258,
-    "seconds": 0.68204
-  },
-  "clean": {
-    "text": "No stores left.",
-    "at": 87.91669,
-    "seconds": 0.95678
-  },
-  "one": {
-    "text": "One left.",
-    "at": 88.98231,
-    "seconds": 0.65274
-  },
-  "two": {
-    "text": "Two left.",
-    "at": 89.7439,
-    "seconds": 0.55723
-  },
-  "three": {
-    "text": "Three left.",
-    "at": 90.40998,
-    "seconds": 0.72844
-  },
-  "four": {
-    "text": "Four on board.",
-    "at": 91.24726,
-    "seconds": 0.67791
-  },
-  "km": {
-    "text": "A thousand metres.",
-    "at": 92.03401,
-    "seconds": 0.91723
-  },
-  "halfKm": {
-    "text": "Five hundred.",
-    "at": 93.06009,
-    "seconds": 0.82939
-  },
-  "shortFinal": {
-    "text": "Two hundred.",
-    "at": 93.99832,
-    "seconds": 0.74163
-  },
-  "bearing": {
-    "text": "Bearing",
-    "at": 94.8488,
-    "seconds": 0.53982
-  },
-  "comeLeft": {
-    "text": "Come left onto",
-    "at": 95.49746,
-    "seconds": 0.87478
-  },
-  "comeRight": {
-    "text": "Come right onto",
-    "at": 96.48109,
-    "seconds": 0.83637
-  },
-  "onCourse": {
-    "text": "That's it, mate. Hold this heading.",
-    "at": 97.4263,
-    "seconds": 1.90803
-  },
-  "closing": {
-    "text": "At this speed, about",
-    "at": 99.44317,
-    "seconds": 0.91492
-  },
-  "seconds": {
-    "text": "seconds.",
-    "at": 100.46694,
-    "seconds": 0.6776
-  },
-  "minutes": {
-    "text": "minutes.",
-    "at": 101.25338,
-    "seconds": 0.69283
-  },
-  "minute": {
-    "text": "About a minute.",
-    "at": 102.05506,
-    "seconds": 0.75347
-  },
-  "closeBy": {
-    "text": "Just a few seconds now.",
-    "at": 102.91737,
-    "seconds": 1.16934
-  },
-  "opening": {
-    "text": "We're going away from it, mate.",
-    "at": 104.19556,
-    "seconds": 1.18499
-  },
-  "stationary": {
-    "text": "I'll time it once we're moving.",
-    "at": 105.48939,
-    "seconds": 1.18054
-  },
-  "alpha": {
-    "text": "Alpha.",
-    "at": 106.77878,
-    "seconds": 0.43601
-  },
-  "bravo": {
-    "text": "Bravo.",
-    "at": 107.32363,
-    "seconds": 0.53361
-  },
-  "charlie": {
-    "text": "Charlie.",
-    "at": 107.96608,
-    "seconds": 0.56231
-  },
-  "disabled": {
-    "text": "She's stopped. That's her finished.",
-    "at": 108.63723,
-    "seconds": 1.92363
-  },
-  "nextShip": {
-    "text": "I've got another one for you.",
-    "at": 110.66971,
-    "seconds": 1.2171
-  },
-  "allHit": {
-    "text": "That's all three hit. Let's head back.",
-    "at": 111.99565,
-    "seconds": 2.10912
-  },
-  "smoke": {
-    "text": "She's on fire.",
-    "at": 114.21361,
-    "seconds": 0.86345
-  },
-  "afloat": {
-    "text": "Still moving. No damage that I can see.",
-    "at": 115.1859,
-    "seconds": 2.73778
-  },
-  "noStores": {
-    "text": "We're clean. Shall we head back?",
-    "at": 118.03252,
-    "seconds": 1.79306
-  },
-  "steady": {
-    "text": "That's it. Roll out there.",
-    "at": 119.93442,
-    "seconds": 1.72689
-  },
-  "clock1": {
-    "text": "One o'clock.",
-    "at": 121.77016,
-    "seconds": 0.68458
-  },
-  "clock2": {
-    "text": "Two o'clock.",
-    "at": 122.56358,
-    "seconds": 0.63574
-  },
-  "clock3": {
-    "text": "Three o'clock.",
-    "at": 123.30816,
-    "seconds": 0.66413
-  },
-  "clock4": {
-    "text": "Four o'clock.",
-    "at": 124.08113,
-    "seconds": 0.70299
-  },
-  "clock5": {
-    "text": "Five o'clock.",
-    "at": 124.89297,
-    "seconds": 0.7946
-  },
-  "clock6": {
-    "text": "Six o'clock.",
-    "at": 125.79642,
-    "seconds": 0.73397
-  },
-  "clock7": {
-    "text": "Seven o'clock.",
-    "at": 126.63923,
-    "seconds": 0.74844
-  },
-  "clock8": {
-    "text": "Eight o'clock.",
-    "at": 127.49651,
-    "seconds": 0.69029
-  },
-  "clock9": {
-    "text": "Nine o'clock.",
-    "at": 128.29565,
-    "seconds": 0.67823
-  },
-  "clock10": {
-    "text": "Ten o'clock.",
-    "at": 129.08272,
-    "seconds": 0.72844
-  },
-  "clock11": {
-    "text": "Eleven o'clock.",
-    "at": 129.92,
-    "seconds": 0.82231
-  },
-  "clock12": {
-    "text": "Twelve o'clock.",
-    "at": 130.85116,
-    "seconds": 0.75229
-  },
-  "digit0": {
-    "text": "zero",
-    "at": 131.71229,
-    "seconds": 0.52753
-  },
-  "digit1": {
-    "text": "one",
-    "at": 132.34866,
-    "seconds": 0.33483
-  },
-  "digit2": {
-    "text": "two",
-    "at": 132.79234,
-    "seconds": 0.46517
-  },
-  "digit3": {
-    "text": "three",
-    "at": 133.36635,
-    "seconds": 0.42912
-  },
-  "digit4": {
-    "text": "four",
-    "at": 133.90431,
-    "seconds": 0.38268
-  },
-  "digit5": {
-    "text": "five",
-    "at": 134.39583,
-    "seconds": 0.45429
-  },
-  "digit6": {
-    "text": "six",
-    "at": 134.95896,
-    "seconds": 0.52626
-  },
-  "digit7": {
-    "text": "seven",
-    "at": 135.59406,
-    "seconds": 0.4371
-  },
-  "digit8": {
-    "text": "eight",
-    "at": 136.14,
-    "seconds": 0.3761
-  },
-  "digit9": {
-    "text": "nine",
-    "at": 136.62494,
-    "seconds": 0.61297
-  },
-  "point": {
-    "text": "point",
-    "at": 137.34676,
-    "seconds": 0.46113
-  },
-  "downwind": {
-    "text": "Take her round for zero five.",
-    "at": 137.91673,
-    "seconds": 1.43855
-  },
-  "baseLeg": {
-    "text": "Turn in towards the centre line.",
-    "at": 139.46413,
-    "seconds": 1.69351
-  },
-  "turnIn": {
-    "text": "Line up for runway zero five.",
-    "at": 141.26649,
-    "seconds": 1.59741
-  },
-  "toJoin": {
-    "text": "For the approach, steer",
-    "at": 142.97274,
-    "seconds": 1.14689
-  },
-  "onFinal": {
-    "text": "On final, zero five. Looking good.",
-    "at": 144.22848,
-    "seconds": 2.37188
-  },
-  "landingSpeed": {
-    "text": "Aim for a hundred and thirty knots.",
-    "at": 146.70921,
-    "seconds": 2.01107
-  },
-  "tooFast": {
-    "text": "Bit quick. Ease her back.",
-    "at": 148.82912,
-    "seconds": 1.74127
-  },
-  "tooSlow": {
-    "text": "Getting slow. Bit more power.",
-    "at": 150.67923,
-    "seconds": 2.05991
-  },
-  "flaps": {
-    "text": "Check your landing flap.",
-    "at": 152.84798,
-    "seconds": 1.13583
-  },
-  "checkBlow": {
-    "text": "Check the blow.",
-    "at": 154.09265,
-    "seconds": 0.7659
-  },
-  "belowPath": {
-    "text": "Low. Bring her up a touch.",
-    "at": 154.96739,
-    "seconds": 1.8385
-  },
-  "abovePath": {
-    "text": "High. Ease her down a touch.",
-    "at": 156.91474,
-    "seconds": 1.86385
-  },
-  "twoKm": {
-    "text": "Two kilometres to run.",
-    "at": 158.88744,
-    "seconds": 1.28345
-  },
-  "threshold": {
-    "text": "Over the threshold.",
-    "at": 160.27973,
-    "seconds": 0.95433
-  },
-  "roundOut": {
-    "text": "Ease her back now.",
-    "at": 161.3429,
-    "seconds": 0.96512
-  },
-  "touchdown": {
-    "text": "We're down. Throttles back.",
-    "at": 162.41687,
-    "seconds": 1.87156
-  },
-  "rollout": {
-    "text": "Steady on the brakes.",
-    "at": 164.39728,
-    "seconds": 1.17088
-  },
-  "five": {
-    "text": "Five left.",
-    "at": 165.67701,
-    "seconds": 0.83279
-  },
-  "six": {
-    "text": "Six left.",
-    "at": 166.61864,
-    "seconds": 0.82834
-  },
-  "seven": {
-    "text": "Seven left.",
-    "at": 167.55583,
-    "seconds": 0.85823
-  },
-  "eight": {
-    "text": "Eight on board.",
-    "at": 168.5229,
-    "seconds": 0.84748
-  },
-  "away4": {
-    "text": "Away. Four left.",
-    "at": 169.47923,
-    "seconds": 1.55769
-  },
-  "away5": {
-    "text": "Away. Five left.",
-    "at": 171.14576,
-    "seconds": 1.62585
-  },
-  "away6": {
-    "text": "Away. Six left.",
-    "at": 172.88045,
-    "seconds": 1.6224
-  },
-  "away7": {
-    "text": "Away. Seven left.",
-    "at": 174.6117,
-    "seconds": 1.67388
-  },
-  "allOut": {
-    "text": "All three stopped. Let's head back.",
-    "at": 176.39442,
-    "seconds": 2.34961
-  },
-  "around": {
-    "text": "Go round. Let's try that again.",
-    "at": 178.85288,
-    "seconds": 2.1458
-  }
-}
+{"check":{"at":0.0,"seconds":1.8561},
+"cat":{"at":1.96494,"seconds":2.20531},
+"bolter":{"at":4.27909,"seconds":2.09556},
+"trap1":{"at":6.48349,"seconds":1.8561},
+"trap2":{"at":8.44844,"seconds":1.77746},
+"trap3":{"at":10.33474,"seconds":1.7663},
+"trap4":{"at":12.20989,"seconds":1.75633},
+"gear":{"at":14.07506,"seconds":1.21755},
+"hook":{"at":15.40145,"seconds":0.83841},
+"both":{"at":16.34871,"seconds":2.46472},
+"high":{"at":18.92227,"seconds":0.83841},
+"low":{"at":19.86952,"seconds":1.06789},
+"left":{"at":21.04626,"seconds":0.72866},
+"right":{"at":21.88376,"seconds":0.75859},
+"stable":{"at":22.7512,"seconds":1.65655},
+"hit":{"at":24.5166,"seconds":1.7663},
+"away3":{"at":26.39175,"seconds":1.53683},
+"away2":{"at":28.03741,"seconds":1.6366},
+"away1":{"at":29.78286,"seconds":1.35723},
+"away0":{"at":31.24893,"seconds":1.17764},
+"miss":{"at":32.53542,"seconds":1.86608},
+"empty":{"at":34.51034,"seconds":2.73274},
+"fieldGear":{"at":37.35193,"seconds":2.08558},
+"release":{"at":39.54635,"seconds":0.58998},
+"past":{"at":40.24517,"seconds":2.22526},
+"easeRight":{"at":42.57927,"seconds":0.91823},
+"easeLeft":{"at":43.60635,"seconds":0.81846},
+"standby":{"at":44.53365,"seconds":1.60667},
+"run":{"at":46.24916,"seconds":1.42707},
+"arkLeft":{"at":47.78508,"seconds":1.28739},
+"arkRight":{"at":49.18132,"seconds":1.3273},
+"arkAhead":{"at":50.61746,"seconds":1.30735},
+"lossiemouthLeft":{"at":52.03365,"seconds":1.06789},
+"lossiemouthRight":{"at":53.21039,"seconds":1.1078},
+"lossiemouthAhead":{"at":54.42703,"seconds":0.95814},
+"kinlossLeft":{"at":55.49401,"seconds":1.11778},
+"kinlossRight":{"at":56.72063,"seconds":0.99805},
+"kinlossAhead":{"at":57.82753,"seconds":1.18762},
+"targetLeft":{"at":59.12399,"seconds":0.9781},
+"targetRight":{"at":60.21093,"seconds":1.018},
+"targetAhead":{"at":61.33778,"seconds":1.25746},
+"stableAlt":{"at":62.70408,"seconds":1.09782},
+"rightAlt":{"at":63.91075,"seconds":0.91823},
+"leftAlt":{"at":64.93782,"seconds":0.77855},
+"highAlt":{"at":65.82522,"seconds":1.52685},
+"lowAlt":{"at":67.46091,"seconds":1.69646},
+"runAlt":{"at":69.26621,"seconds":2.31152},
+"standbyAlt":{"at":71.68658,"seconds":1.43705},
+"missAlt":{"at":73.23247,"seconds":1.99578},
+"toArk":{"at":75.3371,"seconds":1.17764},
+"toTarget":{"at":76.62358,"seconds":1.04794},
+"toLossie":{"at":77.78036,"seconds":0.91823},
+"toKinloss":{"at":78.80744,"seconds":0.93828},
+"aboard":{"at":79.85456,"seconds":0.93819},
+"overhead":{"at":80.90159,"seconds":0.93819},
+"guideDeck":{"at":81.94862,"seconds":1.6366},
+"guideRun":{"at":83.69406,"seconds":1.33728},
+"guideHome":{"at":85.14018,"seconds":1.25746},
+"routine":{"at":86.50649,"seconds":1.15769},
+"quiet":{"at":87.77302,"seconds":2.67424},
+"nothing":{"at":90.5561,"seconds":1.08785},
+"gearUp":{"at":91.75279,"seconds":0.4493},
+"gearDown":{"at":92.31093,"seconds":0.72866},
+"hookUp":{"at":93.14844,"seconds":0.76857},
+"hookDown":{"at":94.02585,"seconds":0.83841},
+"moving":{"at":94.97311,"seconds":0.76857},
+"hookMoving":{"at":95.85052,"seconds":0.8454},
+"clean":{"at":96.80476,"seconds":1.12776},
+"one":{"at":98.04136,"seconds":0.71868},
+"two":{"at":98.86889,"seconds":0.62889},
+"three":{"at":99.60662,"seconds":0.55905},
+"four":{"at":100.27451,"seconds":0.77855},
+"km":{"at":101.1619,"seconds":1.1976},
+"halfKm":{"at":102.46834,"seconds":0.68875},
+"shortFinal":{"at":103.26594,"seconds":1.46698},
+"comeLeft":{"at":104.84177,"seconds":0.76857},
+"comeRight":{"at":105.71918,"seconds":0.85837},
+"onCourse":{"at":106.68639,"seconds":2.10553},
+"minute":{"at":108.90077,"seconds":0.68875},
+"closeBy":{"at":109.69837,"seconds":1.20367},
+"opening":{"at":111.01088,"seconds":1.38717},
+"stationary":{"at":112.50689,"seconds":1.36721},
+"alpha":{"at":113.98295,"seconds":0.48921},
+"bravo":{"at":114.581,"seconds":0.48921},
+"charlie":{"at":115.17905,"seconds":0.52912},
+"disabled":{"at":115.81701,"seconds":1.89601},
+"nextShip":{"at":117.82186,"seconds":1.18762},
+"allHit":{"at":119.11832,"seconds":2.01574},
+"smoke":{"at":121.2429,"seconds":0.93819},
+"afloat":{"at":122.28993,"seconds":2.31506},
+"noStores":{"at":124.71383,"seconds":2.30508},
+"steady":{"at":127.12776,"seconds":1.40712},
+"clock1":{"at":128.64372,"seconds":0.70871},
+"clock2":{"at":129.46127,"seconds":0.90825},
+"clock3":{"at":130.47837,"seconds":0.69873},
+"clock4":{"at":131.28594,"seconds":0.68875},
+"clock5":{"at":132.08354,"seconds":0.51914},
+"clock6":{"at":132.71152,"seconds":0.77084},
+"clock7":{"at":133.5912,"seconds":0.82844},
+"clock8":{"at":134.52848,"seconds":0.71868},
+"clock9":{"at":135.35601,"seconds":0.72866},
+"clock10":{"at":136.19351,"seconds":0.73927},
+"clock11":{"at":137.04163,"seconds":0.84839},
+"clock12":{"at":137.99887,"seconds":0.72866},
+"downwind":{"at":138.83637,"seconds":1.14771},
+"baseLeg":{"at":140.09293,"seconds":1.37719},
+"turnIn":{"at":141.57896,"seconds":1.8561},
+"toJoin":{"at":143.5439,"seconds":1.27741},
+"onFinal":{"at":144.93016,"seconds":1.68649},
+"landingSpeed":{"at":146.72549,"seconds":1.67651},
+"tooFast":{"at":148.51084,"seconds":1.43705},
+"tooSlow":{"at":150.05673,"seconds":1.82617},
+"flaps":{"at":151.99175,"seconds":1.12776},
+"checkBlow":{"at":153.22834,"seconds":0.92821},
+"belowPath":{"at":154.2654,"seconds":1.88603},
+"abovePath":{"at":156.26027,"seconds":1.95587},
+"twoKm":{"at":158.32499,"seconds":1.13773},
+"threshold":{"at":159.57156,"seconds":0.83841},
+"roundOut":{"at":160.51882,"seconds":0.92667},
+"touchdown":{"at":161.55433,"seconds":1.7663},
+"rollout":{"at":163.42948,"seconds":1.03796},
+"five":{"at":164.57628,"seconds":0.50916},
+"six":{"at":165.19429,"seconds":0.56902},
+"seven":{"at":165.87215,"seconds":0.70871},
+"eight":{"at":166.68971,"seconds":0.78853},
+"away4":{"at":167.58707,"seconds":1.55678},
+"away5":{"at":169.2527,"seconds":1.70644},
+"away6":{"at":171.06798,"seconds":1.73637},
+"away7":{"at":172.9132,"seconds":1.90599},
+"allOut":{"at":174.92803,"seconds":1.96585},
+"around":{"at":177.00272,"seconds":2.50463},
+"stableAlt2":{"at":179.61619,"seconds":1.23751},
+"hitAlt":{"at":180.96254,"seconds":1.8561},
+"easeRightAlt":{"at":182.92748,"seconds":0.90825},
+"easeLeftAlt":{"at":183.94458,"seconds":0.94816},
+"arkLeftAlt":{"at":185.00159,"seconds":1.07787},
+"arkRightAlt":{"at":186.1883,"seconds":1.20757},
+"arkAheadAlt":{"at":187.50472,"seconds":1.47696},
+"targetLeftAlt":{"at":189.09052,"seconds":1.22753},
+"targetRightAlt":{"at":190.42689,"seconds":1.31732},
+"targetAheadAlt":{"at":191.85306,"seconds":1.02798},
+"onCourseAlt":{"at":192.98989,"seconds":1.59669},
+"sunk":{"at":194.69542,"seconds":0.90825},
+"steadyAlt":{"at":195.71252,"seconds":1.74635},
+"downwindAlt":{"at":197.56771,"seconds":0.95814},
+"landingSpeedAlt":{"at":198.63469,"seconds":1.62662},
+"tooFastAlt":{"at":200.37016,"seconds":0.93819},
+"tooSlowAlt":{"at":201.41719,"seconds":1.30735},
+"belowPathAlt":{"at":202.83338,"seconds":1.20757},
+"abovePathAlt":{"at":204.1498,"seconds":1.30735},
+"gunRadar":{"at":205.56599,"seconds":1.09782},
+"shooting":{"at":206.77265,"seconds":0.90825},
+"keepTurning":{"at":207.78975,"seconds":0.62889},
+"stillOnUs":{"at":208.52748,"seconds":0.78853},
+"radarGone":{"at":209.42485,"seconds":2.09556},
+"weAreHit":{"at":211.62925,"seconds":0.45927},
+"hitAgain":{"at":212.19737,"seconds":0.69873},
+"bentHer":{"at":213.00494,"seconds":0.6688},
+"portWing":{"at":213.78259,"seconds":0.91823},
+"starboardWing":{"at":214.80966,"seconds":1.00803},
+"engineHurt":{"at":215.92653,"seconds":1.25746},
+"losingFuel":{"at":217.29283,"seconds":0.91823},
+"stiffControls":{"at":218.31991,"seconds":1.03796},
+"skinHoles":{"at":219.46671,"seconds":1.07787},
+"runway05":{"at":220.65342,"seconds":1.03796},
+"runway23":{"at":221.80023,"seconds":0.96812},
+"runway10":{"at":222.87719,"seconds":1.05791},
+"runway28":{"at":224.04395,"seconds":0.91823},
+"runway08":{"at":225.07102,"seconds":0.89828},
+"runway26":{"at":226.07814,"seconds":1.018},
+"steer00":{"at":227.20499,"seconds":0.62866},
+"steer01":{"at":227.94249,"seconds":0.53887},
+"steer02":{"at":228.5902,"seconds":0.54884},
+"steer03":{"at":229.24789,"seconds":0.58875},
+"steer04":{"at":229.94549,"seconds":0.58875},
+"steer05":{"at":230.64308,"seconds":0.63864},
+"steer06":{"at":231.39057,"seconds":0.64862},
+"steer07":{"at":232.14803,"seconds":0.60871},
+"steer08":{"at":232.86558,"seconds":0.61868},
+"steer09":{"at":233.59311,"seconds":0.67855},
+"steer10":{"at":234.3805,"seconds":0.57878},
+"steer11":{"at":235.06812,"seconds":0.45905},
+"steer12":{"at":235.63601,"seconds":0.51891},
+"steer13":{"at":236.26376,"seconds":0.53887},
+"steer14":{"at":236.91147,"seconds":0.52889},
+"steer15":{"at":237.54921,"seconds":0.55882},
+"steer16":{"at":238.21687,"seconds":0.5688},
+"steer17":{"at":238.89451,"seconds":0.57878},
+"steer18":{"at":239.58213,"seconds":0.45905},
+"steer19":{"at":240.15002,"seconds":0.57878},
+"steer20":{"at":240.83764,"seconds":0.57878},
+"steer21":{"at":241.52526,"seconds":0.40916},
+"steer22":{"at":242.04327,"seconds":0.46902},
+"steer23":{"at":242.62113,"seconds":0.52889},
+"steer24":{"at":243.25887,"seconds":0.479},
+"steer25":{"at":243.84671,"seconds":0.48898},
+"steer26":{"at":244.44454,"seconds":0.55882},
+"steer27":{"at":245.1122,"seconds":0.5688},
+"steer28":{"at":245.78984,"seconds":0.6985},
+"steer29":{"at":246.59719,"seconds":0.55882},
+"steer30":{"at":247.26485,"seconds":0.55882},
+"steer31":{"at":247.93252,"seconds":0.45905},
+"steer32":{"at":248.50041,"seconds":0.46902},
+"steer33":{"at":249.07828,"seconds":0.46902},
+"steer34":{"at":249.65615,"seconds":0.46902},
+"steer35":{"at":250.23401,"seconds":0.52889},
+"then0":{"at":250.87175,"seconds":0.35927},
+"last0":{"at":251.33986,"seconds":0.4493},
+"then1":{"at":251.898,"seconds":0.39918},
+"last1":{"at":252.40603,"seconds":0.56676},
+"then2":{"at":253.08163,"seconds":0.29941},
+"last2":{"at":253.48989,"seconds":0.39941},
+"then3":{"at":253.99814,"seconds":0.30939},
+"last3":{"at":254.41637,"seconds":0.36948},
+"then4":{"at":254.89469,"seconds":0.28943},
+"last4":{"at":255.29297,"seconds":0.64676},
+"then5":{"at":256.04857,"seconds":0.24952},
+"last5":{"at":256.40694,"seconds":0.53909},
+"then6":{"at":257.05488,"seconds":0.38921},
+"last6":{"at":257.55293,"seconds":0.51914},
+"then7":{"at":258.18091,"seconds":0.33932},
+"last7":{"at":258.62907,"seconds":0.45927},
+"then8":{"at":259.19719,"seconds":0.58875},
+"last8":{"at":259.89478,"seconds":0.49918},
+"then9":{"at":260.50281,"seconds":0.43909},
+"last9":{"at":261.05075,"seconds":0.48921},
+"range0":{"at":261.6488,"seconds":0.99805},
+"range0.5":{"at":262.75569,"seconds":1.03796},
+"range1":{"at":263.90249,"seconds":0.81846},
+"range1.5":{"at":264.8298,"seconds":1.43705},
+"range2.5":{"at":266.37569,"seconds":1.4171},
+"range3.5":{"at":267.90163,"seconds":1.3273},
+"range4.5":{"at":269.33778,"seconds":1.59669},
+"range2":{"at":271.04331,"seconds":1.08785},
+"range3":{"at":272.24,"seconds":1.06789},
+"range4":{"at":273.41673,"seconds":1.018},
+"range5":{"at":274.54358,"seconds":1.05791},
+"range6":{"at":275.71034,"seconds":1.06789},
+"range7":{"at":276.88707,"seconds":0.98472},
+"range8":{"at":277.98063,"seconds":0.94816},
+"range9":{"at":279.03764,"seconds":1.04794},
+"range10":{"at":280.19442,"seconds":1.03796},
+"range11":{"at":281.34122,"seconds":1.08785},
+"range12":{"at":282.53791,"seconds":1.14771},
+"range13":{"at":283.79447,"seconds":1.12776},
+"range14":{"at":285.03107,"seconds":1.23751},
+"range15":{"at":286.37741,"seconds":1.09782},
+"range16":{"at":287.58408,"seconds":1.11778},
+"range17":{"at":288.8107,"seconds":1.25746},
+"range18":{"at":290.17701,"seconds":1.22753},
+"range19":{"at":291.51338,"seconds":1.15769},
+"range20":{"at":292.77991,"seconds":1.12776},
+"range21":{"at":294.01651,"seconds":1.28739},
+"range22":{"at":295.41274,"seconds":1.28739},
+"range23":{"at":296.80898,"seconds":1.27741},
+"range24":{"at":298.19524,"seconds":1.22753},
+"range25":{"at":299.53161,"seconds":1.28739},
+"range26":{"at":300.92785,"seconds":1.35723},
+"range27":{"at":302.39392,"seconds":1.33728},
+"range28":{"at":303.84005,"seconds":1.29737},
+"range29":{"at":305.24626,"seconds":1.24748},
+"range30":{"at":306.60259,"seconds":1.08785},
+"range35":{"at":307.79927,"seconds":1.29737},
+"range40":{"at":309.20549,"seconds":1.18762},
+"range45":{"at":310.50195,"seconds":1.33728},
+"range50":{"at":311.94807,"seconds":1.09782},
+"range60":{"at":313.15474,"seconds":1.21755},
+"range70":{"at":314.48113,"seconds":1.16766},
+"range80":{"at":315.75764,"seconds":1.07787},
+"range90":{"at":316.94435,"seconds":1.14771},
+"range100":{"at":318.20091,"seconds":1.17764},
+"minutes2":{"at":319.48739,"seconds":1.35723},
+"minutes3":{"at":320.95347,"seconds":1.35723},
+"minutes4":{"at":322.41955,"seconds":1.38717},
+"minutes5":{"at":323.91556,"seconds":1.40712},
+"minutes6":{"at":325.43152,"seconds":1.47696},
+"minutes7":{"at":327.01732,"seconds":1.46698},
+"minutes8":{"at":328.59315,"seconds":1.48694},
+"minutes9":{"at":330.18893,"seconds":1.31732},
+"minutes10":{"at":331.6151,"seconds":1.31732},
+"minutes11":{"at":333.04127,"seconds":1.49692},
+"minutes12":{"at":334.64703,"seconds":1.44703},
+"minutes13":{"at":336.2029,"seconds":1.37719},
+"minutes14":{"at":337.68893,"seconds":1.52685},
+"minutes15":{"at":339.32463,"seconds":1.67651},
+"minutes20":{"at":341.10998,"seconds":1.5468},
+"minutes25":{"at":342.76562,"seconds":1.65655},
+"minutes30":{"at":344.53102,"seconds":1.43705},
+"minutes40":{"at":346.07692,"seconds":1.56676},
+"minutes50":{"at":347.75252,"seconds":1.62662},
+"minutes60":{"at":349.48798,"seconds":1.53683},
+"seconds10":{"at":351.13365,"seconds":1.07787},
+"seconds15":{"at":352.32036,"seconds":1.22853},
+"seconds20":{"at":353.65773,"seconds":1.15769},
+"seconds25":{"at":354.92426,"seconds":1.38717},
+"seconds30":{"at":356.42027,"seconds":1.1976},
+"seconds35":{"at":357.72671,"seconds":1.34726},
+"seconds40":{"at":359.18281,"seconds":1.1976},
+"seconds45":{"at":360.48925,"seconds":1.27741},
+"seconds50":{"at":361.87551,"seconds":1.1976},
+"seconds55":{"at":363.18195,"seconds":1.28739}}
