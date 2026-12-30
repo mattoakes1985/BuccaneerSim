@@ -89,7 +89,7 @@ body.is-touch.strike #mission[data-task=counting] { color: #d5ee55; }
 body.is-touch.strike:not(.is-pilot-view) .hud__brand { top: calc(env(safe-area-inset-top) + var(--sky)); bottom: auto; left: var(--column); max-width: var(--column-width); }
 body.is-touch:not(.is-pilot-view, .has-map) .radio-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below)); bottom: auto; }
 body.is-touch:not(.is-pilot-view, .has-map) .nav-caption { top: calc(env(safe-area-inset-top) + var(--sky) + var(--below) + 41px); bottom: auto; }
-body.is-touch { --sky: 94px; --below: 40px; }
+body.is-touch { --sky: 94px; --below: 46px; }
 body.is-touch.is-idle { --below: 0px; }
 body.is-touch.is-on-deck { --below: 68px; }
 body.is-touch .crew-panel [data-map] { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }

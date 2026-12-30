@@ -161,7 +161,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const { isAi = () => true } = options;
   const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
   const seen = new Map<string, Seen>(), reported = new Map<string, number>(Object.entries(options.memory?.reported ?? {})), held = new Set<string>();
-  const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>();
+  const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>(), ranges = new Map<string, number>();
   /** The last call about each threat on this flight, and whether its position was from the listener. */
   const called = new Map<string, { at: number; bearing: number; rangeNm: number; own: boolean; heading: number; altitudeFt: number }>(), courses = new Map<string, { northMps: number; eastMps: number }>();
   const pending: TheatreEvent[] = [];
@@ -344,6 +344,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       const ship = world.ships?.find(other => other.id === id), s = ship ? { ...ship, altitude: 0 } : state(id);
       if (!s) continue;
       const rangeNm = Math.hypot(distanceNm(s), (s.altitude - listener.altitude) / NM);
+      ranges.set(id, rangeNm);
       if (!trackedAt.has(id) || tracks.some(t => t.id === id)) trackedAt.set(id, time);
       if (known.has(id)) {
         // Off radar and out of sight: whatever appears next is a new contact.
@@ -611,6 +612,10 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     },
     /** A call about a contact, or an order, has yet to be heard to its end. */
     closing: () => pending.length > 0 || asked.length > 0 || ["contact", "order", "handOver", "answer"].some(topic => network.pending(topic, observedAt)),
+    /** How far off a stranger is. */
+    awayNm: (id: string): number | undefined => ranges.get(id),
+    /** The call that lets the listener leave an aircraft has yet to go out. */
+    releasing: () => network.waiting("handOver", observedAt),
     /** The listener has agreed to look at this contact and has not been released. */
     looking: (id: string) => looking.has(id),
     /** Asks on the listener's behalf. False when the station is out of range or does not exist, so nobody will answer. */

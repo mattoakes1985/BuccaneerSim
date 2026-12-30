@@ -63,6 +63,8 @@ export function createRadioNetwork(seconds: (message: RadioTransmission) => numb
       if (answering === topic) replies = [];
       return queue.withdraw(topic);
     },
+    /** Something on this topic has yet to go out. */
+    waiting: (topic: string, now: number) => queue.has(topic, now),
     /** Something on this topic is waiting, being said or being answered. */
     pending: (topic: string, now: number) => queue.has(topic, now) || (answering === topic && (now < until || replies.length > 0)),
     /** Nothing on this topic is waiting, or was sent within the cooldown. */

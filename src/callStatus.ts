@@ -18,6 +18,10 @@ export interface CallSource {
   inSight(id: string): { seconds?: number; needed: number; rangeNm: number };
   /** It has turned for home, as anyone watching it can see. */
   leaving(id: string): boolean;
+  /** How far off it is. */
+  awayNm(id: string): number | undefined;
+  /** The call that lets the player leave an aircraft has yet to go out. */
+  releasing(): boolean;
   /** The controller still has something to say about it. */
   closing(): boolean;
 }
@@ -37,7 +41,9 @@ export function createCallWatch() {
     const id = call = (step.call ?? heading)!, surface = id === ship, { seconds, needed, rangeNm } = theatre.inSight(id);
     if (theatre.order?.target === id) order = theatre.order;
     if (seconds !== undefined && seconds >= needed) mine = true;
-    if (!step.over) {
+    // The job ends as the release is heard, not when the controller thinks of it.
+    const releasing = step.over && !finished && !surface && named(id) && theatre.releasing();
+    if (!step.over || releasing) {
       finished = undefined;
       return { call, over: false, status: progress() };
     }
@@ -60,7 +66,10 @@ export function createCallWatch() {
         return now.idle === 0 && now.held > 0 ? { state: "counting", todo: `SHADOWING · STAY WITHIN ${SHADOW_NM} NM · ${left}`, ...mark("SHADOW · " + left, SHADOW_NM) }
           : { state: "open", todo: `TOO FAR AWAY · CLOSE TO ${SHADOW_NM} NM · ${left}`, ...mark("SHADOW · " + left, SHADOW_NM) };
       }
-      return { state: "counting", todo: surface ? "IDENTIFIED · WAIT FOR ORDERS" : "IDENTIFIED · STAY UNTIL SABRE ARRIVES", ...mark("IDENTIFIED") };
+      if (surface) return { state: "counting", todo: "IDENTIFIED · WAIT FOR ORDERS", ...mark("IDENTIFIED") };
+      if (releasing) return { state: "counting", todo: "IDENTIFIED · WAIT TO BE RELEASED", ...mark("IDENTIFIED") };
+      return (theatre.awayNm(id) ?? 0) > SHADOW_NM ? { state: "open", todo: `TOO FAR AWAY · STAY WITHIN ${SHADOW_NM} NM UNTIL SABRE ARRIVES`, ...mark("STAY CLOSE", SHADOW_NM) }
+        : { state: "counting", todo: "IDENTIFIED · STAY UNTIL SABRE ARRIVES", ...mark("STAY CLOSE", SHADOW_NM) };
     }
     function result(): TaskStatus {
       const end = (state: "done" | "ended", todo: string, label: string): TaskStatus => ({ state, todo, next, mark: { id, label } });
