@@ -19,7 +19,7 @@ Press **T** for the map, **N** for the map with every mission listed, and **E** 
 The row above the chart is the only place missions are chosen. With nothing selected, or after **‹ ALL**, it lists everything on offer. With a mark selected it lists what can be done there.
 
 - **Investigate** a reported ship, or **Strike** the cruiser once she is identified.
-- **Land** on Ark Royal, or on a runway at Lossiemouth or Kinloss.
+- **Land** on Ark Royal, or on a runway at Lossiemouth, Kinloss or Inverness.
 - **Steer to** an aircraft. Aircraft are the Phantoms' work, so this only asks the navigator for bearings.
 - **Practise on** Alpha, Bravo or Charlie, only in a flight opened from a [practice link](strike.md).
 

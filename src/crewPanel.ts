@@ -5,6 +5,7 @@ import type { FlightState } from "./simulation";
 import { canRelease, targetName, type Stores, type StrikeGuide } from "./stores";
 import type { Airfield } from "./airfieldGeometry";
 import { fieldName, findLanding, landingRunway, landingRunways, nearestFields, type LandingRunway } from "./landing";
+import type { FieldId } from "./navigator";
 import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./navRadio";
 import type { createFlightAudio } from "./flightAudio";
 import type { Task } from "./missionChoices";
@@ -89,7 +90,7 @@ export function createCrewPanel(
     stores.objective = "lossiemouth";
     if (stores.talkdown || holding) return;
     if (radio.mode === "quiet") deliver({ keys: [], caption: `${fieldName(chosen.field)} · Runway ${chosen.number}` });
-    else deliver(radio.ask(chosen.field.id === "kinloss" ? "kinloss" : "lossiemouth", flight, stores));
+    else deliver(radio.ask(chosen.field.id as FieldId, flight, stores));
   };
   /** Gives the player something to do. The map, the radio menu and keys all come through here. */
   const assign = (task: Task) => {
@@ -218,18 +219,19 @@ export function createCrewPanel(
     ["quiet", "Quiet"],
     ["voice", "Mute voice"],
     ["ark", "Ark Royal"],
+    ["inverness", "Inverness"],
   ];
   const buttons = commands.map(([command, label], index) => {
     const button = document.createElement("button");
     button.dataset.command = command;
-    button.innerHTML = `<kbd>${index + 1}</kbd><span>${label}</span>`;
+    button.innerHTML = `<kbd>${index < 9 ? index + 1 : ""}</kbd><span>${label}</span>`;
     button.onclick = () => {
       if (!navAvailable) return;
       if (command === "voice") audio.toggle();
       else if (command === "guide" && (stores.talkdown || (askStation && radio.mode !== "guided" && stores.objective === "lossiemouth" && !flight.onGround))) talkdown();
       else {
         deliver(radio.ask(command, flight, stores));
-        if (["target", "ark", "kinloss", "lossiemouth"].includes(command)) {
+        if (["target", "ark", "kinloss", "lossiemouth", "inverness"].includes(command)) {
           follow(label);
           return;
         }

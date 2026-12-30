@@ -645,7 +645,7 @@ async function start(): Promise<void> {
   const flightAt = (start: Start, time: number): FlightState => {
     if (!missionsEnabled || !lossie) return createFlightState("airborne", 0, AIR_START);
     const final = start === "lossie-final" ? briefedLanding(start) : undefined;
-    const field = final?.field ?? (start === "runway" && BASE && params.get("base") === "kinloss" ? BASE : lossie);
+    const field = final?.field ?? region.airfields.find(f => f.id === start) ?? (start === "runway" && params.has("base") && BASE ? BASE : lossie);
     const ship = targetMotion(world, strikeTarget(world, plan.target));
     const air = plan.objective === "target"
       ? { ...region.strikeStart, headingRadians: Math.atan2(ship.east - region.strikeStart.eastMetres, ship.north - region.strikeStart.northMetres) }

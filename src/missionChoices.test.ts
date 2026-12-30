@@ -18,7 +18,7 @@ const labels = (s: Situation) => allChoices(s).map(c => c.label);
 
 test("a normal flight offers places to land and reported ships, and no practice ships", () => {
   assert.equal(readPlan(new URLSearchParams("region=moray")).objective, "free");
-  assert.deepEqual(labels(situation()), ["LAND ON ARK ROYAL", "LAND AT LOSSIEMOUTH", "LAND AT KINLOSS"]);
+  assert.deepEqual(labels(situation()), ["LAND ON ARK ROYAL", "LAND AT LOSSIEMOUTH", "LAND AT KINLOSS", "LAND AT INVERNESS"]);
   const seen = labels(situation(undefined, [bear, sabre, ship]));
   assert.equal(seen[0], "INVESTIGATE UNIDENTIFIED · 12 NM", "a ship to find comes first");
   assert.equal(seen.at(-1), "STEER TO UNIDENTIFIED · 3 NM", "an aircraft is only something to steer to");

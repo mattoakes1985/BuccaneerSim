@@ -185,6 +185,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const distanceNm = (p: { north: number; east: number }) => Math.hypot(p.north - world.listener.north, p.east - world.listener.east) / NM;
   /** Where a station transmits from, if it is anywhere in particular. */
   const place = (stationId: string) => {
+    const { landing } = world.listener;
+    if (stationId === TALKDOWN) return landing && { north: landing.runway.centre[1], east: landing.runway.centre[0], altitude: landing.elevation + 20 };
     const ship = world.ships?.find(s => s.id === stationId);
     return radioStation(stationId)?.site ?? state(stationId) ?? (ship && { ...ship, altitude: ship.altitude ?? 0 });
   };

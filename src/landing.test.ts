@@ -3,9 +3,9 @@ import test from "node:test";
 import { offset } from "./airfieldGeometry.ts";
 import { stepSortie, type OtherTraffic } from "./aiSortie.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
-import { facing, findLanding, landingRunways, nearestFields, type LandingRunway } from "./landing.ts";
+import { facing, findLanding, landingRunways, nearestFields, shortName, type LandingRunway } from "./landing.ts";
 import { createNavRadio } from "./navRadio.ts";
-import { headingText } from "./navigator.ts";
+import { headingText, type FieldId } from "./navigator.ts";
 import { createMorayTheatre } from "./morayTheatre.ts";
 import { createPhantomPair } from "./phantomPatrol.ts";
 import { AIR_START, region } from "./scenario.ts";
@@ -13,7 +13,7 @@ import type { FlightState } from "./simulation.ts";
 import { landingRun, runwayApproach, runwayReadout, startMoray } from "./sortie.ts";
 import { createStores } from "./stores.ts";
 
-const [lossie, kinloss] = region.airfields;
+const [lossie, kinloss, inverness] = region.airfields;
 const all = region.airfields.flatMap(f => landingRunways(f));
 const pick = (id: string) => findLanding(region.airfields, id)!;
 /** On the glide slope, `range` metres short of the aiming point. */
@@ -24,11 +24,12 @@ function onFinal({ field, runway }: LandingRunway, range = 3200, right = 0): Fli
   return { ...f, altitudeMeters, positionNed: { x: north, y: east, z: -altitudeMeters } };
 }
 
-test("both airfields offer every runway end, the one into wind first", () => {
+test("every airfield offers each runway end, the one into wind first", () => {
   assert.deepEqual(landingRunways(lossie).map(l => l.id), ["lossiemouth-28", "lossiemouth-23", "lossiemouth-05", "lossiemouth-10"]);
   assert.deepEqual(landingRunways(kinloss).map(l => l.id), ["kinloss-26", "kinloss-08"]);
+  assert.deepEqual(landingRunways(inverness).map(l => l.id), ["inverness-24", "inverness-06"]);
   assert.equal(landingRunways(lossie, [-5, -5])[0].number, "05", "a north-easterly");
-  assert.deepEqual(nearestFields(region.airfields, -6000, -13_000).map(f => f.id), ["kinloss", "lossiemouth"]);
+  assert.deepEqual(nearestFields(region.airfields, -6000, -13_000).map(f => f.id), ["kinloss", "lossiemouth", "inverness"]);
   assert.equal(findLanding(region.airfields, "kinloss-05"), undefined);
   assert.deepEqual(facing(lossie.runways[0], 1).displaced, [93, 0]);
 });
@@ -48,7 +49,7 @@ test("guidance leads to every runway end by name", () => {
     const nav = createNavRadio(region.airfields, lossie), said = nav.update(f, stores, null)!;
     assert.match(said.caption, new RegExp("RWY " + l.number));
     assert.equal(said.keys.at(-1), "runway" + l.number, "the navigator says which runway");
-    assert.match(nav.ask(l.field.id as "kinloss" | "lossiemouth", f, stores).caption, new RegExp("^RWY " + l.number));
+    assert.match(nav.ask(l.field.id as FieldId, f, stores).caption, new RegExp("^RWY " + l.number));
   }
 });
 
@@ -95,7 +96,7 @@ test("a player landing on any runway at any moment never meets the Phantoms, and
 });
 
 test("the tower clears the player to join and land, in that order, on the runway they chose", () => {
-  for (const id of ["lossiemouth-23", "kinloss-26"]) {
+  for (const id of ["lossiemouth-23", "kinloss-26", "inverness-24"]) {
     const l = pick(id), theatre = createMorayTheatre(lossie, () => 0), lines: string[] = [];
     // Straight in from 14 km, then a landing and a stop.
     for (let t = 0; t < 260; t += 0.25) {
@@ -104,8 +105,8 @@ test("the tower clears the player to join and land, in that order, on the runway
       const call = theatre.next(t, { busy: false, routine: true });
       if (call && !/radar/.test(call.stationId + call.recipientId)) lines.push(call.text);
     }
-    const place = l.field === lossie ? "Lossie" : "Kinloss";
-    assert.deepEqual(lines, [`${place} Tower, Jackal One, inbound to land.`, `Jackal One, ${place} Tower, clear to join, runway two ${l.number === "23" ? "three" : "six"}.`, "Clear to join, Jackal One.",
+    const place = shortName(l.field), { number } = l;
+    assert.deepEqual(lines, [`${place} Tower, Jackal One, inbound to land.`, `Jackal One, ${place} Tower, clear to join, runway two ${number === "23" ? "three" : number === "26" ? "six" : "four"}.`, "Clear to join, Jackal One.",
       "Jackal One, finals.", `Jackal One, ${place} Tower, clear to land.`, "Clear to land, Jackal One."]);
   }
 });

@@ -93,7 +93,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
 
     const pose = carrierPose(world?.time ?? 0), ark = plot(pose.east, pose.north), heading = pose.heading * 180 / Math.PI;
     const air = regionFor("moray").airStart;
-    const jet = { airborne: [...plot(air.eastMetres, air.northMetres), air.headingRadians * 180 / Math.PI], runway: [...plot(0, 0), 45], deck: [...ark, heading] }[brief.start];
+    const jet = { airborne: [...plot(air.eastMetres, air.northMetres), air.headingRadians * 180 / Math.PI], runway: [...plot(0, 0), 45], kinloss: [...plot(-13_421, -6_085), 72], inverness: [...plot(-42_921, -17_283), 51], deck: [...ark, heading] }[brief.start];
     // Marks keep their size on the page however far the printed sheet is scaled to fit.
     const size = 1 / Math.max(chart.clientWidth / 960, chart.clientHeight / 680, .1);
     const mark = (name: string, [x, y, turn]: readonly number[]) => {

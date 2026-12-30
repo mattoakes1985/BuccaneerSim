@@ -958,3 +958,11 @@ Pass condition: over two minutes at 600 m and 210 m/s on an M2 Pro, no more than
 Frames over 25 ms in 120 s, headless Chrome on the Mac: Moray 24 to 28 before (worst 61 to 101 ms), 1 after (28 ms). Glens 190 before (worst 91 ms), 1 after (25 ms). At a quarter speed over the Glens the backlog peaked at 14 and cleared. Finished tile geometry is identical in both regions. A real phone has not been tried.
 
 Satellite pictures were drawn from the tile's corner although terrain posts start half a cell in, so on Moray they sat about 25 m north-east of the buildings. `paintGround` now moves them back; the last half cell on the far edges is stretched. The offset was found and measured by the Kinloss and Inverness work (about 25 m to within 5 m on three tiles). User verdict pending.
+
+## E08 · Inverness, and taking off from Kinloss · 2026-12-30
+
+Matt asked for more roadmap steps; the project coordinator picked Kinloss and Inverness as usable fields. Kinloss could already be landed at.
+
+Pass condition: Inverness as it was in 1972 can be chosen, landed on and taken off from like the other fields; both can be a start.
+
+Runway 06/24 is 1,673 m, before the 1974 extension, placed from the published 05 threshold. Pavement is traced from the satellite tile after finding that the tiles are drawn 25 m north and east of the grid; mapped buildings on five tiles and the published runway ends agree on that offset. In the flight model a loaded take-off leaves about 830 m and a hands-off landing stops with about 400 m left. The talk-down lost contact west of Inverness because its aerial was at Lossiemouth, so it now sits at the field in use. Sources and inferences: docs/airfields.md. User verdict pending.

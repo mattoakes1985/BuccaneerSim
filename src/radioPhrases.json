@@ -80,12 +80,14 @@
     "bear": "Moray Radar, Jackal One, visual with your contact. One Soviet Bear.",
     "inboundLossiemouth": "Lossie Tower, Jackal One, inbound to land.",
     "inboundKinloss": "Kinloss Tower, Jackal One, inbound to land.",
+    "inboundInverness": "Inverness Tower, Jackal One, inbound to land.",
     "finals": "Jackal One, finals.",
     "talkdown": "Moray Talkdown, Jackal One, request talkdown.",
     "cruiser": "Moray Radar, Jackal One, visual with your surface contact. One Soviet cruiser, Sverdlov class.",
     "askPicture": "Moray Radar, Jackal One, request picture.",
     "askLossiemouth": "Lossie Tower, Jackal One, request landing clearance.",
     "askKinloss": "Kinloss Tower, Jackal One, request landing clearance.",
+    "askInverness": "Inverness Tower, Jackal One, request landing clearance.",
     "askSabre": "Sabre, Jackal One, say your position.",
     "askMariner": "Mariner One, Jackal One, say your position.",
     "askWatchman": "Watchman One, Jackal One, say your position.",
@@ -127,6 +129,14 @@
     "playerContinue": "Jackal One, Kinloss Tower, continue approach. Runway in use.",
     "playerLand": "Jackal One, Kinloss Tower, clear to land.",
     "playerAround": "Jackal One, Kinloss Tower, go around, go around. Runway occupied.",
+    "callFinals": "Call finals."
+  },
+  "tower-inverness": {
+    "join06": "Jackal One, Inverness Tower, clear to join, runway zero six.",
+    "join24": "Jackal One, Inverness Tower, clear to join, runway two four.",
+    "playerContinue": "Jackal One, Inverness Tower, continue approach. Runway in use.",
+    "playerLand": "Jackal One, Inverness Tower, clear to land.",
+    "playerAround": "Jackal One, Inverness Tower, go around, go around. Runway occupied.",
     "callFinals": "Call finals."
   },
   "radar-moray": {
@@ -223,6 +233,8 @@
     "runway28": "This will be a talkdown to runway two eight.",
     "runway08": "This will be a talkdown to runway zero eight.",
     "runway26": "This will be a talkdown to runway two six.",
+    "runway06": "This will be a talkdown to runway zero six.",
+    "runway24": "This will be a talkdown to runway two four.",
     "turnLeft": "Turn left, heading",
     "turnRight": "Turn right, heading",
     "steer": "Your heading is good,",

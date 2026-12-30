@@ -1,6 +1,6 @@
 # Moray airfields
 
-The target is a late-1980s flying scene. I could verify the runway axes and broad layout across sources. I could not find a station survey for either field dated to that decade. The reconstruction uses the last pre-redevelopment figures I could corroborate, with the exceptions below. No chart artwork is redistributed.
+Lossiemouth and Kinloss aim at a late-1980s scene. Inverness was added later, for the 1972 setting, and is described in its own section. I could verify the runway axes and broad layout across sources. I could not find a station survey for either field dated to that decade. The reconstruction uses the last pre-redevelopment figures I could corroborate, with the exceptions below. No chart artwork is redistributed.
 
 ## Runways
 
@@ -9,6 +9,7 @@ The target is a late-1980s flying scene. I could verify the runway axes and broa
 | Lossiemouth EGQS | 05/23 | 043.7° / 223.7° | 044.84° / 224.84° | 2,771 × 46 m | 42 ft / 12.8016 m |
 | Lossiemouth EGQS | 10/28 | 096.4° / 276.4° | 097.57° / 277.57° | 1,849 × 46 m | 42 ft / 12.8016 m |
 | Kinloss EGQK | 08/26 | 070.5° / 250.5° | 071.82° / 251.82° | 2,311 × 46 m | 22 ft / 6.7056 m |
+| Inverness EGPE | 06/24 | 049.0° / 229.0° | 051.18° / 231.18° | 1,673 × 46 m | 31 ft / 9.4488 m |
 
 Bearings come from the mapped axes, with reciprocal headings rounded. The instrument and world use grid north. Runway numbers are historical magnetic designators. The level is published aerodrome elevation applied to the whole paved network. Actual threshold elevations differ and runway slopes are omitted. Markings, holding distances, lights and two-bar VASI are simulated aids. The charts do not establish those exact aids on every end in this period.
 
@@ -25,9 +26,24 @@ Bearings come from the mapped axes, with reciprocal headings rounded. The instru
 * [Historic Environment Record MAB3915](https://her.aberdeenshire.gov.uk/Monument/MAB3915), [Airfields of Britain Conservation Trust](https://www.abct.org.uk/airfields/kinloss/) and [RAF Kinloss history](https://en.wikipedia.org/wiki/RAF_Kinloss) describe wartime secondary runways, postwar changes including conversion of a secondary strip to apron space, and the Nimrod era. No contemporary evidence found for marking either wartime secondary or the northern parallel pavement as an operational second runway. The model treats the latter as a taxiway. Disused diagonals, an unconfirmed north ramp hangar, a launchpad, later barracks installations and temporary Poseidon works are omitted.
 * The mapped southern route, parallel taxiway, loops, outlying pans and North, East and West ramps agree broadly with the diagram. Parking strips and intervening taxilanes are joined into full aprons. Fourteen large hangar footprints and the [tower between West and East ramps](https://www.openstreetmap.org/node/9243727630) are mapped. No verified hardened shelter group was found. Kinloss was a Nimrod station. The seven aircraft on each field are game stands populated with the existing Buccaneer model.
 
+### Inverness (Dalcross) in 1972
+
+* **Runway.** The [October 1950 US chart](https://mil-airfields.de/approach-charts/uk-united-kingdom/inverness-dalcross-airport.html) gives 063/243 as 1,673 m, 124/304 as 1,253 m and 014/194 as 1,189 m. [UK Airfield Guide](https://www.ukairfieldguide.net/airfields/Inverness-Airport) gives 06/24 as 1,669 m in 1959, 12/30 as 1,219 m and 02/20 as 1,195 m. The [Highland record](https://her.highland.gov.uk/Monument/MHG19583) says the runway was lengthened and strengthened in 1974, and today it is 1,887 m. A [1973 answer in Parliament](https://api.parliament.uk/historic-hansard/written-answers/1973/jun/26/inverness-airport) shows the decision was still to come, so 1972 has the short runway.
+* **Which end grew.** Inferred. The [published ends](https://skyvector.com/airport/EGPE/Inverness-Airport) fix the line. In the satellite image the last 220 m or so at the 23 end is paler, newer concrete, close to the 214 m added. The model keeps the 05 end and drops the other.
+* **The two short strips** are traced from the image at 1,223 and 1,182 m, which agrees with 1959. No evidence was found of their status in 1972, and they are short for a Buccaneer, so they are taxiable pavement, not runways to choose.
+* **Inferred, not sourced:** the perimeter track, both aprons, the taxiway to the technical site and one hangar, which is the only mapped building of Bellman size (53 by 29 m). The tower stands where the terminal is now. A new terminal was budgeted for [1971–72](https://api.parliament.uk/historic-hansard/written_answers/1972/mar/29/airports-scotland), but its position was not checked. One visiting Buccaneer is parked there. Civil aircraft are missing because the game has no Viscount.
+* Published elevation is today's, 31 ft. Lights and VASI are game aids, as at the other fields. The satellite picture still shows the modern field around the model.
+* `inverness()` in `scripts/build-airfields.py` holds the traced figures. OpenStreetMap was not used for this field.
+
+The figures above were traced when the satellite tiles were drawn 25 m east and 25 m north of the National Grid positions used by everything else, and they allow for it. `paintGround` in `src/worldView.ts` has since moved the pictures into line (E03.3); the tile files are unchanged, so tracing from them still needs the 25 m taken off.
+
+## Taking off from Kinloss or Inverness
+
+Choose **Kinloss** or **Inverness** as the start, or use `?region=moray&start=kinloss` or `start=inverness`. In tests a loaded Buccaneer is airborne from Inverness 06 with about 830 m left, and a hands-off landing with full braking stops with about 400 m left.
+
 ## Choosing a runway
 
-You can land on any end of any runway: 05, 23, 10 and 28 at Lossiemouth, 08 and 26 at Kinloss.
+You can land on any end of any runway: 05, 23, 10 and 28 at Lossiemouth, 08 and 26 at Kinloss, 06 and 24 at Inverness.
 
 | Way to choose | How |
 | --- | --- |
@@ -36,7 +52,7 @@ You can land on any end of any runway: 05, 23, 10 and 28 at Lossiemouth, 08 and 
 | Map | Select an airfield, then a **LAND** button |
 | One button | **9**, or "Next landing runway" bound to a controller under **K**. The nearest airfield's suggested runway comes first, then the others, then Ark Royal |
 
-The runway most into wind is listed first. The flight model has no wind, so this follows the drift of the clouds, a westerly. It makes no difference to the landing. It gives 28 at Lossiemouth, which the Phantoms use, and 26 at Kinloss.
+The runway most into wind is listed first. The flight model has no wind, so this follows the drift of the clouds, a westerly. It makes no difference to the landing. It gives 28 at Lossiemouth, which the Phantoms use, 26 at Kinloss and 24 at Inverness.
 
 The choice drives the guidance line, the BASE bearing and distance, the navigator, the centreline on the map and the tower. The tower clears you to join within 15 NM and to land on final. If the runway is in use it says to continue, and sends you around if it is still blocked. It waits until you have kept a choice for four seconds, and drops calls about a runway you have left.
 
@@ -46,7 +62,7 @@ The Phantoms keep clear of the runway you chose once you are lined up within 10 
 
 ## Being talked down
 
-A radar controller, Moray Talkdown, can talk you down to the runway you chose. In flight within 30 NM of Lossiemouth, press **Q**, then **Approach**, then **Request talkdown**. With an airfield as the objective, **Q**, **Navigator**, **Talk me down** does the same. The same button ends it, and so does landing or choosing another objective.
+A radar controller, Moray Talkdown, can talk you down to the runway you chose. In flight within 30 NM of the airfield you are landing at, press **Q**, then **Approach**, then **Request talkdown**. With an airfield as the objective, **Q**, **Navigator**, **Talk me down** does the same. The same button ends it, and so does landing or choosing another objective.
 
 1. **Headings and heights.** The controller takes you out and round to a final of about six miles, at 2,000 ft and then 1,500 ft, higher where the ground is. They ask for 250 knots, then for your landing checks and 130 knots with room to slow down, and give you a range or a word every 40 seconds or so. If you start too fast or too high for a straight run in, they take you round first. The readout shows the heading and height to fly.
 2. **Final.** You hear when to begin the descent once you are lined up, each mile to touchdown, and where you are against the centreline and a three degree glidepath, with a heading to put it right. The readout shows the same, all the way in.
