@@ -791,3 +791,11 @@ The user reported that being shot at did not register except in outside views, w
 Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
 
 The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
+
+## E07.1 Choose a runway (2026-12-30)
+
+The user asked to choose runways at airfields when landing.
+
+Pass condition: in flight, with keyboard, mouse, touch or a controller, the player picks any runway end at either airfield, and the guidance, navigator, map and tower follow it, while the Phantoms stay clear.
+
+Tests fly finals to all four Lossiemouth ends from every 20 seconds of a Phantom sortie. They found an inbound pair passing 23 m from a player on 28, so the pair now passes 300 m higher. Menu, number keys, the 9 key and the tower menu were tried in headless Chrome, and the touch list was seen on a phone-sized screen. No controller was tried. User verdict pending.

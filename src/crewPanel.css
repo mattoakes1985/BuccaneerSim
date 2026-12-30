@@ -427,3 +427,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 .crew-panel button[hidden] { display: none; }
 /* The bomb bay can't be worked on the ground, so its slot makes room for the service button. */
 .crew-panel:has([data-service]:not([hidden])) [data-bay] { display: none; }
+/* The runway list takes the place of the objectives. */
+#objectives [hidden] {
+  display: none;
+}

@@ -65,7 +65,7 @@ test("a player landing on any runway at any moment never meets the Phantoms, and
   const STEP = 0.1, SPEED = 68;
   const step = ([a, b]: AutonomousAircraft[], player?: OtherTraffic) => { stepSortie(a, STEP, player, () => b); stepSortie(b, STEP, player, () => a); };
   const copy = (pair: AutonomousAircraft[]) => pair.map(s => ({ ...s, sortie: { ...s.sortie! } }));
-  const pair = createPhantomPair(), closest: Record<string, number> = {};
+  const pair = createPhantomPair(), closest: Record<string, number> = {}, interrupted: AutonomousAircraft[][] = [];
   for (let t = 0; t < 800; t += 20) {
     for (const l of all.filter(l => l.field === lossie)) {
       const flown = copy(pair), { runway: r } = l;
@@ -78,7 +78,7 @@ test("a player landing on any runway at any moment never meets the Phantoms, and
         const state = { ...onFinal(l), onGround: d >= 0, altitudeMeters: altitude, headingRadians: r.heading, positionNed: { x: north, y: east, z: -altitude } };
         step(flown, { north, east, altitude, speed, northMps: speed * Math.cos(r.heading), eastMps: speed * Math.sin(r.heading), landing: landingRun(state, lossie, r) });
         // Once it has stopped the player turns off.
-        if (!speed) break;
+        if (!speed) { if (t % 100 === 0) interrupted.push(flown); break; }
         for (const p of flown) if (p.phase !== "parked" && p.phase !== "taxi")
           closest[l.number] = Math.min(closest[l.number] ?? Infinity, Math.hypot(p.north - north, p.east - east, p.altitude - altitude));
       }
@@ -87,7 +87,11 @@ test("a player landing on any runway at any moment never meets the Phantoms, and
   }
   for (const [number, metres] of Object.entries(closest)) assert.ok(metres > 150, `runway ${number}: ${Math.round(metres)} m`);
   if (process.env.SHOW) console.log(closest);
-  assert.ok(pair.every(p => p.sortie!.sorties > 0));
+  for (const flown of interrupted) {
+    let parked = false;
+    for (let i = 0; i < 1100 / STEP && !parked; i++) { step(flown); parked = flown.every(p => p.sortie!.sorties > 0); }
+    assert.ok(parked, "both land once the player is out of the way");
+  }
 });
 
 test("the tower clears the player to join and land, in that order, on the runway they chose", () => {

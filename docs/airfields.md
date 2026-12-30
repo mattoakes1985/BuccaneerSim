@@ -25,6 +25,25 @@ Bearings come from the mapped axes, with reciprocal headings rounded. The instru
 * [Historic Environment Record MAB3915](https://her.aberdeenshire.gov.uk/Monument/MAB3915), [Airfields of Britain Conservation Trust](https://www.abct.org.uk/airfields/kinloss/) and [RAF Kinloss history](https://en.wikipedia.org/wiki/RAF_Kinloss) describe wartime secondary runways, postwar changes including conversion of a secondary strip to apron space, and the Nimrod era. No contemporary evidence found for marking either wartime secondary or the northern parallel pavement as an operational second runway. The model treats the latter as a taxiway. Disused diagonals, an unconfirmed north ramp hangar, a launchpad, later barracks installations and temporary Poseidon works are omitted.
 * The mapped southern route, parallel taxiway, loops, outlying pans and North, East and West ramps agree broadly with the diagram. Parking strips and intervening taxilanes are joined into full aprons. Fourteen large hangar footprints and the [tower between West and East ramps](https://www.openstreetmap.org/node/9243727630) are mapped. No verified hardened shelter group was found. Kinloss was a Nimrod station. The seven aircraft on each field are game stands populated with the existing Buccaneer model.
 
+## Choosing a runway
+
+You can land on any end of any runway: 05, 23, 10 and 28 at Lossiemouth, 08 and 26 at Kinloss.
+
+| Way to choose | How |
+| --- | --- |
+| Objective menu | **N**, then **Land at an airfield**, then a number, click or tap |
+| Radio | **Q**, **Tower**, then a tower |
+| Map | Select an airfield, then a **LAND** button |
+| One button | **9**, or "Next landing runway" bound to a controller under **K**. The nearest airfield's suggested runway comes first, then the others, then Ark Royal |
+
+The runway most into wind is listed first. The flight model has no wind, so this follows the drift of the clouds, a westerly. It makes no difference to the landing. It gives 28 at Lossiemouth, which the Phantoms use, and 26 at Kinloss.
+
+The choice drives the guidance line, the BASE bearing and distance, the navigator, the centreline on the map and the tower. The tower clears you to join within 15 NM and to land on final. If the runway is in use it says to continue, and sends you around if it is still blocked.
+
+The Phantoms keep clear of the runway you chose once you are lined up within 10 km. They wait to take off, go around rather than land in front of you, and pass 300 m higher on their way in. These distances are game values, tested against finals begun at 20-second intervals through a sortie. The other AI aircraft do not use the airfields.
+
+`src/landing.ts` holds the choice. `?land=kinloss-26` picks a runway in a link, and with `start=lossie-final` starts you on its final approach.
+
 ## Mapping, licence and reproduction
 
 * Contains OS data © Crown copyright and database right 2026. [OS Terrain 50](https://www.ordnancesurvey.co.uk/products/os-terrain-50) and [OS OpenMap Local](https://www.ordnancesurvey.co.uk/products/os-open-map-local) under the [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Every modelled hangar centre falls in an existing OS building box. Generic building boxes are culled using their half-diagonal, so close neighbours may also be removed. The check on the affected tiles removed 48 records at Lossiemouth and 24 at Kinloss.

@@ -141,7 +141,7 @@ To try damage, add `&damage=port,fuel` to a link. The aircraft then starts airbo
 
 ## Runway practice
 
-Choose **Land at Lossiemouth** for runway 05 guidance. The navigator gives a bearing and distance for each leg of the approach. When returning from over the firth, follow **DOWNWIND**, **BASE** and **JOIN 05** to line up. Starting on **Lossiemouth · final** puts you straight onto the practice descent. Asking for Lossiemouth with another objective active still gives a direct fix to the airfield.
+Choose **Land at an airfield** to pick a runway at Lossiemouth or Kinloss. The navigator gives a bearing and distance for each leg of the approach: follow **DOWNWIND**, **BASE** and **JOIN** to line up. Starting on **Lossiemouth · final** puts you straight onto the practice descent to 05. Asking for an airfield with another objective active still gives a direct fix to it. See [choosing a runway](airfields.md#choosing-a-runway).
 
 On final, the arrow and three-digit heading show the turn to make. The second line describes your current position. For example, **20 M R OF LINE** means the aircraft is 20 metres right of centre. Range is measured to the game's aiming point 300 m beyond the threshold. The 130 kt cue and the gear, flap and blow prompts reflect the simulator's practice setup.
 
