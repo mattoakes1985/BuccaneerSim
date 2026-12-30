@@ -95,6 +95,6 @@ test("everything the radar controller can say has been recorded, since one missi
 });
 
 test("an update leaves out a height and heading that have not changed", () => {
-  const { lines } = listen(100, t => [track(RAIDER, 0, 45 * NM - 150 * t, { eastMps: -150 })]);
+  const { lines } = listen(180, t => [track(RAIDER, 0, 45 * NM - 150 * t, { eastMps: -150 })]);
   assert.match(lines[1], /^Unidentified contact, bearing 090 range \d+ miles\.$/);
 });
