@@ -1,127 +1,153 @@
-/* The start menu: a buff RAF briefing form of about 1972, on a dark operations-room desk. Colours match the in-flight map. */
+/* The start menu: a manila briefing folder open on an operations-room desk, about 1972. The desk, card, paper and
+   small objects in ./briefing are rendered by scripts/build-briefing-props.py. Each picture has a margin for its shadow,
+   which the negative insets below push outside the element it belongs to. */
 .area-select {
-  --ink: #26313a;
-  --rule: #26313a80;
-  --red: #a3271f;
-  --type: "Courier Prime", "Courier New", monospace;
+  --ink: #23262b;
+  --red: #a3221a;
+  --type: "Special Elite", "American Typewriter", "Courier New", monospace;
+  --print: Oswald, "Arial Narrow", sans-serif;
+  --pad: 26px;
   box-sizing: border-box;
-  margin: auto;
-  width: min(1020px, 96vw);
+  width: 100vw;
+  height: 100dvh;
   max-width: none;
-  max-height: 100dvh;
-  padding: clamp(16px, 3vh, 30px);
-  overflow: auto;
-  color: var(--ink);
-  background: #d9d3bb linear-gradient(100deg, #fff3, #0000 35%, #5a4a2014);
+  max-height: none;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-top: 7px solid var(--red);
-  border-radius: 3px;
-  box-shadow: 0 3px 0 #b9b196, 0 6px 0 #a39b80, 0 24px 60px #000a;
-  font: 600 16px/1.25 "Gill Sans", "Gill Sans MT", Cabin, system-ui, sans-serif;
+  overflow: hidden;
+  color: var(--ink);
+  background: #1e2822 url("./briefing/desk.webp") center / cover;
+  font: 400 16px/1.2 var(--type);
 }
-.area-select::backdrop { background: radial-gradient(ellipse at 50% 30%, #2f3d36, #10170f 85%); }
+.area-select::backdrop { background: #10170f; }
+.area-select ::before { pointer-events: none; }
 .area-select [hidden] { display: none !important; }
-.area-select[open] {
-  display: grid;
-  grid-template: "head head" auto "chart choices" minmax(0, 1fr) "chart foot" auto / 1.05fr 1fr;
-  gap: clamp(12px, 2.4vh, 22px) clamp(16px, 2.6vw, 32px);
-}
-.area-select header { grid-area: head; display: flex; align-items: center; gap: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
-.area-select .title { flex: 1; }
-.area-select h2 { margin: 0; font-size: clamp(24px, 3.2vw, 36px); line-height: 1; letter-spacing: .1em; text-transform: uppercase; }
-.area-select .title small { font: 700 14px var(--type); }
-.area-select h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
-.area-select .stamp { padding: 3px 9px; border: 3px solid var(--red); border-radius: 3px; color: var(--red); font: 700 17px var(--type); letter-spacing: .12em; text-transform: uppercase;
-  transform: rotate(-5deg); opacity: .72; }
+.area-select[open] { display: grid; place-items: center; }
+/* One lamp above the folder; the corners of the desk fall into the dark. */
+.area-select::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; mix-blend-mode: multiply;
+  background: radial-gradient(ellipse 78% 86% at 47% 44%, #fff 38%, #d9cba9 66%, #6d5f45 88%, #2b261c 108%); }
 
-.area-select button { min-height: 46px; padding: 5px 12px; box-sizing: border-box; border: 1px solid var(--rule); border-radius: 2px; background: #efebd9; color: inherit; font: inherit; text-align: left;
-  cursor: pointer; touch-action: manipulation; }
-.area-select button:hover { background: #f8f5e8; }
-.area-select :is(button, select):focus-visible { outline: 3px solid #1f4e8c; outline-offset: 1px; }
-.area-select button small { display: block; font: 700 13px/1.15 var(--type); opacity: .85; }
+.folder { position: relative; isolation: isolate; box-sizing: border-box; display: grid; grid-template: auto minmax(0, 1fr) / 1.08fr 1fr; gap: 10px 30px; width: min(1180px, 90vw); height: min(700px, 80dvh); margin-top: 44px; padding: var(--pad); }
+.folder::before { content: ""; position: absolute; z-index: -1; inset: -2.6% -2.1%; background: url("./briefing/folder.webp") center / 100% 100%; }
+.area-select header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.area-select h2 { margin: 0; font: 500 clamp(24px, 3vw, 38px)/1 var(--print); letter-spacing: .1em; text-transform: uppercase; opacity: .88; mix-blend-mode: multiply; }
+.area-select .stamp { padding: 4px 10px 2px; border: 3px solid var(--red); border-radius: 4px; color: var(--red); font: 500 19px/1.1 var(--print); letter-spacing: .14em; text-transform: uppercase; transform: rotate(-4deg); opacity: .78; mix-blend-mode: multiply; filter: url("#crayon"); }
 
-.pages { display: flex; }
-.area-select .pages button { min-width: 112px; text-align: center; }
-.area-select .pages button + button { border-left: 0; }
-.area-select .pages button[aria-pressed="true"] { background: var(--ink); color: #f3eedb; }
+.area-select button { box-sizing: border-box; min-height: 44px; margin: 0; padding: 4px 10px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.area-select b { font-weight: 400; }
+.area-select :is(button, select):focus-visible { outline: 2px solid #1f4e8c; outline-offset: 1px; }
 
-/* Boxes to mark on a form: the choice is crossed in ink. */
-.ticks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.area-select .tick { position: relative; display: flex; flex-direction: column; justify-content: center; }
-.tick b { padding-right: 20px; }
-.tick b, .tick small { overflow-wrap: anywhere; }
+/* The folder's own index tabs. */
+.pages { position: absolute; z-index: -2; right: 4%; bottom: calc(100% - 5px); display: flex; gap: 6px; }
+.area-select .pages button { position: relative; width: 170px; height: 48px; padding: 10px 0 0; text-align: center; filter: brightness(.66); transform: translateY(6px); }
+.area-select .pages button::before { content: ""; position: absolute; z-index: -1; inset: -2% -2% -14%; background: url("./briefing/tab.webp") center / 100% 100%; }
+.area-select .pages button[aria-pressed="true"] { filter: none; transform: none; }
+.pages b { display: inline-block; font-size: 17px; }
+
+.chart { position: relative; grid-area: 2 / 1; overflow: hidden; transform: rotate(-.5deg); box-shadow: 0 0 0 1px #6b5a3966, 1px 2px 2px #0006, 5px 8px 14px #1d120480; }
+.chart :is(img, svg) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.chart span { position: absolute; left: 6px; bottom: 3px; font: 500 8px var(--print); letter-spacing: .03em; opacity: .75; }
+/* Drawn on the chart by hand: red wax pencil, and blue-black ink for the aircraft. */
+.chart text { fill: #7d1610; font: 400 26px "Covered By Your Grace", cursive; text-anchor: middle; paint-order: stroke; stroke: #e8ead9b0; stroke-width: 4px; }
+.chart .beside { text-anchor: start; }
+.chart .hull { fill: #8f1c14; filter: url("#crayon"); }
+.chart .jet { fill: #14284a; stroke: #e8ead9; stroke-width: 1.5; }
+.chart :is(.leg, .goal) { fill: none; stroke: #b0231a; stroke-linecap: round; mix-blend-mode: multiply; }
+.chart .goal { stroke-width: 4; filter: url("#crayon"); }
+.chart .leg { stroke-dasharray: 14 9; }
+
+.sheet { position: relative; z-index: 1; grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 30px 28px 24px; box-sizing: border-box; }
+.sheet::before { content: ""; position: absolute; z-index: -1; inset: -3.9% -3.1%; background: url("./briefing/sheet.webp") center / 100% 100%; }
+.clip { position: absolute; top: -34px; left: 24px; width: 42px; height: 100px; background: url("./briefing/clip.webp") center / 100% 100%; }
+.choices { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: clamp(12px, 2.4vh, 22px); overflow-y: auto; overscroll-behavior: contain; padding: 3px; margin: -3px; }
+.page { display: flex; flex: none; flex-direction: column; gap: inherit; }
+.top-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 52px; }
+.situation { margin: 0; }
+.area-select .afresh { flex: none; padding: 4px 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; font-size: .88em; }
+.area-select h3 { margin: 0 0 6px; font: 400 1em var(--type); letter-spacing: .08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+/* A typed form: boxes to cross in ink, with the present choice ringed in wax pencil. */
+.ticks { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.area-select .tick { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-content: center; column-gap: 9px; border: 1px solid #23262b66; padding: 6px 6px 4px 9px; }
+.area-select .tick:hover { background: #fff6; }
+.tick i { grid-row: 1 / 3; align-self: center; width: 17px; height: 17px; border: 1.5px solid #23262bcc; }
+.tick small { grid-column: 2; font-size: .8em; opacity: .82; }
 .tick small::first-letter { text-transform: uppercase; }
-.tick::after { content: ""; position: absolute; top: 8px; right: 8px; width: 15px; height: 15px; border: 1.5px solid var(--ink); background: #fffc; font: 700 23px/17px var(--type); text-align: center; text-indent: -1px; }
-.tick[aria-pressed="true"] { background: #fffdf3; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.tick[aria-pressed="true"]::after { content: "X"; color: #1d3557; }
+.tick[aria-pressed="true"] i::after { content: ""; display: block; width: 27px; height: 27px; margin: -7px 0 0 -4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' fill='none' stroke='%231c3a86' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M4 6C10 11 17 19 25 25M26 3C19 9 11 18 5 27'/%3E%3C/svg%3E") center / 100% 100%; }
+.tick[aria-pressed="true"]::after { content: ""; position: absolute; inset: -6px -5px; pointer-events: none; mix-blend-mode: multiply; opacity: .85;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none' fill='none' stroke='%23b0231a' stroke-width='3' stroke-linecap='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M22 7C70 1 150 2 184 8C201 14 198 44 184 51C140 59 60 59 18 53C-1 47 0 16 20 8C40 4 62 3 88 4'/%3E%3C/svg%3E") center / 100% 100%; }
 
-.chart { grid-area: chart; position: relative; min-height: 340px; overflow: hidden; background: #c3d3d1; border: 1px solid var(--ink); outline: 1px solid var(--rule); outline-offset: 3px; }
-.chart :is(canvas, svg) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.chart canvas { opacity: .95; }
-.chart span { position: absolute; bottom: 3px; left: 6px; right: 6px; font-size: 9px; }
-.chart text { fill: var(--ink); font: 600 14px "Gill Sans", Cabin, sans-serif; paint-order: stroke; stroke: #e9e6d2; stroke-width: 3px; }
-.chart .sea-name { letter-spacing: .22em; fill: #1f4e8c; font-size: 12px; stroke: none; }
-
-.choices { grid-area: choices; display: flex; flex-direction: column; gap: clamp(9px, 2vh, 18px); }
-.page { display: flex; flex-direction: column; gap: inherit; }
-.situation { margin: 0; font: 700 16px/1.3 var(--type); }
-.area-select .fit-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; background: none; border-width: 1px 0; padding: 5px 2px; }
-.fit-line b { font: 700 15px/1.2 var(--type); }
-.area-select .fit-line small { font: inherit; text-decoration: underline; text-underline-offset: 3px; }
-#fit-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.fit { flex: none; }
+.area-select .fit-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 4px 0; border-block: 1px dashed #23262b80; }
+.area-select .fit-line small { font: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+#fit-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 #fit-form .ticks { grid-column: 1 / -1; }
 #fit-form label { display: flex; align-items: center; gap: 8px; }
-#fit-form select { flex: 1; min-width: 0; height: 44px; padding: 0 8px; border: 1px solid var(--rule); border-radius: 2px; background: #efebd9; color: inherit; font: 700 16px var(--type); color-scheme: light; }
-.area-select .afresh { align-self: flex-start; min-height: 40px; padding: 4px 2px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+#fit-form select { flex: 1; min-width: 0; height: 44px; padding: 2px 8px 0; border: 1px solid #23262b66; border-radius: 0; background: #fff4; color: inherit; font: 400 16px var(--type); color-scheme: light; }
 
-.area-select footer { grid-area: foot; display: flex; gap: 8px; }
-.area-select [data-fly] { flex: 1; min-height: 60px; border: 0; background: var(--red); color: #fff8e6; font-size: 22px; letter-spacing: .14em; text-align: center; text-transform: uppercase; box-shadow: 0 3px 0 #6f1812; }
+/* A red priority slip lies on the sheet. */
+.area-select footer { flex: none; display: flex; align-items: center; gap: 14px; }
+.area-select [data-fly] { position: relative; isolation: isolate; flex: 1; height: 68px; text-align: center; color: #f6e8cd; }
+.area-select [data-fly]::before { content: ""; position: absolute; z-index: -1; inset: -8.3% -2.5%; background: url("./briefing/slip.webp") center / 100% 100%; }
+[data-fly] b { display: block; font: 500 27px/1.1 var(--print); letter-spacing: .16em; text-transform: uppercase; text-shadow: 0 1px 1px #3b0906; }
+.area-select [data-fly]:hover::before { filter: brightness(1.15); }
+.area-select [data-fly]:active { transform: translate(1px, 2px); }
 /* Enter flies at once, so this button has the focus when the menu opens. */
-.area-select [data-fly]:focus-visible { outline: 2px solid #fff8e6; outline-offset: -7px; }
-.area-select [data-fly]:hover { background: #b52f26; }
-.area-select [data-fly]:active { transform: translateY(2px); box-shadow: 0 1px 0 #6f1812; }
+.area-select [data-fly]:focus-visible { outline: 1.5px solid #f6e8cdb0; outline-offset: -9px; }
+.area-select [data-back] { text-decoration: underline; text-underline-offset: 4px; }
 
-.confirm { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; background: #10170fb0; }
-.confirm > div { box-sizing: border-box; width: min(420px, 90vw); padding: 20px; background: #efebd9; border-top: 5px solid var(--red); }
-.confirm h3 { font-size: 16px; }
-.confirm p { margin: 0 0 14px; font: 700 16px/1.3 var(--type); }
-.confirm button + button { margin-left: 8px; color: var(--red); border-color: var(--red); }
+.pencil { position: absolute; z-index: 2; left: 5%; bottom: -7px; width: 400px; height: 46px; background: url("./briefing/pencil.webp") center / 100% 100%; transform: rotate(-3deg); pointer-events: none; }
 
-/* A phone on its side: the form fills the screen and the choices stand beside the chart. */
+.confirm { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; background: #0b0f0a99; }
+.confirm > div { position: relative; isolation: isolate; box-sizing: border-box; width: min(460px, 88vw); padding: 26px 28px 20px; }
+.confirm > div::before { content: ""; position: absolute; z-index: -1; inset: -3.9% -3.1%; background: url("./briefing/memo.webp") center / 100% 100%; }
+.confirm p { margin: 0 0 14px; line-height: 1.4; }
+.confirm button { border: 1px solid #23262b80; }
+.confirm button + button { margin-left: 10px; color: var(--red); border-color: var(--red); }
+
+/* A phone on its side: the folder all but fills the screen. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .area-select { width: 100vw; height: 100dvh; border-radius: 0; border-top-width: 4px; font-size: 14px; overflow: hidden;
-    padding: 6px max(env(safe-area-inset-right), 14px) max(env(safe-area-inset-bottom), 8px) max(env(safe-area-inset-left), 14px); }
-  .area-select[open] { grid-template-columns: .72fr 1.28fr; gap: 7px 16px; }
-  .area-select header { padding-bottom: 5px; gap: 14px; }
-  .area-select h2 { font-size: 20px; }
-  .area-select .title small { font-size: 11px; }
-  .area-select .stamp { font-size: 12px; border-width: 2px; }
-  .area-select .pages button { min-height: 38px; }
-  .area-select h3 { margin-bottom: 3px; font-size: 11px; }
-  .chart { min-height: 0; }
-  .chart span { font-size: 7px; }
-  .choices { gap: 7px; overflow-y: auto; overscroll-behavior: contain; }
-  .page { flex: none; }
-  .page[data-shows="training"] { display: grid; grid-template-columns: 2fr 1fr; gap: 7px 10px; }
+  .area-select { font-size: 14px; }
+  .folder { width: calc(100vw - max(env(safe-area-inset-left), 10px) - max(env(safe-area-inset-right), 10px)); height: calc(100dvh - 38px - max(env(safe-area-inset-bottom), 6px)); margin: 0; align-self: end; margin-bottom: max(env(safe-area-inset-bottom), 6px);
+    grid-template-columns: .72fr 1.28fr; gap: 7px 16px; padding: 10px 12px; }
+  .area-select h2 { font-size: 19px; letter-spacing: .06em; white-space: nowrap; }
+  .area-select .stamp { font-size: 11px; border-width: 2px; padding: 2px 6px 1px; }
+  .pages { right: 3%; }
+  .area-select .pages button { width: 132px; height: 40px; min-height: 40px; padding-top: 6px; }
+  .pages b { font-size: 15px; }
+  .sheet { padding: 9px 14px 10px; gap: 8px; }
+  .clip { top: -14px; left: 10px; width: 24px; height: 58px; }
+  .top-line { padding-left: 30px; }
+  .area-select .top-line button { min-height: 36px; }
+  .choices { gap: 8px; }
+  .area-select button { min-height: 42px; }
+  .area-select h3 { margin-bottom: 5px; }
+  .area-select [data-fly] { height: 48px; }
+  [data-fly] b { font-size: 21px; }
+  .page[data-shows="training"] { display: grid; grid-template-columns: 2fr 1fr; gap: 8px 10px; }
   .page[data-shows="training"] section:first-child { grid-column: 1 / -1; }
+  .page[data-shows="training"] section:first-child h3 { padding-left: 30px; }
   /* The open form takes the place of the other choices until it is done. */
-  .choices:has(#fit-form:not([hidden])) > :is(.page, .afresh) { display: none; }
-  .area-select button { min-height: 42px; padding-block: 3px; }
-  .area-select button small { font-size: 12px; }
-  .situation, .fit-line b { font-size: 14px; }
-  .area-select [data-fly] { min-height: 46px; font-size: 19px; margin-bottom: 3px; }
+  .choices:has(#fit-form:not([hidden])) > .page { display: none; }
+  .choices:has(#fit-form:not([hidden])) .fit-line { padding-left: 30px; }
+  .pencil { display: none; }
+  .chart span { font-size: 6px; }
 }
 @media (orientation: portrait) and (max-width: 750px) {
-  .area-select { width: 100vw; height: 100dvh; border-radius: 0; font-size: 15px; overflow: hidden;
-    padding: max(env(safe-area-inset-top), 10px) 14px max(env(safe-area-inset-bottom), 12px); }
-  .area-select[open] { grid-template: "head" auto "chart" minmax(90px, 26dvh) "choices" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 12px; }
-  .area-select header { flex-wrap: wrap; gap: 8px; }
-  .area-select h2 { font-size: 21px; }
+  .area-select { font-size: 15px; }
+  .folder { width: calc(100vw - 16px); height: calc(100dvh - max(env(safe-area-inset-top), 8px) - 46px - max(env(safe-area-inset-bottom), 10px)); margin: 0; align-self: end; margin-bottom: max(env(safe-area-inset-bottom), 10px); padding: 12px;
+    grid-template: auto minmax(80px, 24dvh) minmax(0, 1fr) / minmax(0, 1fr); gap: 9px; }
+  .area-select h2 { font-size: 22px; }
   .area-select .stamp { font-size: 12px; border-width: 2px; }
-  .pages { width: 100%; }
-  .area-select .pages button { flex: 1; }
-  .chart { min-height: 0; }
-  .choices { overflow-y: auto; gap: 12px; }
-  .area-select .tick { padding-inline: 8px; }
-  .area-select .tick::after { right: 5px; top: 6px; width: 12px; height: 12px; font-size: 19px; line-height: 14px; }
+  .area-select .pages button { width: 140px; height: 42px; padding-top: 8px; }
+  .sheet { grid-area: 3 / 1; padding: 14px 14px 14px; }
+  .clip { width: 28px; height: 68px; top: -22px; left: 12px; }
+  .top-line { padding-left: 32px; }
+  .page[data-shows="training"] section:first-child h3 { padding-left: 32px; }
+  .area-select .tick { padding: 5px 2px 3px 6px; column-gap: 5px; }
+  .choices { gap: 14px; }
+  .pencil { display: none; }
 }
+@media (max-width: 1000px) and (min-height: 501px) and (orientation: landscape) { .sheet { padding-inline: 18px; } .area-select { font-size: 14px; } }

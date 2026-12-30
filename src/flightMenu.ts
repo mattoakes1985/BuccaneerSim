@@ -5,11 +5,17 @@ import { defaultLoadout, defaultSea, defaultWeather, loadouts, seaStates, skies,
 export type Area = "moray" | "glens";
 export type Page = "world" | "training";
 
+/** What each printed chart covers, in kilometres from the mission origin. Must match `SHEETS` in scripts/build-briefing-charts.py. */
+export const chartSheets: Record<Area, { west: number; east: number; south: number; north: number }> = {
+  moray: { west: -46, east: 50, south: -22, north: 46 },
+  glens: { west: -17, east: 17, south: -44.1, north: -20 },
+};
+
 /** Places to begin in the lasting world. What to do and where to land are chosen on the map in flight. */
 export const worldStarts = {
   airborne: { label: "In the air", note: "Over the firth" },
-  runway: { label: "Lossiemouth", note: "On runway 05" },
-  deck: { label: "Ark Royal", note: "On the catapult" },
+  runway: { label: "Lossiemouth", note: "Runway 05" },
+  deck: { label: "Ark Royal", note: "Catapult" },
 } satisfies Partial<Record<Start, { label: string; note: string }>>;
 export type WorldStart = keyof typeof worldStarts;
 
@@ -21,7 +27,7 @@ export const drills = {
   charlie: attack("charlie"),
   lossiemouth: { group: "Practise a landing", label: "Lossiemouth", note: "On final", area: "moray", plan: { start: "lossie-final", objective: "lossiemouth" } },
   ark: { group: "Practise a landing", label: "Ark Royal", note: "On final", area: "moray", plan: { start: "approach", objective: "ark" } },
-  glens: { group: "Fly low", label: "Highland glens", note: "Perthshire", area: "glens", plan: { start: "airborne", objective: "free" } },
+  glens: { group: "Fly low", label: "The glens", note: "Perthshire", area: "glens", plan: { start: "airborne", objective: "free" } },
 } satisfies Record<string, Drill>;
 export type DrillId = keyof typeof drills;
 
