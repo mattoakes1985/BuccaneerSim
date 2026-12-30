@@ -26,7 +26,6 @@ import {
   type FlightEnvironment,
   type FlightState,
 } from "./simulation";
-import { createAirContactOverlay } from "./airContactOverlay";
 import { createMorayTheatre } from "./morayTheatre";
 import { clearTheStart, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
@@ -35,7 +34,7 @@ import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer";
 import { createArkBuccaneerView } from "./arkBuccaneerView";
 import { catapultFree, deckAdvice, deckUse, foulDeck, type DeckUse } from "./deckTraffic";
-import { createMarshal, type Marshal, type Marshalling } from "./deckMarshal";
+import { createMarshal, withoutKeys, type Marshal, type Marshalling } from "./deckMarshal";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -397,7 +396,7 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
   }
   if (state.carrier && (state.carrier.phase !== "flying" || stores.objective === "ark")) {
     const service = serviceGuidance(state), traffic = deckAdvice(state, deck);
-    missionElement.textContent = marshalling ? marshalling.text + (traffic && "\n" + traffic)
+    missionElement.textContent = marshalling ? (document.body.classList.contains("is-touch") ? withoutKeys(marshalling.text) : marshalling.text) + (traffic && "\n" + traffic)
       : guidance(state) + (service && "\n" + service) + (traffic && "\n" + traffic);
     return foulDeck(state, deck) ? "GO AROUND" : carrierCue(state);
   }
@@ -678,7 +677,6 @@ async function start(): Promise<void> {
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
   const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark"].indexOf(params.get("inspect") ?? "");
-  const updateAirContacts = canvas && traffic.length && inspectIndex < 0 ? createAirContactOverlay(traffic.map(a=>a.label), scene, camera, canvas, params.has("contacts")) : undefined;
   const patrolViews = traffic.map((a,i) => a.id === ARK_BUCCANEER_ID && arkView ? (state: AutonomousAircraft | undefined, eye: Vector3) => arkView(state, eye, session.flight.simulationTime) : createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const { cruiser } = world;
   const already = scene.materials.length;
@@ -901,8 +899,9 @@ async function start(): Promise<void> {
     const carrierPhase = session.flight.carrier?.phase;
     const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
     const hookAction = hook && (carrierPhase === "stopped" || (!session.flight.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
-    if (hookAction || (deckAction && catapultFree(session.flight, arkUse()))) {
-      session.flight = carrierPhase === "taxi" && /PUSH BACK/.test(marshalling?.text ?? "") ? pushBack(session.flight) : carrierAction(session.flight);
+    if (deckAction && marshalling?.canPushBack) session.flight = pushBack(session.flight);
+    else if (hookAction || (deckAction && catapultFree(session.flight, arkUse()))) {
+      session.flight = carrierAction(session.flight);
       if (session.flight.carrier?.phase === "power") touch?.reset();
     }
     const padRead = pad.read(session.flight.throttle);
@@ -952,7 +951,7 @@ async function start(): Promise<void> {
     if (session.flight.lost) aircraft.setEnabled(false);
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
     if (alerts.call) panel?.warn(alerts.call, session.flight.simulationTime);
-    panel?.update(session.flight, stores, guide, holding, warming);
+    panel?.update(session.flight, stores, guide, holding, warming, marshalling?.canPushBack);
     map?.update(session.flight, warming);
     servicePanel?.(session.flight, stores, service, holding);
     for (let i=0;i<traffic.length;i++) {
@@ -970,7 +969,6 @@ async function start(): Promise<void> {
     drawFlak(session.guns.flatMap(g => g.bursts), fire.rounds, session.flight, session.clock.seconds);
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
     scene.render();
-    updateAirContacts?.(session.flight, traffic.map(a=>session.registry.get(a.id)?.state as AutonomousAircraft | undefined), i => !!traffic[i].unidentified && !radioTraffic?.recognised(traffic[i].id));
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {

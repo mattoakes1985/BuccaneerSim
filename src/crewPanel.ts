@@ -11,7 +11,27 @@ import type { createFlightAudio } from "./flightAudio";
 import { objectives, type Objective } from "./missions";
 import { morayRadioStations, radioStation, transmissionCaption, type RadioRole } from "./radioStations";
 import { radioClips, type Channel, type SentRadio } from "./radioNetwork";
+import { captionPages, pageAt } from "./captionPages";
 import "./crewPanel.css";
+
+/** Phones have no room for a whole call, so it is shown a page at a time while it is spoken. */
+function pagedCaption(element: HTMLElement) {
+  let pages: string[] = [], from = 0, seconds = 1;
+  const update = (now: number) => {
+    const text = pageAt(pages, now - from, seconds);
+    if (element.textContent !== text) element.textContent = text;
+  };
+  return {
+    update,
+    show(text: string, now: number, duration: number) {
+      pages = document.body.classList.contains("is-touch") ? captionPages(text) : [text];
+      from = now;
+      seconds = duration;
+      update(now);
+      element.hidden = false;
+    },
+  };
+}
 
 export function createCrewPanel(
   audio: ReturnType<typeof createFlightAudio>,
@@ -160,6 +180,7 @@ export function createCrewPanel(
   traffic.setAttribute("role", "status");
   traffic.hidden = true;
   document.body.append(panel, menu, traffic, caption);
+  const trafficPages = pagedCaption(traffic), captionText = pagedCaption(caption);
   const picture = document.createElement("section");
   picture.className = "radar-picture";
   picture.hidden = true;
@@ -188,18 +209,17 @@ export function createCrewPanel(
   const receive = (message: SentRadio) => {
     const urgent = message.priority === "urgent";
     if (urgent) clear();
-    traffic.textContent = transmissionCaption(message);
+    trafficPages.show(transmissionCaption(message), flight.simulationTime, message.seconds);
     traffic.classList.toggle("urgent", urgent);
-    traffic.hidden = false;
     radioUntil = flight.simulationTime + message.seconds + 1.2;
     const takes = radioClips(radioStation(message.stationId)?.voiceId ?? "", message.clips);
     if (takes) audio.transmit(takes, urgent);
     else audio.stopRadio();
   };
   const deliver = (message: Reply) => {
-    caption.textContent = message.caption;
-    caption.hidden = false;
-    until = flight.simulationTime + Math.max(2.5, message.caption.length * 0.088, replyDuration(message));
+    const seconds = Math.max(2.5, message.caption.length * 0.088, replyDuration(message));
+    captionText.show(message.caption, flight.simulationTime, seconds);
+    until = flight.simulationTime + seconds;
     audio.say(message.keys);
   };
   const commands: [NavCommand | "voice", string][] = [
@@ -432,7 +452,7 @@ export function createCrewPanel(
     warn(reply: Reply, now: number) {
       if (!holding) deliver(radio.interrupt(reply, now));
     },
-    update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean, warming: boolean) {
+    update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean, warming: boolean, canPushBack = false) {
       const changed = !stores || priorObjective !== current.objective;
       flight = state;
       stores = current;
@@ -479,11 +499,11 @@ export function createCrewPanel(
       const taxi = phase === "taxi";
       const stopped = phase === "stopped";
       const canAttach = taxi && deckTaxiStatus(state).atCat;
-      const action = ready ? "LAUNCH" : stopped ? "RELEASE WIRE" : taxi ? "ATTACH CAT" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
+      const action = ready ? "LAUNCH" : stopped ? "RELEASE WIRE" : taxi ? canPushBack ? "PUSH BACK" : "ATTACH CAT" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
       if (hook.textContent !== action) hook.textContent = action;
-      hook.disabled = !((ready && wingsExtended(state.carrier)) || stopped || canAttach || (!state.onGround && (phase === "flying" || phase === "bolter")));
-      hook.title = ready ? "Launch (Space)" : stopped ? "Release wire (O)" : taxi ? "Attach catapult (Space)" : "Toggle hook (O)";
-      hook.classList.toggle("lit", ready || stopped || canAttach || !!state.carrier?.hook);
+      hook.disabled = !((ready && wingsExtended(state.carrier)) || stopped || canAttach || canPushBack || (!state.onGround && (phase === "flying" || phase === "bolter")));
+      hook.title = ready ? "Launch (Space)" : stopped ? "Release wire (O)" : taxi ? canPushBack ? "Push back (Space)" : "Attach catapult (Space)" : "Toggle hook (O)";
+      hook.classList.toggle("lit", ready || stopped || canAttach || canPushBack || !!state.carrier?.hook);
       wing.hidden = !ready && !taxi;
       wing.disabled = !canToggleWingFold(state);
       const wingAction = state.carrier?.wingFold?.selected ? "EXTEND WINGS" : "FOLD WINGS";
@@ -496,9 +516,11 @@ export function createCrewPanel(
       const message = radio.update(state, stores, guide);
       if (message) deliver(message);
       else if (!caption.hidden && state.simulationTime >= until) clear();
+      else if (!caption.hidden) captionText.update(state.simulationTime);
       const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" || stores.talkdown });
       if (call) receive(call);
       else if (!traffic.hidden && state.simulationTime >= radioUntil) traffic.hidden = true;
+      else if (!traffic.hidden) trafficPages.update(state.simulationTime);
     },
   };
 }

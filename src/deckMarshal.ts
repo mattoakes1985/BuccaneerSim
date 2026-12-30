@@ -20,6 +20,8 @@ export interface Marshalling {
   post: number;
   /** One line for the player. */
   text: string;
+  /** Stopped with no room to turn: the crew can push the aircraft back. */
+  canPushBack?: boolean;
 }
 export type Marshal = ReturnType<typeof createMarshal>;
 
@@ -102,7 +104,10 @@ export function createMarshal() {
     if (!room(x, z, heading, [[path, taxi.speed * 1.5 + taxi.speed ** 2 / 2], turn(EASY), [0, MARGIN]])) {
       if (!halted && taxi.speed > 0.5) return say("stop", ahead);
       halted = true;
-      if (!room(x, z, heading, [[path, taxi.speed + taxi.speed ** 2 / 2], turn(TIGHTEST)])) return say("stop", flight.carrier.push ? "PUSHING BACK" : taxi.speed < 0.1 ? "PUSH BACK WITH SPACE" : "NO ROOM TO TURN");
+      if (!room(x, z, heading, [[path, taxi.speed + taxi.speed ** 2 / 2], turn(TIGHTEST)])) {
+        const canPushBack = !flight.carrier.push && taxi.speed < 0.1;
+        return { ...say("stop", flight.carrier.push ? "PUSHING BACK" : canPushBack ? "PUSH BACK WITH SPACE" : "NO ROOM TO TURN"), canPushBack };
+      }
       return taxi.speed > CRAWL ? say("slow", ahead) : say(side, `SLOWLY, FULL TURN · ${ahead}`);
     }
     // Once stopped for an edge, finish the turn at a crawl.
@@ -199,6 +204,9 @@ function room(x: number, z: number, heading: number, arcs: readonly (readonly [c
   }
   return true;
 }
+/** The call without its keyboard keys, for a touch screen where the buttons say the same. */
+export const withoutKeys = (text: string) => text.replace(/ WITH SPACE| \([A-Z]\)/g, "");
+
 /** The best free place ahead of the aircraft: near the line of sight, and near where the marshal already is. */
 function standing(at: { x: number; z: number }, heading: number, from: { x: number; z: number }, use?: DeckUse): Point {
   const ideal: Point = [at.x + AHEAD * Math.sin(heading), at.z + AHEAD * Math.cos(heading)];

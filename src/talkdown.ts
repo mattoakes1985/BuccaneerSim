@@ -39,6 +39,8 @@ const OUT_RANGE = 15_500, ABEAM = 7500, JOIN_RANGE = 13_000, LATE_JOIN = 9500;
 const PATTERN_FAST = 140, APPROACH = 68, FAST = 80, TOO_FAST = 110, TOO_FAST_NEAR = 90;
 /** Slowing down takes this long with the airbrake, metres per second squared, after some seconds to do the checks. */
 const SLOWING = 1.2, CHECK_SECONDS = 35, GLIDE_START = 8700;
+/** Not lined up by here, there is too much height to lose. */
+const LATE_DESCENT = 7000;
 /** Someone waiting longer than this wants to know they have not been forgotten. */
 const SILENCE = 40;
 /** Metres needed to do the checks and slow to approach speed. */
@@ -70,7 +72,7 @@ export function createTalkdown() {
   let id = "", stage: Steer["stage"] | undefined, abeam = 1, descending = false, height = 0;
   let introduced = false, cleared = false, warned = false, decided = false, checked = false, approached = false, began = false, again = false, cutting = false, widening = false, joining = false, told = 0, mile = Infinity;
   let quietAt = -Infinity, lineAt = -Infinity, pathAt = -Infinity, turnAt = -Infinity, heightAt = -Infinity, assigned: number | undefined, level: number | undefined, speedAt = -Infinity;
-  let steer: Steer | undefined;
+  let steer: Steer | undefined, last: { time: number; heading: number } | undefined, rate = 0;
 
   const enter = (next: Steer["stage"], f: TalkdownFix) => {
     stage = next;
@@ -129,6 +131,9 @@ export function createTalkdown() {
     /** What to say now, if anything. Call it often: a newer answer replaces one still waiting for a gap. */
     observe(f: TalkdownFix): TalkdownCall | undefined {
       if (f.id !== id) { id = f.id; stage = undefined; introduced = false; cleared = warned = decided = false; assigned = level = undefined; height = 0; }
+      // How fast the aircraft is turning, radians per second, smoothed over about a second.
+      if (last && f.time > last.time) rate += (Math.abs(wrap(f.heading - last.heading)) / (f.time - last.time) - rate) * Math.min(1, f.time - last.time);
+      last = f;
       move(f);
       steer = direct(f);
       const { time, range: d, right: r, error } = f, gap = time - quietAt;
@@ -145,9 +150,9 @@ export function createTalkdown() {
         const course = spoken(steer.heading, 5);
         const change = assigned === undefined ? Infinity : Math.abs(wrap((course - assigned) * DEGREE)), changed = change > (joining ? 35 : 14) * DEGREE;
         // Let a turn finish before giving another.
-        const turning = assigned !== undefined && Math.abs(wrap(assigned * DEGREE - f.heading)) > 0.17 && time - turnAt < 40;
+        const turning = assigned !== undefined && Math.abs(wrap(assigned * DEGREE - f.heading)) > 0.17 && time - turnAt < (rate > 0.008 ? 180 : 40);
         if (again) return { keys: ["again"] };
-        if ((changed && !turning && time - turnAt > (change > 0.6 ? 8 : 16)) || (assigned !== undefined && Math.abs(wrap(assigned * DEGREE - f.heading)) > 0.35 && time - turnAt > 40))
+        if ((changed && !turning && time - turnAt > (change > 0.6 ? 8 : 16)) || (assigned !== undefined && !turning && Math.abs(wrap(assigned * DEGREE - f.heading)) > 0.35 && time - turnAt > 40))
           return { keys: Math.abs(off) < 0.09 ? ["steer", ...digits(course)] : turn(5) };
         if (!checked && f.speed > PATTERN_FAST && time - speedAt > 45) return { keys: ["slow250"] };
         if (stage === "in" && !checked && d - GLIDE_START + Math.abs(r) < slowing) return { keys: ["checks"] };
@@ -160,7 +165,7 @@ export function createTalkdown() {
       }
 
       if (d < HANDS_OFF) return undefined;
-      const wide = d < 8000 && Math.abs(r) > reach(d), high = d < 6000 && error > 25 + d * 0.03, low = d < 3000 && error < -(12 + d * 0.012);
+      const wide = (d < 8000 && Math.abs(r) > reach(d)) || (d < LATE_DESCENT && !descending), high = d < 6000 && error > 25 + d * 0.03, low = d < 3000 && error < -(12 + d * 0.012);
       const fast = (d < 8000 && f.speed > TOO_FAST) || (d < 3000 && f.speed > TOO_FAST_NEAR), unsafe = wide || high || low || fast;
       // Far enough out there is time to say why.
       if (unsafe && d > 4000) return { keys: [fast ? "breakFast" : "breakOff"], urgent: true };
