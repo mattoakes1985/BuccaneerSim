@@ -2,7 +2,7 @@
 Updated 2026-12-30. This is the short handover, not a historical log.
 
 ## Product
-Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
+Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
 Start menu is in review on `claude/project-thread-esal9z`: `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. User verdict pending.
