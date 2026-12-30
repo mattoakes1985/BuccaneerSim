@@ -14,12 +14,32 @@ import { radioClips, type Channel, type SentRadio } from "./radioNetwork";
 import { lineText } from "./navSpeech";
 import { needsDecision, radioReplies } from "./radioReplies";
 import type { RadioRequest } from "./radioTraffic";
+import { captionPages, pageAt } from "./captionPages";
 import "./crewPanel.css";
 
 /** How long after a call its replies stay at the top of the menu. */
 const ANSWER_SECONDS = 30;
 /** Aircraft that answer when asked where they are. */
 const positionCalls = ["aircraft:phantom-patrol-1", "aircraft:nimrod-patrol-1", "aircraft:shackleton-patrol-1"];
+
+/** Phones have no room for a whole call, so it is shown a page at a time while it is spoken. */
+function pagedCaption(element: HTMLElement) {
+  let pages: string[] = [], from = 0, seconds = 1;
+  const update = (now: number) => {
+    const text = pageAt(pages, now - from, seconds);
+    if (element.textContent !== text) element.textContent = text;
+  };
+  return {
+    update,
+    show(text: string, now: number, duration: number) {
+      pages = document.body.classList.contains("is-touch") ? captionPages(text) : [text];
+      from = now;
+      seconds = duration;
+      update(now);
+      element.hidden = false;
+    },
+  };
+}
 
 export function createCrewPanel(
   audio: ReturnType<typeof createFlightAudio>,
@@ -169,6 +189,7 @@ export function createCrewPanel(
   traffic.setAttribute("role", "status");
   traffic.hidden = true;
   document.body.append(panel, menu, traffic, caption);
+  const trafficPages = pagedCaption(traffic), captionText = pagedCaption(caption);
   const nav = panel.querySelector<HTMLButtonElement>("[data-nav]")!;
   const mode = panel.querySelector<HTMLButtonElement>("[data-mode]")!;
   const route = panel.querySelector<HTMLButtonElement>("[data-route]")!;
@@ -187,9 +208,8 @@ export function createCrewPanel(
   const receive = (message: SentRadio) => {
     const urgent = message.priority === "urgent";
     if (urgent) clear();
-    traffic.textContent = transmissionCaption(message);
+    trafficPages.show(transmissionCaption(message), flight.simulationTime, message.seconds);
     traffic.classList.toggle("urgent", urgent);
-    traffic.hidden = false;
     radioUntil = flight.simulationTime + message.seconds + 1.2;
     const takes = radioClips(radioStation(message.stationId)?.voiceId ?? "", message.clips);
     if (takes) audio.transmit(takes, urgent);
@@ -197,9 +217,9 @@ export function createCrewPanel(
     if (radioReplies(message).length) offer(message);
   };
   const deliver = (message: Reply) => {
-    caption.textContent = message.caption;
-    caption.hidden = false;
-    until = flight.simulationTime + Math.max(2.5, message.caption.length * 0.088, replyDuration(message));
+    const seconds = Math.max(2.5, message.caption.length * 0.088, replyDuration(message));
+    captionText.show(message.caption, flight.simulationTime, seconds);
+    until = flight.simulationTime + seconds;
     audio.say(message.keys);
   };
   /** The last call to the player that can still be answered. */
@@ -541,6 +561,7 @@ export function createCrewPanel(
       const message = radio.update(state, stores, guide);
       if (message) deliver(message);
       else if (!caption.hidden && state.simulationTime >= until) clear();
+      else if (!caption.hidden) captionText.update(state.simulationTime);
       const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" || stores.talkdown || (!!awaiting && state.simulationTime < awaiting.until) });
       if (toAnswer && state.simulationTime > toAnswer.simulationTime + toAnswer.seconds + ANSWER_SECONDS) offer();
       if (call) {
@@ -548,6 +569,7 @@ export function createCrewPanel(
         if (call.stationId === awaiting?.station) awaiting = undefined;
       }
       else if (!traffic.hidden && state.simulationTime >= radioUntil) traffic.hidden = true;
+      else if (!traffic.hidden) trafficPages.update(state.simulationTime);
     },
   };
 }

@@ -22,16 +22,16 @@ const bytes = readFileSync(new URL("../public/terrain/overview.bin", import.meta
 const terrain = createTerrainStore(region.manifest, new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2), OUTER_STYLES.moray, region.airfields);
 const ground = (north: number, east: number) => terrain.groundHeight(east, north);
 
-interface Begin { range: number; right: number; turn: number; feet: number; limit?: number; knots?: number; again?: boolean }
+interface Begin { range: number; right: number; turn: number; feet: number; limit?: number; knots?: number; again?: boolean; bank?: number }
 /**
  * A pilot who sees nothing and does only what the controller says, about two seconds late, with a heading they never
  * quite hold and a descent they set by feel.
  */
-function fly(l: LandingRunway, { range, right, turn, feet, limit = 1500, knots = 250, again }: Begin, traffic: (t: number) => { id: string; state: AutonomousAircraft }[] = () => [], sag = 0) {
+function fly(l: LandingRunway, { range, right, turn, feet, limit = 1500, knots = 250, again, bank = 35 }: Begin, traffic: (t: number) => { id: string; state: AutonomousAircraft }[] = () => [], sag = 0) {
   const theatre = createMorayTheatre(lossie, ground), base = startMoray("airborne", lossie, AIR_START), { runway: r } = l;
   let [east, north] = offset(r.centre, r.heading, -r.length / 2 + r.displaced[0] + 300 - range, right);
   let heading = r.heading + turn, altitude = feet * FEET, wanted = heading, way = 0, speed = knots * 0.5144, slow = speed, level: number | undefined = altitude, rate = 0;
-  const heard: (SentRadio & { position?: { range: number; right: number; speed: number } })[] = [], todo: { at: number; keys: readonly string[] }[] = [];
+  const heard: (SentRadio & { position?: { range: number; right: number; speed: number; heading: number } })[] = [], todo: { at: number; keys: readonly string[] }[] = [];
   let lowest = Infinity;
   for (let t = 0; t < limit; t += STEP) {
     speed = Math.max(slow, speed - 1.2 * STEP);
@@ -43,7 +43,7 @@ function fly(l: LandingRunway, { range, right, turn, feet, limit = 1500, knots =
     lowest = Math.min(lowest, a.final && a.range < 9000 ? Infinity : altitude - ground(north, east));
     theatre.observe(flight, () => traffic(t), () => [], l, true);
     const call = theatre.next(t, { busy: false, routine: true });
-    if (call) { heard.push({ ...call, position: { range: a.range, right: a.right, speed } }); if (call.stationId === "moray-talkdown") todo.push({ at: t + call.seconds + 2, keys: call.clips! }); }
+    if (call) { heard.push({ ...call, position: { range: a.range, right: a.right, speed, heading } }); if (call.stationId === "moray-talkdown") todo.push({ at: t + call.seconds + 2, keys: call.clips! }); }
     while (todo[0]?.at <= t) {
       const { keys } = todo.shift()!, has = (k: string) => keys.includes(k), slope = 68 * Math.tan(3 * DEGREE);
       if (keys.some(k => /^(steer|turn)/.test(k))) wanted = (Number(keys.slice(-3).map(k => k.slice(5)).join("")) + 0.5) * DEGREE, way = has("turnRight") ? 1 : has("turnLeft") ? -1 : 0;
@@ -61,7 +61,7 @@ function fly(l: LandingRunway, { range, right, turn, feet, limit = 1500, knots =
     }
     let off = Math.atan2(Math.sin(wanted - heading), Math.cos(wanted - heading));
     if (Math.abs(off) > 2 && way) off = way * Math.abs(off);
-    const most = (9.81 * Math.tan(35 * DEGREE) / speed) * STEP;
+    const most = (9.81 * Math.tan(bank * DEGREE) / speed) * STEP;
     heading += Math.max(-most, Math.min(most, off * 0.3));
     altitude += level === undefined ? -rate * STEP : Math.max(-8 * STEP, Math.min(8 * STEP, level - altitude));
     north += speed * Math.cos(heading) * STEP; east += speed * Math.sin(heading) * STEP;
@@ -117,6 +117,21 @@ test("from a couple of hundred random starts nobody is lost, few are sent around
   }
   if (process.env.SHOW) console.log("sent round", sentRound);
   assert.ok(sentRound < 12, `${sentRound} sent around`);
+});
+
+test("a slow turn is left to finish: no new heading part way round, and none said twice", () => {
+  for (const l of all) for (const bank of [15, 20]) {
+    const { a, heard } = fly(l, { range: 20_900, right: 4000, turn: -2.6, feet: 1000, knots: 410, again: true, bank });
+    const said = heard.filter(c => /^(turn|steer)/.test(c.clips![0])), where = `${l.id} at ${bank} degrees:\n${text(heard)}`;
+    assert.ok(a, where);
+    said.forEach((c, i) => assert.ok(!i || c.text !== said[i - 1].text, `said twice, ${where}`));
+    // Heading when each call came, against the one it replaced.
+    said.forEach((c, i) => {
+      if (!i) return;
+      const before = Number(said[i - 1].clips!.slice(-3).map(k => k.slice(5)).join("")) * DEGREE, left = Math.abs(Math.atan2(Math.sin(before - c.position!.heading), Math.cos(before - c.position!.heading)));
+      assert.ok(left < 0.25, `${c.text} with ${Math.round(left / DEGREE)} degrees still to turn, ${where}`);
+    });
+  }
 });
 
 test("the controller holds back the clearance while the runway is in use, and sends the player around if it stays that way", () => {

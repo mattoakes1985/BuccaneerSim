@@ -237,7 +237,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       }
       const message = automatic(state, stores, guide, base, mode === "guided", Math.max(busyUntil, automaticUntil));
       if (!message || mode === "quiet") return null;
-      last = { keys: message.silent ? [] : [message.key], caption: message.caption };
+      last = { keys: [message.key, ...(message.runway ? [`runway${message.runway}` as Call] : [])], caption: message.caption };
       if (message.course !== undefined) {
         last.keys.push("bearing", ...readNumber(headingText(message.course)));
         automaticUntil = state.simulationTime + replyDuration(last);

@@ -843,3 +843,15 @@ Pass condition: a pilot who sees nothing and only follows the controller arrives
 A simulated pilot who reacts two seconds late, holds headings half a degree off and descends 12% too fast or too slow was flown from seven starting points to all six runway ends. Every one of the 42 reached decision height within 25 m of the centreline and 12 m of the glidepath, and never came within 150 m of the ground before final. From 240 random starts all got down, two of them at the second attempt. The simulated pilot has simple turning and no wind, so a person in the full flight model will do worse. Wording and tolerances are provisional and no period source was checked. No voice yet. User verdict pending.
 
 One talk-down flown at normal speed on real hardware ended accurately at the second attempt (5 m off line, 2 m above the path). The first was sent around: no speed was asked for, the descent and clearance came while still turning, and one turn took four headings. All of that was changed, and the changes have not been flown on real hardware.
+
+## E07.2 follow-up (2026-12-30)
+
+After the merge of PR #83 the navigator speaks the chosen runway with its recorded takes, and the talk-down lets a slow turn finish before giving another heading. A second talk-down on real hardware had shown a new heading part way round a turn and one said twice. An approach not lined up by about 3.8 NM is now broken off, because the descent would start too late. In 240 random simulated starts all got down, three at the second attempt.
+
+## UI · Phone captions and the AI contacts panel · 2026-12-30
+
+The user reported that radar call text takes over the screen on a phone, and asked for the AI contacts readout to go now that there is a map.
+
+Pass condition: on a phone in flight, radio and navigator text is at most two short lines, touches no control, and loses no words; the AI contacts panel, button and marker are gone and MAP is still offered.
+
+`src/captionPages.ts` splits a call into pages shown in turn while it is spoken. The large "Request air picture" panel is being replaced separately. `airContactOverlay.ts` and `?contacts` are removed. Checked in headless Chrome at 844x390, 667x375, 640x360, 390x844 and 360x740 for size and overlap. Not checked on a real phone; user verdict pending. The panel showed every aircraft's true position; the map shows only what has been reported.
