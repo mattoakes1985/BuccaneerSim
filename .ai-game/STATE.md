@@ -778,11 +778,23 @@ Pass condition: she never fires unless bombs hit or land near her on this flight
 
 Guns live with the flight, not the save, so an old attack never makes shadowing dangerous. Bursts are aimed at where a steady course would take the player. In 60 simulated 40-second passes at 1,500 m, most steady ones were damaged and far fewer weaving ones. Sources cover the armament only; the rest is provisional. User verdict pending.
 
+## E25.1 third pass · 2026-12-30
+
+A second check on real hardware found the marshal let a gently steered aircraft go off the bow, and gave a call at the shuttle that could not be followed. The marshal now looks along the aircraft's path and calls stop while a full turn at a crawl still fits. In sixty simulated taxis with steering from a quarter to full and delays up to 0.8 s, none left the deck; all thirty that did as told reached the catapult. A parked aircraft used to creep about 3 cm a second in the wind and turn as the ship did; it now holds still. User verdict pending.
+
 ## E13.2, E20.3 · Crashes end the flight, and gunfire is noticeable · 2026-12-30
 
 Pass condition: hitting the sea or ground the wrong way ends the flight with a clear choice to restart, and being shot at is plain in chase and cockpit views without changing how dangerous she is.
 
 A check on real hardware found the aircraft sliding inverted on the sea, and shell bursts in view only 6 to 10% of the time under fire. Tracer (cosmetic, never hits) now passes the aircraft, real bursts are heard and shake the view. In simulated steady passes something is in view ahead about 76% of the time on a full pass and over 90% flying away; the gap is while she is abeam. Gun range, rate and accuracy are unchanged. The crash, tracer and flames were seen in software WebGL2; the sound has not been heard. All limits are provisional. User verdict pending.
+
+## E11.4 · Threat-first radar controller · 2026-12-30
+
+User report: "the radar folk aren't helpful. they only announce friendlies!"
+
+Cause, measured over 30 simulated ten-minute flights in six new and saved worlds: every flight at 1,000 ft had unidentified calls (156 in all, against 34 friendly ones), but every one was silent, because its phrases had never been recorded. All the friendly calls were voiced. At 200 ft only one flight in 30 had an unidentified call, since the radar could not see the player and gave up. The number of Soviet visits was not the problem and is unchanged.
+
+Moray Radar now reports only aircraft and ships that are not friendly: bearing, range, height in thousands of feet ("angels"), heading and an intercept steer. Updates follow movement, at most one a minute, less often for ships and named contacts. A listener below cover gets positions from Lossiemouth. Contacts from an earlier flight are given again as updates. Friendly announcements are gone; collision warnings stay. Patrol check-ins are every 15 minutes instead of 7. Repeat of the measurement: threats in 30 of 30 flights at both 200 and 1,000 ft, first after about 20 seconds, no friendlies. All 29 unrecorded phrases now have takes. Spoken digits take 0.6 to 0.9 seconds each, so updates leave out an unchanged height or heading and a steer close to the bearing goes unsaid. A full first report still lasts up to about 18 seconds. User verdict pending.
 
 ## E20.4 · Cockpit warnings under fire · 2026-12-30
 
@@ -791,6 +803,14 @@ The user reported that being shot at did not register except in outside views, w
 Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
 
 The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
+
+## E01.3 · Cockpit gauge layout · 2026-12-30
+
+The user reported that the engine gauges look cut off by the canopy and the gauges on the dash do not sit well.
+
+Pass condition: from the resting eye at 16:9 and 16:10 every dial is whole, the coaming cases sit on the coaming with clear gaps, and the engine cluster is evenly spaced.
+
+Cause: the pressure-gauge case was set by the coaming's surface height, not by the edge the pilot sees, so its base sank behind the coaming and its right end ran towards the canopy bow. The clock was overlapped by the sight's foot and leftovers of the source model's gauges showed around the dials. `coamingCase` in `src/shroud.ts` now seats each case on the visible edge; the dials stay upright. `src/cockpitGauges.test.ts` checks clearances (characterisation, not sourced). Positions were fitted by eye, not to a Buccaneer drawing. [Before and after](evidence/E01.3-gauge-layout.jpg), checked in software WebGL2 only. User verdict pending.
 
 ## E03.2 · Sea flicker past the map edge · 2026-12-30
 

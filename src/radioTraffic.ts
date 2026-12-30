@@ -40,9 +40,8 @@ export interface RadioFlight { leader: string; wingman: string; ground: string; 
 export interface RadioMemory {
   /** Strangers named so far. */
   known: readonly string[];
-  /** When each reported contact was last held, and how far off each stranger was when last called, in nautical miles. */
+  /** When each reported contact was last held. */
   reported: Readonly<Record<string, number>>;
-  calledNm: Readonly<Record<string, number>>;
 }
 export interface RadioTrafficOptions {
   flights: readonly RadioFlight[];
@@ -53,11 +52,9 @@ export interface RadioTrafficOptions {
   /** Runway the listener's `finalRange` refers to, its tower, and the runways that cross it. */
   landing?: { tower: string; runway: Runway; crossing: readonly Runway[]; elevation: number };
   radar: string;
-  /** Names the radar controller can speak. */
-  identities: Readonly<Record<string, string>>;
   /** Patrol aircraft that finds ships and passes them to the controller. */
   surfaceSearch?: string;
-  /** Contacts the controller cannot name until the listener has seen them: the listener's report, the reply, and the name from then on. */
+  /** Aircraft and ships that are not friendly. The controller reports these and nothing else, and cannot name them until the listener has seen them: the listener's report, the reply, and the name from then on. */
   strangers?: Readonly<Record<string, { report: string; reply: string; identity: string; name: string; sightNm?: number }>>;
   /** What was heard on earlier flights. */
   memory?: RadioMemory;
@@ -66,11 +63,17 @@ export interface RadioTrafficOptions {
 }
 
 const OBSERVE_SECONDS = 0.25;
-const CONTACT_NM = 20, CONTACT_LOST_NM = 26, CONTACT_COOLDOWN = 45, STRANGER_COOLDOWN = 12, CONTACT_MEMORY = 120, CHECK_IN_COOLDOWN = 420;
+const CONTACT_COOLDOWN = 12, CONTACT_MEMORY = 120, CHECK_IN_COOLDOWN = 900;
 /** Close to the field the tower has the aircraft, so losing it from radar is not worth a call. */
 const SERVICE_COOLDOWN = 30, TOWER_NM = 5;
-/** Strangers are reported at any range. Updates come only while the listener is closing on them. */
-const UPDATE_COOLDOWN = 60, UPDATE_CLOSED_NM = 3, UPDATE_NEAREST_NM = 2;
+/** Updates come when a threat has moved noticeably, one a minute at most, and less often for ships and once it has been named. */
+const UPDATE_COOLDOWN = 60, SLOW_COOLDOWN = 120, MOVED_NM = 3, MOVED_SHARE = 0.2, MOVED_DEGREES = 25, UPDATE_NEAREST_NM = 2;
+/** How long radar gets to find an aircraft that has just taken off or started, before positions are given from the station instead. */
+const FIND_SECONDS = 20;
+/** Plots jump about, so a course is averaged over about this long before it is spoken. */
+const COURSE_SECONDS = 20, SLOWEST_INTERCEPT = 150, ON_COURSE_DEGREES = 15;
+/** Spoken numbers are slow, so a steer close to the bearing goes unsaid, and an update leaves out a height or heading that has hardly changed. */
+const SAME_STEER = 20, SAME_HEADING = 30, SAME_FEET = 3000;
 /** Close enough, for long enough, to recognise a large aircraft. Provisional; cloud and view direction are ignored. */
 const SIGHT_NM = 1, SIGHT_SECONDS = 5, FORGET_SECONDS = 120, FORGET_NM = 5;
 const ATTACK_COOLDOWN = 40, TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_AROUND_METRES = 2500, WAVE_OFF_COOLDOWN = 20;
@@ -89,6 +92,21 @@ export function trafficConflict(own: RadioListener, other: AutonomousAircraft): 
 const horizonNm = (a: number, b: number) => 1.23 * (Math.sqrt(Math.max(0, a) / FEET) + Math.sqrt(Math.max(0, b) / FEET));
 const airborne = (s: AutonomousAircraft) => s.phase === undefined || ["climb", "patrol", "approach"].includes(s.phase);
 const vertical = (feet: number) => feet > 500 ? "above" : feet < -500 ? "below" : "level";
+const compass = (radians: number) => (radians * 180 / Math.PI + 360) % 360;
+/** Spoken headings are rounded to ten degrees, and north is 360. */
+const heading = (degrees: number) => digits(Math.round(degrees / 10) * 10 % 360 || 360, 3);
+const turn = (from: number, to: number) => Math.abs(((to - from) % 360 + 540) % 360 - 180);
+
+interface Course { north: number; east: number; northMps: number; eastMps: number }
+/** Course to steer to meet a moving contact, in degrees. Straight at it when it cannot be caught. */
+export function interceptHeading(own: Course, contact: Course): number {
+  const n = contact.north - own.north, e = contact.east - own.east, vn = contact.northMps, ve = contact.eastMps;
+  const speed = Math.max(SLOWEST_INTERCEPT, Math.hypot(own.northMps, own.eastMps));
+  const a = vn * vn + ve * ve - speed * speed, b = 2 * (n * vn + e * ve), c = n * n + e * e, root = b * b - 4 * a * c;
+  const times = (Math.abs(a) < 1 ? [-c / b] : [(-b - Math.sqrt(root)) / (2 * a), (-b + Math.sqrt(root)) / (2 * a)]).filter(t => t > 0 && t < Infinity);
+  const t = times.length ? Math.min(...times) : 0;
+  return compass(Math.atan2(e + ve * t, n + vn * t));
+}
 const digits = (value: number, width = 1) => [...String(value).padStart(width, "0")].map(d => "digit" + d);
 
 interface Seen { phase?: string; leg?: string; along: number; joined: number; goArounds: number; waypoint: number }
@@ -99,14 +117,14 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   const { isAi = () => true } = options;
   const network = createRadioNetwork(m => transmissionSeconds(m, radioStation(m.stationId)?.voiceId ?? ""));
   const seen = new Map<string, Seen>(), reported = new Map<string, number>(Object.entries(options.memory?.reported ?? {})), held = new Set<string>();
-  const partner = new Map(options.flights.flatMap(f => [[f.leader, f.wingman], [f.wingman, f.leader]]));
-  const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>(), updatedNm = new Map<string, number>(Object.entries(options.memory?.calledNm ?? {}));
+  const sighted = new Map<string, number>(), known = new Set<string>(options.memory?.known), trackedAt = new Map<string, number>();
+  /** The last call about each threat on this flight, and whether its position was from the listener. */
+  const called = new Map<string, { at: number; bearing: number; rangeNm: number; own: boolean; heading: number; altitudeFt: number }>(), courses = new Map<string, { northMps: number; eastMps: number }>();
   const pending: TheatreEvent[] = [];
-  let observedAt = -Infinity, identified = false;
+  let observedAt = -Infinity, identified = false, unseenSince: number | undefined, coursesAt = -Infinity;
   let world: RadioWorld;
 
   const stranger = (id: string) => !!options.strangers?.[id] && !known.has(id);
-  const name = (id: string) => known.has(id) ? options.strangers![id].identity : options.identities[id];
   const strangerName = (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified");
   const state = (id: string) => world.aircraft.find(a => a.id === id)?.state;
   const distanceNm = (p: { north: number; east: number }) => Math.hypot(p.north - world.listener.north, p.east - world.listener.east) / NM;
@@ -200,7 +218,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     }
     const { type, target } = event;
     const { leader, radar } = options.flights[0], { time, tracks } = world;
-    if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 25);
+    if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 45, "prompt");
     if (type === "vector") {
       const own = tracks.find(t => t.id === leader), contact = tracks.find(t => t.id === target);
       if (!own || !contact || known.has(target)) return;
@@ -243,7 +261,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       if (!trackedAt.has(id) || tracks.some(t => t.id === id)) trackedAt.set(id, time);
       if (known.has(id)) {
         // Off radar and out of sight: whatever appears next is a new contact.
-        if (time - trackedAt.get(id)! > FORGET_SECONDS && rangeNm > FORGET_NM) { known.delete(id); reported.delete(id); updatedNm.delete(id); }
+        if (time - trackedAt.get(id)! > FORGET_SECONDS && rangeNm > FORGET_NM) { known.delete(id); reported.delete(id); called.delete(id); }
         continue;
       }
       if (listener.onGround || rangeNm > sightNm) { sighted.delete(id); continue; }
@@ -261,35 +279,57 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (listener.onGround || (!own && site && distanceNm(site) < TOWER_NM)) identified = false;
     else if (!!own !== identified && network.ready("service", SERVICE_COOLDOWN, time)
       && call(station, "service", [line(station, listener.stationId, "player", own ? "identified" : "lost")], 15)) identified = !!own;
-    // Positions can only be given to an aircraft the radar can see.
-    const contacts = !own ? [] : tracks.filter(t => t.id !== listener.stationId).map(t => ({ ...t, ...airContact({ ...own, heading: 0 }, t) })).sort((a, b) => a.rangeNm - b.rangeNm);
-    for (const t of contacts) if (reported.has(t.id) && t.live && (t.rangeNm <= CONTACT_LOST_NM || stranger(t.id))) reported.set(t.id, time);
-    for (const t of contacts) if (updatedNm.has(t.id)) updatedNm.set(t.id, Math.max(updatedNm.get(t.id)!, t.rangeNm));
-    // While the listener is off the radar nobody is counting ranges, but a contact still held is not a new one.
-    if (!own) for (const t of tracks) if (reported.has(t.id) && t.live) reported.set(t.id, time);
-    for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) reported.delete(id);
-    if (!identified || !network.ready("contact", STRANGER_COOLDOWN, time)) return;
-    // An unknown does not wait its turn behind friendly traffic. One report covers a pair, even before it has joined up.
-    const unknown = contacts.find(t => t.live && !reported.has(t.id) && stranger(t.id));
-    if (!unknown && !network.ready("contact", CONTACT_COOLDOWN, time)) return;
-    const fresh = unknown ?? contacts.find(t => t.live && !reported.has(t.id) && !reported.has(partner.get(t.id) ?? "") && t.rangeNm <= CONTACT_NM && name(t.id));
-    const report = (t: typeof contacts[number], opening: string, ...ending: string[]) => {
-      const miles = Math.max(1, Math.round(t.rangeNm));
-      const search = options.surfaceSearch;
-      const found = t.surface && search && opening === "contact" && stranger(t.id) ? [line(search, station, "surface")] : [];
-      return call(station, "contact", [...found, { ...line(station, listener.stationId, "player", opening, ...digits(Math.round(t.bearing) % 360, 3), "range",
-        ...digits(miles), miles === 1 ? "mile" : "miles", t.surface ? "surface" : vertical(t.differenceFt), ...ending),
-        contact: { id: t.id, name: contactName(t.id, strangerName), friendly: !!radioStation(t.id), surface: !!t.surface, position: { bearing: Math.round(t.bearing) % 360, rangeNm: miles } } }], 15);
-    };
-    if (fresh) {
-      if (!report(fresh, "contact", name(fresh.id) ?? "unknown")) return;
-      reported.set(fresh.id, time);
-      if (stranger(fresh.id)) updatedNm.set(fresh.id, fresh.rangeNm);
-      return;
+    const threats = tracks.filter(t => options.strangers?.[t.id] && t.live);
+    const share = Math.min(1, (time - coursesAt) / COURSE_SECONDS);
+    coursesAt = time;
+    for (const { id, northMps, eastMps } of threats) {
+      const course = courses.get(id);
+      if (course) { course.northMps += (northMps - course.northMps) * share; course.eastMps += (eastMps - course.eastMps) * share; }
+      else courses.set(id, { northMps, eastMps });
+      if (reported.has(id)) reported.set(id, time);
     }
-    if (!network.ready("contact", UPDATE_COOLDOWN, time)) return;
-    const chased = contacts.find(t => t.live && stranger(t.id) && t.rangeNm > UPDATE_NEAREST_NM && t.rangeNm <= (updatedNm.get(t.id) ?? 0) - UPDATE_CLOSED_NM);
-    if (chased && report(chased, "unknownAt")) updatedNm.set(chased.id, chased.rangeNm);
+    for (const [id, at] of reported) if (time - at > CONTACT_MEMORY) { reported.delete(id); called.delete(id); courses.delete(id); }
+
+    // Positions are from the listener if radar can see it. Otherwise, as at low level, they are from the station.
+    unseenSince = listener.onGround || own ? undefined : unseenSince ?? time;
+    const from = own ?? (unseenSince !== undefined && time - unseenSince >= FIND_SECONDS ? site : undefined);
+    if (listener.onGround || !from || (own && !identified) || !network.ready("contact", CONTACT_COOLDOWN, time)) return;
+    // Unnamed first, then nearest.
+    const contacts = threats.map(t => ({ ...t, ...courses.get(t.id)!, ...airContact({ ...from, heading: 0 }, t) }))
+      .sort((a, b) => Number(stranger(b.id)) - Number(stranger(a.id)) || a.rangeNm - b.rangeNm);
+    const report = (t: typeof contacts[number]) => {
+      const { identity } = options.strangers![t.id], fresh = !reported.has(t.id), miles = Math.max(1, Math.round(t.rangeNm)), bearing = Math.round(t.bearing) % 360;
+      const steer = own && stranger(t.id) ? interceptHeading(own, t) : undefined, search = options.surfaceSearch;
+      const last = called.get(t.id), course = compass(Math.atan2(t.eastMps, t.northMps));
+      const height = !last || Math.abs(t.altitudeFt - last.altitudeFt) >= SAME_FEET, turned = !last || turn(course, last.heading) >= SAME_HEADING;
+      const found = t.surface && search && fresh && stranger(t.id) ? [line(search, station, "surface")] : [];
+      const sent = call(station, "contact", [...found, { ...line(station, listener.stationId, "player",
+        ...(fresh ? ["contact"] : stranger(t.id) ? ["unknownAt"] : [identity, "bearing"]), ...digits(bearing, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles",
+        ...(own ? [] : ["fromLossie"]),
+        ...(t.surface ? ["surface"] : [...(!height ? [] : t.altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(t.altitudeFt / 1000))]), ...(turned ? ["heading", ...heading(course)] : [])]),
+        ...(fresh ? [stranger(t.id) ? "unknown" : identity] : []),
+        ...(steer !== undefined && turn(compass(listener.heading), steer) > ON_COURSE_DEGREES && turn(t.bearing, steer) >= SAME_STEER ? ["steer", ...heading(steer)] : [])),
+        contact: { id: t.id, name: contactName(t.id, strangerName), friendly: false, surface: !!t.surface, position: { bearing, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } }], 30, fresh ? "prompt" : "routine");
+      if (!sent) return;
+      reported.set(t.id, time);
+      called.set(t.id, { at: time, bearing: t.bearing, rangeNm: t.rangeNm, own: !!own, heading: turned ? course : last!.heading, altitudeFt: height ? t.altitudeFt : last!.altitudeFt });
+    };
+    const due = (t: typeof contacts[number]) => {
+      const last = called.get(t.id);
+      // A named ship is on the chart and hardly moves. Anything alongside needs no directions.
+      if (!stranger(t.id) && t.surface) return false;
+      if (own && t.rangeNm <= UPDATE_NEAREST_NM) return false;
+      if (!last) return true;
+      if (time - last.at < (stranger(t.id) && !t.surface ? UPDATE_COOLDOWN : SLOW_COOLDOWN)) return false;
+      if (t.surface && last.own === !!own) {
+        // A ship matters while the listener is heading for it.
+        last.rangeNm = Math.max(last.rangeNm, t.rangeNm);
+        return last.rangeNm - t.rangeNm >= Math.max(MOVED_NM, last.rangeNm * MOVED_SHARE);
+      }
+      return last.own !== !!own || Math.abs(t.rangeNm - last.rangeNm) >= Math.max(MOVED_NM, last.rangeNm * MOVED_SHARE) || turn(last.bearing, t.bearing) >= MOVED_DEGREES;
+    };
+    const next = contacts.find(t => !reported.has(t.id)) ?? contacts.find(due);
+    if (next) report(next);
   }
 
   function landing() {
@@ -326,7 +366,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },
-    memory: (): RadioMemory => ({ known: [...known], reported: Object.fromEntries(reported), calledNm: Object.fromEntries(updatedNm) }),
+    memory: (): RadioMemory => ({ known: [...known], reported: Object.fromEntries(reported) }),
     /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
     strangerName,
     report(events: readonly TheatreEvent[]): void { pending.push(...events); },

@@ -44,6 +44,35 @@ export const PSI_TILT = Math.atan2(mountY(TOP_MOUNTS.psiRight) - mountY(TOP_MOUN
 /** One powder-coat finish for every authored casing, housing and wall in the cockpit: dark, slightly blue, matt metal. */
 export const POWDER_COAT = { r: 0.1, g: 0.115, b: 0.15, metallic: 0.1, roughness: 0.75 } as const;
 
+/** The pilot's resting eye in the detailed cockpit, and the plane of the dial faces on the coaming (model metres). */
+export const RESTING_EYE = { x: -0.033, y: 1.102, z: -5.3 };
+export const COAMING_FACE_Z = -5.811;
+/** Height at the dial plane below which the coaming hides things from the resting eye. */
+export const coamingEdge = (x: number): number => {
+  const k = (RESTING_EYE.z - COAMING_FACE_Z) / (RESTING_EYE.z - (SHROUD.zRear - SHROUD.t / 2));
+  return RESTING_EYE.y - (RESTING_EYE.y - outerY(RESTING_EYE.x + (x - RESTING_EYE.x) / k)) * k;
+};
+
+/**
+ * The coaming row in the detailed cockpit. Each case stands square on the edge the pilot sees, so nothing sinks
+ * behind the coaming or runs under the canopy bow. `dials` are offsets from the case centre along its own width.
+ */
+const ROW = {
+  asi: { x: -0.222, halfW: 0.048, halfH: 0.05, dials: { asi: 0 } },
+  placard: { x: -0.1415, halfW: 0.012, halfH: 0.025, dials: {} },
+  radar: { x: 0.1035, halfW: 0.0535, halfH: 0.038, dials: { los: -0.0295, radar: 0.0205 } },
+  timer: { x: 0.204, halfW: 0.037, halfH: 0.038, dials: { timer: 0 } },
+  psi: { x: 0.308, halfW: 0.0595, halfH: 0.036, dials: { psiLeft: -0.0275, psiRight: 0.0275 } },
+} as const;
+/** How far each case base is tucked behind the edge, so it looks seated rather than balanced. */
+const TUCK = 0.004;
+export interface CoamingCase { x: number; y: number; tilt: number; yaw: number; halfW: number; halfH: number; dials: Partial<Record<keyof typeof TOP_MOUNTS, number>> }
+export function coamingCase(name: keyof typeof ROW): CoamingCase {
+  const { x, halfW, halfH, dials } = ROW[name];
+  const tilt = Math.atan2(coamingEdge(x + halfW) - coamingEdge(x - halfW), 2 * halfW), rise = halfH - TUCK;
+  return { x: x - Math.sin(tilt) * rise, y: coamingEdge(x) + Math.cos(tilt) * rise, tilt, yaw: (RESTING_EYE.x - x) * 0.3, halfW, halfH, dials };
+}
+
 /** Each top-mounted instrument has its own casing: real ones differ in squareness, depth, hood length and how they sit. */
 export const MOUNT_STYLE = {
   asi: { tilt: 0.06, lift: 0.004, padX: 0.016, padY: 0.016, round: 0.35, hood: 0.028, yaw: 0.18, pitch: -0.3 },

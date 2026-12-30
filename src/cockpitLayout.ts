@@ -24,6 +24,14 @@ const fittedPlates = [
   { bounds: [.144, .265, .651, .889], title: "ENGINES", legend: "PORT     STBD" },
 ];
 export const FITTED_PANEL_Z = -5.820;
+/** The detailed cockpit's backing plate, and the plane of instruments mounted straight on it. */
+export const BACK_PANEL_Z = -5.837;
+/** Engine instruments: two columns, port and starboard, in three evenly spaced rows, with the fuel gauge centred above. */
+export const ENGINE_COLUMNS = [.177, .238] as const;
+export const ENGINE_ROWS = { rpm: .793, jpt: .7415, spool: .69 } as const;
+export const FUEL_GAUGE = { x: .2075, y: .848 } as const;
+/** Clear of the sight's port mounting foot, and wholly below the coaming. */
+export const CLOCK = { x: -.180, y: .915 } as const;
 export const fitsInstrumentPlate = (x: number, y: number): boolean =>
   fittedPlates.some(({ bounds: [left, right, bottom, top] }) => x >= left && x <= right && y >= bottom && y <= top);
 
@@ -200,7 +208,7 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode, authored
   // Small annunciator group above the primary flight instruments, under the shroud.
   for (const [index, colour] of [amber, dark, amber, red].entries()) {
     const lamp = MeshBuilder.CreateBox("layout-warning-lens", { width: .016, height: .010, depth: .007 }, scene);
-    lamp.position.set(-.152 + index * .022, .870, -5.821);
+    lamp.position.set(-.152 + index * .022, .870, BACK_PANEL_Z + .0035);
     add(lamp, colour);
   }
 

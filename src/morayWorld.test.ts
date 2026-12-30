@@ -91,7 +91,7 @@ test("contacts already reported are not announced again in the next flight, even
   assert.ok(first.called.length >= 2, first.called.join("\n"));
   for (const ground of [0, 200]) assert.deepEqual(listen(restoreWorld(first.text)!, ground + 150, ground).called, []);
   // Without the lists, as in an older save, the world still opens and everything is new again.
-  const { reported: _reported, calledNm: _calledNm, ...older } = JSON.parse(first.text);
+  const { reported: _reported, ...older } = JSON.parse(first.text);
   assert.ok(listen(restoreWorld(JSON.stringify(older))!, 150, 0).called.length > 0);
 });
 
