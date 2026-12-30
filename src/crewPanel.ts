@@ -452,7 +452,7 @@ export function createCrewPanel(
     warn(reply: Reply, now: number) {
       if (!holding) deliver(radio.interrupt(reply, now));
     },
-    update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean, warming: boolean) {
+    update(state: FlightState, current: Stores, guide: StrikeGuide | null, paused: boolean, warming: boolean, canPushBack = false) {
       const changed = !stores || priorObjective !== current.objective;
       flight = state;
       stores = current;
@@ -499,11 +499,11 @@ export function createCrewPanel(
       const taxi = phase === "taxi";
       const stopped = phase === "stopped";
       const canAttach = taxi && deckTaxiStatus(state).atCat;
-      const action = ready ? "LAUNCH" : stopped ? "RELEASE WIRE" : taxi ? "ATTACH CAT" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
+      const action = ready ? "LAUNCH" : stopped ? "RELEASE WIRE" : taxi ? canPushBack ? "PUSH BACK" : "ATTACH CAT" : state.carrier?.hook ? "HOOK DN" : "HOOK UP";
       if (hook.textContent !== action) hook.textContent = action;
-      hook.disabled = !((ready && wingsExtended(state.carrier)) || stopped || canAttach || (!state.onGround && (phase === "flying" || phase === "bolter")));
-      hook.title = ready ? "Launch (Space)" : stopped ? "Release wire (O)" : taxi ? "Attach catapult (Space)" : "Toggle hook (O)";
-      hook.classList.toggle("lit", ready || stopped || canAttach || !!state.carrier?.hook);
+      hook.disabled = !((ready && wingsExtended(state.carrier)) || stopped || canAttach || canPushBack || (!state.onGround && (phase === "flying" || phase === "bolter")));
+      hook.title = ready ? "Launch (Space)" : stopped ? "Release wire (O)" : taxi ? canPushBack ? "Push back (Space)" : "Attach catapult (Space)" : "Toggle hook (O)";
+      hook.classList.toggle("lit", ready || stopped || canAttach || canPushBack || !!state.carrier?.hook);
       wing.hidden = !ready && !taxi;
       wing.disabled = !canToggleWingFold(state);
       const wingAction = state.carrier?.wingFold?.selected ? "EXTEND WINGS" : "FOLD WINGS";
