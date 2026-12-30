@@ -15,6 +15,8 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
 import { FITTED_PANEL_Z, buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
 import { WINDSCREEN_PROFILE } from "./windscreenProfile";
+import { buildCockpitWarnings } from "./cockpitWarnings";
+import type { Alerts } from "./cockpitAlerts";
 import { SIGHT_GLASS_ALPHA, sightGlassSlab } from "./sightGlass";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
@@ -97,7 +99,7 @@ export interface PilotCockpit {
   eye: FreeCamera;
   /** The sight's combining glass, whose screen outline clips the sight symbology. */
   glass: Mesh;
-  update: (state: FlightState, seconds: number) => void;
+  update: (state: FlightState, seconds: number, alerts?: Alerts) => void;
 }
 
 /**
@@ -836,6 +838,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
   quad.parent = model;
 
   const updaters: Array<(state: FlightState) => void> = [];
+  let current: Alerts | undefined;
   const load = async (): Promise<void> => {
     const [result, moving, reference] = await Promise.all([
       loadAsset("/cockpit/buccaneer-cockpit.glb", url => ImportMeshAsync(url, scene)),
@@ -948,6 +951,9 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     const dials = buildDials(scene, model, mounts, layout, authored);
     updaters.push(dials.update);
     frames.push(...dials.meshes.filter(m => m.material));
+    const warnings = buildCockpitWarnings(scene, model, EYE.x);
+    updaters.push(s => warnings.update(current, s.simulationTime));
+    frames.push(...warnings.meshes);
     for (const frame of frames) { frame.renderingGroupId = COCKPIT_GROUP; frame.alwaysSelectAsActiveMesh = true; frame.isPickable = false; }
     lightCockpit(scene, [...frames, ...result.meshes.filter((m): m is Mesh => m instanceof Mesh && !m.isDisposed() && m.getTotalVertices() > 0)], environment);
     const nodes = [...result.meshes, ...result.transformNodes].filter(n => !n.isDisposed());
@@ -1006,7 +1012,8 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     root,
     eye: createCockpitEye(scene),
     glass: quad,
-    update: (state, seconds) => {
+    update: (state, seconds, alerts) => {
+      current = alerts;
       sinceUpdate += seconds;
       if (sinceUpdate < 1 / 60) return;
       sinceUpdate = 0;

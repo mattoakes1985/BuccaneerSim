@@ -125,7 +125,19 @@ Damage comes from the cruiser's guns, if you attack her, and from how you fly:
 
 The line under the mission text names what is wrong. A damaged wing makes her roll that way, torn skin and a damaged engine slow her, a fuel leak empties the tanks and damaged controls answer less. Opposite stick can always hold her level. A new flight gives you a sound aircraft; there are no repairs in flight or on deck yet.
 
-To try it, add `&damage=port,fuel` to a link. The choices are `port`, `starboard`, `engine`, `fuel` and `controls`. All limits and effects are game choices.
+Touching the sea, hitting the ground upside down or at more than 15 m/s, or missing Ark Royal's deck ends the flight: the aircraft is lost and you choose **RESTART FLIGHT** or **NEW FLIGHT**. A gentle wheels-up landing on land is still survivable. Hits you made on ships are kept.
+
+Under fire you see tracer from her light guns, hear shells burst and feel the close ones shake the view. The tracer is for show and never hits; only the dark bursts from her main guns do.
+
+In the cockpit, being shot at has its own warnings:
+
+- The radar warner buzzes about two and a half seconds before she fires, and the navigator calls the clock direction. It chirps every few seconds while she tracks you.
+- A line at the top shows **GUN RADAR** or **UNDER FIRE** with the direction, and any damage.
+- A hit sounds a two-tone alarm, flashes two red lights beside the sight and lights the **ENGINE**, **FUEL**, **CONTROLS** or **AIRFRAME** caption. The navigator says what was hit.
+
+The Buccaneer did carry a radar warning receiver, the ARI 18228, [in the rear cockpit](https://on-target-aviation.com/harrier.html), which is why the navigator calls it. No source was found for the pilot's warning lights, so the lights, captions, sounds and wording are provisional. The navigator's directions are spoken; the rest of the new wording is captions only.
+
+To try damage, add `&damage=port,fuel` to a link. The aircraft then starts airborne at about 6,000 ft. The choices are `port`, `starboard`, `engine`, `fuel` and `controls`. All limits and effects are game choices.
 
 ## Runway practice
 

@@ -1,11 +1,11 @@
 # Current development state
-Updated 2026-12-29. This is the short handover, not a historical log.
+Updated 2026-12-30. This is the short handover, not a historical log.
 
 ## Product
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E20.1/E12.3 attacking the cruiser and theatre tension: she is a target like the practice ships (`stores.others`), hits are saved for every ship (`damage` in the save), and `src/theatre.ts` keeps `tension` and an alert state that changes the Phantoms' posture and the radio. `?cruiser=close&objective=target&target=cruiser`. Merged in PR #71. E19.1 `src/shipDamage.ts`: ships lose way, burn, flood, list and sink; `&hits=<n>&inspect=cruiser` shows it. Five new phrases are captions only. Merged in PR #72. E13.1 `src/airframeDamage.ts`: own bomb blast, overstress and hard landings damage the player's aircraft (`airframe` on the flight state); `&damage=port,fuel` starts with it. Merged in PR #73. E20.2 `src/shipGuns.ts`: the cruiser fires back only if attacked on this flight; `RETURN_FIRE` switches it off. That rule is the agents' choice, not Matt's.
+E20.1/E12.3 attacking the cruiser and theatre tension: she is a target like the practice ships (`stores.others`), hits are saved for every ship (`damage` in the save), and `src/theatre.ts` keeps `tension` and an alert state that changes the Phantoms' posture and the radio. `?cruiser=close&objective=target&target=cruiser`. Merged in PR #71. E19.1 `src/shipDamage.ts`: ships lose way, burn, flood, list and sink; `&hits=<n>&inspect=cruiser` shows it. Five new phrases are captions only. Merged in PR #72. E13.1 `src/airframeDamage.ts`: own bomb blast, overstress and hard landings damage the player's aircraft (`airframe` on the flight state); `&damage=port,fuel` starts with it. Merged in PR #73. E20.2 `src/shipGuns.ts`: the cruiser fires back only if attacked on this flight; `RETURN_FIRE` switches it off. That rule is the agents' choice, not Matt's. `src/crash.ts` ends the flight (`lost` on the flight state) on hitting the sea or ground; `src/gunfire.ts` adds tracer, sound and shake without changing danger. `src/cockpitAlerts.ts` decides warnings, tones and navigator calls; `src/cockpitWarnings.ts` draws the pilot's lights and holds their positions. New wording is captions only.
 
 E25.1 deck marshal: `src/deckMarshal.ts` walks one marshal ahead of the player from the wires to the service bay and catapult; the guidance line shows in the cockpit on the deck. User flight pending.
 

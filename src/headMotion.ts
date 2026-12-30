@@ -11,6 +11,8 @@ export interface HeadState {
 export interface HeadInput {
   rollRate: number; pitchRate: number; yawRate: number; rollRadians: number;
   loadFactor: number; speedMps: number; angleOfAttackRadians: number; onGround: boolean;
+  /** Shaken by a shell bursting close by, 0 to 1. */
+  jolt?: number;
 }
 
 const still = (): Spring => ({ value: 0, rate: 0 });
@@ -53,10 +55,11 @@ export function stepHead(head: HeadState, input: HeadInput, seconds: number): He
     speedMps: input.speedMps,
     time,
   };
-  const amount = rolling * 0.0022 + buffet * 0.004;
+  const amount = rolling * 0.0022 + buffet * 0.004 + (input.jolt ?? 0) * 0.012;
   if (amount > 0) {
     next.up.value += shake(71) * amount;
     next.right.value += shake(53) * amount * 0.6;
+    if (input.jolt) next.pitch.value += shake(61) * input.jolt * 0.012;
   }
   return next;
 }

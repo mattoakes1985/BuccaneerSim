@@ -4,7 +4,7 @@ import type { ShipDamage } from "./shipDamage";
 import { createPuffs } from "./puffs";
 
 export function createShipFire(scene: Scene) {
-  const { mesh, begin, end } = createPuffs(scene, "ship-fire", 80);
+  const { mesh, begin, end } = createPuffs(scene, "ship-fire", 110);
   return (ship: (ShipDamage & { motion: ShipMotion }) | undefined, now: number, size: number) => {
     mesh.setEnabled(!!ship && ship.fire > 0);
     if (!ship || !mesh.isEnabled() || !scene.activeCamera) return;
@@ -27,12 +27,14 @@ export function createShipFire(scene: Scene) {
         const c = 0.11 + 0.018 * age + 0.065 * Math.sin(i * 321);
         puff(x, deck + age * 7.8, z, r, r * 0.86, c * 1.1, c, c * 0.98, (1 - age / 12.72) * 0.93);
       }
-      for (let i = 0; i < 13; i++) {
-        const age = (elapsed * 1.07 + i * 0.29) % 1;
-        const x = ox + Math.cos(i * 9) * 5 * intensity + age * 3,
-          z = oz + Math.sin(i * 9) * 5 * intensity;
-        const r = (1 - age) * intensity;
-        puff(x, deck + age * 15 * intensity, z, 5 * r, 9 * r, 1, 0.16 + 0.58 * r * r, 0.026, Math.min(1, r));
+      // Many small, thin tongues that overlap: pale at the foot, then orange, then a dull red that fades into the smoke.
+      for (let i = 0; i < 28; i++) {
+        const age = (elapsed * (1.1 + 0.5 * ((i * 0.618) % 1)) + i * 0.29) % 1;
+        const reach = 5.5 * ((i * 0.37) % 1) * (1 - 0.6 * age) * intensity;
+        const x = ox + Math.cos(i * 9) * reach + age * 3 + Math.sin(elapsed * 7 + i * 5) * age * 1.2,
+          z = oz + Math.sin(i * 9) * reach;
+        const r = (1.1 + 1.5 * Math.sin(Math.PI * Math.min(1, age * 1.1 + 0.2))) * intensity * (0.8 + 0.2 * Math.sin(elapsed * 19 + i * 7));
+        puff(x, deck + age * (9 + 7 * ((i * 0.71) % 1)) * intensity, z, r, 2.1 * r, 1 - 0.35 * age, 0.72 * (1 - age) ** 1.4 + 0.1, 0.3 * (1 - age) ** 4 + 0.02, 0.6 * (1 - age * age));
       }
       if (elapsed < 1.2) {
         const r = (7 + elapsed * 22) * intensity;

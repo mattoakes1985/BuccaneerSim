@@ -141,6 +141,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
   try {
     muted = localStorage.getItem("buccaneer-nav-muted") === "yes";
   } catch {}
+  let blast: AudioBuffer | undefined, blastsUntil: number[] = [];
   const level = () => Number(nav?.value ?? 0) / 100;
   // Other stations: their own player set, so an intercom call does not cut them off.
   const radioPlayers = new Set<AudioBufferSourceNode>();
@@ -304,6 +305,48 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       paused = value;
       stop();
       stopRadio();
+    },
+    /** Cockpit warnings, made here: the radar warner's buzz, its short reminder, and a two-tone alarm for a hit. */
+    alarm(kind: "radar" | "chirp" | "hit") {
+      if (!ctx || ctx.state !== "running" || document.hidden || paused) return;
+      const now = ctx.currentTime + 0.01, volume = 0.16 * Number(aircraft.value) / 100;
+      const pulses = kind === "radar" ? 10 : kind === "chirp" ? 2 : 8, length = kind === "hit" ? 0.2 : 0.09, every = kind === "hit" ? 0.2 : 0.16;
+      const oscillator = ctx.createOscillator(), gain = ctx.createGain();
+      oscillator.type = "square";
+      gain.gain.value = 0;
+      for (let i = 0; i < pulses; i++) {
+        const at = now + i * every;
+        oscillator.frequency.setValueAtTime(kind === "hit" ? i % 2 ? 640 : 900 : 1450, at);
+        gain.gain.setTargetAtTime(volume * (kind === "chirp" ? 0.6 : 1), at, 0.004);
+        if (kind !== "hit") gain.gain.setTargetAtTime(0, at + length, 0.004);
+      }
+      gain.gain.setTargetAtTime(0, now + pulses * every, 0.01);
+      oscillator.connect(gain).connect(ctx.destination);
+      oscillator.start(now);
+      oscillator.stop(now + pulses * every + 0.1);
+    },
+    /** A shell bursting nearby: a dull thump with a crack in front when close. Made here, no recording. */
+    thump(loudness: number, delay: number) {
+      if (!ctx || ctx.state !== "running" || document.hidden || paused) return;
+      const now = ctx.currentTime, volume = Number(aircraft.value) / 100 * loudness;
+      blastsUntil = blastsUntil.filter(t => t > now);
+      if (volume < 0.01 || blastsUntil.length >= 8) return;
+      if (!blast) {
+        blast = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const samples = blast.getChannelData(0);
+        for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 6);
+      }
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain(), at = now + delay;
+      source.buffer = blast;
+      source.playbackRate.value = 0.7 + 0.4 * Math.random();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(200 + 2600 * loudness, at);
+      filter.frequency.exponentialRampToValueAtTime(90, at + 0.35);
+      gain.gain.value = 1.6 * volume;
+      source.connect(filter).connect(gain).connect(ctx.destination);
+      source.start(at);
+      source.stop(at + 0.95);
+      blastsUntil.push(at + 0.95);
     },
     update(state: FlightState, mode: number, holding: boolean) {
       if (ctx && radioVoice) radioVoice.gain.setTargetAtTime(radioLevel(), ctx.currentTime, 0.05);

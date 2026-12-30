@@ -1,4 +1,5 @@
 import type { AirframeDamage } from "./airframeDamage.ts";
+import type { Lost } from "./crash.ts";
 import { buccaneerDefinition } from "./aircraftDefinitions/buccaneer.ts";
 import type { AircraftDefinition } from "./aircraftDefinitions/types.ts";
 export { FLAP_SETTINGS, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG } from "./aircraftDefinitions/buccaneer.ts";
@@ -66,6 +67,8 @@ export interface FlightState extends Configuration {
   carrier?: CarrierState;
   /** Absent while the aircraft is sound. */
   airframe?: AirframeDamage;
+  /** Set when the aircraft has crashed. It stays where it is until a new flight. */
+  lost?: Lost;
   simulationTime: number;
   massKg: number;
   /** Usable fuel, included in massKg. */
@@ -118,6 +121,8 @@ export interface FixedStepResult { state: FlightState; remainingSeconds: number;
 export interface FlightEnvironment {
   /** Ground elevation in metres above the local NED origin. Defaults to sea level. */
   groundHeightMetres?: (northMetres: number, eastMetres: number) => number;
+  /** Where there is open sea rather than ground. Without it, everywhere is ground. */
+  isSea?: (northMetres: number, eastMetres: number) => boolean;
 }
 
 export interface FlightPresentation {
@@ -657,6 +662,7 @@ export function createFlightModel(definition: AircraftDefinition) {
 
   /** Advances exactly one 120 Hz physics tick. */
   function stepFlight(previous: FlightState, controls: FlightControls, environment: FlightEnvironment = flatFlightEnvironment): FlightState {
+    if (previous.lost) return previous;
     const input = boundedControls(controls), hurt = previous.airframe;
     if (hurt) { input.pitch *= 1 - hurt.controls; input.roll *= 1 - hurt.controls; input.yaw *= 1 - hurt.controls; }
     const step = SIMULATION_STEP_SECONDS;

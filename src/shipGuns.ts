@@ -11,7 +11,7 @@ import type { SurfaceShip } from "./sovietCruiser.ts";
 /** The one setting. "attacked": only after bombs hit or land close to her on this flight. "off": never. */
 export const RETURN_FIRE: "attacked" | "off" = "attacked";
 
-const REACTION_SECONDS = 5, CEASE_SECONDS = 300;
+const REACTION_SECONDS = 5, /** Her gun radar is on the target this long before she fires. */ TRACK_SECONDS = 2.5, CEASE_SECONDS = 300;
 const RANGE_METRES = 7000, SHELL_MPS = 700, SALVO_SECONDS = 1.2, SHELLS = 4;
 /** Spread of the bursts along each axis: a fixed part and a part that grows with range. */
 const SPREAD_METRES = 40, SPREAD_PER_METRE = 0.025;
@@ -37,6 +37,11 @@ export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_
     /** Shells in the air and recent bursts. `at` is when each goes off. */
     bursts: bursts as readonly Burst[],
     firing,
+    /** Whether her gun radar is following this target, which the crew can hear. */
+    tracking: (flight: FlightState) => firing(flight.simulationTime + TRACK_SECONDS) && !flight.onGround
+      && Math.hypot(ship.motion.north - flight.positionNed.x, ship.motion.east - flight.positionNed.y, flight.positionNed.z) <= RANGE_METRES,
+    /** Where her light guns' tracer comes from. */
+    muzzle: () => ({ north: ship.motion.north, east: ship.motion.east, altitude: 15 }),
     /** Call after the ship and the bombs have been stepped. */
     step(flight: FlightState) {
       const now = flight.simulationTime, total = ship.hits + ship.nearMisses;

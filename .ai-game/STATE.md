@@ -781,3 +781,17 @@ Guns live with the flight, not the save, so an old attack never makes shadowing 
 ## E25.1 third pass · 2026-12-30
 
 A second check on real hardware found the marshal let a gently steered aircraft go off the bow, and gave a call at the shuttle that could not be followed. The marshal now looks along the aircraft's path and calls stop while a full turn at a crawl still fits. In sixty simulated taxis with steering from a quarter to full and delays up to 0.8 s, none left the deck; all thirty that did as told reached the catapult. A parked aircraft used to creep about 3 cm a second in the wind and turn as the ship did; it now holds still. User verdict pending.
+
+## E13.2, E20.3 · Crashes end the flight, and gunfire is noticeable · 2026-12-30
+
+Pass condition: hitting the sea or ground the wrong way ends the flight with a clear choice to restart, and being shot at is plain in chase and cockpit views without changing how dangerous she is.
+
+A check on real hardware found the aircraft sliding inverted on the sea, and shell bursts in view only 6 to 10% of the time under fire. Tracer (cosmetic, never hits) now passes the aircraft, real bursts are heard and shake the view. In simulated steady passes something is in view ahead about 76% of the time on a full pass and over 90% flying away; the gap is while she is abeam. Gun range, rate and accuracy are unchanged. The crash, tracer and flames were seen in software WebGL2; the sound has not been heard. All limits are provisional. User verdict pending.
+
+## E20.4 · Cockpit warnings under fire · 2026-12-30
+
+The user reported that being shot at did not register except in outside views, with no cockpit alarms.
+
+Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
+
+The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
