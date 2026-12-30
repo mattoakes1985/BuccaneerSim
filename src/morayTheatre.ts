@@ -24,7 +24,8 @@ export type PlayerTask = Pick<Stores, "objective" | "contact" | "training">;
 /** The Moray area: its radar and radio, and the controller who sends the Phantoms after contacts. */
 export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0,
   saved?: { theatre: TheatreState; radio: RadioMemory }) {
-  const radio = createMorayRadio(lossiemouth, ground, saved?.radio), state = saved?.theatre ?? createTheatreState(seed);
+  const state = saved?.theatre ?? createTheatreState(seed);
+  const radio = createMorayRadio(lossiemouth, ground, saved?.radio, (id, time) => id === CRUISER_ID && time < (state.lostUntil ?? 0));
   let answer: "accept" | "decline" | undefined;
   /** What the controller needs to know before giving the player an order. */
   function player(flight: FlightState, { objective, contact, training }: PlayerTask, ships: readonly { id: string; state: SurfaceShip }[]) {

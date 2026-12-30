@@ -37,19 +37,20 @@ test("naming the ship leads to an order to shadow her, and staying near ends it 
   assert.equal(play(1800, () => ({}), { nextOrder: book.nextOrder, tension: 0 }, 280).types.length, 1, "asked again only after half an hour");
 });
 
-test("turning it down, or leaving her after agreeing, raises tension and brings the order back sooner", () => {
+test("turning it down, or leaving her after agreeing, loses the ship and leaves tension alone", () => {
   const refused = play(10, t => (t === 5 ? { answer: "decline" } : {}));
-  assert.deepEqual([refused.book.tension, refused.book.order], [35, undefined]);
-  assert.equal(play(480, () => ({}), refused.book, 10).types[0], "shadow");
+  assert.deepEqual([refused.book.tension, refused.book.order, refused.book.lostUntil], [10, undefined, 905]);
+  assert.equal(play(894, () => ({}), refused.book, 10).types.length, 0);
   const left = play(500, t => ({ ship: { rangeNm: t < 100 ? 2 : 12 }, ...(t === 3 ? { answer: "accept" as const } : {}) }));
   assert.equal(left.types[1], "unwatched");
   assert.equal(left.events[1].at, 99 + 181);
-  assert.equal(left.book.tension, 35);
+  assert.deepEqual([left.book.tension, left.book.lostUntil], [10, 1180]);
 });
 
 test("an order nobody answered costs nothing", () => {
   const { book, types } = play(400);
   assert.deepEqual([types, book.tension, book.order], [["shadow"], 10, undefined]);
+  assert.equal(book.lostUntil, undefined);
 });
 
 test("orders wait while the player is parked, busy, out of touch or unaware of her, and none survive an attack or her loss", () => {
@@ -111,10 +112,12 @@ test("in the running theatre the player finds the cruiser, is told to shadow her
   assert.deepEqual([theatre.order, theatre.state.alert], [undefined, "normal"]);
 });
 
-test("refusing to find her raises the alert state, and she is asked about again", () => {
-  const { theatre, lines } = sortie(["Unable"]);
-  inOrder(lines, ["Unidentified. Investigate.", "Jackal One, unable.", "Nobody will be watching the ship", "Alert state raised", "Unidentified. Investigate."]);
-  assert.equal(theatre.order?.kind, "identify");
+test("refusing to find her loses her until she is found afresh, without raising the alert state", () => {
+  const { theatre, lines, calls } = sortie(["Unable"], { seconds: 1100 });
+  inOrder(lines, ["Unidentified. Investigate.", "Jackal One, unable.", "Nobody will be watching the ship", "unidentified surface contact", "Unidentified. Investigate."]);
+  const about = calls.filter(c => c.contact?.id === CRUISER_ID && needsDecision(c));
+  assert.ok(about.length === 2 && about[1].simulationTime - about[0].simulationTime > 900, "silence while she is lost");
+  assert.deepEqual([theatre.order?.kind, theatre.state.alert, theatre.state.tension], ["identify", "normal", 0]);
 });
 
 test("a training flight or another mission brings no orders", () => {

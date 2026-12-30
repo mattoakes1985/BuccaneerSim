@@ -230,6 +230,7 @@ function readTheatre(t: Fields, seed: number, time: number): TheatreState {
     answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : (a => ({ hits: whole(a, "hits"), nearMisses: whole(a, "nearMisses"), ...maybe(a, "sunk", () => whole(a, "sunk")) }))(fields(t.answered, "answered")),
     // Saves made before there were orders have none.
     nextOrder: t.nextOrder === undefined ? 0 : num(t, "nextOrder", 0, time + 7200),
+    ...maybe(t, "lostUntil", () => num(t, "lostUntil", 0, time + 7200)),
     ...maybe(t, "order", () => { const o = fields(t.order, "order"); return { kind: oneOf(o, "kind", ["identify", "shadow"] as const), target: oneOf(o, "target", [CRUISER_ID]),
       accepted: flag(o, "accepted"), held: num(o, "held", 0), idle: num(o, "idle", 0) }; }),
     contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },

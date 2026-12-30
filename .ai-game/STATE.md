@@ -913,6 +913,6 @@ The mission button and its menu are removed. `src/missionChoices.ts` lists tasks
 
 Matt asked for more roadmap steps; this is the first of the coordinator's list.
 
-Pass condition: with no mission chosen, the running theatre gives the player a task about a contact it has found; the player can accept, refuse or ignore it; the outcome changes tension and when the next order comes; an unfinished order survives a save.
+Pass condition: with no mission chosen, the running theatre gives the player a task about a contact it has found; the player can accept, refuse or ignore it; the outcome changes the theatre and when the next order comes; an unfinished order survives a save.
 
-`src/orders.ts` is a pure step called by `stepTheatre`. The first report of the ship serves as the order to find her, so it is not said twice. Orders use true distance to the ship, standing in for the Nimrod's view. Tested in the running theatre with the Nimrod's own radar finding the cruiser. All figures and the consequences are the agents' choices. Not included: orders to attack, which would change the game's rules of engagement. User verdict pending.
+`src/orders.ts` is a pure step called by `stepTheatre`. The first report of the ship serves as the order to find her, so it is not said twice. Orders use true distance to the ship, standing in for the Nimrod's view. Tested in the running theatre with the Nimrod's own radar finding the cruiser. Refusing or leaving costs the ship's track, not tension, because the other side cannot know the player refused. All figures and the consequences are the agents' choices. Orders to attack come with the tension model: Matt decided on 2026-12-30 that tension may tip into a skirmish, not necessarily all-out war. User verdict pending.

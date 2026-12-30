@@ -37,7 +37,7 @@ Answer in **COMMS**, or pick **ORDER: …** on the map. What you do changes what
 | You | Theatre | Next order |
 |---|---|---|
 | shadow her until relieved | tension halves | after 30 minutes |
-| say "Unable", or agree and then leave or never arrive | tension rises, usually enough to raise the alert state | after 8 minutes |
+| say "Unable", or agree and then leave or never arrive | no change, but nobody is watching her: radar loses her and her mark on the map grows old | once she is found again, after 15 minutes, and she must be named afresh |
 | do not answer | no change | after 8 minutes |
 | attack her | tension rises as before | after 15 minutes |
 
