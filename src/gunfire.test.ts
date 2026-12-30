@@ -20,7 +20,7 @@ function fly(attacked: boolean, from = 5000, seconds = 45, apart = 600) {
     damaged = flight.airframe;
     const { rounds, jolt, heard: bangs } = gunfire.step([guns], flight, t);
     most = Math.max(most, rounds.length);
-    if (!guns.firing(t) || t < 8) continue;
+    if (!guns.engaging(t) || t < 8) continue;
     frames++;
     // Tracer passing abeam as she goes by is not in view, so this is not all the time.
     // Within about 40 degrees either side and 20 up or down of straight ahead, and near enough to make out.

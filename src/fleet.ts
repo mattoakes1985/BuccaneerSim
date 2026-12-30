@@ -27,8 +27,15 @@ export const contactIds = Object.keys(contacts) as Contact[];
 export const CRUISER_TARGET = "sverdlov-1";
 /** The hulk used as a target in exercises. */
 export const HULK = "hulk";
-export type StrikeId = Contact | typeof CRUISER_TARGET | typeof HULK;
-export const strikeName = (id: StrikeId) => id === CRUISER_TARGET ? "Cruiser" : id === HULK ? "Exercise target" : contacts[id].name;
+/** The mark on Tain range. */
+export const RANGE_TARGET = "tain-range";
+/** Ark Royal, when she is attacked in an exercise. Bombs for her are always simulated. */
+export const ARK_DRILL = "ark-drill";
+export type ExerciseTarget = typeof HULK | typeof RANGE_TARGET | typeof ARK_DRILL;
+export type StrikeId = Contact | typeof CRUISER_TARGET | ExerciseTarget;
+const otherNames = { [CRUISER_TARGET]: "Cruiser", [HULK]: "Exercise target", [RANGE_TARGET]: "Range target", [ARK_DRILL]: "Ark Royal" };
+export const isExerciseTarget = (id: string | undefined): id is ExerciseTarget => id === HULK || id === RANGE_TARGET || id === ARK_DRILL;
+export const strikeName = (id: StrikeId) => id === CRUISER_TARGET || isExerciseTarget(id) ? otherNames[id] : contacts[id].name;
 export const FLEET: readonly FleetShip[] = [
   ...contactIds.map(id => ({id, ...contacts[id]})),
   { id: "coaster-east", kind: "coaster", north0: 6_200, east0: 9_500, heading0: -1.7, speedMps: 5, radiusMetres: 4_000 },

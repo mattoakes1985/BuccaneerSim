@@ -10,7 +10,7 @@ import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { radarPicture, radarReports } from "./radarPicture.ts";
 import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
 import { radioStation } from "./radioStations.ts";
-import { createRadioTraffic, type RadioListener, type RadioMemory } from "./radioTraffic.ts";
+import { createRadioTraffic, type RadioListener, type RadioMemory, type RadioWorld } from "./radioTraffic.ts";
 import { PLAYER_ENTITY_ID } from "./sessionEntities.ts";
 import { CRUISER_ID, SURFACE_TARGET_HEIGHT, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
 import type { FlightState } from "./simulation.ts";
@@ -31,13 +31,16 @@ export const morayRadarSpec: RadarSpec = {
 };
 
 /** Who talks to whom in the Moray area, heard from the player's cockpit. `ground` takes north, east. */
-export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number, memory?: RadioMemory) {
+export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, east: number) => number, memory?: RadioMemory,
+  /** Ships the Nimrod is not following at this time. */
+  lost: (id: string, time: number) => boolean = () => false) {
   const tower = "lossiemouth-tower";
   const radar = createRadarSensor(morayRadarSpec, ground);
   // The Nimrod reports ships to Moray Radar, which knows where the player is.
   let nimrod: AutonomousAircraft | undefined;
   const search = createRadarSensor(surfaceSearchSpec, ground, () => nimrod ?? surfaceSearchSpec.site);
-  const tracks = (time: number) => [...radar.tracks(time), ...search.tracks(time).map(t => ({ ...t, surface: true }))];
+  const followed = (time: number) => search.tracks(time).filter(t => !lost(t.id, time));
+  const tracks = (time: number) => [...radar.tracks(time), ...followed(time).map(t => ({ ...t, surface: true }))];
   let now = 0;
   const traffic = createRadioTraffic({
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
@@ -73,7 +76,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     };
   };
   return {
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => [], landing?: LandingRunway, talkdown = false) {
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => [], landing?: LandingRunway, talkdown = false, busy?: RadioWorld["busy"]) {
       const ships = () => all().filter(({ state }) => !isFinite(state.sunkAt));
       const time = now = flight.simulationTime;
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
@@ -84,7 +87,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         nimrod = aircraft().find(a => a.id === NIMROD)?.state;
         return nimrod ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
       });
-      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown), aircraft: aircraft(), tracks: tracks(time),
+      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown), busy, aircraft: aircraft(), tracks: tracks(time),
         foulDeck: foulDeck(flight, deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time)),
         ships: [{ id: "ark-royal", ...carrierPose(time), altitude: DECK + 30 },
           ...ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east }))] }));
@@ -101,6 +104,16 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
     /** The same picture as figures, for the navigator to plot. */
     reports: () => radarReports(PLAYER_ENTITY_ID, morayRadarSpec.site, tracks(now), now, traffic.strangerName),
+    /** The Nimrod has this ship on radar at the moment. */
+    watched: (id: string) => followed(now).some(t => t.id === id && t.live),
+    /** The controller has told the player about this contact on this flight. */
+    told: traffic.told,
+    /** The player has agreed to look at this contact and has not been released. */
+    looking: traffic.looking,
+    inSight: traffic.inSight,
+    closing: traffic.closing,
+    /** The player can hear the controller. */
+    inTouch: () => traffic.reaches(RADAR),
     /** What the player has been told so far, to carry into the next flight. */
     memory: traffic.memory,
     /** False while this aircraft is still a stranger to the player. */

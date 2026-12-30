@@ -3,6 +3,8 @@ export interface QueuedRadio extends RadioTransmission {
   /** A prompt call goes ahead of waiting routine ones without cutting anyone off. */
   readonly priority: "routine" | "prompt" | "urgent";
   readonly expiresAt: number;
+  /** Goes ahead of others of its priority, as an answer to what was just said. */
+  readonly next?: boolean;
   /** A newer call on the same topic replaces one still waiting. */
   readonly topic?: string;
   /** Answers that follow straight on, such as a clearance. */
@@ -25,7 +27,7 @@ export function createRadioQueue(capacity = 12) {
         if(index<0) return false;
         waiting.splice(index,1);
       }
-      waiting.push(message);
+      if(message.next) waiting.unshift(message); else waiting.push(message);
       return true;
     },
     next(now: number, urgentOnly = false): QueuedRadio | undefined {

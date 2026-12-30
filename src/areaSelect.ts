@@ -58,8 +58,9 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     <div class="choices">
       <div class="page">
         <div class="top-line"><p class="situation"></p><button class="afresh">Start a new world</button></div>
+        <ul class="signals"></ul>
         <section><h3>Today</h3><div class="ticks">${Object.entries(duties).map(([id, d]) => box("objective", id, d.label, d.note)).join("")}</div></section>
-        <section><h3>Start from</h3><div class="ticks">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
+        <section><h3>Start from</h3><div class="ticks starts">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
       </div>
       <section class="fit"><button class="fit-line" aria-expanded="false" aria-controls="fit-form"><b></b><small>Change</small></button>
         <div id="fit-form" hidden>
@@ -85,12 +86,14 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     get(".afresh").hidden = !world;
     get(".situation").textContent = world ? [world.time < 60 ? "Just begun" : worldAge(world.time) + " flown", alertNames[world.alert], ...world.stopped.map(id => `${contacts[id as Contact]?.name ?? "Cruiser"} stopped`)].join(" · ")
       : "A new world. It carries on from one flight to the next.";
+    get(".signals").hidden = !world?.signals.length;
+    get(".signals").replaceChildren(...(world?.signals ?? []).map(line => Object.assign(document.createElement("li"), { textContent: line })));
     get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
     get(".fit-line b").textContent = `${brief.loadout} bombs · ${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
 
     const pose = carrierPose(world?.time ?? 0), ark = plot(pose.east, pose.north), heading = pose.heading * 180 / Math.PI;
     const air = regionFor("moray").airStart;
-    const jet = { airborne: [...plot(air.eastMetres, air.northMetres), air.headingRadians * 180 / Math.PI], runway: [...plot(0, 0), 45], deck: [...ark, heading] }[brief.start];
+    const jet = { airborne: [...plot(air.eastMetres, air.northMetres), air.headingRadians * 180 / Math.PI], runway: [...plot(0, 0), 45], kinloss: [...plot(-13_421, -6_085), 72], inverness: [...plot(-42_921, -17_283), 51], deck: [...ark, heading] }[brief.start];
     // Marks keep their size on the page however far the printed sheet is scaled to fit.
     const size = 1 / Math.max(chart.clientWidth / 960, chart.clientHeight / 680, .1);
     const mark = (name: string, [x, y, turn]: readonly number[]) => {

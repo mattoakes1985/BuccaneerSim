@@ -19,15 +19,37 @@ Press **T** for the map, **N** for the map with every mission listed, and **E** 
 The row above the chart is the only place missions are chosen. With nothing selected, or after **‹ ALL**, it lists everything on offer. With a mark selected it lists what can be done there.
 
 - **Investigate** a reported ship, or **Strike** the cruiser once she is identified.
-- **Land** on Ark Royal, or on a runway at Lossiemouth or Kinloss.
+- **Land** on Ark Royal, or on a runway at Lossiemouth, Kinloss or Inverness.
 - **Steer to** an aircraft. Aircraft are the Phantoms' work, so this only asks the navigator for bearings.
 - **Practise on** Alpha, Bravo or Charlie, only in a flight opened from a [practice link](strike.md).
 
 Tapping a contact, or answering "Investigating" to a radar call, also makes it the navigator's target. From then on the map, the mission line, the navigator's voice and **Comms → Navigator → Target** all use its last reported position. A contact with no report for 30 minutes goes, and the mission line says so. A red ring marks the mission while you steer for something else, such as a waypoint on the way.
 
+### Orders
+
+Moray Radar gives orders about the Soviet cruiser when the Nimrod has her on radar, you are flying, and you have no other mission. They do not come in training flights.
+
+1. **Find her.** The first report of the ship asks you to investigate. Fly within 2 NM to name her.
+2. **Shadow her.** Stay within 5 NM for four minutes in all. The mission line counts down. Leaving briefly is fine; after three minutes away the order lapses. Refuelling does not count against you.
+
+Answer in **COMMS**, or pick **ORDER: …** on the map. What you do changes what follows:
+
+| You | Theatre | Next order |
+|---|---|---|
+| shadow her until relieved | tension halves | after 30 minutes |
+| say "Unable", or agree and then leave or never arrive | no change, but nobody is watching her: radar loses her and her mark on the map grows old | once she is found again, after 15 minutes, and she must be named afresh |
+| do not answer | no change | after 8 minutes |
+| attack her | tension rises as before | after 15 minutes |
+
+A higher alert state turns the Phantoms round faster and sends them farther out. An unfinished order is not carried into the next flight: the controller asks again. While you are heading somewhere to land, you are told about contacts but not sent to them. The rules are in `src/orders.ts`; all times, distances and tension figures are provisional game values.
+
 `src/missionChoices.ts` holds the list and the `Task` type. `assign` on the crew panel carries one out, so orders from elsewhere can use it too.
 
 The plain arrow keys still fly the aircraft. A HOTAS binds "Map" and "Next map point" under **K**.
+
+## The job in hand
+
+While there is a job to do, a short line under the mission line says what is still wanted. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`.
 
 ## Your position is an estimate
 
@@ -57,12 +79,27 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 ## Exercises
 
-Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
+Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. There are three kinds, and the same kind never comes twice running. Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
+
+The line under the mission always says what to do now and what comes next, and turns green when a stage is finished. An exercise is over when you have landed where you were told and stopped; the debrief then opens. The map opens with both you and the job in view, until you move or zoom it. While you search, the ring is the area of the last report, not where the ship is.
+
+### Attack on Ark Royal
+
+You are the enemy. Fly to **Attack start** on the map, then attack her. The release is simulated: no bomb leaves the aircraft while the exercise is on, and tension does not change. You are judged on where the bombs would have fallen and on how long she had you on radar before the release, which should be 100 seconds or less. Low flying keeps you hidden longer; an aircraft unseen for 20 seconds has to be found again. The debrief says when you were seen, and by whom. If you take a real task instead, your bombs are real again.
+
+### Tain range
+
+Four bombs, one on each pass, within 15 minutes of flying. The range controller gives the distance and clock direction of each. An average miss of 80 m or less meets the aim. Do what the controller says: things can change. Drop from above 600 ft, because your own blast reaches 150 m. Rosehearty and Garvie Island are outside the present terrain.
+
+### Finding a ship
+
+You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
 
 - Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
 - After four minutes of searching near the reported position you are given a better one.
 - Two hits stop her. You are then told where to land. Landing, or losing the aircraft, ends the exercise and pauses on a debrief. **NEXT EXERCISE** starts another.
 - The mission line begins with **EXERCISE**. Taking another task on the map or over the radio sets the exercise aside with its clock stopped, at no cost. Choose it on the map to carry on.
+- A real call opens with "No duff, no duff", the services' words for "this is not part of the exercise". Agree to it and the mission line begins with **REAL**; the exercise waits and is taken up again by itself once the controller is done with you. Say "Unable" and the exercise carries on, with the usual cost of turning an order down.
 - It is flown in the saved Moray world with your real fuel and bombs. Hits on the hulk do not change tension. Bombs on any other ship are real, and the debrief says so.
 
-Add `&exercise=<number>` to repeat one, and `&inspect=exercise` to look at the hulk. The rules are in `src/exercise.ts`. All positions, limits and wording are game choices, and the new wording is captions only.
+Add `&exercise=<number>` to repeat one, and `&inspect=exercise` to look at the hulk. That link gives a ship to find unless `&kind=` says otherwise. The rules are in `src/exercise.ts`, `src/rangeExercise.ts`, `src/redExercise.ts` and `src/exerciseResults.ts`. All positions, limits and wording are game choices, and the new wording is captions only.

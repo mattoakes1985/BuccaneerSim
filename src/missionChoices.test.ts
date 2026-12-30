@@ -18,7 +18,7 @@ const labels = (s: Situation) => allChoices(s).map(c => c.label);
 
 test("a normal flight offers places to land and reported ships, and no practice ships", () => {
   assert.equal(readPlan(new URLSearchParams("region=moray")).objective, "free");
-  assert.deepEqual(labels(situation()), ["LAND ON ARK ROYAL", "LAND AT LOSSIEMOUTH", "LAND AT KINLOSS"]);
+  assert.deepEqual(labels(situation()), ["LAND ON ARK ROYAL", "LAND AT LOSSIEMOUTH", "LAND AT KINLOSS", "LAND AT INVERNESS"]);
   const seen = labels(situation(undefined, [bear, sabre, ship]));
   assert.equal(seen[0], "INVESTIGATE UNIDENTIFIED · 12 NM", "a ship to find comes first");
   assert.equal(seen.at(-1), "STEER TO UNIDENTIFIED · 3 NM", "an aircraft is only something to steer to");
@@ -78,4 +78,14 @@ test("the navigator steers for the reported position of the chosen contact, neve
   assert.match(nav.update(flight, stores, guide())!.caption, /090° · 12.3 NM/);
   flight.positionNed = { ...flight.positionNed, x: cruiser.motion.north - 3000, y: cruiser.motion.east };
   assert.ok(!byPlot(stores, flight));
+});
+
+test("an order is offered on the map as the ship's own job, and picking it takes it up", () => {
+  const order = { kind: "shadow" as const, target: CRUISER_ID, accepted: false, held: 0, idle: 0 }, stores = createStores("free");
+  const [first] = allChoices({ ...situation(stores, [{ ...ship, name: "Soviet cruiser" }]), order });
+  assert.deepEqual([first.label, first.ordered, first.task?.kind], ["ORDER: SHADOW SOVIET CRUISER · 12 NM", true, "contact"]);
+  stores.objective = "contact";
+  stores.contact = ship.id;
+  const current = (accepted: boolean) => pointChoices({ ...situation(stores, [ship]), order: { ...order, accepted } }, CRUISER_ID)[0].current;
+  assert.deepEqual([current(false), current(true)], [false, true]);
 });

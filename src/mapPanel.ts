@@ -10,18 +10,22 @@ import type { TerrainStore } from "./terrain";
 import { offset, type Airfield } from "./airfieldGeometry";
 import type { LandingRunway } from "./landing";
 import { allChoices, ARK_POINT, pointChoices, taskPoint, type Choice, type Task } from "./missionChoices";
+import type { Order } from "./orders";
 import type { Mark, Stores } from "./stores";
+import { isResult, type TaskStatus } from "./taskStatus";
 import "./mapPanel.css";
 
 /** Printed pixels per sampled cell, so 15 per kilometre. */
 const PRINT = 3;
 const MIN_ZOOM = 2.5, MAX_ZOOM = 30, START_ZOOM = 8;
+/** Room left round the aircraft and the job when both are fitted on the chart, pixels, and the smallest scale for doing it. */
+const FIT_MARGIN = 34, FIT_TOP = 60, FIT_ZOOM = 1.2;
 const FEET = 0.3048;
 type Rgb = readonly [number, number, number];
 const SEA: Rgb = [198, 217, 219], COAST: Rgb = [62, 92, 108], CONTOUR: Rgb = [168, 128, 84];
 /** Layer tints by height in feet, after the general look of 1960s and 1970s topographical air charts. Original colours, no scanned artwork. */
 const LAYERS: readonly (readonly [number, Rgb])[] = [[0, [229, 232, 205]], [500, [238, 229, 194]], [1000, [230, 211, 163]], [2000, [212, 183, 133]], [3000, [190, 153, 105]]];
-const PURPLE = "#6a3a78", INK = "#26313a", PENCIL = "#1f4e8c", RED = "#a32a22";
+const PURPLE = "#6a3a78", INK = "#26313a", PENCIL = "#1f4e8c", RED = "#a32a22", GREEN = "#1f6b34";
 const FONT = "'Gill Sans','Gill Sans MT',Optima,system-ui,sans-serif";
 
 /** Prints the chart a few rows at a time, so opening the map never stalls the flight. */
@@ -76,7 +80,7 @@ export interface MapOptions {
   /** Runways that can be landed on, and the one in use. */
   runways?: { all: readonly LandingRunway[]; current: () => LandingRunway | undefined };
   /** What the player is doing, and how to give them something else to do. */
-  tasks?: { stores: () => Stores; assign: (task: Task) => void };
+  tasks?: { stores: () => Stores; assign: (task: Task) => void; /** What the controller has ordered, and how to say that it will be done. */ order?: () => Order | undefined; accept?: () => void };
 }
 export type MapPanel = ReturnType<typeof createMapPanel>;
 
@@ -89,6 +93,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   let truth: Place | undefined, own: Reckoning = createReckoning({ north: 0, east: 0 }, 0, seed), watch: Stopwatch = {}, parked = false;
   let heading = 0, speed = 0, now = 0, note = "", noteUntil = 0;
   let doing: string | undefined;
+  /** The chart keeps the aircraft and the job in view until the player moves it. */
+  let fitting = true;
   let zoom = START_ZOOM, centre: Place | undefined, open = false, drawnAt = 0, stale = true, warming = true;
 
   const button = document.createElement("button");
@@ -106,9 +112,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     <button data-do="centre" title="Centre on aircraft (Home)">CENTRE</button><button data-do="next" title="Next point (E)">NEXT</button>
     <button data-do="mark" title="Waypoint at the middle of the map (Enter)">MARK</button><button data-do="remove" title="Remove this waypoint (Delete)">REMOVE</button>
     ${askRadar ? '<button data-do="radar" title="Ask Moray Radar for positions">RADAR</button>' : ""}<button data-do="close" aria-label="Close map" title="Close (T)">×</button></div>
-    <div class="map-tools map-choices" data-choices aria-label="Missions"></div><canvas></canvas><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
+    <div class="map-tools map-choices" data-choices aria-label="Missions"></div><p class="map-task" hidden></p><canvas></canvas><div class="map-foot"><p class="map-line" role="status"></p><button data-do="onTop" title="Fix position: you are over a charted place (0)">ON TOP</button><button data-do="watch" title="Stopwatch: start, stop, clear (S)"></button></div>`;
   document.body.append(root);
   const canvas = root.querySelector("canvas")!, c = canvas.getContext("2d")!, line = root.querySelector<HTMLElement>(".map-line")!;
+  const taskLine = root.querySelector<HTMLElement>(".map-task")!;
+  /** The job in hand, and what came of earlier ones by the mark they were about. */
+  let task: TaskStatus | undefined;
+  const results = new Map<string, TaskStatus>();
   const watchButton = root.querySelector<HTMLButtonElement>("[data-do=watch]")!;
   const remove = root.querySelector<HTMLButtonElement>("[data-do=remove]")!;
 
@@ -127,12 +137,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     listing = false;
     if (choice.point) nav.selected = choice.point;
     if (choice.task) tasks!.assign(choice.task);
+    if (choice.ordered) tasks!.accept?.();
     stale = true;
   }
   /** Offers what can be done about the mark being steered for, or everything there is to do. */
   function drawChoices(): void {
     if (!tasks) return;
-    const situation = { stores: tasks.stores(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
+    const situation = { stores: tasks.stores(), order: tasks.order?.(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
       contacts: nav.contacts.filter(c => now - c.time < CONTACT_LIFE).map(c => ({ ...c, rangeNm: steer(own, speed, c).rangeNm })) };
     const here = nav.selected && !listing ? pointChoices(situation, nav.selected) : [];
     choices = here.length ? here : allChoices(situation);
@@ -174,7 +185,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     root.hidden = !open;
     document.body.classList.toggle("has-map", open);
     button.setAttribute("aria-expanded", String(open));
-    if (open) print ??= createPrint(terrain);
+    if (open) { print ??= createPrint(terrain); fitting = true; }
     stale = true;
   }
   /** Everything drawn on the chart that a crew could recognise below them. */
@@ -187,6 +198,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   }
   function mark(at: Place): void { edits++; listing = false; if (!addWaypoint(nav, at)) say("All twelve waypoints are in use."); }
   function pan(x: number, y: number): void {
+    fitting = false;
     const from = middle(), limit = CHART_CELLS * CHART_CELL;
     centre = { north: Math.max(corner.north - limit, Math.min(corner.north, from.north + y * 1000 / zoom)),
       east: Math.max(corner.west, Math.min(corner.west + limit, from.east + x * 1000 / zoom)) };
@@ -195,13 +207,14 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   /** Zooms about a point on the canvas, measured from its middle, so the ground under a finger stays put. */
   function scale(factor: number, x = 0, y = 0): void {
     const before = zoom;
+    fitting = false;
     zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
     if (x || y) pan(x * (zoom / before - 1), -y * (zoom / before - 1));
     stale = true;
   }
   function stepOn(): void { selectNext(nav, points()); select(nav.selected); }
   const actions: Record<string, () => void> = {
-    in: () => scale(1.4), out: () => scale(1 / 1.4), centre: () => { centre = undefined; }, next: () => stepOn(),
+    in: () => scale(1.4), out: () => scale(1 / 1.4), centre: () => { centre = undefined; fitting = false; }, next: () => stepOn(),
     mark: () => mark(middle()), remove: () => { edits++; if (nav.selected) removeWaypoint(nav, nav.selected); }, close: () => setOpen(false),
     radar: () => askRadar!(), onTop, watch: () => { watch = pressWatch(watch, now); },
   };
@@ -282,6 +295,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     const ratio = Math.min(2, window.devicePixelRatio || 1), width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
+    const job = fitting && points().find(p => p.id === (task?.mark && !isResult(task) ? task.mark.id : tasks && taskPoint(tasks.stores())));
+    if (job) {
+      // The strip over the top of the chart must not hide the job.
+      const north = Math.abs(job.north - own.north) / 1000, east = Math.abs(job.east - own.east) / 1000, room = Math.max(40, height - FIT_TOP - FIT_MARGIN);
+      zoom = Math.max(FIT_ZOOM, Math.min(START_ZOOM, room / Math.max(0.1, north), Math.max(40, width - 2 * FIT_MARGIN) / Math.max(0.1, east)));
+      centre = { north: (job.north + own.north) / 2 + (FIT_TOP - FIT_MARGIN) / 2 * 1000 / zoom, east: (job.east + own.east) / 2 };
+    } else if (fitting) centre = undefined;
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.fillStyle = `rgb(${SEA.join(",")})`;
     c.fillRect(0, 0, width, height);
@@ -393,6 +413,26 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       }
     }
 
+    // Where the job is, how close it needs us, and a tick where one has been finished.
+    const ringed = task && !isResult(task) ? task.mark : undefined;
+    for (const [id, mark, colour, tick] of [...[...results].map(([id, { mark, state }]) => [id, mark!, state === "done" ? GREEN : INK, state === "done"] as const),
+      ...(ringed ? [[ringed.id, ringed, task!.state === "counting" ? GREEN : RED, false] as const] : [])]) {
+      const p = all.find(point => point.id === id);
+      if (!p) continue;
+      const px = x(p.east), py = y(p.north), radius = Math.max(18, (mark.rangeNm ?? 0) * NM * metre);
+      if (!results.has(id)) {
+        c.strokeStyle = colour;
+        c.lineWidth = 2;
+        c.setLineDash([6, 4]);
+        ring(px, py, radius);
+        c.setLineDash([]);
+      }
+      // Under the mark, clear of its name and age, and never off the edge of the chart.
+      c.font = `700 12px ${FONT}`;
+      const text = (tick ? "✓ " : "") + mark.label, half = c.measureText(text).width / 2 + 6;
+      label(text, Math.max(half, Math.min(width - half, px)), py + 26, colour, "700 12px", "center");
+    }
+
     // The last fix, and the circle the navigator would expect to be inside.
     c.strokeStyle = c.fillStyle = INK;
     c.lineWidth = 1;
@@ -430,7 +470,15 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     /** Adds what was just heard to the plot. */
     plot(calls: readonly ContactCall[]): void { for (const call of calls) plotContact(nav, call, own, now); stale = true; },
     /** Rubs a contact out. */
-    rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); if (nav.selected === id) nav.selected = undefined; stale = true; },
+    rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); results.delete(id); if (nav.selected === id) nav.selected = undefined; stale = true; },
+    close(): void { if (open) setOpen(false); },
+    /** How the job in hand stands. Its mark is ringed on the chart, and a finished one is ticked until there is something new to do there. */
+    task(status: TaskStatus | undefined): void {
+      if (status === task) return;
+      if (status?.state !== task?.state || status?.todo !== task?.todo) stale = true;
+      task = status;
+      if (status?.mark) { if (isResult(status)) results.set(status.mark.id, status); else results.delete(status.mark.id); }
+    },
     /** What Moray Radar said when asked. Its position for us comes first, because the rest is laid off from it. */
     radar(report: ReturnType<typeof radarReports> | undefined): void {
       if (!report) return;
@@ -473,7 +521,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     /** The route has changed since it was last saved, perhaps while paused. */
     get edited() { return edits !== savedEdits; },
     /** A new flight takes the world's chart. Without one the route stays, but the old sightings go. */
-    reset(saved?: NavigationState, time = 0): void { now = time; doing = undefined; listing = false; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
+    reset(saved?: NavigationState, time = 0): void { now = time; doing = task = undefined; results.clear(); listing = false; fitting = true; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
     update(state: FlightState, loading: boolean): void {
       warming = loading;
       const at = { north: state.positionNed.x, east: state.positionNed.y }, time = state.simulationTime;
@@ -491,8 +539,8 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       drawnAt = wall;
       stale = false;
       // A task given anywhere, such as over the radio, is what the map steers for next.
-      const task = tasks && taskPoint(tasks.stores());
-      if (task !== doing) { doing = task; if (task) nav.selected = task; }
+      const point = tasks && taskPoint(tasks.stores());
+      if (point !== doing) { doing = point; if (point) nav.selected = point; }
       passWaypoint(nav, own);
       const s = steering();
       const running = watchSeconds(watch, now);
@@ -500,6 +548,9 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       if (!open) return;
       setText(watchButton, `◷ ${timeText(running ?? 0)}`);
       drawChoices();
+      taskLine.hidden = !task;
+      taskLine.dataset.state = task?.state ?? "";
+      setText(taskLine, task ? `${task.state === "done" ? "✓ " : ""}${task.todo}${task.next ? ` · ${task.next}` : ""}` : "");
       remove.disabled = !nav.waypoints.some(w => w.id === nav.selected);
       setText(line, wall < noteUntil ? note : s ? `${s.point.name}: steer ${describe(s)}${s.seconds === undefined ? "" : " to go"}` : "Choose a mission above, or tap a mark to steer for it. Tap empty map for a waypoint.");
       draw();

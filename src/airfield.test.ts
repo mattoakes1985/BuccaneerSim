@@ -7,7 +7,7 @@ import { REGION_LIST } from "./regions.ts";
 import { createTerrainStore } from "./terrain.ts";
 
 const { manifest, airfields } = REGION_LIST.find(r => r.id === "moray")!;
-const [lossie, kinloss] = airfields;
+const [lossie, kinloss, inverness] = airfields;
 const tile = (name: string) => new URL("../public/terrain/" + name, import.meta.url);
 const samples = (name: string) => {
   const b = readFileSync(tile(name));
@@ -31,8 +31,11 @@ test("user selection, default, no-airfield region and grid navigation", () => {
 // Sourced dimensions and elevations, see docs/airfields.md. Shape and placement checks are characterisation.
 test("pre-rebuild UK MIL AIP runway set and mapped shelter groups", () => {
   assert.deepEqual(airfields.flatMap(f => f.runways.map(r => [r.numbers.join("/"), r.length, r.width])),
-    [["05/23", 2771, 46], ["10/28", 1849, 46], ["08/26", 2311, 46]]);
-  assert.deepEqual(airfields.map(f => Math.round(f.elevation / 0.3048)), [42, 22]);
+    [["05/23", 2771, 46], ["10/28", 1849, 46], ["08/26", 2311, 46], ["06/24", 1673, 46]]);
+  // Both published ends of the later, longer runway lie on this one's line. The 05 end is shared.
+  const [r] = inverness.runways, toward23 = offset(r.centre, r.heading, 1887 - r.length / 2);
+  assert.ok(Math.hypot(toward23[0] + 42_102.7, toward23[1] + 16_624.4) < 5);
+  assert.deepEqual(airfields.map(f => Math.round(f.elevation / 0.3048)), [42, 22, 31]);
   for (const side of [-1, 1]) assert.equal(lossie.hangars.filter(h => h.shelter && h.centre[1] * side > 0).length, 9);
   assert.equal(kinloss.hangars.filter(h => h.shelter).length, 0);
   assert.ok(Math.abs(kinloss.runways[0].centre[0] + 13424) < 50);
@@ -102,7 +105,7 @@ for (const field of airfields) {
 
 test("characterisation against the shipped OS OpenMap Local boxes, including tile boundaries", () => {
   const buildings: number[][] = [];
-  for (const key of ["8_9", "9_9", "10_9", "9_10", "10_10"]) {
+  for (const key of ["5_8", "8_9", "9_9", "10_9", "9_10", "10_10"]) {
     const b = readFileSync(tile("b_" + key + ".bin"));
     const values = new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4);
     for (let i = 0; i < values.length; i += 5) buildings.push([...values.subarray(i, i + 5)]);

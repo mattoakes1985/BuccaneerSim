@@ -11,6 +11,7 @@ import type { TerrainManifest } from "./terrain.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import lossiemouth from "./airfields/lossiemouth.json" with { type: "json" };
 import kinloss from "./airfields/kinloss.json" with { type: "json" };
+import inverness from "./airfields/inverness.json" with { type: "json" };
 
 export interface Region {
   id: "moray" | "glens";
@@ -40,17 +41,17 @@ export interface Region {
 // Leave room north of the Highlands for the same coastal training missions.
 const glensNorthOffset = -32_000;
 const coastalStart = { northMetres: 4_500, eastMetres: 6_000, headingRadians: 3 * Math.PI / 2, altitudeMetres: 304.8 };
-const bases = [lossiemouth, kinloss] as Airfield[];
+const bases = [lossiemouth, kinloss] as Airfield[], morayBases = [lossiemouth, kinloss, inverness] as Airfield[];
 const REGIONS: Record<Region["id"], Region> = {
   moray: {
     id: "moray",
     label: "MORAY",
-    blurb: "Lossiemouth, Kinloss and the Moray Firth. Coast and farmland, with ships to attack. OS Terrain 50 over 160 km.",
+    blurb: "Lossiemouth, Kinloss, Inverness and the Moray Firth. Coast and farmland, with ships to attack. OS Terrain 50 over 160 km.",
     manifest: morayManifest as TerrainManifest,
     northOffsetMetres: 0,
     path: "/terrain",
     detailRadius: 9_000,
-    airfields: bases,
+    airfields: morayBases,
     imagery: true,
     middleRadius: 32_000,
     airStart: coastalStart,

@@ -4,7 +4,8 @@
  * Reaction times, ranges and readiness times are provisional game values.
  */
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
-import { planBearVisits, type BearPlan } from "./bearPatrol.ts";
+import { HIT_TENSION, NEAR_MISS_TENSION, TENSION_HALF_LIFE } from "./measures.ts";
+import { stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 
 /** How nervous everyone is. */
@@ -19,7 +20,7 @@ export interface TheatreContact {
   /** Someone has seen it and said what it is. */
   identified: boolean;
 }
-export interface TheatreState extends BearPlan {
+export interface TheatreState extends OrderBook {
   steppedAt: number;
   readiness: Readiness;
   /** Time of the last change of readiness. */
@@ -36,7 +37,7 @@ export interface TheatreState extends BearPlan {
   /** Attacks already reacted to. */
   answered: Attacks;
 }
-export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack" } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean };
+export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack" } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent;
 export interface TheatreInput {
   time: number;
   /** Everything the radar station holds. */
@@ -45,10 +46,12 @@ export interface TheatreInput {
   /** The player or another crew has already named it. */
   identified: (id: string) => boolean;
   attacks?: Attacks;
+  /** What the player is doing, for orders. Left out when there is nobody to give them to. */
+  player?: Omit<OrderInput, "time" | "seconds" | "attack">;
 }
 export interface TheatreOptions {
   base: { north: number; east: number };
-  leader: string; wingman: string; intruder: string;
+  leader: string; wingman: string;
   /** Aircraft the station can name without help. */
   friendly: (id: string) => boolean;
 }
@@ -61,8 +64,7 @@ const FAR_NM = 65, LEAVING_NM = 45, CLOSING = 20;
 /** From the order to the crews starting to move. */
 const REACTION_SECONDS = 8, COURSE_GAIN = 0.1;
 const TURNROUND_SECONDS = 480, LONGEST_MISSION = 3000;
-/** Tension added by each bomb, how fast it fades, and where the alert state changes. It steps down later than it steps up. */
-const HIT_TENSION = 60, NEAR_MISS_TENSION = 25, HALF_LIFE = 900;
+/** Where the alert state changes. It steps down later than it steps up. What moves tension is in measures.ts. */
 const ALERT_AT = { raised: 20, high: 55 }, EASED = 0.7;
 /** What the alert state changes: the wait for a routine patrol, the turn-round, and how far off a contact is worth a scramble. */
 const POSTURE: Record<Alert, { quiet: number; turnround: number; near: number }> = {
@@ -73,8 +75,8 @@ const POSTURE: Record<Alert, { quiet: number; turnround: number; near: number }>
 /** Where a contact vanishes into another aircraft's track, that track stands in for it. */
 const MERGED_METRES = 2500;
 
-export function createTheatreState(seed: number): TheatreState {
-  return { seed, visit: 0, waypoint: 0, steppedAt: -Infinity, readiness: "ready", since: 0, vectored: false, scrambles: 0, contacts: {},
+export function createTheatreState(): TheatreState {
+  return { steppedAt: -Infinity, readiness: "ready", since: 0, vectored: false, scrambles: 0, contacts: {}, nextOrder: 0,
     tension: 0, alert: "normal", answered: { hits: 0, nearMisses: 0 } };
 }
 
@@ -86,7 +88,7 @@ function threat(contact: TheatreContact, base: { north: number; east: number }) 
 
 function weigh(theatre: TheatreState, attacks: Attacks | undefined, seconds: number): TheatreEvent[] {
   const events: TheatreEvent[] = [], { answered } = theatre;
-  theatre.tension *= 0.5 ** (seconds / HALF_LIFE);
+  theatre.tension *= 0.5 ** (seconds / TENSION_HALF_LIFE);
   const hits = attacks ? attacks.hits - answered.hits : 0, nearMisses = attacks ? attacks.nearMisses - answered.nearMisses : 0;
   if (attacks?.sunk && !answered.sunk) {
     theatre.tension = 100;
@@ -108,16 +110,15 @@ function weigh(theatre: TheatreState, attacks: Attacks | undefined, seconds: num
   return events;
 }
 
-/** Call every simulation tick; it thinks once a second. Changes only its own state, the pair's orders and the intruder's route. */
+/** Call every simulation tick; it thinks once a second. Changes only its own state and the pair's orders. */
 export function stepTheatre(theatre: TheatreState, options: TheatreOptions, input: TheatreInput): TheatreEvent[] {
   const { time } = input;
   if (time - theatre.steppedAt < STEP_SECONDS) return [];
   const seconds = Number.isFinite(theatre.steppedAt) ? time - theatre.steppedAt : 0;
   theatre.steppedAt = time;
   const events = weigh(theatre, input.attacks, seconds), posture = POSTURE[theatre.alert];
+  if (input.player) events.push(...stepOrders(theatre, { ...input.player, time, seconds, attack: events.some(e => e.type === "attack") }));
 
-  const intruder = input.aircraft(options.intruder);
-  if (intruder) planBearVisits(intruder, theatre, time);
   followContacts(theatre, options, input, seconds);
 
   const leader = input.aircraft(options.leader), wingman = input.aircraft(options.wingman), sortie = leader?.sortie;

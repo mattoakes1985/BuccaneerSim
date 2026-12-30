@@ -38,7 +38,7 @@ export function startMoray(
     );
   } else
     flight =
-      start === "runway"
+      start !== "airborne"
         ? createFlightState("runway", field.elevation, runwayStart(runway))
         : createFlightState("airborne", 0, { ...air, altitudeMetres: airborneAltitude });
   // All Moray starts share the moving deck contact, hook and wire solver.

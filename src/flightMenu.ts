@@ -15,6 +15,8 @@ export const chartSheet = { west: -46, east: 50, south: -22, north: 46 };
 export const worldStarts = {
   airborne: { label: "In the air", note: "Over the firth" },
   runway: { label: "Lossiemouth", note: "Runway 05" },
+  kinloss: { label: "Kinloss", note: "Runway 08" },
+  inverness: { label: "Inverness", note: "Runway 06" },
   deck: { label: "Ark Royal", note: "Catapult" },
 } satisfies Partial<Record<Start, { label: string; note: string }>>;
 export type WorldStart = keyof typeof worldStarts;

@@ -138,7 +138,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       const now = state.simulationTime;
       const question = command === "eta" || command === "turn" || command === "clock" ? command : undefined;
       if (question && !subject) return acknowledge(phrase("nothing"), now, false);
-      if (command === "ark" || command === "target" || command === "lossiemouth" || command === "kinloss")
+      if (command === "ark" || command === "target" || command === "lossiemouth" || command === "kinloss" || command === "inverness")
         subject = command;
       const fix = (name: string, key: Call, north: number, east: number, northMps = 0, eastMps = 0) => {
         const n = north - state.positionNed.x,
@@ -214,10 +214,11 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         case "target":
           return shipFix();
         case "lossiemouth":
-        case "kinloss": {
+        case "kinloss":
+        case "inverness": {
           const field = fields.find((f) => f.id === request);
           if (!field) return acknowledge(phrase("nothing"), now, false);
-          const intro = request === "kinloss" ? "toKinloss" : "toLossie";
+          const intro = ({ lossiemouth: "toLossie", kinloss: "toKinloss", inverness: "toInverness" } as const)[request];
           if (stores.objective === "lossiemouth" && request === (stores.landing?.field.id ?? "lossiemouth") && !state.onGround) {
             const a = runwayApproach(state, field, stores.landing?.runway), runway = "RWY " + a.number;
             if (a.goAround) return acknowledge(phrase("around"), now);

@@ -909,6 +909,28 @@ Pass condition: missions are chosen in one place; a contact reported by Moray Ra
 
 The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.
 
+## E20.3/E12.5 · Orders from the world · 2026-12-30
+
+Matt asked for more roadmap steps; this is the first of the coordinator's list.
+
+Pass condition: with no mission chosen, the running theatre gives the player a task about a contact it has found; the player can accept, refuse or ignore it; the outcome changes the theatre and when the next order comes; an unfinished order survives a save.
+
+`src/orders.ts` is a pure step called by `stepTheatre`. The first report of the ship serves as the order to find her, so it is not said twice. Orders use true distance to the ship, standing in for the Nimrod's view. Tested in the running theatre with the Nimrod's own radar finding the cruiser. Refusing or leaving costs the ship's track, not tension, because the other side cannot know the player refused. All figures and the consequences are the agents' choices. Orders to attack are not included. The direction Matt approved the same day puts them in E12.6. User verdict pending.
+
+## E17.2 (first part) · Real calls during an exercise · 2026-12-30
+
+Pass condition: during an exercise, a real call says that it is real before asking for anything; accepting sets the exercise aside and it comes back once, by itself, when the call is over; declining leaves it running; nothing is asked on the way home.
+
+`exercising` in `src/morayTheatre.ts` lets orders through and `hail` in `src/radioTraffic.ts` adds the words. `followCall` in `src/orders.ts` decides when a call is over; it waits out the ten seconds between naming the ship and the order to shadow her. An unfinished order is no longer saved. Unit tests run whole interruptions in the running theatre. User verdict pending.
+
+## UI · Clear stages and endings · 2026-12-30
+
+Matt, after flying: "it's hard to know when a mission is completed exactly when making contact with a bear or a ccruiser", and "seeing it on the map".
+
+Pass condition: for the Bear and the cruiser, the player is told what is still wanted, the moment it counts, and an end that says the job is done and what comes next; the same in the cockpit, outside, on a phone and on the map.
+
+The likely cause: the mission line was hidden in the desktop cockpit, and nothing ever said a job was over. `src/callStatus.ts` works the stages out and `src/taskStatus.ts` shows them. Steering for a stranger without being asked is a job too. The navigator's three closing sentences are captions only. User verdict pending.
+
 ## E20.6 · First exercise · 2026-12-30
 
 Matt wants most flying to be exercises treated as if real, "almost blind", with real calls interrupting them; exercises do not move tension.
@@ -924,3 +946,45 @@ Matt asked for another look at the game menu, and for it to be "visually appeali
 Pass condition: one tap returns to the lasting world with the last start, load and weather; nothing chosen on the in-flight map is repeated; on an iPhone held sideways everything fits without scrolling.
 
 `src/flightMenu.ts` holds the choices: an exercise (the default) or free flight, three starts in the one lasting world, and the remembered last flight. Matt ruled out a separate practice page: exercises are the daily work, with real calls as interruptions. Practice ships and the Glens stay reachable by link. Matt rejected the first, flat look: it should be "like a realistic 70s Manila briefing doc and a set of real paper charts", with "grime and vignette". It is now a rendered manila folder on a desk, with folded charts printed from the game's own map data and a typed sheet; see `docs/asset-pipeline.md`. Special Elite (Apache 2.0) and Oswald (OFL) are bundled from `@fontsource`. Checked in headless Chrome at eight sizes from 1280x720 to 390x664; at 568x320 the choices scroll. Not checked on a real phone; user verdict pending.
+
+## E12.7 · Soviet forces with their own plans · 2026-12-30
+
+Matt: "More bothered about the independence and unpredictability of the Soviet forces."
+
+Pass condition: with no player, Soviet tasks start, change and finish; different seeds develop differently and the same seed repeats; the cruiser and Bear respond to how they are met; afterwards the menu says what happened and why.
+
+The Bear chooses among four aims and the cruiser among four. The cruiser left her fixed circle for a steered course, tested for land and other ships. Two to six hours of their activity pass between flights without moving the world clock. Matt agreed three measures the same day, and that response time feeds confidence but never lowers trust. Encounters get one verdict each. The amounts, odds and times are the agents' guesses. In simulation, 40 worlds over six gaps gave confidence from 0.49 to 0.73 with no player. Not done: warnings, first fire and the skirmish (E12.6), a radio call when shadowing makes her leave. User verdict pending.
+
+## E03.3 · Even frame rate while the ground builds · 2026-12-30
+
+A small stutter was traced to whole ground tiles being built in one frame as the aircraft flies.
+
+Pass condition: over two minutes at 600 m and 210 m/s on an M2 Pro, no more than two frames over 25 ms, with the finished ground unchanged and no slower to appear at the start of a flight.
+
+`rebuildChunk` in `src/worldView.ts` is now a job that `src/frameSlices.ts` runs for about 2 ms a frame. The old tile stays in view until the new one is swapped in whole. A job is dropped if the aircraft no longer wants it. While ground first loads, whole tiles are still built. More than five tiles waiting raises the time allowed; twelve or more builds whole tiles again, because at a quarter of the processor speed a fixed 2 ms left more than 200 tiles waiting and coarse ground under the aircraft.
+
+Frames over 25 ms in 120 s, headless Chrome on the Mac: Moray 24 to 28 before (worst 61 to 101 ms), 1 after (28 ms). Glens 190 before (worst 91 ms), 1 after (25 ms). At a quarter speed over the Glens the backlog peaked at 14 and cleared. Finished tile geometry is identical in both regions. A real phone has not been tried.
+
+Satellite pictures were drawn from the tile's corner although terrain posts start half a cell in, so on Moray they sat about 25 m north-east of the buildings. `paintGround` now moves them back; the last half cell on the far edges is stretched. The offset was found and measured by the Kinloss and Inverness work (about 25 m to within 5 m on three tiles). User verdict pending.
+
+## E08 · Inverness, and taking off from Kinloss · 2026-12-30
+
+Matt asked for more roadmap steps; the project coordinator picked Kinloss and Inverness as usable fields. Kinloss could already be landed at.
+
+Pass condition: Inverness as it was in 1972 can be chosen, landed on and taken off from like the other fields; both can be a start.
+
+Runway 06/24 is 1,673 m, before the 1974 extension, placed from the published 05 threshold. Pavement is traced from the satellite tile after finding that the tiles are drawn 25 m north and east of the grid; mapped buildings on five tiles and the published runway ends agree on that offset. In the flight model a loaded take-off leaves about 830 m and a hands-off landing stops with about 400 m left. The talk-down lost contact west of Inverness because its aerial was at Lossiemouth, so it now sits at the field in use. Sources and inferences: docs/airfields.md. User verdict pending.
+
+## E20.5 · Harder to hit, especially low · 2026-12-30
+
+The user found it very easy to get shot and asked for it to be harder, at least at low level.
+
+Pass condition: getting away low is far safer than high at every height down to the sea, high flight stays a real risk, and climbing back lets her find you again.
+
+Cause found: bursts aimed below the sea were lifted to 5 m, so they gathered where a low aircraft flies. Straight escapes at 200 m/s for 50 s after an attack were hit in 84% of 200 runs at 15 m, against 44% at 300 m. Those shells now splash harmlessly. Sea clutter shortens her tracking range and widens her spread below 150 m, and her basic spread is a little wider. The same runs now give 2% at 15 m, 4% at 60 m and 28% at 300 m. Her radar horizon is well beyond gun range, so clutter does the work. All figures are provisional. User verdict pending.
+
+## E26.1 · Three kinds of exercise, with results · 2026-12-30
+
+Pass condition: at least three kinds of exercise play differently, the briefing does not give the surprises away, and each ends in a debrief with a result still there next flight.
+
+Tain range and an attack on Ark Royal as the enemy join the search for a hulk. Unit tests place the aircraft through each kind, its surprises, setting aside and saving. Headless Chrome checked the first call of both new kinds, a loss on the range, the debrief and the saved result. One picture confirmed the range marks. No one has flown a complete range or attack sortie, so difficulty is a guess. New wording is captions only.

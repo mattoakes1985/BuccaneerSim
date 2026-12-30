@@ -623,6 +623,30 @@
   "sabreThere": {
    "at": 442.58286,
    "seconds": 3.02853
+  },
+  "shadow": {
+   "at": 447.63261,
+   "seconds": 2.95896
+  },
+  "relieved": {
+   "at": 450.70041,
+   "seconds": 3.56408
+  },
+  "unwatched": {
+   "at": 454.37333,
+   "seconds": 2.63016
+  },
+  "goesUnwatched": {
+   "at": 457.11234,
+   "seconds": 2.31143
+  },
+  "noDuff": {
+   "at": 459.53261,
+   "seconds": 1.34966
+  },
+  "seenOff": {
+   "at": 460.99111,
+   "seconds": 2.83896
   }
  },
  "pilot-jackal": {
@@ -721,6 +745,18 @@
   "continuing": {
    "at": 268.30644,
    "seconds": 2.06934
+  },
+  "shadowing": {
+   "at": 445.72023,
+   "seconds": 1.80354
+  },
+  "inboundInverness": {
+   "at": 463.93891,
+   "seconds": 2.72268
+  },
+  "askInverness": {
+   "at": 466.77043,
+   "seconds": 3.52603
   }
  },
  "pilot-lance": {
@@ -1025,6 +1061,40 @@
   "digit9": {
    "at": 416.11882,
    "seconds": 0.59959
+  },
+  "runway06": {
+   "at": 470.40531,
+   "seconds": 2.09878
+  },
+  "runway24": {
+   "at": 472.61293,
+   "seconds": 2.06757
+  }
+ },
+ "tower-inverness": {
+  "join06": {
+   "at": 474.78934,
+   "seconds": 3.12621
+  },
+  "join24": {
+   "at": 478.0244,
+   "seconds": 3.37215
+  },
+  "playerContinue": {
+   "at": 481.5054,
+   "seconds": 3.85537
+  },
+  "playerLand": {
+   "at": 485.46961,
+   "seconds": 2.59234
+  },
+  "playerAround": {
+   "at": 488.17079,
+   "seconds": 4.26086
+  },
+  "callFinals": {
+   "at": 492.5405,
+   "seconds": 1.11456
   }
  }
 }

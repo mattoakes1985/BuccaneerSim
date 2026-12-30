@@ -1,3 +1,4 @@
+import { sovietSignals } from "./sovietSignals.ts";
 /** Where the saved world lives in the browser. Kept small: the flight briefing loads it before the simulator. */
 export const WORLD_VERSION = 1;
 /** A practice ship is repaired or replaced between flights once this long has passed since the last change for the worse. Provisional. */
@@ -31,14 +32,14 @@ export function takeForgotten(): boolean {
   return was;
 }
 
-export interface WorldSummary { time: number; ships: Record<string, number>; /** Ships lying stopped after an attack. */ stopped: string[]; alert: "normal" | "raised" | "high" }
+export interface WorldSummary { time: number; ships: Record<string, number>; /** Ships lying stopped after an attack. */ stopped: string[]; alert: "normal" | "raised" | "high"; /** What the Soviets have been doing, newest first. */ signals: string[] }
 /** Enough for the briefing to offer the saved world and draw its ships. */
 export function worldSummary(text: string | undefined): WorldSummary | undefined {
   try {
-    const { version, time, ships, damage = {}, theatre } = JSON.parse(text ?? "");
+    const { version, time, ships, damage = {}, theatre, soviet, measures } = JSON.parse(text ?? "");
     if (version !== WORLD_VERSION || !Number.isFinite(time) || time < 0) return undefined;
     return Object.values(ships as object).every(Number.isFinite)
-      ? { time, ships, alert: ["raised", "high"].includes(theatre?.alert) ? theatre.alert : "normal", stopped: Object.keys(damage).filter(id => Number.isFinite(damage[id]?.disabledAt) && !(id in ships && time - (damage[id].sunkAt ?? damage[id].disabledAt) >= REPAIR_SECONDS)) } : undefined;
+      ? { time, ships, signals: sovietSignals(soviet, measures), alert: ["raised", "high"].includes(theatre?.alert) ? theatre.alert : "normal", stopped: Object.keys(damage).filter(id => Number.isFinite(damage[id]?.disabledAt) && !(id in ships && time - (damage[id].sunkAt ?? damage[id].disabledAt) >= REPAIR_SECONDS)) } : undefined;
   } catch { return undefined; }
 }
 export function worldAge(seconds: number): string {
