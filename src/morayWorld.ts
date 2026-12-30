@@ -12,7 +12,7 @@ import { BEAR_AIMS, createSovietState, NOTES, passTime, SHIP_AIMS, type SovietSt
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK } from "./carrier.ts";
 import { deckBlocksStart } from "./deckTraffic.ts";
-import { contactIds, contacts, CRUISER_TARGET, shipMotion, type Contact, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { contactIds, contacts, CRUISER_TARGET, HULK, shipMotion, type Contact, type PatrolShip, type StrikeId } from "./fleet.ts";
 import { stepDamage, strikeHit, undamaged, type ShipDamage } from "./shipDamage.ts";
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
 import { readNavigation, type NavigationState } from "./navigation.ts";
@@ -86,13 +86,14 @@ export function liveBetweenFlights(world: World, luck: number): void {
 }
 
 /** The ship to send the player after: the one asked for, or the next practice ship still moving. */
-export function strikeTarget(world: World, wanted: StrikeId = "alpha"): StrikeId {
+export function strikeTarget(world: World, wanted: StrikeId = "alpha"): Contact | typeof CRUISER_TARGET {
+  if (wanted === HULK) return "alpha";
   if (wanted === CRUISER_TARGET) return world.cruiser ? wanted : "alpha";
   const from = contactIds.indexOf(wanted);
   return [...contactIds.slice(from), ...contactIds].find(id => !isFinite(world.damage[id].disabledAt)) ?? wanted;
 }
 /** Where a target is at the moment. */
-export const targetMotion = (world: World, id: StrikeId) =>
+export const targetMotion = (world: World, id: Contact | typeof CRUISER_TARGET) =>
   id === CRUISER_TARGET && world.cruiser ? world.cruiser.motion : id === CRUISER_TARGET ? shipMotion(contacts.alpha, 0) : shipMotion(contacts[id], world.ships[id]);
 
 /** Put the strike patrol where the world has it, and run weapon times on the world clock. */
@@ -278,11 +279,9 @@ function readTheatre(t: Fields, time: number): TheatreState {
     // Saves made before tension was kept open in a calm theatre.
     tension: t.tension === undefined ? 0 : num(t, "tension", 0, 100), alert: t.alert === undefined ? "normal" : oneOf(t, "alert", ALERTS),
     answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : (a => ({ hits: whole(a, "hits"), nearMisses: whole(a, "nearMisses"), ...maybe(a, "sunk", () => whole(a, "sunk")) }))(fields(t.answered, "answered")),
-    // Saves made before there were orders have none.
+    // An unfinished order is dropped, because the next flight may be another day: the controller asks again. Saves made before there were orders have no times.
     nextOrder: t.nextOrder === undefined ? 0 : num(t, "nextOrder", 0, time + 7200),
     ...maybe(t, "lostUntil", () => num(t, "lostUntil", 0, time + 7200)),
-    ...maybe(t, "order", () => { const o = fields(t.order, "order"); return { kind: oneOf(o, "kind", ["identify", "shadow"] as const), target: oneOf(o, "target", [CRUISER_ID]),
-      accepted: flag(o, "accepted"), held: num(o, "held", 0), idle: num(o, "idle", 0) }; }),
     contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },
   };
 }

@@ -25,8 +25,10 @@ export type Contact = keyof typeof contacts;
 export const contactIds = Object.keys(contacts) as Contact[];
 /** The Soviet cruiser can be chosen as a target too, but she is not one of the practice ships. */
 export const CRUISER_TARGET = "sverdlov-1";
-export type StrikeId = Contact | typeof CRUISER_TARGET;
-export const strikeName = (id: StrikeId) => id === CRUISER_TARGET ? "Cruiser" : contacts[id].name;
+/** The hulk used as a target in exercises. */
+export const HULK = "hulk";
+export type StrikeId = Contact | typeof CRUISER_TARGET | typeof HULK;
+export const strikeName = (id: StrikeId) => id === CRUISER_TARGET ? "Cruiser" : id === HULK ? "Exercise target" : contacts[id].name;
 export const FLEET: readonly FleetShip[] = [
   ...contactIds.map(id => ({id, ...contacts[id]})),
   { id: "coaster-east", kind: "coaster", north0: 6_200, east0: 9_500, heading0: -1.7, speedMps: 5, radiusMetres: 4_000 },

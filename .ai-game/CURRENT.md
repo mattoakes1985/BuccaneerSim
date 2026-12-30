@@ -7,9 +7,11 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 E12.7 Soviet forces with their own plans is in review on `claude/project-thread-g86phv`, on top of PR #95. `src/sovietForces.ts` decides what the Bear and cruiser do, `src/measures.ts` holds Soviet confidence, tension and trust with every amount. See [soviet-forces.md](../docs/soviet-forces.md). User verdict pending.
 
-E20.3/E12.5 orders from the world is in review on `claude/project-thread-l9fyyb`: `src/orders.ts` gives one order at a time about the Soviet cruiser (identify, then shadow), kept in the theatre state and the save. Relief calms the theatre; refusing or leaving her loses her track for 15 minutes. `?region=moray&start=airborne&objective=free&cruiser=close`. User flight pending. Next: E17.2 ship incidents that interrupt an exercise (on top of PR #97), then E12.6 Soviet confidence and tension.
+E20.3/E12.5 orders from the world is in review on `claude/project-thread-l9fyyb`: `src/orders.ts` gives one order at a time about the Soviet cruiser (identify, then shadow), kept in the theatre state; an unfinished one is not saved. Relief calms the theatre; refusing or leaving her loses her track for 15 minutes. `?region=moray&start=airborne&objective=free&cruiser=close`. User flight pending. E17.2: a real call interrupts an exercise with "No duff", and `followCall` hands the exercise back when the controller is done. The three measures (Soviet confidence, tension, trust) belong to E12.7; this side will read tension and trust in the calls.
 
-Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. User verdict pending.
+E20.6 first exercise (merged in PR #97): `src/exercise.ts` holds the tasking, surprises, hulk and debrief; `exerciseTask` and `onExercise` are how a real call sets it aside and it is taken up again. User flight pending. Exercises are to be most of the game, with real calls interrupting them (Matt, 2026-12-30). Next: recorded voices, mock fighter attacks.
+
+Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. User verdict pending. It does not offer exercises yet.
 
 E09.3 missions on the map (merged in PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight.
 

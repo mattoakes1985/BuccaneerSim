@@ -7,6 +7,7 @@ import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAir
 import { BEAR_ID } from "./bearPatrol.ts";
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createMorayTheatre } from "./morayTheatre.ts";
+import { followCall } from "./orders.ts";
 import type { SentRadio } from "./radioNetwork.ts";
 import { needsDecision, radioReplies } from "./radioReplies.ts";
 import { transmissionCaption } from "./radioStations.ts";
@@ -20,7 +21,8 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
   const aircraft = createMorayAirTraffic(0, 0, seed), theatre = createMorayTheatre(field, () => 0, seed), lines: string[] = [], calls: SentRadio[] = [];
   const find = (id: string) => aircraft.find(a => a.id === id)?.state, bear = find(BEAR_ID)!;
   const at = near ? { north: 25 * NM, east: 18 * NM, altitude: 3000 } : { north: -30 * NM, east: 0, altitude: 3000 };
-  let asked: SentRadio | undefined, answered = false;
+  let asked: SentRadio | undefined, answered = false, call: string | undefined;
+  const givenBack: number[] = [];
   let north = 0, east = 200;
   const chase = (target: AutonomousAircraft) => {
     // Holds 600 m off its left side once there.
@@ -37,6 +39,9 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
     const other = { north: at.north, east: at.east, altitude: at.altitude, speed: Math.hypot(north, east), northMps: north, eastMps: east, climbMps: 0 };
     for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, other, find) : stepAutonomousAircraft(state, STEP);
     theatre.observe(flight, () => aircraft);
+    const followed = followCall(call, answered && !givenBack.length ? BEAR_ID : undefined, theatre);
+    call = followed.call;
+    if (followed.over) givenBack.push(lines.length);
     const sent = theatre.next(t, { busy: false, routine: true });
     if (sent) { lines.push(transmissionCaption(sent)); calls.push(sent); }
     if (sent && needsDecision(sent) && sent.contact?.id === BEAR_ID) asked ??= sent;
@@ -46,7 +51,7 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
     }
   }
   if (process.env.SHOW) for (const c of calls) console.log(c.simulationTime.toFixed(0).padStart(5), transmissionCaption(c));
-  return { lines, asked, scrambles: theatre.state.scrambles };
+  return { lines, asked, givenBack, scrambles: theatre.state.scrambles };
 }
 const inOrder = (lines: string[], texts: string[]) => {
   let at = -1;
@@ -65,10 +70,11 @@ test("the Phantoms go first, then a player who can be there sooner is asked to l
   assert.equal(lines.filter(l => l.includes("You are released")).length, 1);
 });
 
-test("when the Bear turns for home before the Phantoms arrive, the player is released", () => {
-  const { lines } = sortie("Investigating", { seed: 1 });
+test("when the Bear turns for home before the Phantoms arrive, the player is released and can take the exercise up again", () => {
+  const { lines, givenBack } = sortie("Investigating", { seed: 1 });
   inOrder(lines, ["Jackal One, investigating", "It is going home. You are released"]);
   assert.equal(lines.filter(l => l.includes("released")).length, 1);
+  assert.deepEqual(givenBack.map(n => n >= lines.findIndex(l => l.includes("released"))), [true], "the call ends once, with the release and not before");
 });
 
 test("a player who says no is not asked again, and the Phantoms still deal with it", () => {

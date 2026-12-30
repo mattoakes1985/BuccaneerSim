@@ -1,11 +1,11 @@
-import { CRUISER_TARGET, shipMotion, type FleetShip, type ShipMotion } from "./fleet.ts";
+import { CRUISER_TARGET, type HULK, shipMotion, type FleetShip, type ShipMotion } from "./fleet.ts";
 import { stepDamage, undamaged, type ShipDamage } from "./shipDamage.ts";
 import type { RadarSpec } from "./radarSensor.ts";
 
 export const CRUISER_ID = "ship:sverdlov-1";
 /** A ship outside the practice patrol. It steams its own track and can be bombed. */
 export interface SurfaceShip extends FleetShip, ShipDamage {
-  id: typeof CRUISER_TARGET;
+  id: typeof CRUISER_TARGET | typeof HULK;
   trackTime: number;
   motion: ShipMotion;
   /** What her captain has ordered. Until then she keeps to the circle she started on. */
