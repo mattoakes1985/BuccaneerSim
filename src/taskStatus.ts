@@ -49,7 +49,8 @@ export function createNews() {
 }
 
 /** Whether the job is an exercise or real is never left out. */
-const TAG = /^(?:EXERCISE|REAL) · /, STEER = /\d{3}° · [\d.]+ NM/;
+export const TAG = /^(?:EXERCISE|REAL) · /;
+const STEER = /\d{3}° · [\d.]+ NM/;
 /**
  * One line for the job in hand: what is left to do, and where. While it is `fresh` it also says what comes next. When the line is
  * already guiding the player, on the deck, on an approach or on a bombing run, the job goes under it only while it is fresh or counting.

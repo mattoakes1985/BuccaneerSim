@@ -5,6 +5,8 @@ Updated 2026-12-30. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+E12.6 first skirmish, in review in PR #112: `src/skirmish.ts` takes the cruiser from warning to shots to a short fight, Command releases weapons by radio, and either side can break off. `guns` on the ship carries her captain's orders to `src/shipGuns.ts`; `danger` on the Moray theatre is the job line, ahead of any other. See [soviet-forces.md](../docs/soviet-forces.md#the-skirmish). `&cruiser=close&skirmish` or `&tension=70`. User flight pending. Still open in E12.6: trust choosing real tasks; the Bear, Phantoms and Nimrod in a fight.
+
 E07.3 landing on Ark Royal, in review on `claude/project-thread-aut0fx`: `src/shipTalkdown.ts` turns the moving deck into a still runway for the talk-down controller, who starts by herself when the ship is chosen. `src/parking.ts` decides when a landed aircraft is parked, which now opens the exercise debrief. User flight pending.
 
 One layout for the flying screen (Matt, 2026-12-30: "the screen is now very busy"): `taskText` in `src/taskStatus.ts` makes the single mission line, `src/phoneControls.ts` decides which buttons show, the map opens small (`is-small`, `map-full` in `src/mapPanel.ts`), and voices share one place. Keys, credits and head tracking are on the pause screen. New on-screen text needs a place in this layout, not a new panel. User verdict pending.

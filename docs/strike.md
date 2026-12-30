@@ -73,7 +73,7 @@ In deck practice the navigator watches the same line and slope as the carrier re
 
 ## Finding the Soviet cruiser
 
-In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. She shoots back only if you attack her.
+In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. She shoots only if you attack her, press on after her warnings, or [things are very tense](soviet-forces.md#the-skirmish).
 
 1. Open `?region=moray&start=airborne&objective=free` and climb to about 5,000 ft. Moray Radar can only give you positions while it can see you.
 2. Fly the bearing you are given. Calls repeat as you close, and the radar picture in **Comms** lists the ship.
@@ -99,7 +99,7 @@ In an ordinary flight, the map offers **Strike cruiser** once she has been ident
 
 Ships lose way over half a minute, list towards the side that was hit and go down by whichever end was hit. Fires die down over 20 minutes. To watch, add `&hits=6&inspect=cruiser` to a `cruiser` link: the camera then stays beside her while your aircraft flies on.
 
-**She shoots back only if you attack her.** Watching and shadowing are always safe, however close, and so is a later flight, even while the alert is high. A few seconds after a bomb hits or lands within 500 m, she opens fire at up to about 4 NM and keeps it up until five minutes after your last attack. Dark puffs show the bursts and **UNDER FIRE** appears. She aims where a steady course would take you, so keep turning. **Get low:** below about 500 ft the sea's echo hides you from her gun radar. At 100 ft she can only follow you to about 1.4 NM and aims much worse, and shells that miss low go into the sea. When the navigator says her gun radar has gone, stay down: if you climb back into view she needs a few seconds to find you again. Each hit silences her for 20 seconds, which is your chance to get clear, and slows her fire after that. Three silence her for good. `RETURN_FIRE` in `src/shipGuns.ts` is the single setting: `attacked` or `off`.
+**She shoots only if you attack her, press on after her warnings, or [things are very tense](soviet-forces.md#the-skirmish).** Watching and shadowing are always safe, however close, and so is a later flight, even while the alert is high. A few seconds after a bomb hits or lands within 500 m, she opens fire at up to about 4 NM and keeps it up until five minutes after your last attack. Dark puffs show the bursts and **UNDER FIRE** appears. She aims where a steady course would take you, so keep turning. **Get low:** below about 500 ft the sea's echo hides you from her gun radar. At 100 ft she can only follow you to about 1.4 NM and aims much worse, and shells that miss low go into the sea. When the navigator says her gun radar has gone, stay down: if you climb back into view she needs a few seconds to find you again. Each hit silences her for 20 seconds, which is your chance to get clear, and slows her fire after that. Three silence her for good. `RETURN_FIRE` in `src/shipGuns.ts` is the single setting: `attacked` or `off`.
 
 Moray's alert state is normal, raised or high, and heads the air picture in **Comms → Radar**.
 
@@ -116,7 +116,7 @@ All of these figures, the wording and the reactions are game choices, not histor
 
 ## Damage to your own aircraft
 
-Damage comes from the cruiser's guns, if you attack her, and from how you fly:
+Damage comes from the cruiser's guns, in a fight with her, and from how you fly:
 
 | Cause | When |
 |---|---|

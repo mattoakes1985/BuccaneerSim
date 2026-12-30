@@ -2,7 +2,7 @@
  * What the player's pilot says back to a call. Acknowledgements and readbacks are spoken without asking.
  * Only calls that leave the player something to decide offer replies in the menu, most fitting first.
  */
-import { playerRadioStation, type RadioTransmission } from "./radioStations.ts";
+import { cruiserRadioStation, playerRadioStation, type RadioTransmission } from "./radioStations.ts";
 
 export interface RadioReply {
   /** What the menu shows. */
@@ -18,11 +18,12 @@ const decisions: readonly [phrase: RegExp, replies: readonly RadioReply[]][] = [
   [/^(playerAround|waveOff)$/, [{ label: "Going around", clip: "goingAround" }]],
   [/^ceaseAttack$/, [{ label: "Ceasing attack", clip: "ceasing", answer: "roger" }, unable]],
   [/^traffic$/, [{ label: "Traffic in sight", clip: "visual", answer: "roger" }, { label: "Looking", clip: "looking" }]],
+  [/^(cleared|firedOnMariner)$/, [{ label: "Engaging", clip: "engaging", answer: "roger" }, { label: "Staying clear", clip: "breakingOff", answer: "roger" }]],
   [/^shadow$/, [{ label: "Shadowing", clip: "shadowing", answer: "roger" }, unable]],
   [/^(unknown|look)$/, [{ label: "Investigating", clip: "investigating", answer: "roger" }, unable]],
 ];
 const readbacks: readonly [phrase: RegExp, clip: string][] = [
-  [/^playerLand$/, "clearToLand"], [/^join\d\d$/, "joining"], [/^playerContinue$/, "continuing"], [/^(bearSeen|bearStay|cruiserReply)$/, "wilco"],
+  [/^playerLand$/, "clearToLand"], [/^join\d\d$/, "joining"], [/^playerContinue$/, "continuing"], [/^(bearSeen|bearStay|cruiserReply|openOut|ceaseFire)$/, "wilco"], [/^underFire$/, "breakingOff"],
 ];
 const find = <T>(table: readonly (readonly [RegExp, T])[], clips: readonly string[]) => table.find(([phrase]) => clips.some(clip => phrase.test(clip)))?.[1];
 
@@ -30,7 +31,7 @@ const find = <T>(table: readonly (readonly [RegExp, T])[], clips: readonly strin
 const closing = new Set(["roger", "yours", "leaveIt", "goesUnwatched"]);
 /** A call to the player that is part of a conversation. The talk-down controller asks for no answers, and a closing one ends it. */
 const conversational = ({ stationId, recipientId, clips = [] }: RadioTransmission) =>
-  recipientId === playerRadioStation.id && !["moray-talkdown", "ark-royal"].includes(stationId) && clips.length > 0 && !closing.has(clips.at(-1)!) && !/^(alert|state)/.test(clips[0]);
+  recipientId === playerRadioStation.id && !["moray-talkdown", "ark-royal", cruiserRadioStation.id].includes(stationId) && clips.length > 0 && !closing.has(clips.at(-1)!) && !/^(alert|state)/.test(clips[0]);
 
 /** The player has something to decide. */
 export const needsDecision = (call: RadioTransmission): boolean => conversational(call) && !call.answered && !!find(decisions, call.clips!);

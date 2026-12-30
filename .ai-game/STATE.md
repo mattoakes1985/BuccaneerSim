@@ -1020,3 +1020,9 @@ Matt, after flying: "it seems very easy to damage the aircraft - bombing a ship 
 Pass condition: a full-stick turn never bends her, including with take-off trim left on; a sustained overload does, after a visible warning; a level drop at 200 ft is free of her own blast; a bomb hit on the cruiser gives time to get clear.
 
 Causes found: (1) own blast reached 150 m while the ship exercise orders the player below 500 ft, and every bomb of a stick added up; (2) damage began at 6.5 G, but full stick with take-off trim left on reaches 8 G at about 560 kt, costing over a third of a wing in one turn, and nothing healed or warned. Now: blast 45 m, nearest bomb only; strain above 7.5 G must build up to 2 G-seconds, with OVER-G on the existing warning line; shells do 40% less; the cruiser is silenced for 20 s by each hit, stops at three and sinks from four. All figures are provisional game values. Not flown by anyone.
+
+## E12.6 · First skirmish with the cruiser · 2026-12-30
+
+Pass condition: a fight can start from either side, always after a warning when the player's flying is the cause; weapons are released by radio; either side can break off; losses and tension outlast the flight; an attack with leave is not punished and a provoked one is.
+
+Checked by unit tests, by the running theatre in tests, and in headless Chrome, where a Soviet-started fight interrupted an exercise: the line changed from EXERCISE to REAL, the call opened with "no duff", and answering Engaging changed the target to the cruiser. In 1,000 simulated runs of a player staying 500 m away and never leaving, she fired after a median of 93 s on a calm day and 33 s at tension 70; fights lasted a median of 85 s. All amounts are the agents' guesses. Limits: cruiser only, the Nimrod is never hit, and the Soviet voice is an American speaker. User verdict pending.

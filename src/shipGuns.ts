@@ -8,7 +8,7 @@ import { sinking } from "./shipDamage.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 
-/** The one setting. "attacked": only after bombs hit or land close to her on this flight. "off": never. */
+/** The one setting. "attacked": after bombs hit or land close to her on this flight, or when her captain orders it (skirmish.ts). "off": never. */
 export const RETURN_FIRE: "attacked" | "off" = "attacked";
 
 const REACTION_SECONDS = 5, /** Her gun radar is on the target this long before she fires. */ TRACK_SECONDS = 2.5, CEASE_SECONDS = 300;
@@ -24,6 +24,8 @@ const CLEAR_METRES = 150, LOW_RANGE_METRES = 1800, LOW_SPREAD = 1.2, LOSE_SECOND
 const lowness = (altitude: number) => Math.max(0, Math.min(1, 1 - altitude / CLEAR_METRES));
 /** How far off her gun radar can follow an aircraft this high above the sea. */
 export const followRange = (altitude: number) => RANGE_METRES - (RANGE_METRES - LOW_RANGE_METRES) * lowness(altitude) ** 0.7;
+/** Warning shots fall this far ahead of the aircraft, and this far to one side. */
+const AHEAD_METRES = 900, ASIDE_METRES = 250, WARN_SPREAD = 60;
 const LETHAL_METRES = 30;
 /** Kept this long after going off, for drawing. */
 export const BURST_SECONDS = 8;
@@ -41,14 +43,17 @@ export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_
     return ((h ^ h >>> 16) >>> 0) / 2 ** 32;
   };
   const spread = () => Math.sqrt(-2 * Math.log(1 - chance())) * Math.cos(2 * Math.PI * chance());
-  const firing = (now: number) => mode === "attacked" && now >= openAt && now - provokedAt < CEASE_SECONDS
+  let warnedAt = -Infinity;
+  /** Told to stop, she does, until she is bombed again. */
+  const angry = (now: number) => now >= openAt && now - provokedAt < CEASE_SECONDS && !(ship.guns?.order === "hold" && ship.guns.since > provokedAt);
+  const firing = (now: number) => mode === "attacked" && (ship.guns?.order === "free" ? now >= ship.guns.since + REACTION_SECONDS || angry(now) : angry(now))
     && !isFinite(ship.disabledAt) && !isFinite(ship.sunkAt) && !sinking(ship);
   return {
     /** Shells in the air and recent bursts. `at` is when each goes off. */
     bursts: bursts as readonly Burst[],
     firing,
     /** Whether her gun radar is following the target, as of the last step. The crew can hear it. */
-    tracking: (now: number) => firing(now + TRACK_SECONDS) && now + TRACK_SECONDS >= followedFrom + REACTION_SECONDS,
+    tracking: (now: number) => (firing(now + TRACK_SECONDS) || (mode === "attacked" && !isFinite(ship.disabledAt) && (ship.guns?.order === "track" || ship.guns?.order === "warn"))) && now + TRACK_SECONDS >= followedFrom + REACTION_SECONDS,
     /** Whether she is shooting at it. */
     engaging: (now: number) => firing(now) && now >= followedFrom + REACTION_SECONDS,
     /** Where her light guns' tracer comes from. */
@@ -81,6 +86,14 @@ export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_
         followedFrom = Math.min(followedFrom, now);
         followedAt = now;
       } else if (now - followedAt > LOSE_SECONDS) followedFrom = Infinity;
+      if (mode === "attacked" && ship.guns?.order === "warn" && ship.guns.since > warnedAt && !flight.onGround && range <= RANGE_METRES && !isFinite(ship.disabledAt)) {
+        warnedAt = ship.guns.since;
+        const seconds = range / SHELL_MPS, { x: vn, y: ve } = flight.velocityNed, speed = Math.max(1, Math.hypot(vn, ve)), side = chance() < 0.5 ? -1 : 1;
+        for (let i = 0; i < SHELLS; i++) {
+          const ahead = speed * seconds + AHEAD_METRES + spread() * WARN_SPREAD, aside = side * ASIDE_METRES + spread() * WARN_SPREAD;
+          bursts.push({ at: now + seconds + 0.2 * i, north: north + (vn * ahead - ve * aside) / speed, east: east + (ve * ahead + vn * aside) / speed, altitude: 0, splash: true });
+        }
+      }
       if (!firing(now) || now < followedFrom + REACTION_SECONDS || flight.onGround || range > RANGE_METRES || now < stunnedUntil || now < nextAt) return;
       // Hits put guns out of action. She aims where a steady course would take the target, so turning spoils her aim.
       nextAt = now + SALVO_SECONDS * (1 + 0.5 * ship.hits);

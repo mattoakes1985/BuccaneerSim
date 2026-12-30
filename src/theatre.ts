@@ -6,6 +6,7 @@
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { HIT_TENSION, NEAR_MISS_TENSION, TENSION_HALF_LIFE } from "./measures.ts";
 import { stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
+import type { SkirmishEvent } from "./skirmish.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 
 /** How nervous everyone is. */
@@ -34,10 +35,14 @@ export interface TheatreState extends OrderBook {
   /** 0 to 100. Watching and shadowing leave it alone, attacks raise it, and it eases with time. */
   tension: number;
   alert: Alert;
+  /** See `Heat`. */
+  floor?: number; lost?: number;
+  /** No fight breaks out by itself before this time. */
+  peaceUntil?: number;
   /** Attacks already reacted to. */
   answered: Attacks;
 }
-export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack" } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent;
+export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack"; /** Weapons had been released. */ cleared?: boolean } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent | SkirmishEvent;
 export interface TheatreInput {
   time: number;
   /** Everything the radar station holds. */
@@ -46,6 +51,8 @@ export interface TheatreInput {
   /** The player or another crew has already named it. */
   identified: (id: string) => boolean;
   attacks?: Attacks;
+  /** Weapons are released, so an attack is not a surprise. */
+  cleared?: boolean;
   /** What the player is doing, for orders. Left out when there is nobody to give them to. */
   player?: Omit<OrderInput, "time" | "seconds" | "attack">;
 }
@@ -86,9 +93,9 @@ function threat(contact: TheatreContact, base: { north: number; east: number }) 
   return { rangeNm: range / NM, closing: -(n * contact.northMps + e * contact.eastMps) / Math.max(1, range) };
 }
 
-function weigh(theatre: TheatreState, attacks: Attacks | undefined, seconds: number): TheatreEvent[] {
+function weigh(theatre: TheatreState, attacks: Attacks | undefined, seconds: number, cleared = false): TheatreEvent[] {
   const events: TheatreEvent[] = [], { answered } = theatre;
-  theatre.tension *= 0.5 ** (seconds / TENSION_HALF_LIFE);
+  theatre.tension = Math.max(theatre.floor ?? 0, theatre.tension * 0.5 ** (seconds / TENSION_HALF_LIFE));
   const hits = attacks ? attacks.hits - answered.hits : 0, nearMisses = attacks ? attacks.nearMisses - answered.nearMisses : 0;
   if (attacks?.sunk && !answered.sunk) {
     theatre.tension = 100;
@@ -98,7 +105,7 @@ function weigh(theatre: TheatreState, attacks: Attacks | undefined, seconds: num
   // Fewer than before means that another ship has taken her place.
   if (hits > 0 || nearMisses > 0) {
     theatre.tension = Math.min(100, theatre.tension + Math.max(0, hits) * HIT_TENSION + Math.max(0, nearMisses) * NEAR_MISS_TENSION);
-    events.push({ type: "attack" });
+    events.push({ type: "attack", ...(cleared ? { cleared } : {}) });
   }
   const { tension } = theatre, was = ALERTS.indexOf(theatre.alert);
   const up = tension >= ALERT_AT.high ? 2 : tension >= ALERT_AT.raised ? 1 : 0, down = tension >= ALERT_AT.high * EASED ? 2 : tension >= ALERT_AT.raised * EASED ? 1 : 0;
@@ -116,7 +123,7 @@ export function stepTheatre(theatre: TheatreState, options: TheatreOptions, inpu
   if (time - theatre.steppedAt < STEP_SECONDS) return [];
   const seconds = Number.isFinite(theatre.steppedAt) ? time - theatre.steppedAt : 0;
   theatre.steppedAt = time;
-  const events = weigh(theatre, input.attacks, seconds), posture = POSTURE[theatre.alert];
+  const events = weigh(theatre, input.attacks, seconds, input.cleared), posture = POSTURE[theatre.alert];
   if (input.player) events.push(...stepOrders(theatre, { ...input.player, time, seconds, attack: events.some(e => e.type === "attack") }));
 
   followContacts(theatre, options, input, seconds);

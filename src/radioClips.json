@@ -219,6 +219,10 @@
   "visual": {
    "at": 496.21528,
    "seconds": 1.61379
+  },
+  "firedOn": {
+   "at": 613.39637,
+   "seconds": 4.69655
   }
  },
  "pilot-watchman": {
@@ -683,6 +687,38 @@
   "keepWatch": {
    "at": 507.41995,
    "seconds": 1.86367
+  },
+  "openOut": {
+   "at": 621.25333,
+   "seconds": 3.11501
+  },
+  "underFire": {
+   "at": 624.47719,
+   "seconds": 4.5332
+  },
+  "cleared": {
+   "at": 629.11923,
+   "seconds": 4.55111
+  },
+  "firedOnMariner": {
+   "at": 633.77918,
+   "seconds": 4.61669
+  },
+  "sheBreaks": {
+   "at": 638.50472,
+   "seconds": 1.5322
+  },
+  "clearOf": {
+   "at": 640.14576,
+   "seconds": 1.38907
+  },
+  "sheStopped": {
+   "at": 641.64367,
+   "seconds": 1.50408
+  },
+  "ceaseFire": {
+   "at": 643.2566,
+   "seconds": 2.86902
   }
  },
  "pilot-jackal": {
@@ -797,6 +833,14 @@
   "inboundArk": {
    "at": 512.83338,
    "seconds": 2.6819
+  },
+  "engaging": {
+   "at": 618.20177,
+   "seconds": 1.38957
+  },
+  "breakingOff": {
+   "at": 619.70018,
+   "seconds": 1.44431
   }
  },
  "pilot-lance": {
@@ -1391,6 +1435,16 @@
   "callFinals": {
    "at": 492.5405,
    "seconds": 1.11456
+  }
+ },
+ "maritime-soviet": {
+  "warnOff": {
+   "at": 646.23447,
+   "seconds": 4.57433
+  },
+  "lastWarning": {
+   "at": 650.91764,
+   "seconds": 2.76499
   }
  }
 }

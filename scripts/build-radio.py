@@ -26,6 +26,7 @@ cast = {
     "pilot-lance": "p256",       # Birmingham
     "maritime-ark": "p232",      # Southern England
     "pilot-jackal": "p226",      # Surrey
+    "maritime-soviet": "p360",   # United States: VCTK has no Russian speaker
     "ground-lossie": "p272",     # Edinburgh
     "tower-lossie": "p275",      # Midlothian
     "tower-kinloss": "p281",     # Edinburgh

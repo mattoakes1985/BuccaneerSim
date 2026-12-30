@@ -10,6 +10,8 @@ export interface SurfaceShip extends FleetShip, ShipDamage {
   motion: ShipMotion;
   /** What her captain has ordered. Until then she keeps to the circle she started on. */
   helm?: { heading: number; /** Metres per second. */ speed: number };
+  /** What her guns may do. `track`: follow an aircraft. `warn`: one salvo into the sea ahead of it. Without orders she only answers bombs. */
+  guns?: { order: "hold" | "track" | "warn" | "free"; /** World time. */ since: number };
   /** The player knows what it is, so it can be chosen as a target by name. */
   named?: boolean;
 }
