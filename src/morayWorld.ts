@@ -8,6 +8,7 @@ import { stepSortie, runwayBusy, type Sortie } from "./aiSortie.ts";
 import type { AIFlightPhase } from "./aiAircraftConfiguration.ts";
 import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAircraft.ts";
 import { BEAR_ID, bearVisit } from "./bearPatrol.ts";
+import { BEAR_AIMS, createSovietState, NOTES, passTime, SHIP_AIMS, type SovietState } from "./sovietForces.ts";
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK } from "./carrier.ts";
 import { deckBlocksStart } from "./deckTraffic.ts";
@@ -20,7 +21,8 @@ import type { RadioMemory } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import { CRUISER_ID, createCruiser, stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
 import type { Stores } from "./stores.ts";
-import { ALERTS, type TheatreContact, type TheatreState } from "./theatre.ts";
+import { createMeasures, VERDICTS, type Measures } from "./measures.ts";
+import { ALERTS, createTheatreState, type TheatreContact, type TheatreState } from "./theatre.ts";
 import { REPAIR_SECONDS, WORLD_VERSION } from "./worldStore.ts";
 
 /** Ark Royal's stocks, topped up from her support ships at a steady rate. Provisional game values. */
@@ -39,7 +41,7 @@ export interface World {
   /** `stores` can hold part of a delivery. */
   stocks: { fuelKg: number; stores: number };
   /** Absent until the first flight has begun. */
-  saved?: { theatre: TheatreState; radio: RadioMemory };
+  saved?: { theatre: TheatreState; radio: RadioMemory; soviet: SovietState; measures: Measures };
   /** The player's chart: waypoints and reported contacts. */
   navigation?: NavigationState;
 }
@@ -62,6 +64,25 @@ export function repairShips(world: World): void {
     if (world.time - lastBlow(world.damage[id]) >= REPAIR_SECONDS) world.damage[id] = undamaged();
   }
   if (world.cruiser && world.time - lastBlow(world.cruiser) >= RELIEF_SECONDS) Object.assign(world.cruiser, undamaged());
+}
+
+/** A flight shorter than this is a false start, and the next one carries straight on from it. */
+const FALSE_START_SECONDS = 180, LEAST_HOURS = 2, MOST_HOURS = 6;
+/** Between two flights the Soviets get on with things for a few hours. `luck` is from 0 to 1 and makes each return different. */
+export function liveBetweenFlights(world: World, luck: number): void {
+  const bear = world.aircraft.find(a => a.id === BEAR_ID)?.state;
+  if (!bear) return;
+  world.saved ??= { theatre: createTheatreState(), radio: { known: [], reported: {} }, soviet: createSovietState(world.seed, bear.route.map(w => ({ ...w })), bear.waypoint, 0, world.time), measures: createMeasures() };
+  const { theatre, radio, soviet, measures } = world.saved;
+  if (soviet.caughtUp !== undefined && world.time - soviet.caughtUp < FALSE_START_SECONDS) return;
+  passTime(soviet, LEAST_HOURS + (MOST_HOURS - LEAST_HOURS) * luck, world.time, { measures, heat: theatre }, bear, world.cruiser, 1 + Math.floor(luck * 2 ** 31));
+  // By now nobody knows where either of them is, or who the next contact will be, and the fighters after the last one are on their way home.
+  theatre.contacts = {};
+  delete theatre.order;
+  delete theatre.lostUntil;
+  world.saved.radio = { ...radio, known: radio.known.filter(id => id !== BEAR_ID && id !== CRUISER_ID),
+    reported: Object.fromEntries(Object.entries(radio.reported).filter(([id]) => id !== BEAR_ID && id !== CRUISER_ID)) };
+  for (const { state } of world.aircraft) if (state.sortie?.mission) state.sortie.mission.recall = true;
 }
 
 /** The ship to send the player after: the one asked for, or the next practice ship still moving. */
@@ -120,6 +141,8 @@ export interface FlownWorld {
   cruiser: SurfaceShip;
   stocks: { fuelStockKg: number; storeStock: number };
   theatre: TheatreState;
+  soviet: SovietState | undefined;
+  measures: Measures;
   radio: RadioMemory;
   navigation?: NavigationState;
 }
@@ -134,6 +157,7 @@ export function saveWorld(world: World, now: FlownWorld): string {
   return JSON.stringify({
     version: WORLD_VERSION, seed: world.seed, time: now.time,
     ships: Object.fromEntries(now.ships.map(s => [s.id, s.trackTime])), cruiser: now.cruiser.trackTime,
+    ...(now.cruiser.helm ? { cruiserAt: { ...now.cruiser.motion, helm: now.cruiser.helm } } : {}), soviet: now.soviet, measures: now.measures,
     damage: Object.fromEntries([...now.ships, now.cruiser].filter(s => s.hits || s.nearMisses).map(s => [s.id, keepDamage(s)])),
     stocks: { fuelKg: Math.min(FULL_FUEL_KG, now.stocks.fuelStockKg + flown * FUEL_PER_SECOND),
       stores: Math.min(FULL_STORES, world.stocks.stores - used + flown * STORES_PER_SECOND) },
@@ -212,7 +236,34 @@ function readDamage(value: unknown, time: number): ShipDamage {
     ...maybe(d, "hitAt", () => num(d, "hitAt", 0, time)), ...maybe(d, "disabledAt", () => num(d, "disabledAt", 0, time)) };
 }
 
-function readTheatre(t: Fields, seed: number, time: number): TheatreState {
+const readRoute = (value: unknown) => {
+  if (!Array.isArray(value) || value.length < 2 || value.length > 12) return fail("route");
+  return value.map(item => { const w = fields(item, "waypoint");
+    return { north: num(w, "north"), east: num(w, "east"), altitude: num(w, "altitude", 0, 20_000), speed: num(w, "speed", 50, 400) }; });
+};
+function readSoviet(s: Fields, time: number): SovietState {
+  const AGE = 1e9, age = num(s, "age", 0, AGE), b = fields(s.bear, "bear"), c = fields(s.ship, "ship"), route = readRoute(b.route);
+  const venture = (v: Fields) => ({ nerve: num(v, "nerve", 0, 1), met: num(v, "met", 0, AGE), decided: flag(v, "decided"), player: flag(v, "player"), crowded: whole(v, "crowded"), here: num(v, "here", 0, AGE), waited: v.waited === undefined ? undefined : num(v, "waited", 0, AGE), reply: num(v, "reply", 0, AGE) });
+  if (!Array.isArray(s.notes) || s.notes.length > 100) return fail("notes");
+  return {
+    seed: whole(s, "seed", 2 ** 32), choices: whole(s, "choices", AGE), at: num(s, "at", 0, time), age, 
+    bear: { ...venture(b), aim: oneOf(b, "aim", BEAR_AIMS), route, waypoint: whole(b, "waypoint", route.length - 1), goal: whole(b, "goal", route.length - 1),
+      reached: flag(b, "reached"), judged: flag(b, "judged"), alone: num(b, "alone", 0, AGE), close: num(b, "close", 0, AGE), until: num(b, "until", 0, AGE) },
+    ship: { ...venture(c), aim: oneOf(c, "aim", SHIP_AIMS), until: num(c, "until", 0, AGE), arrived: flag(c, "arrived"), clear: flag(c, "clear"), bombs: whole(c, "bombs"), lost: flag(c, "lost"),
+      ...maybe(c, "visit", () => { const v = fields(c.visit, "visit"); return { waited: num(v, "waited", 0, AGE), met: num(v, "met", 0, AGE), passes: whole(v, "passes"), bombed: flag(v, "bombed"), gone: num(v, "gone", 0, AGE) }; }),
+      ...maybe(c, "station", () => { const at = fields(c.station, "station"); return { north: num(at, "north", -200_000, 200_000), east: num(at, "east", -200_000, 200_000) }; }) },
+    notes: s.notes.map(item => { const n = fields(item, "note"); return { at: num(n, "at", 0, AGE), note: oneOf(n, "note", NOTES), ...maybe(n, "after", () => oneOf(n, "after", VERDICTS)) }; }),
+    ...maybe(s, "caughtUp", () => num(s, "caughtUp", 0, time)),
+  };
+}
+
+function readMeasuresFrom(m: Fields): Measures {
+  if (!Array.isArray(m.encounters) || m.encounters.length > 100) return fail("encounters");
+  return { confidence: num(m, "confidence", 0, 1), trust: num(m, "trust", 0, 1), encounters: m.encounters.map(item => { const e = fields(item, "encounter");
+    return { who: oneOf(e, "who", [BEAR_ID, CRUISER_ID]), verdict: oneOf(e, "verdict", VERDICTS), player: flag(e, "player"), ...maybe(e, "waited", () => num(e, "waited", 0, 1e9)), at: num(e, "at", 0, 1e9) }; }) };
+}
+
+function readTheatre(t: Fields, time: number): TheatreState {
   const contact = (value: unknown): TheatreContact => {
     const c = fields(value, "contact");
     return { firstSeen: num(c, "firstSeen", 0, time), lastSeen: num(c, "lastSeen", 0, time), north: num(c, "north"), east: num(c, "east"),
@@ -221,8 +272,7 @@ function readTheatre(t: Fields, seed: number, time: number): TheatreState {
   const held = fields(t.contacts, "contacts");
   return {
     // It thinks again at once, and counts from there.
-    seed, steppedAt: -Infinity, visit: whole(t, "visit"), waypoint: whole(t, "waypoint", 5),
-    ...maybe(t, "sought", () => { const s = fields(t.sought, "sought"); return { north: num(s, "north", -50_000, 100_000), east: num(s, "east", -50_000, 100_000) }; }),
+    steppedAt: -Infinity,
     readiness: oneOf(t, "readiness", ["ready", "scrambling", "out", "turnround"] as const), since: num(t, "since", 0, time),
     ...maybe(t, "target", () => oneOf(t, "target", [BEAR_ID])), vectored: flag(t, "vectored"), scrambles: whole(t, "scrambles"),
     // Saves made before tension was kept open in a calm theatre.
@@ -252,22 +302,35 @@ function read(text: string): World {
   Object.assign(cruiser, readDamage(damage[CRUISER_TARGET], time));
   cruiser.trackTime = num(save, "cruiser", 0, time + 1);
   cruiser.motion = shipMotion(cruiser, cruiser.trackTime);
+  if (save.cruiserAt !== undefined) {
+    const at = fields(save.cruiserAt, "cruiserAt"), helm = fields(at.helm, "helm");
+    cruiser.motion = { north: num(at, "north", -200_000, 200_000), east: num(at, "east", -200_000, 200_000), heading: num(at, "heading", -1e5, 1e5), northMps: num(at, "northMps", -30, 30), eastMps: num(at, "eastMps", -30, 30) };
+    cruiser.helm = { heading: num(helm, "heading", -10, 10), speed: num(helm, "speed", 0, 30) };
+  }
   world.stocks = { fuelKg: num(stocks, "fuelKg", 0, FULL_FUEL_KG), stores: num(stocks, "stores", 0, FULL_STORES) };
-  const theatre = readTheatre(fields(save.theatre, "theatre"), seed, time);
+  const theatre = readTheatre(fields(save.theatre, "theatre"), time);
+  const bear = world.aircraft.find(a => a.id === BEAR_ID)!.state;
+  let soviet: SovietState;
+  if (save.soviet !== undefined) soviet = readSoviet(fields(save.soviet, "soviet"), time);
+  else {
+    // Worlds saved before the Soviets had plans of their own: finish the visit in hand.
+    const t = fields(save.theatre, "theatre"), sought = t.sought === undefined ? undefined : fields(t.sought, "sought");
+    soviet = createSovietState(seed, bearVisit(seed, t.visit === undefined ? 0 : whole(t, "visit"), sought && { north: num(sought, "north", -50_000, 100_000), east: num(sought, "east", -50_000, 100_000) }), t.waypoint === undefined ? 0 : whole(t, "waypoint", 5), cruiser.hits + cruiser.nearMisses, time);
+  }
+  bear.route = soviet.bear.route.map(w => ({ ...w }));
   if (!Array.isArray(save.known)) fail("known");
   // Saves made before contact reports were kept have neither list.
   const heard = (key: string, high: number) => {
     const list = fields(save[key] ?? {}, key), ids = [...world.aircraft.map(a => a.id), CRUISER_ID];
     return Object.fromEntries(ids.filter(id => list[id] !== undefined).map(id => [id, num(list, id, 0, high)]));
   };
-  world.saved = { theatre, radio: { known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)),
+  world.saved = { theatre, soviet, measures: save.measures === undefined ? createMeasures() : readMeasuresFrom(fields(save.measures, "measures")), radio: { known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)),
     reported: heard("reported", time) } };
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
     // Worlds saved before Ark Royal had her own aircraft get one now.
     if (entry.id === ARK_BUCCANEER_ID && aircraft[entry.id] === undefined) continue;
     entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
-    if (entry.id === BEAR_ID) entry.state.route = bearVisit(seed, theatre.visit, theatre.sought);
   }
   return world;
 }

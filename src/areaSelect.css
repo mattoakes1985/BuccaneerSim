@@ -55,6 +55,8 @@
 .page { display: flex; flex: none; flex-direction: column; gap: inherit; }
 .top-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 52px; }
 .situation { margin: 0; }
+.signals { margin: 0; padding: 0; list-style: none; font-size: .88em; }
+.signals li + li { margin-top: 3px; }
 .area-select .afresh { flex: none; padding: 4px 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; font-size: .88em; }
 .area-select h3 { margin: 0 0 6px; font: 400 1em var(--type); letter-spacing: .08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
 

@@ -58,6 +58,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     <div class="choices">
       <div class="page">
         <div class="top-line"><p class="situation"></p><button class="afresh">Start a new world</button></div>
+        <ul class="signals"></ul>
         <section><h3>Start from</h3><div class="ticks">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
       </div>
       <section class="fit"><button class="fit-line" aria-expanded="false" aria-controls="fit-form"><b></b><small>Change</small></button>
@@ -84,6 +85,8 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     get(".afresh").hidden = !world;
     get(".situation").textContent = world ? [world.time < 60 ? "Just begun" : worldAge(world.time) + " flown", alertNames[world.alert], ...world.stopped.map(id => `${contacts[id as Contact]?.name ?? "Cruiser"} stopped`)].join(" · ")
       : "A new world. It carries on from one flight to the next.";
+    get(".signals").hidden = !world?.signals.length;
+    get(".signals").replaceChildren(...(world?.signals ?? []).map(line => Object.assign(document.createElement("li"), { textContent: line })));
     get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
     get(".fit-line b").textContent = `${brief.loadout} bombs · ${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
 

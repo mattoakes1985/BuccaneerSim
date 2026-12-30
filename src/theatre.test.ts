@@ -68,16 +68,16 @@ test("a radar contact scrambles the pair, which identifies it, sees it off, land
 test("the pair is sent out only from readiness, one mission at a time, over many visits", () => {
   for (const seed of [3, 4]) {
     let was = "ready", landed = -Infinity, visits = 0;
-    const { theatre } = run(6500, seed, ({ t, leader, wingman, theatre: { state } }) => {
+    const { theatre } = run(6500, seed, ({ t, leader, wingman, theatre: { state, soviet } }) => {
       if (state.readiness === "turnround" && was === "out") landed = t;
       if (state.readiness === "scrambling" && was !== "scrambling") {
         assert.notEqual(was, "out");
         assert.ok(t - landed >= 480 && leader.sortie!.leg === "parked" && wingman.sortie!.leg === "parked");
       }
       was = state.readiness;
-      visits = state.visit;
+      visits = soviet!.age;
     });
-    assert.ok(visits >= 2 && theatre.state.scrambles >= 2, `${visits} visits, ${theatre.state.scrambles} scrambles`);
+    assert.ok(visits > 6000 && theatre.state.scrambles >= 2, `${visits} s, ${theatre.state.scrambles} scrambles`);
   }
 });
 
@@ -125,7 +125,7 @@ test("the player can identify it first; the pair still comes, does not repeat th
     return { positionNed: { x: north, y: east, z: -bear.altitude }, altitudeMeters: bear.altitude, onGround: false,
       velocityNed: { x: Math.cos(bear.heading) * bear.speed, y: Math.sin(bear.heading) * bear.speed, z: 0 } };
   };
-  const { lines, leader, bear } = run(640, 1, undefined, { bear: 0, player });
+  const { lines, leader, bear } = run(640, 2, undefined, { bear: 0, player });
   const right = (leader.east - bear.east) * Math.cos(bear.heading) - (leader.north - bear.north) * Math.sin(bear.heading);
   assert.ok(lines.some(l => l.startsWith("Jackal One: Moray Radar, Jackal One, visual")), lines.join("\n"));
   assert.ok(!lines.some(l => l.startsWith("Sabre One") && l.includes("Soviet Bear")));

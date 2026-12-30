@@ -132,7 +132,7 @@ test("an order is kept with the saved world, and older saves open without one", 
   const { theatre, cruiser, aircraft } = sortie(["Investigating", "Shadowing"], { seconds: 200 });
   assert.equal(theatre.order?.accepted, true);
   const world = newWorld(1), stores = createStores("free");
-  const text = saveWorld(world, { time: 200, aircraft, ships: stores.ships, cruiser, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: theatre.state, radio: theatre.memory() });
+  const text = saveWorld(world, { time: 200, aircraft, ships: stores.ships, cruiser, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: theatre.state, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() });
   assert.deepEqual(restoreWorld(text)!.saved!.theatre.order, theatre.order);
   const old = JSON.parse(text);
   delete old.theatre.order;

@@ -16,8 +16,8 @@ const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth
 const STEP = 1 / 30, NM = 1852, base = createFlightState("runway", 0);
 
 /** The player starts `out` miles from the Bear on its far side, answers ten seconds after being asked, and flies to it only if they agreed. */
-function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, seconds = 900 } = {}) {
-  const aircraft = createMorayAirTraffic(0, 0, 1), theatre = createMorayTheatre(field, () => 0, 1), lines: string[] = [], calls: SentRadio[] = [];
+function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, seconds = 900, seed = 2 } = {}) {
+  const aircraft = createMorayAirTraffic(0, 0, seed), theatre = createMorayTheatre(field, () => 0, seed), lines: string[] = [], calls: SentRadio[] = [];
   const find = (id: string) => aircraft.find(a => a.id === id)?.state, bear = find(BEAR_ID)!;
   const at = near ? { north: 25 * NM, east: 18 * NM, altitude: 3000 } : { north: -30 * NM, east: 0, altitude: 3000 };
   let asked: SentRadio | undefined, answered = false;
@@ -63,6 +63,12 @@ test("the Phantoms go first, then a player who can be there sooner is asked to l
     "Stay with it until Sabre arrives", "Sabre, Moray Radar. Soviet Bear", "we have the contact. You are released", "Roger, Jackal One"]);
   assert.equal(lines.filter(l => l.includes("Can you investigate")).length, 1);
   assert.equal(lines.filter(l => l.includes("You are released")).length, 1);
+});
+
+test("when the Bear turns for home before the Phantoms arrive, the player is released", () => {
+  const { lines } = sortie("Investigating", { seed: 1 });
+  inOrder(lines, ["Jackal One, investigating", "It is going home. You are released"]);
+  assert.equal(lines.filter(l => l.includes("released")).length, 1);
 });
 
 test("a player who says no is not asked again, and the Phantoms still deal with it", () => {

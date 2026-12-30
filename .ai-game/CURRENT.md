@@ -5,6 +5,8 @@ Updated 2026-12-30. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+E12.7 Soviet forces with their own plans is in review on `claude/project-thread-g86phv`, on top of PR #95. `src/sovietForces.ts` decides what the Bear and cruiser do, `src/measures.ts` holds Soviet confidence, tension and trust with every amount. See [soviet-forces.md](../docs/soviet-forces.md). User verdict pending.
+
 E20.3/E12.5 orders from the world is in review on `claude/project-thread-l9fyyb`: `src/orders.ts` gives one order at a time about the Soviet cruiser (identify, then shadow), kept in the theatre state and the save. Relief calms the theatre; refusing or leaving her loses her track for 15 minutes. `?region=moray&start=airborne&objective=free&cruiser=close`. User flight pending. Next: E17.2 ship incidents that interrupt an exercise (on top of PR #97), then E12.6 Soviet confidence and tension.
 
 Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. User verdict pending.

@@ -924,3 +924,11 @@ Matt asked for another look at the game menu, and for it to be "visually appeali
 Pass condition: one tap returns to the lasting world with the last start, load and weather; nothing chosen on the in-flight map is repeated; on an iPhone held sideways everything fits without scrolling.
 
 `src/flightMenu.ts` holds the choices: three starts in the one lasting world, and the remembered last flight. Matt ruled out a separate practice page: exercises will be the daily work, with real calls as interruptions. Practice ships and the Glens stay reachable by link. Matt rejected the first, flat look: it should be "like a realistic 70s Manila briefing doc and a set of real paper charts", with "grime and vignette". It is now a rendered manila folder on a desk, with folded charts printed from the game's own map data and a typed sheet; see `docs/asset-pipeline.md`. Special Elite (Apache 2.0) and Oswald (OFL) are bundled from `@fontsource`. Checked in headless Chrome at eight sizes from 1280x720 to 390x664; at 568x320 the choices scroll. Not checked on a real phone; user verdict pending.
+
+## E12.7 · Soviet forces with their own plans · 2026-12-30
+
+Matt: "More bothered about the independence and unpredictability of the Soviet forces."
+
+Pass condition: with no player, Soviet tasks start, change and finish; different seeds develop differently and the same seed repeats; the cruiser and Bear respond to how they are met; afterwards the menu says what happened and why.
+
+The Bear chooses among four aims and the cruiser among four. The cruiser left her fixed circle for a steered course, tested for land and other ships. Two to six hours of their activity pass between flights without moving the world clock. Matt agreed three measures the same day, and that response time feeds confidence but never lowers trust. Encounters get one verdict each. The amounts, odds and times are the agents' guesses. In simulation, 40 worlds over six gaps gave confidence from 0.49 to 0.73 with no player. Not done: warnings, first fire and the skirmish (E12.6), a radio call when shadowing makes her leave. User verdict pending.

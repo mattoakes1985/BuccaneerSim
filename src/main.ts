@@ -28,7 +28,7 @@ import {
 } from "./simulation";
 import { createMorayTheatre } from "./morayTheatre";
 import { orderText, type Order } from "./orders";
-import { clearTheStart, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
+import { clearTheStart, liveBetweenFlights, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
 import { CRUISER_ID, type SurfaceShip } from "./sovietCruiser";
@@ -654,6 +654,7 @@ async function start(): Promise<void> {
   };
   const startFlight = (start: Start): FlightState => {
     repairShips(world);
+    if (remembers) liveBetweenFlights(world, Math.random());
     if (remembers) clearTheStart(world, time => flightAt(start, time));
     const flight = flightAt(start, world.time), airframe = damagedFrom(params.get("damage") ?? "");
     return airframe ? { ...flight, airframe } : flight;
@@ -720,7 +721,7 @@ async function start(): Promise<void> {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
     keptAt = time;
-    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, radio: radioTraffic.memory(), navigation: map?.save() }));
+    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, soviet: radioTraffic.soviet, measures: radioTraffic.measures, radio: radioTraffic.memory(), navigation: map?.save() }));
   };
   window.addEventListener("pagehide", keepWorld);
   const title = document.querySelector("h1")!;

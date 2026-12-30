@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
-import { BEAR_ID, createBearPatrol, planBearVisits, type BearPlan } from "./bearPatrol.ts";
+import { BEAR_ID, createBearPatrol, meetShip } from "./bearPatrol.ts";
 import { carrierPose } from "./carrier.ts";
 import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import type { SentRadio } from "./radioNetwork.ts";
@@ -13,35 +13,27 @@ import { createFlightState, type FlightState } from "./simulation.ts";
 const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8"));
 const STEP = 1 / 30, FEET = 0.3048, NM = 1852;
 
-test("every visit descends to pass near Ark Royal, turns smoothly and leaves radar range before coming back", () => {
- for (const seed of [0, 1, 2, 3]) {
-  const bear = createBearPatrol(0, seed);
-  const plan: BearPlan = { seed, visit: 0, waypoint: bear.waypoint };
-  let nearest = Infinity, passHeight = Infinity, farthest = 0;
-  const passes: number[] = [];
-  for (let i = 1; i <= 14_000 / STEP; i++) {
-    const { heading, altitude, bank, pitch } = bear;
-    stepAutonomousAircraft(bear, STEP);
-    const turned = Math.atan2(Math.sin(bear.heading - heading), Math.cos(bear.heading - heading));
-    assert.ok(Math.abs(turned) / STEP < 0.04 && Math.abs(bear.altitude - altitude) / STEP < 12.5);
-    assert.ok(Math.abs(bear.bank! - bank!) / STEP < 0.061 && Math.abs(bear.pitch! - pitch!) / STEP < 0.011 && Math.abs(bear.bank!) <= bear.maxBank! + 1e-9);
-    assert.ok(bear.altitude > 1200 * FEET);
-    const ship = carrierPose(i * STEP), range = Math.hypot(bear.north - ship.north, bear.east - ship.east);
-    nearest = Math.min(nearest, range);
-    if (range < 2.5 * NM) passHeight = Math.min(passHeight, bear.altitude);
-    if (plan.waypoint === 3 && bear.waypoint === 4) {
-      // The ship is somewhere else every time.
-      assert.ok(nearest < 2.5 * NM, `seed ${seed} visit ${plan.visit}: ${nearest} m`);
-      // Sourced: an overflight at 1,500 ft.
-      assert.ok(passHeight < 1700 * FEET, `${passHeight / FEET} ft`);
-      passes.push(ship.east);
-      nearest = passHeight = Infinity;
+test("every visit descends to pass near Ark Royal, turns smoothly and leaves radar range", () => {
+  for (const seed of [0, 1, 2, 3]) for (const visit of [0, 1, 2]) {
+    const bear = createBearPatrol(0, seed), start = visit * 2500;
+    if (visit) { bear.route = meetShip(bear, seed, visit, start); bear.waypoint = 0; }
+    let nearest = Infinity, passHeight = Infinity, last = bear.waypoint;
+    for (let i = 1; i <= 6000 / STEP && !(bear.waypoint === 0 && last === 5); i++) {
+      last = bear.waypoint;
+      const { heading, altitude, bank, pitch } = bear;
+      stepAutonomousAircraft(bear, STEP);
+      const turned = Math.atan2(Math.sin(bear.heading - heading), Math.cos(bear.heading - heading));
+      assert.ok(Math.abs(turned) / STEP < 0.04 && Math.abs(bear.altitude - altitude) / STEP < 12.5);
+      assert.ok(Math.abs(bear.bank! - bank!) / STEP < 0.061 && Math.abs(bear.pitch! - pitch!) / STEP < 0.011 && Math.abs(bear.bank!) <= bear.maxBank! + 1e-9);
+      assert.ok(bear.altitude > 1200 * FEET);
+      const ship = carrierPose(start + i * STEP), range = Math.hypot(bear.north - ship.north, bear.east - ship.east);
+      nearest = Math.min(nearest, range);
+      if (range < 2.5 * NM) passHeight = Math.min(passHeight, bear.altitude);
     }
-    planBearVisits(bear, plan, i * STEP);
-    farthest = Math.max(farthest, Math.hypot(bear.north, bear.east) / NM);
+    // Sourced: an overflight at 1,500 ft.
+    assert.ok(nearest < 2.5 * NM && passHeight < 1700 * FEET, `seed ${seed} visit ${visit}: ${nearest} m, ${passHeight / FEET} ft`);
+    assert.ok(Math.hypot(bear.north, bear.east) / NM > morayRadarSpec.rangeNm + 5);
   }
-  assert.ok(farthest > morayRadarSpec.rangeNm + 5 && passes.length >= 4 && Math.max(...passes) - Math.min(...passes) > 10_000, `${farthest} NM, ${passes}`);
- }
 });
 
 /** Flies a listener against the real Bear and radar, with nothing else in the air. */

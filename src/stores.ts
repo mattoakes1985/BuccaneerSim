@@ -176,7 +176,9 @@ export function strikeGuide(stores: Stores, flight: FlightState, ground: Ground)
     stores.objective === "target" && !isFinite(ship.disabledAt) && canRelease(stores, flight)
       ? predictedBombImpact(flight, ground, atStation(flight, stores))
       : null;
-  const aim = shipMotion("kind" in ship ? ship : contacts[ship.id], ship.trackTime + (impact?.time ?? 0) * ship.way);
+  const after = impact?.time ?? 0;
+  const aim = "helm" in ship && ship.helm ? { ...ship.motion, north: ship.motion.north + ship.motion.northMps * after, east: ship.motion.east + ship.motion.eastMps * after }
+    : shipMotion("kind" in ship ? ship : contacts[ship.id], ship.trackTime + after * ship.way);
   const origin = impact ?? flight.positionNed;
   const north = aim.north - origin.x,
     east = aim.east - origin.y;
