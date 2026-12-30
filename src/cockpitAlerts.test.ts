@@ -35,8 +35,8 @@ test("her gun radar is heard before the first shell, with the side she is on, an
   assert.ok(lock.t >= 7.4 && lock.t < 8 && open.t >= 10 && open.t < 10.3, `${lock.t} ${open.t}`);
   assert.deepEqual(lock.keys, ["gunRadar", "clock3"]);
   assert.match(lock.caption, /Gun radar on us! 3 o'clock/);
-  assert.match(open.caption, /shooting! 3 o'clock/);
-  assert.match(still.caption, /Still on us/);
+  assert.match(open.caption, /shooting at us! 3 o'clock/);
+  assert.match(still.caption, /still on us/);
   assert.ok(told.filter(a => a.t > 10.3).every(a => a.banner === "UNDER FIRE · 3 O'CLOCK"));
   assert.ok(told.some(a => a.tone === "radar") && told.filter(a => a.tone === "chirp").length > 8);
   assert.match(calls(watch(400, { attackAt: 5 })).at(-1)!.caption, /clear/);
