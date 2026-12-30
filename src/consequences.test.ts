@@ -50,7 +50,7 @@ function fly(world: World, target: StrikeId = CRUISER_TARGET) {
     save: () => saveWorld(world, { time: session.flight.simulationTime, aircraft: aircraft(), ships: stores.ships, cruiser, stocks: service, theatre: theatre.state, radio: theatre.memory() }) };
 }
 
-test("bombs hit the cruiser anywhere along her hull, slow her, and four stop her", () => {
+test("bombs hit the cruiser anywhere along her hull, slow her, and three stop her", () => {
   const { stores, cruiser, bomb, run } = fly(newWorld(1));
   bomb(CRUISER_TARGET, 0, 700);
   assert.deepEqual([cruiser.hits, cruiser.nearMisses], [0, 0]);
@@ -62,7 +62,7 @@ test("bombs hit the cruiser anywhere along her hull, slow her, and four stop her
   const before = cruiser.trackTime;
   run(10);
   assert.ok(Math.abs(cruiser.trackTime - before - 3.5) < 0.1);
-  for (const ahead of [-95, 40]) bomb(CRUISER_TARGET, ahead, 0);
+  bomb(CRUISER_TARGET, -95, 0);
   assert.ok(!isFinite(cruiser.disabledAt));
   bomb(CRUISER_TARGET, 0, 0);
   assert.ok(isFinite(cruiser.disabledAt));
@@ -190,7 +190,7 @@ test("damage decides how a ship lies: she lists towards the hits, floats if the 
   assert.ok(lost.sunkAt > 300 && lost.sunkAt < 480, `${lost.sunkAt} s`);
   assert.ok(attitude(lost, lost.sunkAt).visible && !attitude(lost, lost.sunkAt + 61).visible);
   const cruiser = (hits: number) => lie(CRUISER_TARGET, Array.from({ length: hits }, () => [0, 1]), 20).sunkAt;
-  assert.ok(!isFinite(cruiser(4)) && cruiser(5) > 600 && cruiser(8) < 300);
+  assert.ok(!isFinite(cruiser(3)) && cruiser(4) > 400 && cruiser(8) < 200);
 });
 
 test("a sunk cruiser is reported, leaves the picture, cannot be hit again and is still gone in the next flight", () => {

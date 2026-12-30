@@ -68,3 +68,11 @@ test("a warning gets through when the navigator was told to be quiet, and can be
   assert.equal(radio.interrupt(warning, 1), warning);
   assert.equal(radio.mode, "quiet");
 });
+
+test("pulling too hard shows a warning before anything is bent, and it goes when she is eased", () => {
+  const flight = createFlightState("airborne", 0, { altitudeMetres: 600 }), alerts = createCockpitAlerts(flight), sound = { wing: 0, drag: 0, engine: 0, controls: 0, leak: 0 };
+  const warned = alerts([], { ...flight, airframe: { ...sound, strain: 0.5 } });
+  assert.ok(warned.attention && warned.banner === "OVER-G · EASE OFF" && !warned.call);
+  const eased = alerts([], { ...flight, airframe: { ...sound, strain: 0 } });
+  assert.ok(!eased.attention && !eased.banner);
+});

@@ -23,7 +23,7 @@ export interface ShipDamage {
 export const undamaged = (): ShipDamage => ({ hits: 0, nearMisses: 0, hitAt: Infinity, disabledAt: Infinity, sunkAt: Infinity, way: 1, flood: 0, fire: 0, side: 0, trim: 0 });
 
 /** Hits that stop a ship, and how long one hit more takes to sink her. Further hits are quicker in proportion. */
-const TOUGH: Readonly<Record<string, { stop: number; sinkSeconds: number }>> = { "sverdlov-1": { stop: 4, sinkSeconds: 900 } };
+const TOUGH: Readonly<Record<string, { stop: number; sinkSeconds: number }>> = { "sverdlov-1": { stop: 3, sinkSeconds: 600 } };
 const ORDINARY = { stop: 2, sinkSeconds: 400 };
 const tough = (id: string) => TOUGH[id] ?? ORDINARY;
 /** Pumps hold the water at this level when she is stopped but not sinking. */

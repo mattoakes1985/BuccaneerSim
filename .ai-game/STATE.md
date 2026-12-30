@@ -1000,3 +1000,11 @@ Pass condition: the same kind of exercise generated from two different states of
 Pass condition: on an ordinary flight more of radar's calls are to others than to the player, they answer, and none asks the player for anything.
 
 Six simulated half-hour flights (three seeds, at 100 m and 900 m): 72 to 80% of radar's calls went to the player before, 11 to 31% after. The radio is in use 20 to 29% of the time, up from 14 to 17%. The cooldowns are guesses to be judged by ear. Not flown by anyone.
+
+## E13.1/E19.1/E20.2 · Harder to damage the Buccaneer, easier to damage a ship · 2026-12-30
+
+Matt, after flying: "it seems very easy to damage the aircraft - bombing a ship hurts me more than the ship, and turning hard rips the wings off!"
+
+Pass condition: a full-stick turn never bends her, including with take-off trim left on; a sustained overload does, after a visible warning; a level drop at 200 ft is free of her own blast; a bomb hit on the cruiser gives time to get clear.
+
+Causes found: (1) own blast reached 150 m while the ship exercise orders the player below 500 ft, and every bomb of a stick added up; (2) damage began at 6.5 G, but full stick with take-off trim left on reaches 8 G at about 560 kt, costing over a third of a wing in one turn, and nothing healed or warned. Now: blast 45 m, nearest bomb only; strain above 7.5 G must build up to 2 G-seconds, with OVER-G on the existing warning line; shells do 40% less; the cruiser is silenced for 20 s by each hit, stops at three and sinks from four. All figures are provisional game values. Not flown by anyone.

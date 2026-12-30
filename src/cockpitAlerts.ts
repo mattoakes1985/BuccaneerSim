@@ -5,7 +5,7 @@
  * hears the gun radar first and calls it. Provisional: every sound, light, caption, limit and the wording.
  * The cruiser's aim is not affected by any of this.
  */
-import { damagedParts, type DamagedPart } from "./airframeDamage.ts";
+import { damagedParts, overstrained, type DamagedPart } from "./airframeDamage.ts";
 import { relativeDirection } from "./navigator.ts";
 import { lineText, type Call, type Line } from "./navSpeech.ts";
 import type { ShipGuns } from "./shipGuns.ts";
@@ -67,8 +67,10 @@ export function createCockpitAlerts(start: FlightState) {
         hitCalledAt = now;
       }
     }
-    result.attention = !flight.lost && now < flashUntil;
+    const over = !flight.lost && overstrained(flight);
+    result.attention = over || (!flight.lost && now < flashUntil);
     result.banner = flight.lost ? "" : gun ? `${was === "fired" ? "UNDER FIRE" : "GUN RADAR"} · ${clock} O'CLOCK` : "";
+    if (over) result.banner = ["OVER-G · EASE OFF", result.banner].filter(Boolean).join("\n");
     return result;
   };
 }

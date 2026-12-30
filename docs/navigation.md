@@ -96,7 +96,7 @@ You are the enemy. Fly to **Attack start** on the map, then attack her. The rele
 
 ### Tain range
 
-Four bombs, one on each pass, within 15 minutes of flying. The range controller gives the distance and clock direction of each. An average miss of 80 m or less meets the aim. Do what the controller says: things can change. Drop from above 600 ft, because your own blast reaches 150 m. Rosehearty and Garvie Island are outside the present terrain.
+Four bombs, one on each pass, within 15 minutes of flying. The range controller gives the distance and clock direction of each. An average miss of 80 m or less meets the aim. Do what the controller says: things can change. Drop from above 300 ft, well clear of your own blast. Rosehearty and Garvie Island are outside the present terrain.
 
 ### Finding a ship
 
