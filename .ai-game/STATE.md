@@ -783,3 +783,11 @@ Guns live with the flight, not the save, so an old attack never makes shadowing 
 Pass condition: hitting the sea or ground the wrong way ends the flight with a clear choice to restart, and being shot at is plain in chase and cockpit views without changing how dangerous she is.
 
 A check on real hardware found the aircraft sliding inverted on the sea, and shell bursts in view only 6 to 10% of the time under fire. Tracer (cosmetic, never hits) now passes the aircraft, real bursts are heard and shake the view. In simulated steady passes something is in view ahead about 76% of the time on a full pass and over 90% flying away; the gap is while she is abeam. Gun range, rate and accuracy are unchanged. The crash, tracer and flames were seen in software WebGL2; the sound has not been heard. All limits are provisional. User verdict pending.
+
+## E20.4 · Cockpit warnings under fire · 2026-12-30
+
+The user reported that being shot at did not register except in outside views, with no cockpit alarms.
+
+Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
+
+The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.

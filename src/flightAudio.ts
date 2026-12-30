@@ -306,6 +306,25 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
       stop();
       stopRadio();
     },
+    /** Cockpit warnings, made here: the radar warner's buzz, its short reminder, and a two-tone alarm for a hit. */
+    alarm(kind: "radar" | "chirp" | "hit") {
+      if (!ctx || ctx.state !== "running" || document.hidden || paused) return;
+      const now = ctx.currentTime + 0.01, volume = 0.16 * Number(aircraft.value) / 100;
+      const pulses = kind === "radar" ? 10 : kind === "chirp" ? 2 : 8, length = kind === "hit" ? 0.2 : 0.09, every = kind === "hit" ? 0.2 : 0.16;
+      const oscillator = ctx.createOscillator(), gain = ctx.createGain();
+      oscillator.type = "square";
+      gain.gain.value = 0;
+      for (let i = 0; i < pulses; i++) {
+        const at = now + i * every;
+        oscillator.frequency.setValueAtTime(kind === "hit" ? i % 2 ? 640 : 900 : 1450, at);
+        gain.gain.setTargetAtTime(volume * (kind === "chirp" ? 0.6 : 1), at, 0.004);
+        if (kind !== "hit") gain.gain.setTargetAtTime(0, at + length, 0.004);
+      }
+      gain.gain.setTargetAtTime(0, now + pulses * every, 0.01);
+      oscillator.connect(gain).connect(ctx.destination);
+      oscillator.start(now);
+      oscillator.stop(now + pulses * every + 0.1);
+    },
     /** A shell bursting nearby: a dull thump with a crack in front when close. Made here, no recording. */
     thump(loudness: number, delay: number) {
       if (!ctx || ctx.state !== "running" || document.hidden || paused) return;
