@@ -9,7 +9,8 @@ import { createMorayTheatre, type PlayerTask } from "./morayTheatre.ts";
 import { newWorld, restoreWorld, saveWorld } from "./morayWorld.ts";
 import { createCallWatch } from "./callStatus.ts";
 import { followCall, SHADOW_SECONDS, stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
-import { HULK } from "./fleet.ts";
+import { HULK, RANGE_TARGET } from "./fleet.ts";
+import { START_POINT } from "./missionChoices.ts";
 import type { SentRadio } from "./radioNetwork.ts";
 import { needsDecision, radioReplies } from "./radioReplies.ts";
 import { createFlightState } from "./simulation.ts";
@@ -150,7 +151,7 @@ test("the next flight does not inherit an unfinished order, and is asked afresh"
 const looking = { objective: "contact" as const, contact: HULK }, attacking = { objective: "target" as const, selected: HULK };
 
 test("a real call interrupts an exercise, says that it is real, and gives the exercise back when it is over", () => {
-  for (const task of [looking, attacking]) {
+  for (const task of [looking, attacking, { objective: "target" as const, selected: RANGE_TARGET }, { objective: "contact" as const, contact: START_POINT }]) {
     const { lines, resumed, calls, theatre } = sortie(["Investigating", "Shadowing"], { task });
     inOrder(lines, ["No duff, no duff. New contact", "Jackal One, investigating.", "One Soviet cruiser", "Shadow the ship", "You are relieved"]);
     assert.equal(resumed.length, 1, "once, not between finding her and shadowing her");

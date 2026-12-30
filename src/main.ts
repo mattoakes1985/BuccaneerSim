@@ -79,7 +79,9 @@ import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
 import { createTaskHold, isResult, taskText, type TaskStatus } from "./taskStatus";
-import { createExercise, debriefText, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
+import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
+import { addResult, EXERCISE_KINDS, nextKind, record, type ExerciseResult } from "./exerciseResults";
+import { createRangeMarks } from "./rangeView";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
 import { createGunfire } from "./gunfire";
@@ -691,7 +693,9 @@ async function start(): Promise<void> {
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   /** The exercise being flown, if the flight was briefed as one. */
-  let exercise: Exercise | undefined, exerciseNews: ExerciseEvent[] = [], hulkView: ReturnType<typeof createShip> | undefined, flights = 0;
+  let exercise: Exercise | undefined, exerciseNews: ExerciseEvent[] = [], hulkView: ReturnType<typeof createShip> | undefined, rangeShown = false, flights = 0;
+  /** The exercises flown before this one. */
+  let flownBefore: readonly ExerciseResult[] = [];
   let service = createSupplies();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
@@ -770,7 +774,7 @@ async function start(): Promise<void> {
   if (panel) map = createMapPanel({ terrain, seed: world.seed + world.time, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
     runways: { all: region.airfields.flatMap(field => landingRunways(field)), current: () => panel.landing },
     tasks: { stores: () => stores, assign: panel.assign, order: () => radioTraffic?.order, accept: () => radioTraffic?.accept() },
-    places: () => [{ id: ARK_POINT, name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...practice()] });
+    places: () => [{ id: ARK_POINT, name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...(exercise ? exerciseMarks(exercise) : []), ...practice()] });
   map?.reset(world.navigation, world.time);
   brief();
   /** Sets up the exercise the flight was briefed for. Called once the map has the world's chart. */
@@ -782,27 +786,41 @@ async function start(): Promise<void> {
     if (plan.objective !== "exercise" || !hasTraffic || !panel) return;
     // Each flight in the lasting world starts at a new time, so each gets a new exercise. `?exercise=` repeats one.
     const seed = params.has("exercise") ? Number(params.get("exercise")) || 0 : world.seed + Math.floor(world.time) + flights++ * 7919;
-    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores);
-    stores.others.push(exercise.hulk);
-    Object.assign(stores, { objective: "contact", contact: HULK });
+    flownBefore = world.exercises;
+    // `?kind=` asks for one kind. Otherwise it is never the same kind twice running.
+    const kind = EXERCISE_KINDS.find(k => k === params.get("kind")) ?? (params.has("exercise") ? "ship" : nextKind(seed, flownBefore));
+    exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind);
+    stores.others.push(exercise.target);
+    const first = exerciseTask(exercise);
+    Object.assign(stores, first.kind === "contact" ? { objective: "contact", contact: first.contact } : { objective: "target", selected: exercise.target.id });
     exerciseNews = [tasking(exercise)];
-    if (!hulkView) {
+    if (kind === "range" && !rangeShown) {
+      const before = scene.materials.length;
+      createRangeMarks(scene, terrain.groundHeight);
+      shadeScenery(scene.materials.slice(before), air);
+      rangeShown = true;
+    }
+    if (kind === "ship") hulkView?.root.setEnabled(true);
+    if (kind === "ship" && !hulkView) {
       const before = scene.materials.length;
       hulkView = createShip(scene, "frigate", HULK, air, 0, true);
       shadeScenery(scene.materials.slice(before), air);
     }
   };
   beginExercise();
+  const awaitingOrders = () => !!exercise && exercise.elapsed < 1 && exerciseNews.length > 0;
   const showTask = createTaskHold();
   /** How the job in hand stands, from whoever owns it. */
-  const taskStatus = (): TaskStatus | undefined => realCall.status;
+  const taskStatus = (): TaskStatus | undefined => realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : undefined);
   /** The crew hears the news once the panel is ready for it. */
   const tellCrew = () => {
-    for (const { plot, assign, say, debrief } of exerciseNews.splice(0)) {
+    for (const { plot, assign, say, debrief, result } of exerciseNews.splice(0)) {
       if (plot) map?.plot([plot]);
       if (assign) panel?.assign(assign);
       if (say) panel?.warn({ keys: [], caption: say }, session.flight.simulationTime);
-      if (debrief) { map?.rub(HULK); if (!session.flight.lost) setPaused(true); }
+      // The world may have been kept already at this very moment, without the result.
+      if (result) { world.exercises = addResult(world.exercises, result); keptAt = -1; keepWorld(); }
+      if (debrief) { map?.rub(HULK); map?.close(); if (!session.flight.lost) setPaused(true); }
     }
   };
   const servicePanel = panel && createDeckServicePanel();
@@ -847,7 +865,7 @@ async function start(): Promise<void> {
     pauseButton.textContent = paused ? "▶" : "II";
     pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
     sound?.pause(paused);
-    const debrief = exercise?.debrief && debriefText(exercise.debrief);
+    const debrief = exercise?.debrief && debriefText(exercise.debrief, record(flownBefore, exercise.kind));
     retryButton.textContent = debrief ? "NEXT EXERCISE" : "RESTART FLIGHT";
     pauseText.textContent = session.flight.lost ? [lostText(session.flight.lost), debrief].filter(Boolean).join("\n\n") : debrief ? debrief : pad.connected() ? `Paused\n\n${pad.legend}` : "Paused — tap ▶ or press P";
     cover.classList.toggle("is-hidden", !paused);
@@ -1004,7 +1022,7 @@ async function start(): Promise<void> {
     updateStores?.(stores);
     updateWorld(session.flight.positionNed.y, session.flight.positionNed.x, session.clock.seconds, missionsEnabled ? stores.ships : undefined);
     for (const { state } of surfaceShips()) cruiserView?.place(state.motion.north, state.motion.east, state.motion.heading, session.clock.seconds, state);
-    if (exercise) { const { motion } = exercise.hulk; hulkView?.place(motion.north, motion.east, motion.heading, session.clock.seconds, exercise.hulk); }
+    if (exercise?.kind === "ship") { const { motion } = exercise.target; hulkView?.place(motion.north, motion.east, motion.heading, session.clock.seconds, exercise.target); }
     updateVisitors(camera.globalPosition);
     updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
@@ -1024,7 +1042,7 @@ async function start(): Promise<void> {
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
-    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall.call ? "REAL · " + missionElement.textContent
+    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = awaitingOrders() ? "EXERCISE · STAND BY FOR ORDERS" : onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall.call ? "REAL · " + missionElement.textContent
       : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
     const job = guide ? showTask(taskStatus(), session.flight.simulationTime) : undefined;
     if (job) missionElement.textContent = taskText(missionElement.textContent ?? "", job);
@@ -1053,9 +1071,10 @@ async function start(): Promise<void> {
       }
     }
     if (params.get("inspect") === "exercise" && exercise) {
-      const { motion } = exercise.hulk;
-      camera.position.copyFromFloats(motion.east + 150, 40, motion.north - 90);
-      camera.setTarget(new Vector3(motion.east, 8, motion.north));
+      const { motion } = exercise.target;
+      const height = Math.max(0, terrain.groundHeight(motion.east, motion.north));
+      camera.position.copyFromFloats(motion.east + 150, height + 40, motion.north - 90);
+      camera.setTarget(new Vector3(motion.east, height + 8, motion.north));
     }
     if (params.get("inspect") === "cruiser") for (const { state: { motion } } of surfaceShips()) {
       camera.position.copyFromFloats(motion.east + 260, 60, motion.north - 160);

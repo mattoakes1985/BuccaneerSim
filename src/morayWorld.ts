@@ -12,9 +12,10 @@ import { BEAR_AIMS, createSovietState, NOTES, passTime, SHIP_AIMS, type SovietSt
 import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK } from "./carrier.ts";
 import { deckBlocksStart } from "./deckTraffic.ts";
-import { contactIds, contacts, CRUISER_TARGET, HULK, shipMotion, type Contact, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { contactIds, contacts, CRUISER_TARGET, isExerciseTarget, shipMotion, type Contact, type PatrolShip, type StrikeId } from "./fleet.ts";
 import { stepDamage, strikeHit, undamaged, type ShipDamage } from "./shipDamage.ts";
 import { createMorayAirTraffic, type AirTrafficEntry } from "./morayAirTraffic.ts";
+import { readResults, type ExerciseResult } from "./exerciseResults.ts";
 import { readNavigation, type NavigationState } from "./navigation.ts";
 import { PHANTOM_PATROL_ID } from "./phantomPatrol.ts";
 import type { RadioMemory } from "./radioTraffic.ts";
@@ -44,6 +45,8 @@ export interface World {
   saved?: { theatre: TheatreState; radio: RadioMemory; soviet: SovietState; measures: Measures };
   /** The player's chart: waypoints and reported contacts. */
   navigation?: NavigationState;
+  /** How the player's exercises went, oldest first. */
+  exercises: ExerciseResult[];
 }
 export interface WorldOptions { sortie?: number; bear?: number; closeCruiser?: boolean; /** Bombs that have already hit the cruiser, for a quick look at damage. */ cruiserHits?: number; traffic?: boolean; ark?: number }
 
@@ -51,7 +54,7 @@ export function newWorld(seed: number, { sortie = 0, bear, closeCruiser = false,
   const cruiser = traffic ? createCruiser(closeCruiser) : undefined;
   for (let i = 0; cruiser && i < Math.min(cruiserHits, 20); i++) strikeHit(cruiser, 0, 0.4, 1);
   return { seed, time: 0, aircraft: traffic ? createMorayAirTraffic(sortie, bear, seed, ark) : [],
-    ships: { alpha: 0, bravo: 0, charlie: 0 }, damage: { alpha: undamaged(), bravo: undamaged(), charlie: undamaged() }, cruiser,
+    ships: { alpha: 0, bravo: 0, charlie: 0 }, damage: { alpha: undamaged(), bravo: undamaged(), charlie: undamaged() }, cruiser, exercises: [],
     stocks: { fuelKg: FULL_FUEL_KG, stores: FULL_STORES } };
 }
 
@@ -87,7 +90,7 @@ export function liveBetweenFlights(world: World, luck: number): void {
 
 /** The ship to send the player after: the one asked for, or the next practice ship still moving. */
 export function strikeTarget(world: World, wanted: StrikeId = "alpha"): Contact | typeof CRUISER_TARGET {
-  if (wanted === HULK) return "alpha";
+  if (isExerciseTarget(wanted)) return "alpha";
   if (wanted === CRUISER_TARGET) return world.cruiser ? wanted : "alpha";
   const from = contactIds.indexOf(wanted);
   return [...contactIds.slice(from), ...contactIds].find(id => !isFinite(world.damage[id].disabledAt)) ?? wanted;
@@ -162,7 +165,7 @@ export function saveWorld(world: World, now: FlownWorld): string {
     damage: Object.fromEntries([...now.ships, now.cruiser].filter(s => s.hits || s.nearMisses).map(s => [s.id, keepDamage(s)])),
     stocks: { fuelKg: Math.min(FULL_FUEL_KG, now.stocks.fuelStockKg + flown * FUEL_PER_SECOND),
       stores: Math.min(FULL_STORES, world.stocks.stores - used + flown * STORES_PER_SECOND) },
-    theatre, ...now.radio, navigation: now.navigation,
+    theatre, ...now.radio, navigation: now.navigation, exercises: world.exercises,
     aircraft: Object.fromEntries(now.aircraft.map(({ id, state: { route: _route, sortie, ...state } }) => {
       if (!sortie) return [id, state];
       const { plan: _plan, formation: _formation, partnerId: _partner, ...rest } = sortie;
@@ -325,6 +328,7 @@ function read(text: string): World {
   };
   world.saved = { theatre, soviet, measures: save.measures === undefined ? createMeasures() : readMeasuresFrom(fields(save.measures, "measures")), radio: { known: [BEAR_ID, CRUISER_ID].filter(id => (save.known as unknown[]).includes(id)),
     reported: heard("reported", time) } };
+  world.exercises = readResults(save.exercises, time);
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
     // Worlds saved before Ark Royal had her own aircraft get one now.

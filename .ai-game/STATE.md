@@ -923,6 +923,14 @@ Pass condition: during an exercise, a real call says that it is real before aski
 
 `exercising` in `src/morayTheatre.ts` lets orders through and `hail` in `src/radioTraffic.ts` adds the words. `followCall` in `src/orders.ts` decides when a call is over; it waits out the ten seconds between naming the ship and the order to shadow her. An unfinished order is no longer saved. Unit tests run whole interruptions in the running theatre. User verdict pending.
 
+## UI · Clear stages and endings · 2026-12-30
+
+Matt, after flying: "it's hard to know when a mission is completed exactly when making contact with a bear or a ccruiser", and "seeing it on the map".
+
+Pass condition: for the Bear and the cruiser, the player is told what is still wanted, the moment it counts, and an end that says the job is done and what comes next; the same in the cockpit, outside, on a phone and on the map.
+
+The likely cause: the mission line was hidden in the desktop cockpit, and nothing ever said a job was over. `src/callStatus.ts` works the stages out and `src/taskStatus.ts` shows them. Steering for a stranger without being asked is a job too. The navigator's three closing sentences are captions only. User verdict pending.
+
 ## E20.6 · First exercise · 2026-12-30
 
 Matt wants most flying to be exercises treated as if real, "almost blind", with real calls interrupting them; exercises do not move tension.
@@ -946,3 +954,9 @@ Matt: "More bothered about the independence and unpredictability of the Soviet f
 Pass condition: with no player, Soviet tasks start, change and finish; different seeds develop differently and the same seed repeats; the cruiser and Bear respond to how they are met; afterwards the menu says what happened and why.
 
 The Bear chooses among four aims and the cruiser among four. The cruiser left her fixed circle for a steered course, tested for land and other ships. Two to six hours of their activity pass between flights without moving the world clock. Matt agreed three measures the same day, and that response time feeds confidence but never lowers trust. Encounters get one verdict each. The amounts, odds and times are the agents' guesses. In simulation, 40 worlds over six gaps gave confidence from 0.49 to 0.73 with no player. Not done: warnings, first fire and the skirmish (E12.6), a radio call when shadowing makes her leave. User verdict pending.
+
+## E26.1 · Three kinds of exercise, with results · 2026-12-30
+
+Pass condition: at least three kinds of exercise play differently, the briefing does not give the surprises away, and each ends in a debrief with a result still there next flight.
+
+Tain range and an attack on Ark Royal as the enemy join the search for a hulk. Unit tests place the aircraft through each kind, its surprises, setting aside and saving. Headless Chrome checked the first call of both new kinds, a loss on the range, the debrief and the saved result. One picture confirmed the range marks. No one has flown a complete range or attack sortie, so difficulty is a guess. New wording is captions only.
