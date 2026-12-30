@@ -5,7 +5,7 @@
  */
 import { fetchAsset, loadAsset } from "./assetUrls";
 import { addCreviceDirt, addMottle, bodyLuma, normaliseToPaint } from "./weather";
-import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, innerY, mountY, outerY, tiltAt } from "./shroud";
+import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, coamingCase, innerY, mountY, outerY, tiltAt } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
@@ -13,7 +13,7 @@ import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { buildDials, paintPanelDialContacts, type MountedDial } from "./dials";
-import { FITTED_PANEL_Z, buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
+import { BACK_PANEL_Z, ENGINE_COLUMNS, ENGINE_ROWS, FITTED_PANEL_Z, buildCockpitLayout, usesDetailedCockpit } from "./cockpitLayout";
 import { WINDSCREEN_PROFILE } from "./windscreenProfile";
 import { buildCockpitWarnings } from "./cockpitWarnings";
 import type { Alerts } from "./cockpitAlerts";
@@ -253,7 +253,7 @@ function buildGaugeEars(scene: Scene, parent: TransformNode, layout: boolean): M
   const out: Mesh[] = [];
   const steel = new PBRMaterial("ear-steel", scene); steel.albedoColor = new Color3(0.32, 0.34, 0.37); steel.metallic = 0.7; steel.roughness = 0.5;
   const cap = new PBRMaterial("ear-cap", scene); cap.albedoColor = new Color3(0.15, 0.16, 0.18); cap.metallic = 0.3; cap.roughness = 0.6;
-  const engine = [[0.177, 0.745], [0.238, 0.745], [0.181, 0.793], [0.238, 0.793], [0.177, 0.69], [0.238, 0.69]];
+  const engine = [ENGINE_ROWS.jpt, ENGINE_ROWS.rpm, ENGINE_ROWS.spool].flatMap(y => ENGINE_COLUMNS.map(x => [x, y]));
   engine.forEach(([cx, cy], i) => {
     const flip = i % 2 === 0 ? 1 : -1;
     for (const [dx, dy, d] of [[-0.027 * flip, 0.021, 0.011], [0.026 * flip, -0.021, 0.009]]) {
@@ -337,7 +337,7 @@ function buildPanelPlate(scene: Scene, parent: TransformNode, layout: boolean): 
   // The panel's lower edge is raised across the middle, leaving the footwell open beneath it, as in the photographs.
   const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const bottomY = (x: number): number => 0.5 + 0.145 * smooth(-0.42, -0.38, x) * (1 - smooth(0.4, 0.44, x));
-  const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, layout ? -5.837 : -5.8115)), 8, false).getPoints();
+  const edge = Curve3.CreateCatmullRomSpline(top.map(([x, y]) => new Vector3(x, y, layout ? BACK_PANEL_Z : -5.8115)), 8, false).getPoints();
   const plate = new Mesh("panel-plate", scene);
   const vd = new VertexData(), positions: number[] = [], uv: number[] = [], indices: number[] = [], normals: number[] = [];
   edge.forEach((p, i) => {
@@ -542,14 +542,8 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number,
     style: typeof MOUNT_STYLE[keyof typeof MOUNT_STYLE], instruments: readonly { x: number; r: number }[]): void => {
     const lip = .0035, faceZ = .018, brimZ = layout ? .033 : .0165 + style.hood;
-    // Keep the bezel centers local to their housings and space the starboard cases together.
-    const shift = layout ? (name === "top-case-timer" ? .021 : name === "psi-case" ? .054 : 0) : 0;
-    const movedY = outerY(cx + shift) - outerY(cx);
-    if (layout) {
-      tilt *= .64;
-      if (name === "top-case-asi") halfW -= .008;
-      if (name === "radar-block") halfW -= .004;
-    }
+    const seated = layout ? coamingCase(name === "radar-block" ? "radar" : name === "psi-case" ? "psi" : name === "top-case-asi" ? "asi" : "timer") : undefined;
+    if (seated) ({ tilt, halfW, halfH } = seated);
 
     const loop = (w: number, h: number, z: number) => {
       const radius = Math.min(w, h) * (0.15 + 0.3 * style.round);
@@ -587,11 +581,16 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     body.name = name;
     const mat = satin;
     mat.backFaceCulling = false;
-    keep(body, mat, cx + shift, cy + movedY, layout ? -5.833 : -5.8085);
-    body.rotation.set(layout ? -.19 : style.pitch, layout ? style.yaw * .35 : style.yaw, tilt);
+    keep(body, mat, seated?.x ?? cx, seated?.y ?? cy, layout ? -5.833 : -5.8085);
+    body.rotation.set(layout ? -.19 : style.pitch, seated?.yaw ?? style.yaw, tilt);
 
     const cos = Math.cos(tilt), sin = Math.sin(tilt);
     for (const instrument of instruments) {
+      if (seated) {
+        const key = (Object.keys(TOP_MOUNTS) as (keyof typeof TOP_MOUNTS)[]).find(k => TOP_MOUNTS[k].x === instrument.x)!;
+        mounts.set(instrument.x, { parent: body, x: seated.dials[key]!, y: 0, z: faceZ + 0.004, roll: -tilt });
+        continue;
+      }
       const x = instrument.x - cx, y = mountY(instrument) + style.lift - cy;
       mounts.set(instrument.x, { parent: body, x: x * cos + y * sin, y: y * cos - x * sin, z: faceZ + 0.004 });
     }
@@ -634,12 +633,14 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
     }
   }
   // The terrain-warning placard that stands beside the airspeed indicator in the photographs: a small dark box with a round lens.
-  { const a = TOP_MOUNTS.asi, px = a.x + a.r + (layout ? .040 : .034), py = outerY(px) + .026;
-    const depth = layout ? -5.822 : -5.79;
+  {
+    const seated = layout ? coamingCase("placard") : undefined, a = TOP_MOUNTS.asi, along = a.x + a.r + .034;
+    const px = seated?.x ?? along, py = seated?.y ?? outerY(along) + .026, tilt = seated?.tilt ?? tiltAt(along), depth = layout ? -5.822 : -5.79;
     const box = MeshBuilder.CreateBox("terrain-placard", { width: layout ? .024 : .030, height: 0.05, depth: 0.026 }, scene);
-    keep(box, pbr("terrain-placard-mat", 0.025, 0.027, 0.032, 0.7, 0.2), px, py, depth); box.rotation.z = tiltAt(px);
+    keep(box, pbr("terrain-placard-mat", 0.025, 0.027, 0.032, 0.7, 0.2), px, py, depth); box.rotation.z = tilt;
     const lens = MeshBuilder.CreateCylinder("terrain-lens", { diameter: 0.014, height: 0.01, tessellation: 14 }, scene);
-    keep(lens, pbr("terrain-lens-mat", 0.5, 0.5, 0.52, 0.35, 0.8), px, py - 0.012, depth + .013); lens.rotation.x = Math.PI / 2; lens.rotation.z = tiltAt(px); }
+    keep(lens, pbr("terrain-lens-mat", 0.5, 0.5, 0.52, 0.35, 0.8), px + Math.sin(tilt) * .003, py - Math.cos(tilt) * .003, depth + .013); lens.rotation.x = Math.PI / 2;
+  }
   // The striped handle at the front of the shroud, left side.
   const yellow = pbr("handle-yellow", 0.8, 0.62, 0.05, 0.5, 0), black = pbr("handle-black", 0.03, 0.03, 0.03, 0.6, 0);
   const from = new Vector3(-0.415, 0.86, -5.795), to = new Vector3(-0.34, 0.925, -5.77);
@@ -820,6 +821,36 @@ function removeLegacyWindscreen(meshes: readonly AbstractMesh[]): void {
   }
 }
 
+/** Remnants of the source model's own gauges, merged with parts that stay: [left, right, bottom, top, back, front] in model metres. */
+const GAUGE_REMNANTS = [
+  [-.174, -.110, .850, .955, -5.836, -5.80], // clock surround, setting knob, stopwatch arm and bracket
+  [.214, .262, .836, .884, -5.803, -5.797], // fuel gauge rim
+  [-.250, -.220, .724, .741, -5.809, -5.807], // blank white label backs beside the altimeter
+  [-.030, .020, .660, .700, -5.809, -5.807], // the same under the heading display
+];
+function removeGaugeRemnants(meshes: readonly AbstractMesh[]): void {
+  for (const mesh of meshes) {
+    if (!(mesh instanceof Mesh) || mesh.isDisposed() || !mesh.name.startsWith("static/solid")) continue;
+    const positions = mesh.getVerticesData("position");
+    if (!positions) continue;
+    const original = mesh.getIndices();
+    const indices = original?.length ? original : Array.from({ length: positions.length / 3 }, (_, index) => index);
+    const within = (v: number): number => GAUGE_REMNANTS.findIndex(([left, right, bottom, top, back, front]) => {
+      const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
+      return x >= left && x <= right && y >= bottom && y <= top && z >= back && z <= front;
+    });
+    const kept: number[] = [];
+    for (let i = 0; i < indices.length; i += 3) {
+      const box = within(indices[i]);
+      if (box < 0 || within(indices[i + 1]) !== box || within(indices[i + 2]) !== box) kept.push(indices[i], indices[i + 1], indices[i + 2]);
+    }
+    if (kept.length === indices.length) continue;
+    if (!kept.length) { mesh.dispose(); continue; }
+    mesh.isUnIndexed = false;
+    mesh.setIndices(kept);
+  }
+}
+
 export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): PilotCockpit {
   const root = new TransformNode("pilot-cockpit", scene);
   const layout = usesDetailedCockpit(new URLSearchParams(location.search));
@@ -860,6 +891,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     for (const child of loaderRoot.getChildren()) (child as TransformNode).parent = model;
     loaderRoot.dispose(true);
     if (layout) removeLegacyWindscreen(result.meshes);
+    removeGaugeRemnants(result.meshes);
     // Keep the original controls and airspeed strip, but remove the legacy
     // faces and pointers now driven by buildDials. Their planes sit within a
     // few millimetres of the new plate, even when hidden behind the new faces.
