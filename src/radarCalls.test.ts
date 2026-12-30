@@ -24,7 +24,7 @@ function listen(seconds: number, held: (t: number) => RadarTrack[], { seen = tru
   for (let time = 0; time < seconds; time += 0.25) {
     radio.observe(time, () => ({ time, listener: own, aircraft: [], tracks: [...(seen ? [track(ME, 0, 0, { altitude: 600 })] : []), ...held(time)] }));
     const call = radio.next(time, { busy: false, routine: true });
-    if (call && !/Identified\.$/.test(call.text)) heard.push(call);
+    if (call && call.stationId !== ME && !/Identified\.$/.test(call.text)) heard.push(call);
   }
   return { heard, lines: heard.map(c => c.text.replace("Jackal One, Moray Radar. ", "")), radio };
 }
