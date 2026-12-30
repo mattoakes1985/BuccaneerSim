@@ -40,7 +40,7 @@ test("once attacked she opens fire after a few seconds and stops five minutes af
 
 test("one setting switches her off, and a stopped ship or a distant target gets no fire", () => {
   assert.equal(pass(1, { attackAt: 5, mode: "off" }).shells, 0);
-  assert.equal(pass(1, { attackAt: 5, hits: 4 }).shells, 0);
+  assert.equal(pass(1, { attackAt: 5, hits: 3 }).shells, 0);
   assert.equal(pass(1, { attackAt: 5, apart: 9000 }).shells, 0);
 });
 
@@ -80,4 +80,17 @@ test("going low breaks her radar's hold, coming back up lets her find you again 
   assert.ok(at(8) && !at(20) && !at(26) && at(29), `${at(8)} ${at(20)} ${at(26)} ${at(29)}`);
   assert.ok(splashes > 0);
   assert.ok(followRange(15) < 3000 && followRange(150) === 7000 && followRange(75) > followRange(30));
+});
+
+test("a bomb hit silences her long enough to get clear, and then she fires again", () => {
+  const ship = createCruiser(), guns = createShipGuns(ship, 1), base = createFlightState("airborne", 0, { altitudeMetres: 600 });
+  const salvos: number[] = [];
+  for (let i = 1, held = 0; i <= 70 * 30; i++) {
+    const t = i / 30;
+    if (i === 1 || i === 20 * 30) strikeHit(ship, t);
+    guns.step({ ...base, simulationTime: t, positionNed: { x: ship.motion.north, y: ship.motion.east - 2000, z: -600 }, velocityNed: { x: 0, y: 0, z: 0 } });
+    if (guns.bursts.length > held) salvos.push(t);
+    held = guns.bursts.length;
+  }
+  assert.ok(salvos[0] >= 20 && salvos.every(t => t <= 20 || t >= 40) && salvos.some(t => t > 40), `${salvos[0]}`);
 });

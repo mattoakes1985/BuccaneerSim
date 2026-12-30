@@ -210,3 +210,20 @@ test("at every stage the player is told what to do, where, and when it is done",
   assert.equal(status().state, "done");
   assert.match(status().todo, /^EXERCISE OVER/);
 });
+
+test("landing ends the exercise, and the debrief waits until the aircraft is parked", () => {
+  const run = flyExercise(), [east, north] = fields[0].runways[0].centre, [e, n] = fields[0].stands[0].position, down = { onGround: true, throttle: 0 };
+  const opened: ExerciseEvent[] = [];
+  const step = (x: number, y: number, seconds: number, change: Partial<FlightState>) => { for (let i = 0; i < seconds * 10; i++) opened.push(...stepExercise(run.exercise, { ...createFlightState("runway", 0), ...change, simulationTime: 5000 + i, positionNed: { x, y, z: 0 } }, run.stores, fields, 0.1).filter(v => v.debrief || v.result)); };
+  run.at(north, east, 1, { verticalSpeedMps: -2 });
+  step(north, east, 5, { ...down, velocityNed: { x: 30, y: 0, z: 0 } });
+  assert.equal(run.exercise.phase === "done", false);
+  step(north, east, 20, { ...down, velocityNed: { x: 0, y: 0, z: 0 } });
+  assert.ok(run.exercise.phase === "done" && opened.length === 1 && opened[0].result && !opened[0].debrief, "stopped on the runway");
+  assert.match(exerciseStatus(run.exercise, run.stores)!.next!, /TAXI IN AND PARK, OR PAUSE/);
+  step(n, e, 20, { ...down, velocityNed: { x: 8, y: 0, z: 0 } });
+  assert.equal(opened.length, 1);
+  step(n, e, 20, { ...down, velocityNed: { x: 0, y: 0, z: 0 } });
+  assert.ok(opened.length === 2 && opened[1].debrief && !opened[1].result);
+  assert.match(exerciseStatus(run.exercise, run.stores)!.next!, /^PAUSE FOR THE DEBRIEF/);
+});

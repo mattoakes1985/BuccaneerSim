@@ -3,6 +3,8 @@
  * final, then centreline and glidepath by the mile. It works out the most useful thing to say now; the radio decides
  * when it is sent, and only calls that were sent count as said. Distances, tolerances and wording are provisional.
  */
+import { lineRoom, pathRoom } from "./shipTalkdown.ts";
+
 export interface TalkdownFix {
   time: number;
   /** Changes with the runway. */
@@ -18,6 +20,8 @@ export interface TalkdownFix {
   safeFt(heading: number): number;
   /** Something is on the runway, or about to use it. */
   blocked: boolean; wait: boolean;
+  /** Set when landing on a ship: the wires need closer flying than a runway, right down to the deck. */
+  deck?: { bolter: boolean; unready?: "gear" | "hook" };
 }
 export interface Steer {
   stage: "out" | "in" | "final" | "around";
@@ -48,7 +52,9 @@ const slowingRoom = (speed: number) => Math.max(0, speed ** 2 - APPROACH ** 2) /
 /** Metres needed to be slow and low enough for the glidepath. Height comes off at about one in eighteen. */
 const room = (f: TalkdownFix) => Math.max(slowingRoom(f.speed), (f.altitudeFt - FINAL_FT) * 0.3048 * 18);
 const turnRadius = (speed: number) => speed * speed / (9.81 * Math.tan(30 * DEGREE));
-const DECISION = 1200, HANDS_OFF = 400;
+const DECISION = 1200, HANDS_OFF = 400, DECK_HANDS_OFF = 250;
+/** Already this close to the ship when first heard, there is no time for introductions. */
+const SHORT_FINAL = 2500;
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x));
 const spoken = (angle: number, step: number) => (Math.round(angle / DEGREE / step) * step % 360 + 360) % 360;
@@ -56,12 +62,12 @@ const digits = (degrees: number) => [...String(degrees || 360).padStart(3, "0")]
 /** The nearest height with a phrase that is no lower than this. */
 export const clearHeight = (feet: number) => HEIGHTS.find(h => h >= feet) ?? HEIGHTS[HEIGHTS.length - 1];
 
-const side = (off: number, range: number) => Math.abs(off) <= Math.max(8, range * 0.004) ? "onLine"
-  : Math.abs(off) <= Math.max(25, range * 0.015) ? off > 0 ? "slightRight" : "slightLeft" : off > 0 ? "right" : "left";
+const side = (off: number, range: number, deck = false) => Math.abs(off) <= (deck ? lineRoom(range) : Math.max(8, range * 0.004)) ? "onLine"
+  : Math.abs(off) <= Math.max(deck ? 10 : 25, range * 0.015) ? off > 0 ? "slightRight" : "slightLeft" : off > 0 ? "right" : "left";
 /** Off the line but already coming back to it. */
 const closing = (line: string, rate: number) => line !== "onLine" && rate > 0.02 ? line + "Closing" : line;
-const path = (error: number, range: number) => Math.abs(error) <= Math.max(5, range * 0.003) ? "onPath"
-  : Math.abs(error) <= Math.max(12, range * 0.008) ? error > 0 ? "slightHigh" : "slightLow" : error > 0 ? "high" : "low";
+const path = (error: number, range: number, deck = false) => Math.abs(error) <= (deck ? pathRoom(range) : Math.max(5, range * 0.003)) ? "onPath"
+  : Math.abs(error) <= Math.max(deck ? 5 : 12, range * 0.008) ? error > 0 ? "slightHigh" : "slightLow" : error > 0 ? "high" : "low";
 
 /** Close enough to the centreline, and pointing along it, to start down or be cleared to land. */
 const linedUp = (f: TalkdownFix) => Math.abs(f.right) <= Math.max(40, f.range * 0.015) && Math.abs(wrap(f.heading - f.runwayHeading)) < 0.15;
@@ -71,7 +77,7 @@ const reach = (range: number) => 25 + range * 0.07;
 export function createTalkdown() {
   let id = "", stage: Steer["stage"] | undefined, abeam = 1, descending = false, height = 0;
   let introduced = false, cleared = false, warned = false, decided = false, checked = false, approached = false, began = false, again = false, cutting = false, widening = false, joining = false, told = 0, mile = Infinity;
-  let quietAt = -Infinity, lineAt = -Infinity, pathAt = -Infinity, turnAt = -Infinity, heightAt = -Infinity, assigned: number | undefined, level: number | undefined, speedAt = -Infinity;
+  let quietAt = -Infinity, lineAt = -Infinity, pathAt = -Infinity, turnAt = -Infinity, heightAt = -Infinity, assigned: number | undefined, level: number | undefined, speedAt = -Infinity, remindedAt = -Infinity;
   let steer: Steer | undefined, last: { time: number; heading: number } | undefined, rate = 0;
 
   const enter = (next: Steer["stage"], f: TalkdownFix) => {
@@ -83,7 +89,7 @@ export function createTalkdown() {
   };
   function move(f: TalkdownFix) {
     const { range: d, right: r } = f, off = Math.abs(wrap(f.heading - f.runwayHeading)), across = Math.abs(r);
-    if (!stage) enter(d > 1800 && off < 0.6 && across < 150 + d * 0.05 && (d < GLIDE_START ? f.error < 100 && f.speed < TOO_FAST : d - GLIDE_START > room(f) * 0.8) ? "final" : d > LATE_JOIN && across < d * 0.8 && d + across / 2 - GLIDE_START > room(f) ? "in" : "out", f);
+    if (!stage) enter(d > (f.deck ? 500 : 1800) && off < 0.6 && across < 150 + d * 0.05 && (d < GLIDE_START ? f.error < 100 && f.speed < TOO_FAST : d - GLIDE_START > room(f) * 0.8) ? "final" : d > LATE_JOIN && across < d * 0.8 && d + across / 2 - GLIDE_START > room(f) ? "in" : "out", f);
     if (stage === "around" && (d < -1500 || across > 2500 || d > 4000)) enter("out", f);
     if (stage === "out" && ((d > OUT_RANGE && f.speed < PATTERN_FAST && f.altitudeFt < height + 1500) || d > 2 * OUT_RANGE)) enter("in", f);
     if (stage === "in" && d < (across > 1200 ? LATE_JOIN : LATE_JOIN - 1000)) { enter("out", f); again = introduced; }
@@ -135,9 +141,13 @@ export function createTalkdown() {
       if (last && f.time > last.time) rate += (Math.abs(wrap(f.heading - last.heading)) / (f.time - last.time) - rate) * Math.min(1, f.time - last.time);
       last = f;
       move(f);
+      // Past the wires without catching one.
+      const missed = !!f.deck && stage === "final" && (f.deck.bolter || f.range < -150);
+      if (f.deck && !introduced && stage === "final" && f.range < SHORT_FINAL) introduced = checked = began = true;
       steer = direct(f);
       const { time, range: d, right: r, error } = f, gap = time - quietAt;
-      if (!introduced) return { keys: ["identified", "runway" + f.number] };
+      if (!introduced) return { keys: ["identified", f.deck ? "recovery" : "runway" + f.number] };
+      if (missed) return { keys: ["bolter"], urgent: true };
       const off = wrap(steer.heading - f.heading);
       // Coming back from the outbound leg, always turn towards the centreline.
       const rightTurn = stage === "in" && Math.abs(off) > 2 ? r > 0 : off > 0;
@@ -164,13 +174,21 @@ export function createTalkdown() {
         return { keys: told % 2 || wrong || Math.abs(off) > 0.2 || miles < 2 ? ["milesOut", ...[...String(Math.max(1, miles))].map(n => "digit" + n), miles > 1 ? "miles" : "mile"] : ["holding"] };
       }
 
-      if (d < HANDS_OFF) return undefined;
-      const wide = (d < 8000 && Math.abs(r) > reach(d)) || (d < LATE_DESCENT && !descending), high = d < 6000 && error > 25 + d * 0.03, low = d < 3000 && error < -(12 + d * 0.012);
+      if (d < (f.deck ? DECK_HANDS_OFF : HANDS_OFF)) return undefined;
+      const wide = (d < 8000 && Math.abs(r) > (f.deck ? 10 + d * 0.07 : reach(d))) || (d < LATE_DESCENT && !descending), high = d < 6000 && error > (f.deck ? 8 : 25) + d * 0.03, low = d < 3000 && error < -((f.deck ? 4 : 12) + d * 0.012);
       const fast = (d < 8000 && f.speed > TOO_FAST) || (d < 3000 && f.speed > TOO_FAST_NEAR), unsafe = wide || high || low || fast;
       // Far enough out there is time to say why.
       if (unsafe && d > 4000) return { keys: [fast ? "breakFast" : "breakOff"], urgent: true };
       if (unsafe || (f.blocked && d < 2500) || (f.wait && !cleared && d < 1500)) return { keys: ["goAround"], urgent: true };
+      if (f.deck && decided) {
+        // Whichever is further out, over and over, until the wires.
+        if (gap < 0.5) return undefined;
+        const across = side(r, d, true), glide = path(error, d, true);
+        const first = across === "onLine" ? glide !== "onPath" || pathAt < lineAt : glide !== "onPath" && Math.abs(error) / pathRoom(d) > Math.abs(r) / lineRoom(d);
+        return { keys: [first ? glide : closing(across, Math.sin(f.heading - f.runwayHeading) * -Math.sign(r))] };
+      }
       if (gap < 1.2 || decided) return undefined;
+      if (f.deck?.unready && checked && d < 7000 && time - remindedAt > 10) return { keys: [f.deck.unready] };
       if (d <= DECISION) return { keys: ["decision"] };
       if (!f.wait && !cleared && d < 4 * MILE && linedUp(f)) return { keys: ["clear"] };
       if (f.wait && !cleared && !warned && d < 3.5 * MILE) return { keys: ["continue"] };
@@ -180,7 +198,7 @@ export function createTalkdown() {
       if (descending && !began && d > 4000) return { keys: ["beginDescent"] };
       const slope = f.speed * Math.tan(3 * DEGREE);
       if (!descending && linedUp(f) && !approached && -error < 18 * slope) return { keys: ["approachDescent"] };
-      const line = closing(side(r, d), Math.sin(f.heading - f.runwayHeading) * -Math.sign(r)), glide = path(error, d), correction = Math.abs(off) > 1.5 * DEGREE;
+      const line = closing(side(r, d, !!f.deck), Math.sin(f.heading - f.runwayHeading) * -Math.sign(r)), glide = path(error, d, !!f.deck), correction = Math.abs(off) > 1.5 * DEGREE;
       const next = Math.floor(d / MILE) + 1;
       if (next <= Math.min(6, mile) && next * MILE - d < 500) return { keys: ["mile" + next, line, ...(correction ? turn(1) : descending ? [glide] : [])] };
       // Leave the air clear for the next mile.
@@ -201,8 +219,9 @@ export function createTalkdown() {
       if (has("milesOut") || has("holding")) told++;
       if (has("clear")) cleared = true;
       if (has("continue")) warned = true;
+      if (has("gear") || has("hook")) remindedAt = end;
       if (has("decision")) decided = true;
-      if (has("goAround") || has("breakOff") || has("breakFast")) { stage = "around"; again = has("goAround"); checked = false; cleared = warned = decided = descending = approached = began = false; assigned = level = undefined; }
+      if (has("goAround") || has("bolter") || has("breakOff") || has("breakFast")) { stage = "around"; again = has("goAround") || has("bolter"); checked = false; cleared = warned = decided = descending = approached = began = false; assigned = level = undefined; }
       if (has("approachDescent")) approached = true;
       if (has("beginDescent")) began = true;
       const feet = keys.find(k => k.startsWith("feet"));

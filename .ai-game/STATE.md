@@ -929,7 +929,7 @@ Matt, after flying: "it's hard to know when a mission is completed exactly when 
 
 Pass condition: for the Bear and the cruiser, the player is told what is still wanted, the moment it counts, and an end that says the job is done and what comes next; the same in the cockpit, outside, on a phone and on the map.
 
-The likely cause: the mission line was hidden in the desktop cockpit, and nothing ever said a job was over. `src/callStatus.ts` works the stages out and `src/taskStatus.ts` shows them. Steering for a stranger without being asked is a job too. The navigator's three closing sentences are captions only. User verdict pending.
+The likely cause: the mission line was hidden in the desktop cockpit, and nothing ever said a job was over. `src/callStatus.ts` works the stages out and `src/taskStatus.ts` shows them. Steering for a stranger without being asked is a job too.. User verdict pending.
 
 ## E20.6 · First exercise · 2026-12-30
 
@@ -1001,8 +1001,22 @@ Pass condition: on an ordinary flight more of radar's calls are to others than t
 
 Six simulated half-hour flights (three seeds, at 100 m and 900 m): 72 to 80% of radar's calls went to the player before, 11 to 31% after. The radio is in use 20 to 29% of the time, up from 14 to 17%. The cooldowns are guesses to be judged by ear. Not flown by anyone.
 
+## E07.3 · Landing on Ark Royal and taxiing in · 2026-12-30
+
+Pass condition: from anywhere within 30 NM, doing only what the ship says brings the aircraft to the wires; after any landing the player can taxi in and park before the debrief.
+
+Sixty simulated approaches from random places, headings and speeds: none waved off, all within 8 m of the line and 7 m of the slope at 250 m. The trimmed approach start flown by the real flight model is talked to a wire with no wave-off. These used a simple simulated pilot, not a person. Tolerances and wording are guesses.
+
 ## One layout for the flying screen · 2026-12-30
 
 Pass condition: one line for the job, one place for voices, a small map by default, and no two items overlapping on phone or desktop.
 
 Headless Chrome measured every on-screen item for overlap in the chase and cockpit views, airborne and on the deck, with two people talking at once, at 844x372, 740x325, 390x700, 1280x720 and 1000x620. Left over: on the shortest phone held sideways, the job line can touch the corner of the small map; the TAP FOR SOUND button, gone after the first touch, can cross a caption. Not tried on a real iPhone or flown by anyone. Which items are hidden, and when, is the agent's choice.
+
+## E13.1/E19.1/E20.2 · Harder to damage the Buccaneer, easier to damage a ship · 2026-12-30
+
+Matt, after flying: "it seems very easy to damage the aircraft - bombing a ship hurts me more than the ship, and turning hard rips the wings off!"
+
+Pass condition: a full-stick turn never bends her, including with take-off trim left on; a sustained overload does, after a visible warning; a level drop at 200 ft is free of her own blast; a bomb hit on the cruiser gives time to get clear.
+
+Causes found: (1) own blast reached 150 m while the ship exercise orders the player below 500 ft, and every bomb of a stick added up; (2) damage began at 6.5 G, but full stick with take-off trim left on reaches 8 G at about 560 kt, costing over a third of a wing in one turn, and nothing healed or warned. Now: blast 45 m, nearest bomb only; strain above 7.5 G must build up to 2 G-seconds, with OVER-G on the existing warning line; shells do 40% less; the cruiser is silenced for 20 s by each hit, stops at three and sinks from four. All figures are provisional game values. Not flown by anyone.

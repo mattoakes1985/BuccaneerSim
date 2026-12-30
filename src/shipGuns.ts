@@ -12,7 +12,7 @@ import type { SurfaceShip } from "./sovietCruiser.ts";
 export const RETURN_FIRE: "attacked" | "off" = "attacked";
 
 const REACTION_SECONDS = 5, /** Her gun radar is on the target this long before she fires. */ TRACK_SECONDS = 2.5, CEASE_SECONDS = 300;
-const RANGE_METRES = 7000, SHELL_MPS = 700, SALVO_SECONDS = 1.2, SHELLS = 4;
+const RANGE_METRES = 7000, /** A bomb hit silences her this long: time to get clear. */ STUNNED_SECONDS = 20, SHELL_MPS = 700, SALVO_SECONDS = 1.2, SHELLS = 4;
 /** Spread of the bursts along each axis: a fixed part and a part that grows with range. */
 const SPREAD_METRES = 50, SPREAD_PER_METRE = 0.025;
 /**
@@ -31,7 +31,7 @@ export const BURST_SECONDS = 8;
 export interface Burst { north: number; east: number; altitude: number; at: number; done?: boolean; /** Went into the sea: harmless. */ splash?: boolean }
 
 export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_FIRE = RETURN_FIRE) {
-  let attacks = ship.hits + ship.nearMisses, provokedAt = -Infinity, openAt = Infinity, nextAt = 0, random = seed >>> 0 || 1;
+  let attacks = ship.hits + ship.nearMisses, struck = ship.hits, stunnedUntil = -Infinity, provokedAt = -Infinity, openAt = Infinity, nextAt = 0, random = seed >>> 0 || 1;
   let followedFrom = Infinity, followedAt = -Infinity;
   const bursts: Burst[] = [];
   const chance = () => {
@@ -61,6 +61,8 @@ export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_
         provokedAt = now;
         attacks = total;
       }
+      if (ship.hits > struck) stunnedUntil = now + STUNNED_SECONDS;
+      struck = ship.hits;
       while (bursts.length && now - bursts[0].at > BURST_SECONDS) bursts.shift();
       const { x: north, y: east } = flight.positionNed, altitude = -flight.positionNed.z;
       for (const b of bursts) {
@@ -69,7 +71,7 @@ export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_
         if (b.splash) continue;
         const range = Math.hypot(b.north - north, b.east - east, b.altitude - altitude);
         if (range >= LETHAL_METRES || flight.onGround) continue;
-        const force = 0.4 + 0.6 * (1 - range / LETHAL_METRES), part = chance();
+        const force = 0.6 * (0.4 + 0.6 * (1 - range / LETHAL_METRES)), part = chance();
         const side = (b.east - east) * Math.cos(flight.headingRadians) - (b.north - north) * Math.sin(flight.headingRadians) < 0 ? -1 : 1;
         knock(flight, { drag: 0.2 * force, ...(part < 0.4 ? { wing: side * 0.4 * force } : part < 0.6 ? { engine: 0.4 * force } : part < 0.8 ? { leak: 3 * force } : { controls: 0.3 * force }) });
       }
@@ -79,7 +81,7 @@ export function createShipGuns(ship: SurfaceShip, seed = 1, mode: typeof RETURN_
         followedFrom = Math.min(followedFrom, now);
         followedAt = now;
       } else if (now - followedAt > LOSE_SECONDS) followedFrom = Infinity;
-      if (!firing(now) || now < followedFrom + REACTION_SECONDS || flight.onGround || range > RANGE_METRES || now < nextAt) return;
+      if (!firing(now) || now < followedFrom + REACTION_SECONDS || flight.onGround || range > RANGE_METRES || now < stunnedUntil || now < nextAt) return;
       // Hits put guns out of action. She aims where a steady course would take the target, so turning spoils her aim.
       nextAt = now + SALVO_SECONDS * (1 + 0.5 * ship.hits);
       const seconds = range / SHELL_MPS, width = (SPREAD_METRES + SPREAD_PER_METRE * range) * (1 + LOW_SPREAD * lowness(altitude));

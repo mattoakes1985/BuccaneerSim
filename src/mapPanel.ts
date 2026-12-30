@@ -7,7 +7,8 @@ import type { radarReports } from "./radarPicture";
 import type { InputCommand } from "./inputCommands";
 import type { FlightState } from "./simulation";
 import type { TerrainStore } from "./terrain";
-import { offset, type Airfield } from "./airfieldGeometry";
+import { ANGLE, carrierPose } from "./carrier";
+import { offset, type Airfield, type Runway } from "./airfieldGeometry";
 import type { LandingRunway } from "./landing";
 import { allChoices, ARK_POINT, pointChoices, taskPoint, type Choice, type Task } from "./missionChoices";
 import type { Order } from "./orders";
@@ -358,7 +359,9 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       }
     }
 
-    const final = runways?.current()?.runway;
+    // The deck moves, so its way in is drawn from where the ship is now.
+    const ship = tasks?.stores().objective === "ark" ? carrierPose(now) : undefined;
+    const final: Pick<Runway, "centre" | "heading" | "length" | "numbers"> | undefined = ship ? { centre: [ship.east, ship.north], heading: ship.heading - ANGLE, length: 0, numbers: ["ARK", ""] } : runways?.current()?.runway;
     if (final) {
       // The way in: five miles of centreline out from the threshold.
       const [e, n] = offset(final.centre, final.heading, -final.length / 2), [oe, on] = offset(final.centre, final.heading, -final.length / 2 - 5 * NM);

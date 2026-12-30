@@ -60,6 +60,10 @@ The Phantoms keep clear of the runway you chose once you are lined up within 10 
 
 `src/landing.ts` holds the choice. `?land=kinloss-26` picks a runway in a link, and with `start=lossie-final` starts you on its final approach.
 
+## After landing
+
+Nothing ends at touchdown. Turn off when you are slow enough and the line under the mission gives a heading and distance to the nearest apron. It is a straight line, so choose your own taxiways. After an exercise the debrief opens once you have stood still at idle for six seconds, off the runways or clear of Ark Royal's landing area. Pausing opens it sooner. `src/parking.ts` decides what counts as parked.
+
 ## Being talked down
 
 A radar controller, Moray Talkdown, can talk you down to the runway you chose. In flight within 30 NM of the airfield you are landing at, press **Q**, then **Approach**, then **Request talkdown**. With an airfield as the objective, **Q**, **Navigator**, **Talk me down** does the same. The same button ends it, and so does landing or choosing another objective.

@@ -305,4 +305,7 @@
 "invernessAhead":{"at":370.07392,"seconds":1.31732},
 "toInverness":{"at":371.50009,"seconds":1.23342},
 "runway06":{"at":372.84236,"seconds":1.06789},
-"runway24":{"at":374.01909,"seconds":0.85837}}
+"runway24":{"at":374.01909,"seconds":0.85837},
+"jobDone":{"at":374.9863,"seconds":2.75406},
+"backToExercise":{"at":377.84921,"seconds":2.50463},
+"jobOver":{"at":380.46268,"seconds":0.78853}}

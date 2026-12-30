@@ -3,7 +3,7 @@
  * There are three kinds. This file has what they share and the search for a hulk; the others are in rangeExercise.ts and redExercise.ts.
  * The hulk has orange bands, so nobody has to guess whether a bomb is for real once she has been seen.
  * It is flown in the lasting world, but nothing in it touches tension: its targets are never among the ships the theatre watches.
- * Taking up any other task sets the exercise aside with its clock stopped, and choosing it again carries on. Landing ends it.
+ * Taking up any other task sets the exercise aside with its clock stopped, and choosing it again carries on. Landing ends it, and parking opens the debrief.
  * Pure functions over plain data. Positions, times and limits are provisional game values.
  */
 import { reason, USUAL, type ExerciseKind, type ExerciseResult, type Terms } from "./exerciseResults.ts";
@@ -11,6 +11,7 @@ import { HULK, isExerciseTarget, RANGE_TARGET, shipMotion } from "./fleet.ts";
 import { fieldName, landingRunways, nearestFields } from "./landing.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { ARK_POINT, START_POINT, type Task } from "./missionChoices.ts";
+import { parked } from "./parking.ts";
 import { timeText, type ChartPoint, type ContactCall, type Place } from "./navigation.ts";
 import { createRange, rangeLines, rangeMark, rangeTasking, rangeTodo, stepRange, type RangeWork } from "./rangeExercise.ts";
 import { AT_START_NM, createRed, redLines, redMark, redTasking, stepRed, type RedWork } from "./redExercise.ts";
@@ -31,6 +32,8 @@ export const AREAS: readonly Place[] = [
 const TWISTS = { ship: ["none", "moved", "diverted"], range: ["none", "foul", "second", "diverted"], red: ["none", "picket", "diverted"] } as const satisfies Record<ExerciseKind, readonly string[]>;
 export type Twist = (typeof TWISTS)[ExerciseKind][number];
 export const ATTACK_WITHIN = 900, LOW_FT = 500, LOW_SHARE = 0.8;
+/** Slow enough to turn off the runway, metres per second, and how long to stand still before the debrief opens. */
+const TAXI_SPEED = 10, PARKED_SECONDS = 6;
 const SIGHT_SECONDS = 5, AREA_NM = 10, RUN_IN_NM = 2, SEARCH_SECONDS = 240, SEARCH_NM = 6;
 /** A report leaves the plot after half an hour, so a slow crew is given another first. */
 const STALE_SECONDS = 1500;
@@ -78,6 +81,11 @@ export interface Exercise {
   range?: RangeWork;
   red?: RedWork;
   debrief?: Debrief;
+  /** Seconds parked since landing, and whether the debrief has been opened. */
+  parkedFor?: number;
+  /** Landed on the ship rather than ashore. */
+  aboard?: boolean;
+  debriefed?: boolean;
 }
 export interface Debrief { title: string; lines: { met?: boolean; text: string }[] }
 /** Things for the crew panel and the map to do, in this order. */
@@ -159,12 +167,13 @@ const FIRST_REPORT_NM = { steady: 3, usual: 5, hard: 7 }, LATER_REPORT_NM = 2;
  */
 export function exerciseStatus(exercise: Exercise, stores: Stores): TaskStatus | undefined {
   const { phase, target, finished, debrief, range, red } = exercise;
-  if (debrief) return { state: finished?.well ? "done" : "ended", todo: debrief.title.replace("DEBRIEF", "OVER"), next: "PAUSE FOR THE DEBRIEF AND THE NEXT ONE" };
+  if (debrief) return { state: finished?.well ? "done" : "ended", todo: debrief.title.replace("DEBRIEF", "OVER"), next: exercise.debriefed ? "PAUSE FOR THE DEBRIEF AND THE NEXT ONE"
+    : `${exercise.aboard ? "FOLLOW THE MARSHAL" : "TAXI IN"} AND PARK, OR PAUSE, FOR THE DEBRIEF` };
   if (!onExercise(stores)) return undefined;
   const home = goHome(exercise);
   const here = (): TaskStatus => {
     if (phase === "recover") {
-      return { state: "open", todo: exercise.onGround ? "STOP TO FINISH THE EXERCISE" : `LAND AT ${home.name.toUpperCase()} TO FINISH`,
+      return { state: "open", todo: exercise.onGround ? "SLOW DOWN TO FINISH THE EXERCISE" : `LAND AT ${home.name.toUpperCase()} TO FINISH`,
         mark: { id: home.id, label: "LAND HERE" } };
     }
     if (range) return { state: "open", todo: rangeTodo(exercise, range), next: "THEN LAND", mark: { id: RANGE_TARGET, label: "BOMB HERE" } };
@@ -195,7 +204,14 @@ function freshReport(exercise: Exercise, time: number, errorNm: number, words: s
 
 /** Call after every flight step. */
 export function stepExercise(exercise: Exercise, flight: FlightState, stores: Stores, fields: readonly Airfield[], seconds = SIMULATION_STEP_SECONDS): ExerciseEvent[] {
-  if (exercise.phase === "done") return [];
+  if (exercise.phase === "done") {
+    // The crew taxi in first. Until then the debrief can be had by pausing.
+    if (exercise.debriefed) return [];
+    exercise.parkedFor = parked(flight, fields) ? (exercise.parkedFor ?? 0) + seconds : 0;
+    if (exercise.parkedFor < PARKED_SECONDS && !flight.lost) return [];
+    exercise.debriefed = true;
+    return [{ debrief: exercise.debrief }];
+  }
   const { target: hulk, kind } = exercise, time = flight.simulationTime, events: ExerciseEvent[] = [];
   const own = { north: flight.positionNed.x, east: flight.positionNed.y }, range = nmBetween(own, hulk.motion);
   if (kind === "ship") stepSurfaceShip(hulk, seconds, time);
@@ -214,7 +230,7 @@ export function stepExercise(exercise: Exercise, flight: FlightState, stores: St
   if (inAir) {
     if (flight.heightAboveGroundMeters > 30) exercise.flown = true;
     exercise.sinkRate = -flight.verticalSpeedMps;
-  } else if (exercise.flown && (aboard || (flight.onGround && Math.hypot(flight.velocityNed.x, flight.velocityNed.y) < 5 && flight.carrier?.phase !== "arrest")))
+  } else if (exercise.flown && (aboard || (flight.onGround && Math.hypot(flight.velocityNed.x, flight.velocityNed.y) < TAXI_SPEED && flight.carrier?.phase !== "arrest")))
     return [finish(exercise, flight, stores, fields)];
 
   const aside = !onExercise(stores), others = hitsOnOthers(stores);
@@ -305,7 +321,10 @@ function finish(exercise: Exercise, flight: FlightState, stores: Stores, fields:
   if (exercise.breaks && exercise.away >= 1) lines.push({ text: `Set aside for ${timeText(exercise.away)} for another task. That does not count against you.` });
   const judged = lines.filter(l => l.met !== undefined), met = judged.filter(l => l.met).length;
   exercise.debrief = { title: `EXERCISE DEBRIEF · ${met} OF ${judged.length}`, lines };
-  return { debrief: exercise.debrief, result: { kind: exercise.kind, time: flight.simulationTime, met, of: judged.length,
+  // Losing the aircraft leaves nothing to park.
+  exercise.debriefed = !!flight.lost;
+  exercise.aboard = flight.carrier?.phase === "stopped";
+  return { ...(flight.lost ? { debrief: exercise.debrief } : {}), result: { kind: exercise.kind, time: flight.simulationTime, met, of: judged.length,
     ...(flight.lost ? { lost: true } : {}), ...(work.figure === undefined ? {} : { figure: work.figure }) } };
 }
 

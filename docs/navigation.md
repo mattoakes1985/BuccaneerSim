@@ -51,7 +51,7 @@ The plain arrow keys still fly the aircraft. A HOTAS binds "Map" and "Next map p
 
 ## The job in hand
 
-While there is a job to do, the mission line says what is still wanted and the course and distance to it. What comes next is added for the first nine seconds. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`.
+While there is a job to do, the mission line says what is still wanted and the course and distance to it. What comes next is added for the first nine seconds. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`. With an unknown aircraft the job lasts until Sabre is heard to release you, and the line says so if you drift more than 5 NM away. Nothing is lost by drifting; it is a reminder. While you stay with a contact you have named, the navigator keeps its mark up to date out to 15 NM, so the distance shown and the job agree.
 
 ## Your position is an estimate
 
@@ -90,7 +90,7 @@ The state of the world shapes the next exercise. It shifts the odds and never se
 - When Command trusts you, the first report is vaguer, the aims are tighter and there is always a surprise. When it does not, reports are better, the aims are easier and Tain range is more likely, which is a fair way back.
 - How well you do moves that trust a little, and losing the aircraft costs some. Exercises never move tension or Soviet confidence.
 
-The line under the mission always says what to do now and what comes next, and turns green when a stage is finished. An exercise is over when you have landed where you were told and stopped; the debrief then opens. The map opens with both you and the job in view, until you move or zoom it. While you search, the ring is the area of the last report, not where the ship is.
+The line under the mission always says what to do now and what comes next, and turns green when a stage is finished. An exercise is over when you have landed and slowed to taxi speed. Taxi in and park, and the debrief opens; pause to see it sooner. The map opens with both you and the job in view, until you move or zoom it. While you search, the ring is the area of the last report, not where the ship is.
 
 ### Attack on Ark Royal
 
@@ -98,7 +98,7 @@ You are the enemy. Fly to **Attack start** on the map, then attack her. The rele
 
 ### Tain range
 
-Four bombs, one on each pass, within 15 minutes of flying. The range controller gives the distance and clock direction of each. An average miss of 80 m or less meets the aim. Do what the controller says: things can change. Drop from above 600 ft, because your own blast reaches 150 m. Rosehearty and Garvie Island are outside the present terrain.
+Four bombs, one on each pass, within 15 minutes of flying. The range controller gives the distance and clock direction of each. An average miss of 80 m or less meets the aim. Do what the controller says: things can change. Drop from above 300 ft, well clear of your own blast. Rosehearty and Garvie Island are outside the present terrain.
 
 ### Finding a ship
 
@@ -106,7 +106,7 @@ You are told where a hostile ship was reported, to sink her within 15 minutes of
 
 - Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
 - After four minutes of searching near the reported position you are given a better one.
-- Two hits stop her. You are then told where to land. Landing, or losing the aircraft, ends the exercise and pauses on a debrief. **NEXT EXERCISE** starts another.
+- Two hits stop her. You are then told where to land. Landing ends the exercise, and the debrief opens once you have parked. Losing the aircraft opens it at once. **NEXT EXERCISE** starts another.
 - The mission line begins with **EXERCISE**. Taking another task on the map or over the radio sets the exercise aside with its clock stopped, at no cost. Choose it on the map to carry on.
 - A real call opens with "No duff, no duff", the services' words for "this is not part of the exercise". Agree to it and the mission line begins with **REAL**; the exercise waits and is taken up again by itself once the controller is done with you. Say "Unable" and the exercise carries on, with the usual cost of turning an order down.
 - It is flown in the saved Moray world with your real fuel and bombs. Hits on the hulk do not change tension. Bombs on any other ship are real, and the debrief says so.

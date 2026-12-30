@@ -37,7 +37,7 @@ export function createRange(base: Exercise, random: () => number, stores: Stores
     target: { ...base.target, id: RANGE_TARGET, north0: mark.north, east0: mark.east, motion: { north: mark.north, east: mark.east, heading: 0, northMps: 0, eastMps: 0 }, named: true },
     range: { mark, allowed: Math.min(RANGE_BOMBS, stores.remaining), drops: [], loaded: stores.remaining, lastAt: -Infinity, foulAt: Infinity, clearAt: Infinity, changeAfter: random() < 0.5 ? 1 : 2, closed: false } };
 }
-export const rangeTasking = ({ terms }: Exercise) => `Tain range is yours for ${RANGE_SECONDS / 60} minutes. ${RANGE_BOMBS} bombs, one on each pass, within ${AIM_METRES[terms.standard]} metres on average. Drop from above 600 feet, clear of your own blast. Do as the range controller says.`;
+export const rangeTasking = ({ terms }: Exercise) => `Tain range is yours for ${RANGE_SECONDS / 60} minutes. ${RANGE_BOMBS} bombs, one on each pass, within ${AIM_METRES[terms.standard]} metres on average. Drop from above 300 feet, clear of your own blast. Do as the range controller says.`;
 export const rangeTodo = ({ elapsed }: Exercise, range: RangeWork) => elapsed >= range.foulAt && elapsed < range.clearAt ? "RANGE FOUL · DO NOT DROP"
   : `BOMB THE MARK, ONE EACH PASS · ${range.drops.filter(d => d.counted).length} OF ${range.allowed} DONE`;
 export const rangeMark = ({ range }: Exercise): ChartPoint[] => range ? [{ id: RANGE_TARGET, name: "Tain range", kind: "target", ...range.mark }] : [];
