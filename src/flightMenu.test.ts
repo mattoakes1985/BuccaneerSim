@@ -1,34 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { briefingFrom, drills, flightFrom, newBriefing, readBriefing, worldStarts, type DrillId, type WorldStart } from "./flightMenu.ts";
+import { briefingFrom, flightFrom, newBriefing, readBriefing, worldStarts, type WorldStart } from "./flightMenu.ts";
 import { readPlan, setPlan } from "./missions.ts";
 import { isSceneLink, worldSummary } from "./worldStore.ts";
 
-const link = (briefing: Parameters<typeof flightFrom>[0]) => {
-  const url = new URL("https://example.test/?region=moray&training=1&target=bravo"), { area, plan } = flightFrom(briefing);
-  setPlan(url, plan);
-  return { params: url.searchParams, area, plan };
-};
-
-test("flights in the lasting world use the save, whatever was flown before", () => {
+test("every start flies in the saved world, and the menu reopens on the same choices", () => {
   for (const start of Object.keys(worldStarts) as WorldStart[]) {
-    const { params, area } = link({ ...newBriefing(), start });
-    assert.equal(area, "moray");
-    assert.ok(!isSceneLink(params));
-    assert.deepEqual(readPlan(params), { start, objective: "free", loadout: 8, weather: "broken", sea: "breeze" });
+    const url = new URL("https://example.test/?region=moray&target=bravo&objective=target"), briefing = { ...newBriefing(), start, loadout: 4 as const };
+    setPlan(url, flightFrom(briefing));
+    assert.ok(!isSceneLink(url.searchParams));
+    assert.deepEqual(readPlan(url.searchParams), { ...briefing, objective: "free" });
+    assert.deepEqual(briefingFrom(readPlan(url.searchParams), newBriefing()), briefing);
   }
-});
-test("training flights leave the save alone, and the menu reopens on the same drill", () => {
-  for (const drill of Object.keys(drills) as DrillId[]) {
-    const briefing = { ...newBriefing(), page: "training" as const, drill }, { params, area } = link(briefing), plan = readPlan(params);
-    assert.ok(isSceneLink(params), drill);
-    assert.equal(plan.objective, drills[drill].plan.objective);
-    assert.deepEqual(briefingFrom(plan, area, newBriefing()), briefing);
-  }
+  assert.equal(briefingFrom({ start: "approach", objective: "ark" }, { ...newBriefing(), start: "deck" }).start, "deck");
 });
 test("the last flight is remembered, and damaged notes fall back", () => {
-  const last = { page: "training", start: "deck", drill: "ark", loadout: 4, weather: "mist", sea: "rough" };
-  assert.deepEqual(readBriefing(JSON.stringify(last)), { ...last, page: "world" });
+  const last = { start: "deck", loadout: 4, weather: "mist", sea: "rough" };
+  assert.deepEqual(readBriefing(JSON.stringify(last)), last);
   for (const text of [null, "", "null", "[]", "{", '{"start":"toString","loadout":5,"sea":3}']) assert.deepEqual(readBriefing(text), newBriefing());
 });
 test("the menu reports the alert state, and calm for older saves", () => {

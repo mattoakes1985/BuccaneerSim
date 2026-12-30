@@ -15,7 +15,6 @@
   "dependencies": {
     "@babylonjs/core": "^8.0.0",
     "@babylonjs/loaders": "^8.56.2",
-    "@fontsource/covered-by-your-grace": "^6.0.0",
     "@fontsource/oswald": "^6.0.2",
     "@fontsource/special-elite": "^6.0.0",
     "@mediapipe/tasks-vision": "^1.3.0",

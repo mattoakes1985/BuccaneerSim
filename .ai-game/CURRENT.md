@@ -5,7 +5,7 @@ Updated 2026-12-30. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-Start menu is in review on `claude/project-thread-esal9z`: `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. `training=1` in a link keeps a flight away from the saved world. User verdict pending.
+Start menu is in review on `claude/project-thread-esal9z`: `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. User verdict pending.
 
 E09.3 missions on the map is in review on `claude/project-thread-9j2emg`: the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight. Next: orders from the world (E12, E20) through `assign`.
 

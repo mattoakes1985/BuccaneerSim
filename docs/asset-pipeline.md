@@ -48,9 +48,9 @@ F11.3 merged in PR #46 (d80f13f); CI passed and PR browser tests verified remote
 
 ## Start menu pictures
 
-The desk, manila folder, typed sheet, paper charts and small objects in `src/briefing/` are made by two scripts, not taken from anywhere:
+The desk, manila folder, typed sheet, paper chart, wax pencil marks and small objects in `src/briefing/` are made by two scripts, not taken from anywhere:
 
-1. `python3 -I scripts/build-briefing-charts.py <font.ttf> <folder>` prints the charts from the game's own ground data. Any condensed sans serif font will do; Cabin (OFL) was used. The danger area and its limits are invented.
+1. `python3 -I scripts/build-briefing-charts.py <font.ttf> <folder>` prints the chart from the game's own ground data. Any condensed sans serif font will do; Cabin (OFL) was used. The danger area and its limits are invented.
 2. `python3 scripts/build-briefing-props.py <folder> src/briefing` renders everything with Blender's Cycles (`pip install bpy`). Add names such as `sheet slip` to render only those, and set `DRAFT=50` for a quick look.
 
-They total about 600 kB and are bundled by Vite, not published to R2, because the menu is the first thing shown. The charts contain OS data © Crown copyright and database right 2026.
+They total about 500 kB and are bundled by Vite, not published to R2, because the menu is the first thing shown. The chart contains OS data © Crown copyright and database right 2026.

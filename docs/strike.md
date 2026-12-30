@@ -1,13 +1,10 @@
 # Coastal strike and crew
 
-The start menu has two pages.
+The start menu opens the lasting Moray theatre. **Carry on** flies at once with the start point, bombs and weather you used last. Start in the air, on runway 05 at Lossiemouth or on Ark Royal's catapult. **Start a new world** asks first, then replaces the saved one.
 
-- **Your world** is the lasting Moray theatre. **Carry on** flies at once with the start point, bombs and weather you used last. Start in the air, on runway 05 at Lossiemouth or on Ark Royal's catapult. **Start a new world** asks first, then replaces the saved one.
-- **Practice** is separate: nothing you do there changes your world. Bomb **Alpha**, **Bravo** or **Charlie**, begin on final at Lossiemouth or Ark Royal, or fly low in the Highland glens.
+Links can still combine any region, start and objective. For a run at the practice ships, open `?region=moray&start=airborne&objective=target&target=alpha`. For the Highlands, open `?region=glens`.
 
-Links can still combine any region, start and objective. `&training=1` keeps a link away from the saved world.
-
-Flights start as **Free flight**. Missions and landings are chosen on the [map](navigation.md#missions). For practice, choose a ship under **Practice**, fly the strike, then open **MAP** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
+Flights start as **Free flight**. Missions and landings are chosen on the [map](navigation.md#missions). For practice, open the link above, fly the strike, then open **MAP** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.
 
 Selecting a mission enables audio. On direct links, use **Tap for Sound** or touch a flight control. On the carrier, Space launches and O toggles the hook in flight.
 
@@ -66,7 +63,7 @@ Buccaneer navigator Graham Pitchfork describes the Mk 2's four internal bombs an
 
 ## Offshore patrols
 
-These practice ships belong to **Practice** in the start menu. In any other flight they are ordinary shipping: not on the map, and never suggested as targets. Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the briefing chart. Selecting a ship starts a training flight. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
+These practice ships are targets only from a practice link. In any other flight they are ordinary shipping: not on the map, and never suggested as targets. Choose **Alpha** (coaster), **Bravo** (frigate) or **Charlie** (tanker) on the briefing chart. Selecting a ship starts a training flight. The 1,000 ft strike start faces the selected ship. Other start points keep their original headings. The ships start about 14, 11 and 19 nautical miles from the airborne start, respectively.
 
 The first hit counts towards the three-ship total. The ship slows, lists and burns. A second hit stops it and the wake fades. A third sinks it. In the saved Moray world damage also lasts between flights: a ship is repaired or replaced once 30 minutes of flying have passed. Elsewhere it lasts until restart or a new flight. **HIT**, **OUT** and **SUNK** on the map show those states. You can choose your next ship there, or ask **NAV → Target → Next ship** to select an undamaged ship first, then revisit damaged ships still moving. **Damage?** reports on the selected ship. Changing selection while a store is falling leaves its trajectory and impact unchanged.
 
@@ -146,7 +143,7 @@ To try damage, add `&damage=port,fuel` to a link. The aircraft then starts airbo
 
 ## Runway practice
 
-On the map, choose **Land at Lossiemouth** or **Land at Kinloss** to pick a runway. The navigator gives a bearing and distance for each leg of the approach: follow **DOWNWIND**, **BASE** and **JOIN** to line up. **Practice → Lossiemouth** puts you straight onto the practice descent to 05. Asking for an airfield with another objective active still gives a direct fix to it. See [choosing a runway](airfields.md#choosing-a-runway).
+On the map, choose **Land at Lossiemouth** or **Land at Kinloss** to pick a runway. The navigator gives a bearing and distance for each leg of the approach: follow **DOWNWIND**, **BASE** and **JOIN** to line up. A link with `start=lossie-final` puts you straight onto the practice descent to 05. Asking for an airfield with another objective active still gives a direct fix to it. See [choosing a runway](airfields.md#choosing-a-runway).
 
 On final, the arrow and three-digit heading show the turn to make. The second line describes your current position. For example, **20 M R OF LINE** means the aircraft is 20 metres right of centre. Range is measured to the game's aiming point 300 m beyond the threshold. The 130 kt cue and the gear, flap and blow prompts reflect the simulator's practice setup.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Renders the start menu's desk, manila folder, typed sheet, charts, slip and small objects with Blender's Cycles.
 
-Usage: python3 scripts/build-briefing-props.py <folder with moray.png and glens.png> <output folder> [prop ...]
+Usage: python3 scripts/build-briefing-props.py <folder with moray.png> <output folder> [prop ...]
 Needs bpy, numpy, scipy and Pillow. Every surface is made here, so nothing carries an outside licence but the charts' OS data.
 One even light, from the upper left, is used throughout, so that separate pictures sit together. The pool of lamplight and the vignette are in areaSelect.css.
 """
@@ -165,8 +165,8 @@ def paper(name, seed, base, w, h, dirt, ringed):
     scene(w, h, 8.5); catcher(); m = material(name, save(name, c, outline(rng, h, w, 3, .35)), height, .45, .03)
     sheet(8, 8 * h / w * .985, lambda u, v: .03 + .025 * np.abs(v - .5) + .02 * np.sin(u * 5 + 1) * np.sin(v * 4) + 1.9 * np.maximum(0, u - v - .72) ** 2, m, 260); render(name, 80)
 
-def chart(name):
-    rng, flat = np.random.default_rng(11 if name == "moray" else 12), Image.open(CHARTS / f"{name}.png").convert("RGB")
+def chart():
+    name, rng = "moray", np.random.default_rng(11); flat = Image.open(CHARTS / f"{name}.png").convert("RGB")
     w, h = 1600, round(1600 * flat.height / flat.width); c = np.asarray(flat.resize((w, h), 3), np.float32) / 255
     c = c * .93 + .045 * np.array([1, .93, .75]); c *= 1 + .010 * noise(rng, h, w, 3, 2)[..., None]
     y, x = np.mgrid[0:h, 0:w].astype(np.float32); panels, wear, facet = [], np.zeros((h, w), np.float32), np.zeros((h, w), np.float32)
@@ -209,6 +209,47 @@ def pencil():
         if sides > 8: bpy.ops.object.shade_smooth()
     barrel(.25, .25, -4.7, 3.5, red); barrel(.245, .1, 3.5, 4.35, wood, 40); barrel(.1, .03, 4.35, 4.75, lead, 24); barrel(.26, .26, -4.95, -4.65, brass, 40); render("pencil", 86)
 
-PROPS = {"desk": desk, "folder": folder, "tab": tab, "sheet": lambda: paper("sheet", 6, (.90, .88, .80), 1200, 1000, .7, False), "memo": lambda: paper("memo", 8, (.89, .86, .77), 800, 440, .6, False),
-         "moray": lambda: chart("moray"), "glens": lambda: chart("glens"), "slip": slip, "clip": clip, "pencil": pencil}
+def wax(name, strokes, width, height, thick, colour, seed):
+    """Marks made by hand with a chinagraph pencil: thick soft wax that catches on the paper's grain, skips, and leaves crumbs."""
+    rng, k = np.random.default_rng(seed), 2; h, w = height * k, width * k
+    laid, y, x = np.zeros((h, w), np.float32), *np.mgrid[0:h, 0:w].astype(np.float32)
+    tooth = noise(rng, h, w, 1.5 * k, 2) * .8 + noise(rng, h, w, 5 * k, 2) * .3
+    for stroke in strokes:
+        p = np.array(stroke, float) * k; seg = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; n = max(12, int(seg[-1] / 5)); t = np.linspace(0, seg[-1], n)
+        # A smooth path through the points, with the small wander of a hand.
+        q = np.stack([ndimage.gaussian_filter1d(np.interp(t, seg, p[:, i]), 2.4, mode="nearest") for i in (0, 1)], 1)
+        q[0], q[-1] = p[0], p[-1]; q += ndimage.gaussian_filter1d(rng.normal(size=(n, 2)), 7, axis=0, mode="nearest") * 6 * k
+        u = np.linspace(0, 1, n); press = (.80 + .28 * np.interp(u, [0, .1, .5, .85, 1], [1.1, .8, .55, .2, -.6]) + ndimage.gaussian_filter1d(rng.normal(size=n), 6, mode="nearest") * .5)
+        for i in range(n - 1):
+            half = thick * k * .5 * (.42 + .62 * press[i]); a, b = q[i], q[i + 1]; lo = np.maximum(np.minimum(a, b) - half - 6, 0).astype(int); hi = np.maximum(a, b) + half + 6
+            box = np.s_[lo[1]:int(hi[1]), lo[0]:int(hi[0])]; d = b - a; along = np.clip(((x[box] - a[0]) * d[0] + (y[box] - a[1]) * d[1]) / max(1e-6, d @ d), 0, 1)
+            off = np.hypot(x[box] - a[0] - along * d[0], y[box] - a[1] - along * d[1]) / half
+            # Wax piles up a little towards each side of the line.
+            ink = press[i] * (1.12 + .22 * np.clip(off, 0, 1) ** 2) * np.clip((1.04 - off) * 5, 0, 1); laid[box] = np.maximum(laid[box], ink)
+    near = blur((laid > .1).astype(np.float32), thick * k * .35); crumbs = (rng.random((h, w)) > .9988) * np.clip(near * 1.4, 0, 1) * (laid < .1)
+    cover = np.clip((laid * 1.25 - .52 - tooth * .40) * 1.7, 0, 1) * (laid > .02); cover = np.maximum(blur(cover, .8), np.clip(blur(crumbs.astype(np.float32), 1.3) * 7, 0, .8))
+    body = 1 + .06 * tooth + .10 * noise(rng, h, w, 14 * k, 2)
+    out = np.dstack([np.clip(np.array(colour) * body[..., None], 0, 1), cover * .94]); image = Image.fromarray((out * 255 + .5).astype(np.uint8)).resize((width, height), 1)
+    image.save(OUT / f"{name}.webp", quality=84, method=6, alpha_quality=85); print(name, image.size, (OUT / f"{name}.webp").stat().st_size // 1024, "kB", flush=True)
+
+RED_WAX, BLUE_WAX = (.60, .09, .07), (.10, .14, .27)
+
+def ark_name():
+    """ARK ROYAL in a navigator's quick capitals. Each letter is written by its own strokes, never the same way twice."""
+    A = lambda x, y: [[(x, y + 101), (x + 17, y + 52), (x + 37, y - 2)], [(x + 36, y + 1), (x + 52, y + 49), (x + 70, y + 104)], [(x + 12, y + 66), (x + 60, y + 60)]]
+    R = lambda x, y: [[(x + 3, y), (x + 1, y + 50), (x, y + 103)], [(x - 5, y + 5), (x + 34, y - 2), (x + 52, y + 20), (x + 38, y + 46), (x + 4, y + 54), (x + 30, y + 74), (x + 62, y + 105)]]
+    lean = lambda strokes: [[(x + (105 - y) * .20, y - (x - 380) * .035) for x, y in stroke] for stroke in strokes]
+    return wax("mark-ark-name", lean([
+        *A(24, 40), *R(122, 44), [(208, 38), (207, 92), (204, 143)], [(262, 40), (236, 68), (209, 94)], [(221, 84), (243, 112), (270, 146)],
+        *R(334, 40), [(448, 48), (420, 58), (408, 92), (420, 130), (448, 140), (474, 118), (478, 80), (462, 50), (436, 47)],
+        [(500, 38), (513, 64), (528, 86)], [(566, 32), (546, 62), (526, 92), (515, 146)], *A(568, 42), [(668, 34), (666, 90), (663, 141), (690, 139), (712, 133)]]), 760, 190, 15, RED_WAX, 31)
+
+PROPS = {"ark-name": ark_name,
+         # The ship and the aircraft point up the page here, and are turned to their headings in the menu.
+         "ark-mark": lambda: wax("mark-ark", [[(62, 20), (40, 62), (35, 130), (37, 216), (85, 217), (89, 130), (84, 62), (60, 18)], [(44, 78), (80, 60)], [(42, 104), (82, 80)], [(42, 132), (82, 106)], [(42, 160), (82, 132)], [(42, 188), (82, 160)], [(46, 210), (82, 186)]], 124, 240, 13, RED_WAX, 32),
+         "jet": lambda: wax("mark-jet", [[(121, 18), (119, 90), (120, 214)], [(120, 88), (74, 118), (22, 148)], [(119, 90), (166, 116), (219, 150)], [(120, 196), (100, 208), (82, 220)], [(119, 197), (140, 207), (160, 221)], [(121, 60), (120, 160)]], 240, 240, 17, BLUE_WAX, 33),
+         "ring": lambda: wax("mark-ring", [[(336 + (306 + 9 * math.sin(a * .7)) * math.copysign(abs(math.cos(a)) ** .62, math.cos(a)), 96 + (72 + 5 * math.sin(a * 1.3)) * math.copysign(abs(math.sin(a)) ** .72, math.sin(a))) for a in np.linspace(-2.2, 4.75, 90)]], 672, 192, 9, RED_WAX, 34),
+         "cross": lambda: wax("mark-cross", [[(16, 20), (52, 58), (102, 104)], [(104, 12), (60, 58), (20, 108)]], 120, 120, 11, (.11, .2, .5), 35),
+         "desk": desk, "folder": folder, "tab": tab, "sheet": lambda: paper("sheet", 6, (.90, .88, .80), 1200, 1000, .7, False), "memo": lambda: paper("memo", 8, (.89, .86, .77), 800, 440, .6, False),
+         "moray": chart, "slip": slip, "clip": clip, "pencil": pencil}
 for name in ONLY or PROPS: PROPS[name]()

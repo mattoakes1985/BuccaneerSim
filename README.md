@@ -11,7 +11,7 @@ npm run dev
 
 Then open the localhost URL printed by Vite (normally `http://127.0.0.1:5173/`).
 
-[Plan a flight](docs/strike.md) from the start menu. **Carry on** returns to the lasting Moray world. **Practice** has target ships, landings and low flying in the Glens, and leaves that world alone.
+[Plan a flight](docs/strike.md) from the start menu. **Carry on** returns to the lasting Moray world. The Glens open from a link: `?region=glens`.
 
 For direct links, open `?base=lossiemouth` (default) or `?base=kinloss`. The HUD shows bearing and distance to the selected main runway midpoint.
 
