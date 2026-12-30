@@ -1,5 +1,5 @@
 import { bayStations, createBay, stepBay, travelTicks } from "./bombBay.ts";
-import { advancePatrol, contacts, createPatrol, CRUISER_TARGET, strikeName, shipMotion, type PatrolShip, type StrikeId } from "./fleet.ts";
+import { advancePatrol, ARK_DRILL, contacts, createPatrol, CRUISER_TARGET, strikeName, shipMotion, type PatrolShip, type StrikeId } from "./fleet.ts";
 import { strikeHit } from "./shipDamage.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import type { LandingRunway } from "./landing.ts";
@@ -52,6 +52,10 @@ export const createStores = (
   /** Where bombs went off in the latest step. */
   impacts: [] as Vec3[],
   objective,
+  /** Releases are only recorded and nothing leaves the aircraft. Set while attacking a friendly ship in an exercise. */
+  simulated: false,
+  /** Where a simulated bomb would have fallen, in the order they were released. */
+  drops: [] as { impact: Vec3 & { time: number }; at: number }[],
   /** The runway to land on. Lossiemouth 05 when nobody has chosen. */
   landing: undefined as LandingRunway | undefined,
   /** The player asked for the radar controller to talk them down to it. */
@@ -92,6 +96,12 @@ export function canRelease(stores: Stores, flight: FlightState) {
 }
 
 export function releaseStores(stores: Stores, flight: FlightState, ground: Ground) {
+  if (stores.simulated) {
+    if (!airborne(flight) || stores.seconds - (stores.drops.at(-1)?.at ?? -Infinity) < 0.5) return;
+    const impact = predictedBombImpact(flight, ground);
+    if (impact) stores.drops.push({ impact, at: stores.seconds });
+    return;
+  }
   if (!canRelease(stores, flight)) return;
   const index = stores.rounds.length - stores.remaining;
   const internal = stores.stations[index].internal;
@@ -132,7 +142,7 @@ export function stepStores(stores: Stores, flight: FlightState, ground: Ground) 
   stores.seconds += SIMULATION_STEP_SECONDS;
   if (stores.impacts.length) stores.impacts = [];
   advancePatrol(stores.ships, SIMULATION_STEP_SECONDS, stores.seconds);
-  const afloat = strikeShips(stores).filter((ship) => !isFinite(ship.sunkAt));
+  const afloat = strikeShips(stores).filter((ship) => !isFinite(ship.sunkAt) && ship.id !== ARK_DRILL);
   for (let i = 0; i < stores.rounds.length - stores.remaining; i++) {
     if (!stores.rounds[i].bomb) continue;
     const round = stepStrikeMission(stores.rounds[i], ground, SIMULATION_STEP_SECONDS, afloat);
@@ -144,7 +154,7 @@ export function stepStores(stores: Stores, flight: FlightState, ground: Ground) 
       strikeHit(ship, stores.seconds, ahead / halfLength(ship.id), right);
     } else if (round.impactNed)
       for (const ship of stores.others)
-        if (!isFinite(ship.sunkAt) && missDistance(ship, round.impactNed.x, round.impactNed.y) < NEAR_MISS_METRES) ship.nearMisses++;
+        if (ship.id !== ARK_DRILL && !isFinite(ship.sunkAt) && missDistance(ship, round.impactNed.x, round.impactNed.y) < NEAR_MISS_METRES) ship.nearMisses++;
     if (round.missDistanceMetres !== null) stores.bestMiss = Math.min(stores.bestMiss, round.missDistanceMetres);
   }
   const bay = stores.bay;

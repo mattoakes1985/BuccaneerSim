@@ -924,3 +924,9 @@ Matt asked for another look at the game menu, and for it to be "visually appeali
 Pass condition: one tap returns to the lasting world with the last start, load and weather; nothing chosen on the in-flight map is repeated; on an iPhone held sideways everything fits without scrolling.
 
 `src/flightMenu.ts` holds the choices: three starts in the one lasting world, and the remembered last flight. Matt ruled out a separate practice page: exercises will be the daily work, with real calls as interruptions. Practice ships and the Glens stay reachable by link. Matt rejected the first, flat look: it should be "like a realistic 70s Manila briefing doc and a set of real paper charts", with "grime and vignette". It is now a rendered manila folder on a desk, with folded charts printed from the game's own map data and a typed sheet; see `docs/asset-pipeline.md`. Special Elite (Apache 2.0) and Oswald (OFL) are bundled from `@fontsource`. Checked in headless Chrome at eight sizes from 1280x720 to 390x664; at 568x320 the choices scroll. Not checked on a real phone; user verdict pending.
+
+## E26.1 · Three kinds of exercise, with results · 2026-12-30
+
+Pass condition: at least three kinds of exercise play differently, the briefing does not give the surprises away, and each ends in a debrief with a result still there next flight.
+
+Tain range and an attack on Ark Royal as the enemy join the search for a hulk. Unit tests place the aircraft through each kind, its surprises, setting aside and saving. Headless Chrome checked the first call of both new kinds, a loss on the range, the debrief and the saved result. One picture confirmed the range marks. No one has flown a complete range or attack sortie, so difficulty is a guess. New wording is captions only.

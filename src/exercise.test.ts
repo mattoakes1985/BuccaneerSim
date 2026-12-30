@@ -20,7 +20,7 @@ const seedFor = (twist: Twist) => Array.from({ length: 50 }, (_, i) => i).find(i
 /** Flies an exercise by putting the aircraft where it is wanted, and does what main.ts does with the news. */
 function flyExercise(twist: Twist = "none", from: "shore" | "ship" = "shore") {
   const stores = createStores("free"), exercise = createExercise(seedFor(twist), 0, fields, from, stores), said: string[] = [];
-  stores.others.push(exercise.hulk);
+  stores.others.push(exercise.target);
   let flight: FlightState = start, time = 0;
   const assign = (task: Task) => {
     if (task.kind === "contact") Object.assign(stores, { objective: "contact", contact: task.contact });
@@ -40,10 +40,10 @@ function flyExercise(twist: Twist = "none", from: "shore" | "ship" = "shore") {
         hear(stepExercise(exercise, flight, stores, fields, 0.1));
       }
     },
-    bomb(missMetres: number, ship: { motion: { north: number; east: number } } = exercise.hulk) {
+    bomb(missMetres: number, ship: { motion: { north: number; east: number } } = exercise.target) {
       stores.remaining--;
       const { north, east } = ship.motion;
-      if (ship === exercise.hulk && missMetres < 55) { exercise.hulk.hits++; exercise.hulk.hitAt = Math.min(exercise.hulk.hitAt, time); if (exercise.hulk.hits > 1) exercise.hulk.disabledAt = time; }
+      if (ship === exercise.target && missMetres < 55) { exercise.target.hits++; exercise.target.hitAt = Math.min(exercise.target.hitAt, time); if (exercise.target.hits > 1) exercise.target.disabledAt = time; }
       stores.impacts = [{ x: north + missMetres, y: east, z: 0 }];
       hear(stepExercise(exercise, { ...flight, simulationTime: time += 0.1 }, stores, fields, 0.1));
       stores.impacts = [];
@@ -57,7 +57,7 @@ function flyExercise(twist: Twist = "none", from: "shore" | "ship" = "shore") {
   };
 }
 type Run = ReturnType<typeof flyExercise>;
-const findHer = (run: Run) => { const { north, east } = run.exercise.hulk.motion; run.at(north - 5 * NM, east, 60); run.at(north - NM, east, 6); };
+const findHer = (run: Run) => { const { north, east } = run.exercise.target.motion; run.at(north - 5 * NM, east, 60); run.at(north - NM, east, 6); };
 
 test("target areas are at sea and clear of the ships that are really there", () => {
   const manifest = JSON.parse(readFileSync(new URL("./terrainManifest.json", import.meta.url), "utf8"));
@@ -81,7 +81,7 @@ test("target areas are at sea and clear of the ships that are really there", () 
 test("the tasking says where she was reported, not where she is or what is coming", () => {
   for (const twist of ["none", "moved", "diverted"] as const) {
     const { exercise, said } = flyExercise(twist);
-    const off = Math.hypot(exercise.datum.north - exercise.hulk.motion.north, exercise.datum.east - exercise.hulk.motion.east) / NM;
+    const off = Math.hypot(exercise.datum.north - exercise.target.motion.north, exercise.datum.east - exercise.target.motion.east) / NM;
     assert.ok(off >= 3, `${off} NM out`);
     assert.match(said[0], /^Exercise\. Hostile ship reported \d{3}°/);
     assert.doesNotMatch(said[0], /hulk|orange|Kinloss|no duff/i);
@@ -95,7 +95,7 @@ test("a whole exercise: find her, stop her, come home and hear how it went", () 
   assert.equal(run.exercise.phase, "attack");
   assert.equal(run.stores.selected, HULK);
   run.bomb(300); run.bomb(10); run.bomb(10);
-  run.at(run.exercise.hulk.motion.north, run.exercise.hulk.motion.east, 1);
+  run.at(run.exercise.target.motion.north, run.exercise.target.motion.east, 1);
   assert.equal(run.exercise.phase, "recover");
   assert.match(run.said.at(-1)!, /Target stopped\. Return to Lossiemouth/);
   const text = run.landAt("lossiemouth");
@@ -108,7 +108,7 @@ test("the first report can be wrong, and the way home can change", () => {
   const moved = flyExercise("moved"), { datum } = moved.exercise;
   moved.at(datum.north, datum.east, 1);
   assert.match(moved.said.at(-1)!, /New report\. The first position was wrong/);
-  assert.ok(Math.hypot(moved.exercise.datum.north - moved.exercise.hulk.motion.north, moved.exercise.datum.east - moved.exercise.hulk.motion.east) < 2.1 * NM);
+  assert.ok(Math.hypot(moved.exercise.datum.north - moved.exercise.target.motion.north, moved.exercise.datum.east - moved.exercise.target.motion.east) < 2.1 * NM);
   const diverted = flyExercise("diverted");
   findHer(diverted);
   diverted.bomb(10); diverted.bomb(10);
@@ -120,7 +120,7 @@ test("a crew that searches in vain is given a better position", () => {
   const run = flyExercise(), { north, east } = run.exercise.datum;
   run.at(north, east, 245);
   assert.match(run.said.at(-1)!, /New report\. She is now/);
-  assert.ok(Math.hypot(run.exercise.datum.north - run.exercise.hulk.motion.north, run.exercise.datum.east - run.exercise.hulk.motion.east) <= NM + 1);
+  assert.ok(Math.hypot(run.exercise.datum.north - run.exercise.target.motion.north, run.exercise.datum.east - run.exercise.target.motion.east) <= NM + 1);
 });
 
 test("a real call sets the exercise aside at no cost, and it can be taken up again", () => {

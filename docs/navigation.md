@@ -57,6 +57,18 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 ## Exercises
 
+There are three kinds, and the same kind never comes twice running. Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
+
+### Attack on Ark Royal
+
+You are the enemy. Fly to **Attack start** on the map, then attack her. The release is simulated: no bomb leaves the aircraft while the exercise is on, and tension does not change. You are judged on where the bombs would have fallen and on how long she had you on radar before the release, which should be 100 seconds or less. Low flying keeps you hidden longer; an aircraft unseen for 20 seconds has to be found again. The debrief says when you were seen, and by whom. If you take a real task instead, your bombs are real again.
+
+### Tain range
+
+Four bombs, one on each pass, within 15 minutes of flying. The range controller gives the distance and clock direction of each. An average miss of 80 m or less meets the aim. Do what the controller says: things can change. Drop from above 600 ft, because your own blast reaches 150 m. Rosehearty and Garvie Island are outside the present terrain.
+
+### Finding a ship
+
 Open `?region=moray&start=airborne&objective=exercise`. The start menu does not offer exercises yet. You are told where a hostile ship was reported, to sink her within 15 minutes of flying and to stay below 500 ft near her. The report is a few miles out, and other things may change on the way.
 
 - Nothing helps you aim until your crew recognise her: pass within 2 NM for five seconds. The target is a hulk with orange bands. If you pass Alpha, Bravo or Charlie, your crew say she is not the target.
@@ -65,4 +77,4 @@ Open `?region=moray&start=airborne&objective=exercise`. The start menu does not 
 - The mission line begins with **EXERCISE**. Taking another task on the map or over the radio sets the exercise aside with its clock stopped, at no cost. Choose it on the map to carry on.
 - It is flown in the saved Moray world with your real fuel and bombs. Hits on the hulk do not change tension. Bombs on any other ship are real, and the debrief says so.
 
-Add `&exercise=<number>` to repeat one, and `&inspect=exercise` to look at the hulk. The rules are in `src/exercise.ts`. All positions, limits and wording are game choices, and the new wording is captions only.
+Add `&exercise=<number>` to repeat one, and `&inspect=exercise` to look at the hulk. That link gives a ship to find unless `&kind=` says otherwise. The rules are in `src/exercise.ts`, `src/rangeExercise.ts`, `src/redExercise.ts` and `src/exerciseResults.ts`. All positions, limits and wording are game choices, and the new wording is captions only.
