@@ -8,8 +8,10 @@ A persistent Cold War flying simulator set around northern Scotland in 1972 and 
 
 - Most flying is exercises: finding, bombing, attacking, defending, landing on.
 - Exercises are flown almost blind. You get a task and a report that may be wrong or change, so you treat it as real. You learn the full story in the debrief.
+- Each exercise is built from the state of the world: who is available, the weather, the opposition and what has happened lately. The same kind of exercise should not feel the same twice.
 - You can fly on either side, including as the Soviet attacker.
 - Exercises have results worth caring about: accuracy, losses, squadron standing. They do not raise or lower tension.
+- You progress through your record, qualifications, commendations and the trust that brings harder tasks. There are no points, unlocks or skill trees.
 - Live bombs are for ranges, hulks and target vessels. Attacks on friendly forces are always simulated.
 
 ## Real incidents interrupt them
@@ -17,14 +19,15 @@ A persistent Cold War flying simulator set around northern Scotland in 1972 and 
 - There is one world, and no separate practice mode. A real call can come at any time, including in the middle of an exercise.
 - A real call is always unmistakable. You know it is real before you can release a weapon.
 - You win by finding, identifying, shadowing and turning the other side away without starting a war.
-- The other side reacts to what you do. It does not follow a fixed route.
+- Soviet forces have their own aims and are busy whether or not you meet them. They react to what you do.
 - You are sent on work that suits your aircraft. In a Buccaneer that mostly means ships.
 
-## Two things move, for reasons you are told
+## Three things move, for reasons you are told
 
 - **Soviet confidence** rises when incursions go unanswered and falls when they are met promptly and calmly. It sets how often and how boldly they come.
 - **Tension** rises with aggression from either side and falls with restraint and quiet. It sets how ready everyone is and how close things are to shooting.
-- They are separate: you can look strong without being provocative.
+- **Command's trust in you** rises with good flying and sound judgement, and falls when you are reckless or fire without permission. It sets how much freedom you get and helps decide what you are asked to do, including your next exercises.
+- They are separate: you can look strong without being provocative. Together they shape what both sides do next.
 - You feel them through radio traffic, readiness, orders and the operations room, not through meters. The debrief or a signal says what changed and why.
 
 ## You can lose
