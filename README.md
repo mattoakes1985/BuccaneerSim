@@ -13,7 +13,7 @@ Then open the localhost URL printed by Vite (normally `http://127.0.0.1:5173/`).
 
 [Plan a flight](docs/strike.md) from the briefing screen. Moray and Glens offer the same starts, objectives, practice ships, loadouts, weather and sea states. Glens uses a fictional training coast north of the mapped Highlands for the two airfields and fleet. Choose **Airborne** and **Free flight** to start over the Highlands.
 
-For direct links, open `?base=lossiemouth` (default) or `?base=kinloss`. The HUD shows bearing and distance to the selected main runway midpoint.
+For direct links, open `?base=lossiemouth` (default), `?base=kinloss` or `?base=inverness`. The HUD shows bearing and distance to the selected main runway midpoint.
 
 ## Checks
 

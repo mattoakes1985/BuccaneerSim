@@ -2,6 +2,8 @@ import { contacts, CRUISER_TARGET, type StrikeId } from "./fleet.ts";
 export const starts = {
   airborne: "Airborne",
   runway: "Lossiemouth · runway 05",
+  kinloss: "Kinloss · runway 08",
+  inverness: "Inverness · runway 06",
   "lossie-final": "Lossiemouth · final",
   deck: "Ark Royal · catapult",
   approach: "Ark Royal · final",

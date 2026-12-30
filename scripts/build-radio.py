@@ -29,6 +29,7 @@ cast = {
     "ground-lossie": "p272",     # Edinburgh
     "tower-lossie": "p275",      # Midlothian
     "tower-kinloss": "p281",     # Edinburgh
+    "tower-inverness": "p252",   # Edinburgh
     "talkdown-moray": "p258",    # Southern England
     "radar-moray": "p225",       # Southern England, female
 }

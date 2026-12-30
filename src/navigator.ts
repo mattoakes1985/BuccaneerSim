@@ -13,7 +13,8 @@ export function headingText(angle: number) {
 }
 
 const awayReports: Call[] = ["away0", "away1", "away2", "away3", "away4", "away5", "away6", "away7"];
-export type Destination = "ark" | "target" | "lossiemouth" | "kinloss";
+export type Destination = "ark" | "target" | FieldId;
+export type FieldId = "lossiemouth" | "kinloss" | "inverness";
 
 export function relativeDirection(bearing: number, heading: number) {
   const turn = Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading));
@@ -187,7 +188,7 @@ export function createNavigator() {
         ) {
           return call("landingSpeed", 18);
         }
-        const leg = vector(field.id === "kinloss" ? "kinloss" : "lossiemouth", a.bearing, a.nm, changed, a.leg, `${a.place} ${a.number}`);
+        const leg = vector(field.id as FieldId, a.bearing, a.nm, changed, a.leg, `${a.place} ${a.number}`);
         // The runway is named when it is chosen and when turning in for it.
         return leg && (changed || a.leg === "turnIn") ? { ...leg, runway: a.number } : leg;
       }

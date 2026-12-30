@@ -50,6 +50,42 @@ KINLOSS = {
 }
 
 
+def inverness():
+    """Inverness (Dalcross) in 1972, before the 1974 extension at the 23 end. See docs/airfields.md.
+    The 05 end is the published threshold coordinate, and the length is the 1950 survey. Everything else is
+    traced from the Sentinel image, less the 25 m it is drawn north and east of the National Grid."""
+    heading, length, width = math.radians(51.1835), 1673, 46
+    dx, dz = math.sin(heading), math.cos(heading)
+    end = (-43572.7, -17807.0)
+    centre = [round(end[0] + dx*length/2, 2), round(end[1] + dz*length/2, 2)]
+    # The short wartime strips, 12/30 and 02/20, then the perimeter track and the way to the technical site.
+    taxiways = [
+        dict(points=[[-43575, -16955], [-42430, -17385]], width=46),
+        dict(points=[[-42865, -16620], [-42930, -17800]], width=46),
+        dict(points=[[-43560, -17797], [-43449, -17883], [-43310, -17998], [-43250, -18035], [-43200, -18030], [-42943, -17807],
+                     [-42804, -17712], [-42614, -17567], [-42437, -17402], [-42259, -17276], [-42095, -17149], [-42076, -17048],
+                     [-42120, -16959], [-42190, -16880], [-42285, -16771]], width=15),
+        dict(points=[[-43560, -17797], [-43700, -17700], [-43720, -17570]], width=15),
+    ]
+    # Terminal apron, square to the building, and the hardstanding beside the technical site.
+    face = math.radians(-37.7)
+    s, c = math.sin(face), math.cos(face)
+    middle = (-42922, -17655.5)
+    corner = lambda along, right: [round(middle[0] + s*along + c*right, 1), round(middle[1] + c*along - s*right, 1)]
+    aprons = [[corner(-40, -50), corner(-40, 50), corner(40, 50), corner(40, -50)],
+              [[-43747, -17364], [-43664, -17364], [-43680, -17586], [-43760, -17580]]]
+    pavement = union_all([*(LineString(t["points"]).buffer(t["width"]/2) for t in taxiways), *map(Polygon, aprons),
+                          LineString([end, (end[0] + dx*length, end[1] + dz*length)]).buffer(width/2, cap_style="flat")])
+    assert pavement.geom_type == "Polygon", "isolated pavement"
+    return dict(id="inverness", icao="EGPE", elevation=round(31*0.3048, 4),
+                runways=[dict(numbers=["06", "24"], centre=centre, heading=round(heading, 7), length=length, width=width, displaced=[0, 0])],
+                taxiways=taxiways, aprons=aprons,
+                # The one mapped building the size of a Bellman hangar, 53 by 29 m.
+                hangars=[dict(centre=[-43906.4, -17329.2], heading=0.1, depth=54.5, width=29.2, height=9, shelter=False)],
+                excludeBuildings=[], tower=[-42877, -17714],
+                stands=[dict(position=corner(0, 28), heading=round(face - math.pi/2, 4), leadIn=28, type="buccaneer")])
+
+
 def extract(file, selection):
     from pyproj import Transformer
     grid = Transformer.from_crs(4326, 27700)
@@ -160,12 +196,12 @@ if __name__ == "__main__":
         raw = {**extract(sys.argv[1], LOSSIE), **extract(sys.argv[2], KINLOSS)}
         SOURCE.write_text("{\n" + ",\n".join(f'  "{k}": {json.dumps(v)}' for k,v in raw.items()) + "\n}\n")
     source = json.loads(SOURCE.read_text())
-    for name, selection in zip(FIELDS, (LOSSIE, KINLOSS)):
-        field = build(name, source, selection)
+    fields = [build(name, source, selection) for name, selection in zip(FIELDS, (LOSSIE, KINLOSS))]
+    for field in [*fields, inverness()]:
         rows = []
         for key, value in field.items():
             data = json.dumps(value)
             if key in ("runways", "taxiways", "aprons", "hangars", "stands"):
                 data = "[\n    " + ",\n    ".join(map(json.dumps, value)) + "\n  ]"
             rows.append(f'  "{key}": {data}')
-        (ROOT / f"src/airfields/{name}.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
+        (ROOT / f"src/airfields/{field['id']}.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")

@@ -191,6 +191,8 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       deck: [...arkAt, carrier.angle],
       approach: astern,
       runway: [200, 252, 45],
+      kinloss: [...plot(-13_421, -6_085), 72],
+      inverness: [...plot(-42_921, -17_283), 51],
       "lossie-final": [187, 265, 45],
     }[plan.start];
     const goal = { ark: arkAt, lossiemouth: plot(0, 0), target: point(id), free: null, contact: null }[plan.objective];

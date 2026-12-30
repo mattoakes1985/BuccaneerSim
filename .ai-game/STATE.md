@@ -908,3 +908,11 @@ Matt reported that missions and the map duplicate each other, that the navigator
 Pass condition: missions are chosen in one place; a contact reported by Moray Radar can be made the navigator's target, and map, mission line and voice agree on its reported position; practice ships appear only in a training flight.
 
 The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.
+
+## E08 · Inverness, and taking off from Kinloss · 2026-12-30
+
+Matt asked for more roadmap steps; the project coordinator picked Kinloss and Inverness as usable fields. Kinloss could already be landed at.
+
+Pass condition: Inverness as it was in 1972 can be chosen, landed on and taken off from like the other fields; both can be a start.
+
+Runway 06/24 is 1,673 m, before the 1974 extension, placed from the published 05 threshold. Pavement is traced from the satellite tile after finding that the tiles are drawn 25 m north and east of the grid; mapped buildings on five tiles and the published runway ends agree on that offset. In the flight model a loaded take-off leaves about 830 m and a hands-off landing stops with about 400 m left. The talk-down lost contact west of Inverness because its aerial was at Lossiemouth, so it now sits at the field in use. Sources and inferences: docs/airfields.md. User verdict pending.
