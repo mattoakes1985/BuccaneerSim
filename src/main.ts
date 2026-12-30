@@ -27,6 +27,7 @@ import {
   type FlightState,
 } from "./simulation";
 import { createMorayTheatre } from "./morayTheatre";
+import { lineText } from "./navSpeech";
 import { createCallWatch, type CallWatch } from "./callStatus";
 import { clearTheStart, liveBetweenFlights, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
@@ -737,7 +738,7 @@ async function start(): Promise<void> {
   let keptAt = world.time;
   /** The contact the player is on a real job about, and how it stands. */
   const watchCall = createCallWatch();
-  let realCall: CallWatch = { over: false };
+  let realCall: CallWatch = { over: false }, plotted: CallWatch["watched"];
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
@@ -1021,9 +1022,8 @@ async function start(): Promise<void> {
       realCall = watchCall(radioTraffic, CRUISER_ID, stores.objective === "contact" ? stores.contact : undefined, waiting ? "BACK TO THE EXERCISE" : "NOTHING ELSE FOR NOW · FREE FLIGHT", session.flight.simulationTime);
       if (realCall.over) {
         panel?.assign(waiting ?? { kind: "free" });
-        // Captions only until the navigator has recorded them.
-        const caption = realCall.status?.state !== "done" ? "That job's over." : waiting ? "That's the job done. Back to the exercise." : "That's the job done. Nothing else for us just now.";
-        panel?.warn({ keys: [], caption }, session.flight.simulationTime);
+        const line = realCall.status?.state !== "done" ? "jobOver" : waiting ? "backToExercise" : "jobDone";
+        panel?.warn({ keys: [line], caption: lineText(line) }, session.flight.simulationTime);
       }
     }
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
@@ -1051,6 +1051,8 @@ async function start(): Promise<void> {
     headTrackingUi?.update();
     updateFlightReadout(session.flight, panel?.landing);
     touch?.update(session.flight);
+    // The mark is kept up to date while the crew stays with a contact, so the distance shown agrees with the job.
+    if (realCall.watched && realCall.watched !== plotted) map?.plot([plotted = realCall.watched]);
     stores.mark = map?.fix();
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
