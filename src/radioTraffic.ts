@@ -48,6 +48,8 @@ export interface RadioWorld {
   tracks: readonly RadarTrack[];
   /** Ships the listener might recognise by eye. */
   ships?: readonly { id: string; north: number; east: number; altitude?: number }[];
+  /** What the listener is doing. On an exercise, real calls open with "no duff". One on the way to land is not sent to look at anything. */
+  busy?: "exercise" | "landing";
   /** The listener is about to land on a deck that is in use. */
   foulDeck?: boolean;
 }
@@ -258,6 +260,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (s.sortie.goArounds > before.goArounds) call(ship, aircraft + ":final", [line(aircraft, ship, "around")], 8);
   }
 
+  /** Who is being called, and that the call is real when they are on an exercise. */
+  const hail = () => ["player", ...(world.busy === "exercise" ? ["noDuff"] : [])];
+
   /** The controller asks the listener to find a ship, or to stay with her. The position is the last the station holds. */
   function shipOrder(kind: OrderKind, id: string) {
     const { listener, time, tracks } = world, station = options.radar, t = tracks.find(other => other.id === id), site = radioStation(station)?.site;
@@ -268,7 +273,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     const { bearing, rangeNm } = airContact({ ...from, heading: 0 }, t), miles = Math.max(1, Math.round(rangeNm)), degrees = Math.round(bearing) % 360;
     // A new order needs a new answer.
     settled.delete(id);
-    call(station, "order", [{ ...line(station, listener.stationId, "player", ...(kind === "identify" ? ["unknownAt"] : [options.strangers![id].identity, "bearing"]),
+    call(station, "order", [{ ...line(station, listener.stationId, ...hail(), ...(kind === "identify" ? ["unknownAt"] : [options.strangers![id].identity, "bearing"]),
       ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles", ...(own ? [] : ["fromLossie"]), kind === "identify" ? "unknown" : "shadow"),
       contact: { id, name: contactName(id, strangerName), friendly: false, surface: true, position: { bearing: degrees, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } }], 60, "prompt");
   }
@@ -412,7 +417,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     // Aircraft are for the fighters. Once they are on their way the listener hears so, and is asked to look if they can be there first.
     const covered = (t: typeof contacts[number]) => !!own && !t.surface && stranger(t.id) && !requested.has(t.id) && fightersAfter(t.id);
     const report = (t: typeof contacts[number]) => {
-      const news = covered(t), look = news && firstThere(own!, t);
+      const news = covered(t), look = news && world.busy !== "landing" && firstThere(own!, t);
       if (news && !look && reported.has(t.id)) {
         if (call(station, "contact", [line(station, listener.stationId, "player", "keepClear")], 30, "prompt")) requested.add(t.id);
         return;
@@ -422,15 +427,15 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       const last = called.get(t.id), course = compass(Math.atan2(t.eastMps, t.northMps));
       const height = !last || Math.abs(t.altitudeFt - last.altitudeFt) >= SAME_FEET, turned = !last || turn(course, last.heading) >= SAME_HEADING;
       const found = t.surface && search && fresh && stranger(t.id) ? [line(search, station, "surface")] : [];
-      const accepted = call(station, "contact", [...found, { ...line(station, listener.stationId, "player",
+      const accepted = call(station, "contact", [...found, { ...line(station, listener.stationId, ...(fresh || look ? hail() : ["player"]),
         ...(fresh && !look ? ["contact"] : stranger(t.id) ? ["unknownAt"] : [identity, "bearing"]), ...digits(bearing, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles",
         ...(own ? [] : ["fromLossie"]),
         ...(t.surface ? ["surface"] : [...(!height ? [] : t.altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(t.altitudeFt / 1000))]), ...(turned ? ["heading", ...heading(course)] : [])]),
-        ...(look || !fresh ? [] : [!stranger(t.id) ? identity : t.surface ? "unknown" : news ? "keepClear" : "standBy"]),
+        ...(look || !fresh ? [] : [!stranger(t.id) ? identity : t.surface && world.busy !== "landing" ? "unknown" : news ? "keepClear" : "standBy"]),
         ...(steer !== undefined && turn(compass(listener.heading), steer) > ON_COURSE_DEGREES && turn(t.bearing, steer) >= SAME_STEER ? ["steer", ...heading(steer)] : []), ...(look ? ["look"] : [])),
         contact: { id: t.id, name: contactName(t.id, strangerName), friendly: false, surface: !!t.surface, position: { bearing, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } }], 30, fresh || news ? "prompt" : "routine");
       if (!accepted) return;
-      if (fresh && t.surface && stranger(t.id)) foundAt.set(t.id, time);
+      if (fresh && t.surface && stranger(t.id) && world.busy !== "landing") foundAt.set(t.id, time);
       if (news) requested.add(t.id);
       reported.set(t.id, time);
       called.set(t.id, { at: time, bearing: t.bearing, rangeNm: t.rangeNm, own: !!own, heading: turned ? course : last!.heading, altitudeFt: height ? t.altitudeFt : last!.altitudeFt });
@@ -594,6 +599,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     reaches,
     /** The listener has had a report of this contact on this flight. */
     told: (id: string) => called.has(id),
+    /** The listener has agreed to look at this contact and has not been released. */
+    looking: (id: string) => looking.has(id),
     /** Asks on the listener's behalf. False when the station is out of range or does not exist, so nobody will answer. */
     request(request: RadioRequest, station: string, alert?: string): boolean {
       if (!reaches(station)) return false;

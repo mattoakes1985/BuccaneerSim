@@ -917,6 +917,12 @@ Pass condition: with no mission chosen, the running theatre gives the player a t
 
 `src/orders.ts` is a pure step called by `stepTheatre`. The first report of the ship serves as the order to find her, so it is not said twice. Orders use true distance to the ship, standing in for the Nimrod's view. Tested in the running theatre with the Nimrod's own radar finding the cruiser. Refusing or leaving costs the ship's track, not tension, because the other side cannot know the player refused. All figures and the consequences are the agents' choices. Orders to attack are not included. The direction Matt approved the same day puts them in E12.6. User verdict pending.
 
+## E17.2 (first part) · Real calls during an exercise · 2026-12-30
+
+Pass condition: during an exercise, a real call says that it is real before asking for anything; accepting sets the exercise aside and it comes back once, by itself, when the call is over; declining leaves it running; nothing is asked on the way home.
+
+`exercising` in `src/morayTheatre.ts` lets orders through and `hail` in `src/radioTraffic.ts` adds the words. `followCall` in `src/orders.ts` decides when a call is over; it waits out the ten seconds between naming the ship and the order to shadow her. An unfinished order is no longer saved. Unit tests run whole interruptions in the running theatre. User verdict pending.
+
 ## E20.6 · First exercise · 2026-12-30
 
 Matt wants most flying to be exercises treated as if real, "almost blind", with real calls interrupting them; exercises do not move tension.

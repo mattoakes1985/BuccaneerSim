@@ -7,7 +7,8 @@ import type { LandingRunway } from "./landing.ts";
 import type { RadioMemory, RadioRequest } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
-import type { Order } from "./orders.ts";
+import { HULK } from "./fleet.ts";
+import { orderDue, type Order } from "./orders.ts";
 import type { Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
 import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
@@ -19,7 +20,11 @@ const options: TheatreOptions = {
 };
 
 /** What the player has chosen to do. */
-export type PlayerTask = Pick<Stores, "objective" | "contact" | "training">;
+export type PlayerTask = Pick<Stores, "objective" | "contact" | "selected" | "training">;
+
+/** Looking for the exercise target or attacking her. A real call may interrupt that, but not the way home. */
+const exercising = ({ objective, contact, selected }: PlayerTask) => (objective === "contact" && contact === HULK) || (objective === "target" && selected === HULK);
+const landing = ({ objective }: PlayerTask) => objective === "lossiemouth" || objective === "ark";
 
 /** The Moray area: its radar and radio, and the controller who sends the Phantoms after contacts. */
 export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0,
@@ -28,12 +33,12 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   const radio = createMorayRadio(lossiemouth, ground, saved?.radio, (id, time) => id === CRUISER_ID && time < (state.lostUntil ?? 0));
   let answer: "accept" | "decline" | undefined;
   /** What the controller needs to know before giving the player an order. */
-  function player(flight: FlightState, { objective, contact, training }: PlayerTask, ships: readonly { id: string; state: SurfaceShip }[]) {
-    const ship = ships.find(s => s.id === CRUISER_ID && !isFinite(s.state.disabledAt));
+  function player(flight: FlightState, task: PlayerTask, ships: readonly { id: string; state: SurfaceShip }[]) {
+    const { objective, contact, training } = task, ship = ships.find(s => s.id === CRUISER_ID && !isFinite(s.state.disabledAt));
     return {
       ship: ship && { id: ship.id, held: radio.watched(ship.id), told: radio.told(ship.id), named: radio.recognised(ship.id),
         rangeNm: Math.hypot(ship.state.motion.north - flight.positionNed.x, ship.state.motion.east - flight.positionNed.y) / 1852 },
-      airborne: !flight.onGround, free: !training && (objective === "free" || (objective === "contact" && contact === ship?.id)), inTouch: radio.inTouch(), answer,
+      airborne: !flight.onGround, free: !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || exercising(task)), inTouch: radio.inTouch(), answer,
     };
   }
   return {
@@ -51,12 +56,16 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     },
     /** What the player has been ordered to do. */
     get order(): Order | undefined { return state.order; },
+    /** The player has agreed to do something real about this contact. */
+    accepted: (id: string): boolean => id === state.order?.target ? state.order.accepted : id !== CRUISER_ID && radio.looking(id),
+    /** The controller is not finished with the player about this contact. The order to shadow a ship follows shortly after she is named. */
+    engaged: (id: string): boolean => id === CRUISER_ID ? state.order?.target === id || (radio.recognised(id) && orderDue(state, state.steppedAt)) : radio.looking(id),
     /** The player has taken the order up without using the radio. */
     accept(): void { if (state.order) answer = "accept"; },
     /** The air picture, with how nervous the theatre is. */
     picture: () => `Alert state: ${state.alert}.\n${radio.picture()}`,
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], landing?: LandingRunway, talkdown = false, task?: PlayerTask) {
-      radio.observe(flight, aircraft, ships, landing, talkdown);
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], runway?: LandingRunway, talkdown = false, task?: PlayerTask) {
+      radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? "exercise" : landing(task) ? "landing" : undefined));
       const steppedAt = state.steppedAt;
       const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(), player: task && player(flight, task, ships?.() ?? []),
         aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised,

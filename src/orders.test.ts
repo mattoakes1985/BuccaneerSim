@@ -7,7 +7,8 @@ import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createMorayTheatre, type PlayerTask } from "./morayTheatre.ts";
 import { newWorld, restoreWorld, saveWorld } from "./morayWorld.ts";
-import { orderText, stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
+import { followCall, orderText, SHADOW_SECONDS, stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
+import { HULK } from "./fleet.ts";
 import type { SentRadio } from "./radioNetwork.ts";
 import { needsDecision, radioReplies } from "./radioReplies.ts";
 import { createFlightState } from "./simulation.ts";
@@ -73,28 +74,32 @@ test("the mission line says what is wanted and how long is left", () => {
 });
 
 /** The whole Moray area with the Nimrod finding the cruiser. The player answers each call as told, and flies to her once they have agreed to. */
-function sortie(answers: string[], { seconds = 700, task }: { seconds?: number; task?: Partial<PlayerTask> } = {}) {
+function sortie(answers: string[], { seconds = 700, task: start }: { seconds?: number; task?: Partial<PlayerTask> } = {}) {
   const aircraft = createMorayAirTraffic(0, undefined, 1), cruiser = createCruiser(true), theatre = createMorayTheatre(field, () => 0, 1), base = createFlightState("airborne", 0);
   const find = (id: string) => aircraft.find(a => a.id === id)?.state;
   const calls: SentRadio[] = [], replies = [...answers];
-  let going = false;
+  const task: PlayerTask = { objective: "free", contact: undefined, selected: "alpha", training: false, ...start }, resumed: number[] = [];
+  let going = false, call: string | undefined;
   for (let i = 1; i <= seconds * 10; i++) {
     const time = i / 10;
     for (const { state } of aircraft) state.sortie ? stepSortie(state, 0.1, undefined, find, time) : stepAutonomousAircraft(state, 0.1);
     stepSurfaceShip(cruiser, 0.1, time);
     const near = going ? cruiser.motion.north - 1500 : -2000, east = going ? cruiser.motion.east : -4000;
     theatre.observe({ ...base, simulationTime: time, onGround: false, altitudeMeters: 1500, heightAboveGroundMeters: 1500, positionNed: { x: near, y: east, z: -1500 }, velocityNed: { x: 0, y: 0, z: 0 } },
-      () => aircraft, () => [{ id: CRUISER_ID, state: cruiser }], undefined, false, { objective: "free", contact: undefined, training: false, ...task });
-    const call = theatre.next(time, { busy: false, routine: true });
-    if (!call) continue;
-    calls.push(call);
-    if (call.contact?.id !== CRUISER_ID || !needsDecision(call) || !replies.length) continue;
-    const label = replies.shift()!, reply = radioReplies(call).find(r => r.label === label);
-    assert.ok(reply, `"${label}" is not offered for: ${call.text}`);
-    assert.ok(theatre.ask({ reply, to: call }, call.stationId));
-    if (label !== "Unable") going = true;
+      () => aircraft, () => [{ id: CRUISER_ID, state: cruiser }], undefined, false, task);
+    const { over, ...on } = followCall(call, task.objective === "contact" ? task.contact : undefined, theatre);
+    call = on.call;
+    if (over) { Object.assign(task, { objective: "free", contact: undefined }, start); resumed.push(time); }
+    const sent = theatre.next(time, { busy: false, routine: true });
+    if (!sent) continue;
+    calls.push(sent);
+    if (sent.contact?.id !== CRUISER_ID || !needsDecision(sent) || !replies.length) continue;
+    const label = replies.shift()!, reply = radioReplies(sent).find(r => r.label === label);
+    assert.ok(reply, `"${label}" is not offered for: ${sent.text}`);
+    assert.ok(theatre.ask({ reply, to: sent }, sent.stationId));
+    if (label !== "Unable") { going = true; Object.assign(task, { objective: "contact", contact: CRUISER_ID }); }
   }
-  return { theatre, cruiser, aircraft, calls, lines: calls.map(c => c.text) };
+  return { theatre, cruiser, aircraft, task, resumed, calls, lines: calls.map(c => c.text) };
 }
 function inOrder(lines: string[], wanted: string[]) {
   let at = -1;
@@ -128,14 +133,57 @@ test("a training flight or another mission brings no orders", () => {
   }
 });
 
-test("an order is kept with the saved world, and older saves open without one", () => {
+test("the next flight does not inherit an unfinished order, and is asked afresh", () => {
   const { theatre, cruiser, aircraft } = sortie(["Investigating", "Shadowing"], { seconds: 200 });
   assert.equal(theatre.order?.accepted, true);
   const world = newWorld(1), stores = createStores("free");
   const text = saveWorld(world, { time: 200, aircraft, ships: stores.ships, cruiser, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: theatre.state, radio: theatre.memory() });
-  assert.deepEqual(restoreWorld(text)!.saved!.theatre.order, theatre.order);
+  const saved = restoreWorld(text)!.saved!;
+  assert.equal(saved.theatre.order, undefined);
+  assert.ok(createMorayTheatre(field, () => 0, 1, saved).recognised(CRUISER_ID), "she is still known");
   const old = JSON.parse(text);
-  delete old.theatre.order;
   delete old.theatre.nextOrder;
   assert.equal(restoreWorld(JSON.stringify(old))!.saved!.theatre.nextOrder, 0);
+});
+
+const looking = { objective: "contact" as const, contact: HULK }, attacking = { objective: "target" as const, selected: HULK };
+
+test("a real call interrupts an exercise, says that it is real, and gives the exercise back when it is over", () => {
+  for (const task of [looking, attacking]) {
+    const { lines, resumed, calls, theatre } = sortie(["Investigating", "Shadowing"], { task });
+    inOrder(lines, ["No duff, no duff. New contact", "Jackal One, investigating.", "One Soviet cruiser", "Shadow the ship", "You are relieved"]);
+    assert.equal(resumed.length, 1, "once, not between finding her and shadowing her");
+    assert.equal(theatre.order, undefined);
+  }
+});
+
+test("turning a real call down leaves the exercise running", () => {
+  const { lines, resumed, task } = sortie(["Unable"], { seconds: 400, task: looking });
+  inOrder(lines, ["No duff, no duff.", "Jackal One, unable.", "Nobody will be watching the ship"]);
+  assert.deepEqual([resumed, task.contact], [[], HULK]);
+});
+
+test("a call about the ship that goes no further than naming her gives the exercise back too", () => {
+  const { resumed, theatre } = sortie(["Investigating", "Unable"], { seconds: 400, task: looking });
+  assert.equal(resumed.length, 1);
+  assert.equal(theatre.order, undefined);
+});
+
+test("nobody is sent to look at anything on the way home", () => {
+  const { lines, theatre } = sortie([], { seconds: 300, task: { objective: "lossiemouth" } });
+  assert.ok(lines.some(l => l.includes("on the surface.") && l.includes("Stand by.")));
+  assert.ok(!lines.some(l => /Investigate|No duff|Can you/.test(l)));
+  assert.equal(theatre.order, undefined);
+});
+
+test("a flight that is not an exercise hears no such warning", () => {
+  assert.ok(!sortie(["Investigating"], { seconds: 200 }).lines.some(l => l.includes("No duff")));
+});
+
+test("following a call ends when the player does something else, without giving anything back", () => {
+  const agreed = { accepted: () => true, engaged: () => true }, done = { accepted: () => false, engaged: () => false };
+  assert.deepEqual(followCall(undefined, "a", agreed), { call: "a", over: false });
+  assert.deepEqual(followCall("a", undefined, agreed), { call: undefined, over: false });
+  assert.deepEqual(followCall("a", "a", done), { over: true });
+  assert.deepEqual(followCall(undefined, "a", done), { call: undefined, over: false });
 });

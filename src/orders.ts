@@ -1,7 +1,7 @@
 /**
  * What the controller wants from the player. One order at a time, about the Soviet ship the Nimrod has found:
  * say what she is, then stay with her until relieved. Doing it calms the theatre. Turning it down costs information, not tension:
- * nobody is watching her, so the station loses her and she has to be found and named again. State is plain data and is saved with the theatre.
+ * nobody is watching her, so the station loses her and she has to be found and named again. State is plain data. When the next order may come is saved with the theatre; an unfinished order is not.
  * How close the player is comes from true positions, standing in for what the Nimrod can see.
  * Times, ranges and tension are provisional game values.
  */
@@ -41,6 +41,8 @@ export const SHADOW_NM = 5, SHADOW_SECONDS = 240;
 const ANSWER_SECONDS = 300, REACH_SECONDS = 1200, RETURN_SECONDS = 180;
 /** Time to the next order: after the ship is named, after relief, after an order nobody answered, and after an attack. */
 const NAMED_WAIT = 10, RELIEVED_WAIT = 1800, UNANSWERED_WAIT = 480, ATTACK_WAIT = 900;
+/** How long an order may be late before nobody expects it. */
+const DUE_SECONDS = 30;
 /** How long she stays lost, and how much tension is left after relief. */
 const LOST_SECONDS = 900, RELIEVED_SHARE = 0.5;
 
@@ -79,6 +81,15 @@ export function stepOrders(book: OrderBook, input: OrderInput): OrderEvent[] {
   // A call that nobody answered may never have been heard, so it costs nothing and is made again later.
   if (!order.accepted) { if (order.idle > ANSWER_SECONDS) close(UNANSWERED_WAIT); return []; }
   return order.idle > (order.held ? RETURN_SECONDS : REACH_SECONDS) ? unwatched() : [];
+}
+
+/** The player has just named the ship, and the next order about her is due. It follows at once if they can hear it. */
+export const orderDue = ({ order, nextOrder }: OrderBook, time: number): boolean => !order && time > nextOrder - NAMED_WAIT - 1 && time < nextOrder + DUE_SECONDS;
+
+/** Whether the player is still on a call they agreed to, given the contact they are heading for. `over` once, when the controller is done with them. */
+export function followCall(call: string | undefined, heading: string | undefined, { accepted, engaged }: { accepted: (id: string) => boolean; engaged: (id: string) => boolean }): { call?: string; over: boolean } {
+  if (call && call === heading && !engaged(call)) return { over: true };
+  return { call: heading && (heading === call || accepted(heading)) ? heading : undefined, over: false };
 }
 
 /** The order in a few words, for the mission line. */

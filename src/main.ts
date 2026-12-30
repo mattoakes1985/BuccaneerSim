@@ -27,7 +27,7 @@ import {
   type FlightState,
 } from "./simulation";
 import { createMorayTheatre } from "./morayTheatre";
-import { orderText, type Order } from "./orders";
+import { followCall, orderText, type Order } from "./orders";
 import { clearTheStart, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
@@ -78,7 +78,7 @@ import { createHeadTrackingService } from "./headTrackingService";
 import { createHeadTrackingUi } from "./headTrackingUi";
 import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseState, type ChaseTarget } from "./chaseCamera";
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
-import { createExercise, debriefText, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
+import { createExercise, debriefText, exerciseTask, onExercise, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
 import { createGunfire } from "./gunfire";
@@ -717,8 +717,8 @@ async function start(): Promise<void> {
   const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved) : undefined;
   let radioTraffic = createRadio();
   let keptAt = world.time;
-  /** The ship the player has agreed to stay with. */
-  let shadowing: string | undefined;
+  /** The contact the player has agreed to go to for the controller. */
+  let realCall: string | undefined;
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
@@ -976,10 +976,12 @@ async function start(): Promise<void> {
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
       (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); if (exercise) exerciseNews.push(...stepExercise(exercise, state, stores, region.airfields)); });
-    // Relieved of the ship, the crew is free again.
-    const order = radioTraffic?.order;
-    if (shadowing && !order && stores.objective === "contact" && stores.contact === shadowing) stores.objective = "free";
-    shadowing = order?.kind === "shadow" && order.accepted ? order.target : undefined;
+    // Once the controller is done with the player, the crew takes the exercise up again, or is free.
+    if (radioTraffic) {
+      const { call, over } = followCall(realCall, stores.objective === "contact" ? stores.contact : undefined, radioTraffic);
+      realCall = call;
+      if (over) panel?.assign(exercise && exercise.phase !== "done" ? exerciseTask(exercise) : { kind: "free" });
+    }
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
     chase.jolt = fire.jolt;
     for (const { loudness, delay } of fire.heard) sound?.thump(loudness, delay);
@@ -1012,7 +1014,8 @@ async function start(): Promise<void> {
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
     cockpitWarning.classList.toggle("flash", alerts.attention);
-    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = onExercise(stores) ? "EXERCISE · " + missionElement.textContent : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
+    if (guide && exercise && exercise.phase !== "done") missionElement.textContent = onExercise(stores) ? "EXERCISE · " + missionElement.textContent : realCall ? "REAL · " + missionElement.textContent + "\nEXERCISE WAITING"
+      : missionElement.textContent + "\nEXERCISE WAITING · CHOOSE IT ON MAP";
     if (guide && damage) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
