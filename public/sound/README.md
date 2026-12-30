@@ -2,9 +2,9 @@
 
 ## Intercom
 
-Original dialogue for a fictional navigator, synthesised offline using [Piper Northern English male](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/northern_english_male/medium). The [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/northern_english_male/medium/MODEL_CARD) credits the [OpenSLR 83 dataset](https://www.openslr.org/83/) licensed under CC BY-SA 4.0. The navigator audio bank, including the added intercom filtering, noise and switch transients, is released under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). No model weights ship with the game.
+Original dialogue for a fictional navigator. The words are in `src/navigatorLines.json`; `src/navSpeech.ts` chooses between alternatives (`key`, `keyAlt`, `keyAlt2`) and turns headings, ranges and times into whole phrases. `scripts/build-intercom.py` speaks them offline with the same Piper VCTK voice as the radio stations below, using a speaker no station has, and writes `navigator.mp3` with `src/intercom.json`, which holds each take's position. Commit both together. Add `--missing` to record only new lines and leave approved takes alone. The voice licence and credit are under Radio stations.
 
-Install piper-tts 1.9.2, NumPy, SciPy and ffmpeg. Download the model and its matching .onnx.json sidecar. Run `python3 scripts/build-intercom.py /path/to/model.onnx`. Commit navigator.mp3 and src/intercom.json together. The latter maps each take to its caption and position. Performance and duration may vary on regeneration.
+The takes are clean. The game adds a light headset sound at playback, with no radio effect, because the navigator is in the same aircraft.
 
 ## Radio stations
 
@@ -16,4 +16,4 @@ The [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_GB/
 
 [Idle F-22 Jet Plane](https://freesound.org/people/qubodup/sounds/187734/) by qubodup, sourced from US Government footage, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The simulator uses a high-pass filtered, crossfaded mono loop of the [HQ preview](https://cdn.freesound.org/previews/187/187734_71257-hq.mp3). Run `python3 scripts/build-turbine.py /path/to/187734_71257-hq.mp3` with NumPy, SciPy and ffmpeg. The two engines have distinct positions, pitches and spool responses. Cockpit filtering, intake emphasis, exhaust bass and synthetic airflow are tuned by ear. This is a stand-in for a Spey recording.
 
-The quick-command replies use the same voice and licence. Number clips are cut without individual switch clicks and scheduled on the audio clock. An extra pause separates the three-digit bearing from the range. The caption uses the same snapshot as the spoken reply.
+Spoken headings are exact. Spoken ranges are rounded, such as "about two and a half miles", and the caption shows the exact figure from the same snapshot.

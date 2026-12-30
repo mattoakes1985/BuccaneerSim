@@ -1,4 +1,4 @@
-import { FITTED_PANEL_Z, fitsInstrumentPlate } from "./cockpitLayout";
+import { BACK_PANEL_Z, CLOCK, ENGINE_COLUMNS, ENGINE_ROWS, FITTED_PANEL_Z, FUEL_GAUGE, fitsInstrumentPlate } from "./cockpitLayout";
 import { POWDER_COAT, SHROUD, TOP_MOUNTS, TOP_Z, mountY } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -108,10 +108,8 @@ const GAUGES: Gauge[] = [
   { x: TOP_MOUNTS.asi.x, y: mountY(TOP_MOUNTS.asi), radius: TOP_MOUNTS.asi.r, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots },
   { x: -0.21, y: 0.764, radius: 0.0244, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true },
   { x: -0.21, y: 0.713, radius: 0.0225, title: "VSI", max: 60, step: 10, minorPerStep: 2, from: -150, to: 150, label: v => String(v / 10 - 3 < 0 ? 3 - v / 10 : v / 10 - 3), value: s => 30 + s.verticalSpeedMps * 196.85 / 100 },
-  jpt(0.177, 0.745), jpt(0.238, 0.745),
-  rpm(0.181, 0.793, "engineSpool", "RPM"), rpm(0.238, 0.793, "engineSpool", "RPM"),
-  rpm(0.177, 0.69, "engineSpool", "RPM"), rpm(0.238, 0.69, "engineSpool", "RPM"),
-  { x: 0.238, y: 0.86, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: s => 100 * s.fuelKg / FUEL_CAPACITY_KG },
+  ...ENGINE_COLUMNS.flatMap(x => [jpt(x, ENGINE_ROWS.jpt), rpm(x, ENGINE_ROWS.rpm, "engineSpool", "RPM"), rpm(x, ENGINE_ROWS.spool, "engineSpool", "RPM")]),
+  { ...FUEL_GAUGE, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: s => 100 * s.fuelKg / FUEL_CAPACITY_KG },
 ];
 
 const DIALS: Dial[] = GAUGES.map(gauge => {
@@ -126,7 +124,7 @@ const DIALS: Dial[] = GAUGES.map(gauge => {
 
 DIALS.push(
   { // Clock.
-    x: -0.14, y: 0.925, radius: 0.032,
+    ...CLOCK, radius: 0.032,
     face: g => { base(g); ticks(g, 60, 5, 0, 360, n => String(n === 0 ? 12 : n / 5)); },
     hands: [
       hand(WHITE, 0.5, 20, 0, () => { const d = new Date(); return ((d.getHours() % 12) + d.getMinutes() / 60) * 30; }),
@@ -224,6 +222,8 @@ export interface MountedDial {
   x: number;
   y: number;
   z: number;
+  /** Turns the dial upright in a case that leans with the coaming. */
+  roll?: number;
 }
 
 /** Bake the contact shading into the panel plane so it shares its depth. */
@@ -272,9 +272,12 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       if (!mount) throw new Error(`Missing coaming mount at ${dial.x}`);
       root.parent = mount.parent;
       root.position.set(mount.x, mount.y, mount.z);
+      root.rotation.z = mount.roll ?? 0;
     } else {
       root.parent = parent;
-      root.position.set(dial.x, dial.y, layout && fitsInstrumentPlate(dial.x, dial.y) ? FITTED_PANEL_Z + .007 : PANEL_Z);
+      const seat = !layout ? PANEL_Z : fitsInstrumentPlate(dial.x, dial.y) ? FITTED_PANEL_Z + .007
+        : dial.x === CLOCK.x && dial.y === CLOCK.y ? BACK_PANEL_Z + .007 : PANEL_Z;
+      root.position.set(dial.x, dial.y, seat);
     }
     meshes.push(root);
     const at = (m: Mesh, z: number): Mesh => { m.parent = root; m.position.set(0, 0, z); meshes.push(m); return m; };

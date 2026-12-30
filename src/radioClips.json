@@ -23,6 +23,14 @@
   "around": {
    "at": 12.4185,
    "seconds": 1.35837
+  },
+  "bear": {
+   "at": 94.45206,
+   "seconds": 3.19274
+  },
+  "home": {
+   "at": 97.75365,
+   "seconds": 2.41488
   }
  },
  "pilot-sabre-two": {
@@ -51,6 +59,14 @@
   "normal": {
    "at": 22.93202,
    "seconds": 3.42494
+  },
+  "surface": {
+   "at": 100.27737,
+   "seconds": 3.12308
+  },
+  "sunk": {
+   "at": 103.5093,
+   "seconds": 3.3722
   }
  },
  "pilot-watchman": {
@@ -243,6 +259,112 @@
   "lost": {
    "at": 92.74771,
    "seconds": 1.59551
+  },
+  "sabreCall": {
+   "at": 118.13828,
+   "seconds": 1.89075
+  },
+  "scramble": {
+   "at": 120.13787,
+   "seconds": 1.19338
+  },
+  "surface": {
+   "at": 121.44009,
+   "seconds": 1.27832
+  },
+  "unknown": {
+   "at": 122.82726,
+   "seconds": 2.15474
+  },
+  "bearing": {
+   "at": 125.09084,
+   "seconds": 0.74304
+  },
+  "fromLossie": {
+   "at": 125.94272,
+   "seconds": 0.81927
+  },
+  "angels": {
+   "at": 126.87084,
+   "seconds": 0.96308
+  },
+  "low": {
+   "at": 127.94277,
+   "seconds": 0.70585
+  },
+  "heading": {
+   "at": 128.75746,
+   "seconds": 0.68163
+  },
+  "steer": {
+   "at": 129.54794,
+   "seconds": 0.87075
+  },
+  "unknownAt": {
+   "at": 130.52753,
+   "seconds": 2.10141
+  },
+  "bear": {
+   "at": 132.73778,
+   "seconds": 1.16209
+  },
+  "bearReply": {
+   "at": 134.00871,
+   "seconds": 2.94875
+  },
+  "cruiser": {
+   "at": 137.0663,
+   "seconds": 1.40481
+  },
+  "cruiserReply": {
+   "at": 138.57995,
+   "seconds": 2.79107
+  },
+  "ceaseAttack": {
+   "at": 141.47986,
+   "seconds": 3.61483
+  },
+  "alertRaised": {
+   "at": 145.20354,
+   "seconds": 3.35728
+  },
+  "alertHigh": {
+   "at": 148.66966,
+   "seconds": 3.21937
+  },
+  "alertEased": {
+   "at": 151.99787,
+   "seconds": 3.34068
+  }
+ },
+ "pilot-jackal": {
+  "bear": {
+   "at": 106.99034,
+   "seconds": 4.56712
+  },
+  "cruiser": {
+   "at": 111.6663,
+   "seconds": 6.36313
+  }
+ },
+ "pilot-lance": {
+  "final": {
+   "at": 155.44739,
+   "seconds": 2.45388
+  },
+  "around": {
+   "at": 158.01011,
+   "seconds": 1.73365
+  }
+ },
+ "maritime-ark": {
+  "land": {
+   "at": 159.85261,
+   "seconds": 2.2063
+  },
+  "waveOff": {
+   "at": 162.16776,
+   "seconds": 3.13469
   }
  }
 }

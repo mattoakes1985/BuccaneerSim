@@ -33,10 +33,10 @@ test("nothing sounds, lights or is said while she is only being watched", () => 
 test("her gun radar is heard before the first shell, with the side she is on, and the line stays while she fires", () => {
   const told = watch(60, { attackAt: 5 }), [lock, open, still] = calls(told);
   assert.ok(lock.t >= 7.4 && lock.t < 8 && open.t >= 10 && open.t < 10.3, `${lock.t} ${open.t}`);
-  assert.deepEqual(lock.keys, ["clock3"]);
+  assert.deepEqual(lock.keys, ["gunRadar", "clock3"]);
   assert.match(lock.caption, /Gun radar on us! 3 o'clock/);
-  assert.match(open.caption, /shooting! 3 o'clock/);
-  assert.match(still.caption, /Still on us/);
+  assert.match(open.caption, /shooting at us! 3 o'clock/);
+  assert.match(still.caption, /still on us/);
   assert.ok(told.filter(a => a.t > 10.3).every(a => a.banner === "UNDER FIRE · 3 O'CLOCK"));
   assert.ok(told.some(a => a.tone === "radar") && told.filter(a => a.tone === "chirp").length > 8);
   assert.match(calls(watch(400, { attackAt: 5 })).at(-1)!.caption, /clear/);
@@ -46,7 +46,7 @@ test("a hit flashes the lights, sounds the alarm and says what was hit, once", (
   const told = watch(40, { attackAt: 5, hitAt: 20 }), hits = calls(told).filter(c => /hit/.test(c.caption));
   assert.equal(hits.length, 1);
   assert.equal(hits[0].t, 20);
-  assert.match(hits[0].caption, /We're hit! Port wing/);
+  assert.match(hits[0].caption, /We're hit! It's the port wing/);
   assert.equal(told.filter(a => a.tone === "hit").length, 1);
   assert.ok(told.find(a => a.t === 21)!.attention && !told.at(-1)!.attention);
   assert.deepEqual(told.at(-1)!.parts, ["portWing", "skin"]);
@@ -60,7 +60,7 @@ test("starting with damage raises no alarm, and bending her in a turn is told ap
   const captions: string[] = [];
   let state = flight;
   for (let i = 0; i < 200; i++) { state = { ...state, simulationTime: i / 60 }; knock(state, { wing: 0.001 }); const { call } = alerts([], state); if (call) captions.push(call.caption); }
-  assert.deepEqual(captions, ["We've bent her. Starboard wing."]);
+  assert.deepEqual(captions, ["We've bent her. It's the starboard wing."]);
 });
 
 test("a warning gets through when the navigator was told to be quiet, and can be said again", () => {
