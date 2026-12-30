@@ -50,10 +50,11 @@ export function createPuffs(scene: Scene, name: string, count: number) {
   data.applyToMesh(mesh, true);
   const right = [-1, 1, 1, -1],
     up = [-1, -1, 1, 1];
+  let index = 0;
   function begin(east: number, north: number) {
     mesh.position.set(east, 0, north);
     const m = scene.activeCamera!.getViewMatrix().m;
-    let index = 0;
+    index = 0;
     const puff = (
       x: number,
       y: number,
@@ -80,9 +81,19 @@ export function createPuffs(scene: Scene, name: string, count: number) {
     colors.fill(0);
     return puff;
   }
+  /** A long thin puff between two points given like a puff's centre, turned to face a camera `eye` metres up at the origin. */
+  function streak(from: number[], to: number[], eye: number, width: number, red: number, green: number, blue: number, alpha: number) {
+    const [dx, dy, dz] = to.map((v, i) => v - from[i]), [cx, cy, cz] = [to[0], to[1] - eye, to[2]];
+    const side = [dy * cz - dz * cy, dz * cx - dx * cz, dx * cy - dy * cx], k = width / (Math.hypot(...side) || 1);
+    for (let i = 0; i < 4; i++, index++) {
+      const end = up[i] < 0 ? from : to;
+      for (let axis = 0; axis < 3; axis++) positions[index * 3 + axis] = end[axis] + right[i] * side[axis] * k;
+      colors.set([red, green, blue, alpha], index * 4);
+    }
+  }
   function end() {
     mesh.updateVerticesData("position", positions, true);
     mesh.updateVerticesData("color", colors);
   }
-  return { mesh, begin, end };
+  return { mesh, begin, streak, end };
 }
