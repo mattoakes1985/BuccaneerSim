@@ -11,7 +11,7 @@ E20.3/E12.5 orders from the world is in review on `claude/project-thread-l9fyyb`
 
 E20.6 first exercise (merged in PR #97): `src/exercise.ts` holds the tasking, surprises, hulk and debrief; `exerciseTask` and `onExercise` are how a real call sets it aside and it is taken up again. User flight pending. Exercises are to be most of the game, with real calls interrupting them (Matt, 2026-12-30). Next: recorded voices, mock fighter attacks.
 
-Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. User verdict pending. It does not offer exercises yet.
+Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. An exercise is the default task, with free flight beside it. The menu must not say what an exercise holds.
 
 E09.3 missions on the map (merged in PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight.
 
