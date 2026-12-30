@@ -22,11 +22,12 @@ A persistent Cold War flying simulator set around northern Scotland in 1972 and 
 - Soviet forces have their own aims and are busy whether or not you meet them. They react to what you do.
 - You are sent on work that suits your aircraft. In a Buccaneer that mostly means ships.
 
-## Two things move, for reasons you are told
+## Three things move, for reasons you are told
 
 - **Soviet confidence** rises when incursions go unanswered and falls when they are met promptly and calmly. It sets how often and how boldly they come.
 - **Tension** rises with aggression from either side and falls with restraint and quiet. It sets how ready everyone is and how close things are to shooting.
-- They are separate: you can look strong without being provocative.
+- **Command's trust in you** rises with good flying and sound judgement, and falls when you are reckless or fire without permission. It sets how much freedom you get and helps decide what you are asked to do, including your next exercises.
+- They are separate: you can look strong without being provocative. Together they shape what both sides do next.
 - You feel them through radio traffic, readiness, orders and the operations room, not through meters. The debrief or a signal says what changed and why.
 
 ## You can lose
