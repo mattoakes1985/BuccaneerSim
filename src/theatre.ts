@@ -5,6 +5,7 @@
  */
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { planBearVisits, type BearPlan } from "./bearPatrol.ts";
+import { stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 
 /** How nervous everyone is. */
@@ -19,7 +20,7 @@ export interface TheatreContact {
   /** Someone has seen it and said what it is. */
   identified: boolean;
 }
-export interface TheatreState extends BearPlan {
+export interface TheatreState extends BearPlan, OrderBook {
   steppedAt: number;
   readiness: Readiness;
   /** Time of the last change of readiness. */
@@ -36,7 +37,7 @@ export interface TheatreState extends BearPlan {
   /** Attacks already reacted to. */
   answered: Attacks;
 }
-export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack" } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean };
+export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack" } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent;
 export interface TheatreInput {
   time: number;
   /** Everything the radar station holds. */
@@ -45,6 +46,8 @@ export interface TheatreInput {
   /** The player or another crew has already named it. */
   identified: (id: string) => boolean;
   attacks?: Attacks;
+  /** What the player is doing, for orders. Left out when there is nobody to give them to. */
+  player?: Omit<OrderInput, "time" | "seconds" | "attack">;
 }
 export interface TheatreOptions {
   base: { north: number; east: number };
@@ -74,7 +77,7 @@ const POSTURE: Record<Alert, { quiet: number; turnround: number; near: number }>
 const MERGED_METRES = 2500;
 
 export function createTheatreState(seed: number): TheatreState {
-  return { seed, visit: 0, waypoint: 0, steppedAt: -Infinity, readiness: "ready", since: 0, vectored: false, scrambles: 0, contacts: {},
+  return { seed, visit: 0, waypoint: 0, steppedAt: -Infinity, readiness: "ready", since: 0, vectored: false, scrambles: 0, contacts: {}, nextOrder: 0,
     tension: 0, alert: "normal", answered: { hits: 0, nearMisses: 0 } };
 }
 
@@ -115,6 +118,7 @@ export function stepTheatre(theatre: TheatreState, options: TheatreOptions, inpu
   const seconds = Number.isFinite(theatre.steppedAt) ? time - theatre.steppedAt : 0;
   theatre.steppedAt = time;
   const events = weigh(theatre, input.attacks, seconds), posture = POSTURE[theatre.alert];
+  if (input.player) events.push(...stepOrders(theatre, { ...input.player, time, seconds, attack: events.some(e => e.type === "attack") }));
 
   const intruder = input.aircraft(options.intruder);
   if (intruder) planBearVisits(intruder, theatre, time);

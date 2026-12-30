@@ -10,6 +10,7 @@ import type { TerrainStore } from "./terrain";
 import { offset, type Airfield } from "./airfieldGeometry";
 import type { LandingRunway } from "./landing";
 import { allChoices, ARK_POINT, pointChoices, taskPoint, type Choice, type Task } from "./missionChoices";
+import type { Order } from "./orders";
 import type { Mark, Stores } from "./stores";
 import "./mapPanel.css";
 
@@ -76,7 +77,7 @@ export interface MapOptions {
   /** Runways that can be landed on, and the one in use. */
   runways?: { all: readonly LandingRunway[]; current: () => LandingRunway | undefined };
   /** What the player is doing, and how to give them something else to do. */
-  tasks?: { stores: () => Stores; assign: (task: Task) => void };
+  tasks?: { stores: () => Stores; assign: (task: Task) => void; /** What the controller has ordered, and how to say that it will be done. */ order?: () => Order | undefined; accept?: () => void };
 }
 export type MapPanel = ReturnType<typeof createMapPanel>;
 
@@ -127,12 +128,13 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     listing = false;
     if (choice.point) nav.selected = choice.point;
     if (choice.task) tasks!.assign(choice.task);
+    if (choice.ordered) tasks!.accept?.();
     stale = true;
   }
   /** Offers what can be done about the mark being steered for, or everything there is to do. */
   function drawChoices(): void {
     if (!tasks) return;
-    const situation = { stores: tasks.stores(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
+    const situation = { stores: tasks.stores(), order: tasks.order?.(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
       contacts: nav.contacts.filter(c => now - c.time < CONTACT_LIFE).map(c => ({ ...c, rangeNm: steer(own, speed, c).rangeNm })) };
     const here = nav.selected && !listing ? pointChoices(situation, nav.selected) : [];
     choices = here.length ? here : allChoices(situation);

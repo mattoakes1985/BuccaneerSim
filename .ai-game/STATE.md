@@ -908,3 +908,11 @@ Matt reported that missions and the map duplicate each other, that the navigator
 Pass condition: missions are chosen in one place; a contact reported by Moray Radar can be made the navigator's target, and map, mission line and voice agree on its reported position; practice ships appear only in a training flight.
 
 The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.
+
+## E20.3/E12.5 · Orders from the world · 2026-12-30
+
+Matt asked for more roadmap steps; this is the first of the coordinator's list.
+
+Pass condition: with no mission chosen, the running theatre gives the player a task about a contact it has found; the player can accept, refuse or ignore it; the outcome changes tension and when the next order comes; an unfinished order survives a save.
+
+`src/orders.ts` is a pure step called by `stepTheatre`. The first report of the ship serves as the order to find her, so it is not said twice. Orders use true distance to the ship, standing in for the Nimrod's view. Tested in the running theatre with the Nimrod's own radar finding the cruiser. All figures and the consequences are the agents' choices. Not included: orders to attack, which would change the game's rules of engagement. User verdict pending.

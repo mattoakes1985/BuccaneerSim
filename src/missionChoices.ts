@@ -1,9 +1,10 @@
 /**
- * What the player can be sent to do, in one list for the map, the radio menu and, later, orders from the world.
+ * What the player can be sent to do, in one list for the map, the radio menu and orders from the world.
  * Contacts come from the navigator's plot, so nothing here gives away where one really is. Pure functions over plain data.
  */
 import { CRUISER_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import { fieldName, type LandingRunway } from "./landing.ts";
+import type { Order } from "./orders.ts";
 import type { PlottedContact } from "./navigation.ts";
 import { strikeShips, type Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
@@ -18,6 +19,8 @@ export interface Choice {
   /** Left out when picking it only leads to more choices. */
   task?: Task;
   current: boolean;
+  /** Picking it takes up the controller's order. */
+  ordered?: boolean;
 }
 export const ARK_POINT = "ark-royal";
 
@@ -38,13 +41,16 @@ export interface Situation {
   contacts: readonly (PlottedContact & { rangeNm: number })[];
   runways: readonly LandingRunway[];
   carrier: boolean;
+  /** What the controller has told the player to do. */
+  order?: Order;
 }
 
-function contactChoice(stores: Stores, c: Situation["contacts"][number]): Choice {
+function contactChoice({ stores, order }: Situation, c: Situation["contacts"][number]): Choice {
   // Unknown aircraft are the Phantoms' work, so only ships are offered as a job.
-  const verb = c.surface && !c.friendly ? "INVESTIGATE" : "STEER TO";
+  const ordered = order?.target === c.id;
+  const verb = ordered ? `ORDER: ${order.kind === "shadow" ? "SHADOW" : "INVESTIGATE"}` : c.surface && !c.friendly ? "INVESTIGATE" : "STEER TO";
   return { key: "contact:" + c.id, label: `${verb} ${c.name.toUpperCase()} · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
-    current: stores.objective === "contact" && stores.contact === c.id };
+    current: stores.objective === "contact" && stores.contact === c.id && (!ordered || order.accepted), ...(ordered ? { ordered } : {}) };
 }
 
 /** Ships that may be attacked: the cruiser once someone has said what she is, and practice ships only on a training flight. */
@@ -68,11 +74,11 @@ export function allChoices(now: Situation): Choice[] {
   const strangers = [...contacts].filter(c => !c.friendly).sort((a, b) => a.id < b.id ? -1 : 1);
   const fields = [...new Map(runways.map(r => [r.field.id, r.field])).values()];
   return [
-    ...strangers.filter(c => c.surface).map(c => contactChoice(stores, c)),
+    ...strangers.filter(c => c.surface).map(c => contactChoice(now, c)),
     ...strikeChoices(now),
     ...(carrier ? [arkChoice(stores)] : []),
     ...fields.map(f => ({ key: "field:" + f.id, label: `LAND AT ${fieldName(f).toUpperCase()}`, point: f.id, current: stores.objective === "lossiemouth" && stores.landing?.field.id === f.id })),
-    ...strangers.filter(c => !c.surface).map(c => contactChoice(stores, c)),
+    ...strangers.filter(c => !c.surface).map(c => contactChoice(now, c)),
     ...(stores.objective === "free" ? [] : [{ key: "free", label: "FREE FLIGHT", task: { kind: "free" } as const, current: false }]),
   ];
 }
@@ -81,7 +87,7 @@ export function allChoices(now: Situation): Choice[] {
 export function pointChoices(now: Situation, point: string): Choice[] {
   const { stores, contacts, runways, carrier } = now;
   return [
-    ...contacts.filter(c => c.id === point).map(c => contactChoice(stores, c)),
+    ...contacts.filter(c => c.id === point).map(c => contactChoice(now, c)),
     ...strikeChoices(now).filter(c => c.point === point),
     ...(carrier && point === ARK_POINT ? [arkChoice(stores)] : []),
     ...runways.filter(r => r.field.id === point).map((r, i) => ({ key: "land:" + r.id, label: `LAND ${r.number}${i ? "" : " · INTO WIND"}`, point, task: { kind: "land", runway: r.id } as const,

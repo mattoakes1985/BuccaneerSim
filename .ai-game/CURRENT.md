@@ -5,7 +5,9 @@ Updated 2026-12-30. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. Historical year and exact fleet assignments remain provisional.
 
 ## Current milestone
-E09.3 missions on the map is in review on `claude/project-thread-9j2emg`: the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight. Next: orders from the world (E12, E20) through `assign`.
+E20.3/E12.5 orders from the world is in review on `claude/project-thread-l9fyyb`: `src/orders.ts` gives one order at a time about the Soviet cruiser (identify, then shadow), kept in the theatre state and the save. Relief calms the theatre; refusing or leaving her raises tension. `?region=moray&start=airborne&objective=free&cruiser=close`. User flight pending. Open: orders to attack, which is Matt's decision.
+
+E09.3 missions on the map (merged in PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight.
 
 E11.4 threat-first radar controller is in review on `claude/project-thread-2tdy4j`: Moray Radar reports only `strangers` (range, height, heading, steer, updates as they move), from Lossiemouth when the player is below cover. Known friendlies are not announced; collision warnings are unchanged. Calls are in `radar()` in `src/radioTraffic.ts`.
 

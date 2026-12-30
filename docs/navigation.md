@@ -25,6 +25,24 @@ The row above the chart is the only place missions are chosen. With nothing sele
 
 Tapping a contact, or answering "Investigating" to a radar call, also makes it the navigator's target. From then on the map, the mission line, the navigator's voice and **Comms → Navigator → Target** all use its last reported position. A contact with no report for 30 minutes goes, and the mission line says so. A red ring marks the mission while you steer for something else, such as a waypoint on the way.
 
+### Orders
+
+Moray Radar gives orders about the Soviet cruiser when the Nimrod has her on radar, you are flying, and you have no other mission. They do not come in training flights.
+
+1. **Find her.** The first report of the ship asks you to investigate. Fly within 2 NM to name her.
+2. **Shadow her.** Stay within 5 NM for four minutes in all. The mission line counts down. Leaving briefly is fine; after three minutes away the order lapses. Refuelling does not count against you.
+
+Answer in **COMMS**, or pick **ORDER: …** on the map. What you do changes what follows:
+
+| You | Theatre | Next order |
+|---|---|---|
+| shadow her until relieved | tension halves | after 30 minutes |
+| say "Unable", or agree and then leave or never arrive | tension rises, usually enough to raise the alert state | after 8 minutes |
+| do not answer | no change | after 8 minutes |
+| attack her | tension rises as before | after 15 minutes |
+
+A higher alert state turns the Phantoms round faster and sends them farther out. An unfinished order is saved with the world. The rules are in `src/orders.ts`; all times, distances and tension figures are provisional game values.
+
 `src/missionChoices.ts` holds the list and the `Task` type. `assign` on the crew panel carries one out, so orders from elsewhere can use it too.
 
 The plain arrow keys still fly the aircraft. A HOTAS binds "Map" and "Next map point" under **K**.

@@ -101,6 +101,12 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
     /** The same picture as figures, for the navigator to plot. */
     reports: () => radarReports(PLAYER_ENTITY_ID, morayRadarSpec.site, tracks(now), now, traffic.strangerName),
+    /** The Nimrod has this ship on radar at the moment. */
+    watched: (id: string) => search.tracks(now).some(t => t.id === id && t.live),
+    /** The controller has told the player about this contact on this flight. */
+    told: traffic.told,
+    /** The player can hear the controller. */
+    inTouch: () => traffic.reaches(RADAR),
     /** What the player has been told so far, to carry into the next flight. */
     memory: traffic.memory,
     /** False while this aircraft is still a stranger to the player. */

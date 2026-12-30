@@ -100,7 +100,8 @@
     "wilco": "Wilco, Jackal One.",
     "clearToLand": "Clear to land, Jackal One.",
     "joining": "Clear to join, Jackal One.",
-    "continuing": "Continuing approach, Jackal One."
+    "continuing": "Continuing approach, Jackal One.",
+    "shadowing": "Jackal One, shadowing."
   },
   "ground-lossie": {
     "taxi": "Sabre, Lossie Ground, taxi, runway two eight."
@@ -198,7 +199,11 @@
     "standBy": "Unidentified. Stand by.",
     "leaveIt": "Roger. Leave it to Sabre.",
     "bearStay": "Roger, Soviet Bear. Stay with it until Sabre arrives.",
-    "sabreThere": "Sabre has the contact. You are released, thank you."
+    "sabreThere": "Sabre has the contact. You are released, thank you.",
+    "shadow": "Shadow the ship. Stay within five miles until relieved.",
+    "relieved": "You are relieved. Mariner One has the ship. Good work.",
+    "unwatched": "You have left the ship. Nobody is watching it.",
+    "goesUnwatched": "Roger. Nobody will be watching the ship."
   },
   "pilot-lance": {
     "final": "Ark Royal, Lance One, finals, hook down.",

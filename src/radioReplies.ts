@@ -18,6 +18,7 @@ const decisions: readonly [phrase: RegExp, replies: readonly RadioReply[]][] = [
   [/^(playerAround|waveOff)$/, [{ label: "Going around", clip: "goingAround" }]],
   [/^ceaseAttack$/, [{ label: "Ceasing attack", clip: "ceasing", answer: "roger" }, unable]],
   [/^traffic$/, [{ label: "Traffic in sight", clip: "visual", answer: "roger" }, { label: "Looking", clip: "looking" }]],
+  [/^shadow$/, [{ label: "Shadowing", clip: "shadowing", answer: "roger" }, unable]],
   [/^(unknown|look)$/, [{ label: "Investigating", clip: "investigating", answer: "roger" }, unable]],
 ];
 const readbacks: readonly [phrase: RegExp, clip: string][] = [
@@ -26,7 +27,7 @@ const readbacks: readonly [phrase: RegExp, clip: string][] = [
 const find = <T>(table: readonly (readonly [RegExp, T])[], clips: readonly string[]) => table.find(([phrase]) => clips.some(clip => phrase.test(clip)))?.[1];
 
 /** Words that end a conversation: the station has heard the answer and said what happens next. */
-const closing = new Set(["roger", "yours", "leaveIt"]);
+const closing = new Set(["roger", "yours", "leaveIt", "goesUnwatched"]);
 /** A call to the player that is part of a conversation. The talk-down controller asks for no answers, and a closing one ends it. */
 const conversational = ({ stationId, recipientId, clips = [] }: RadioTransmission) =>
   recipientId === playerRadioStation.id && stationId !== "moray-talkdown" && clips.length > 0 && !closing.has(clips.at(-1)!) && !/^(alert|state)/.test(clips[0]);

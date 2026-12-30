@@ -79,3 +79,13 @@ test("the navigator steers for the reported position of the chosen contact, neve
   flight.positionNed = { ...flight.positionNed, x: cruiser.motion.north - 3000, y: cruiser.motion.east };
   assert.ok(!byPlot(stores, flight));
 });
+
+test("an order is offered on the map as the ship's own job, and picking it takes it up", () => {
+  const order = { kind: "shadow" as const, target: CRUISER_ID, accepted: false, held: 0, idle: 0 }, stores = createStores("free");
+  const [first] = allChoices({ ...situation(stores, [{ ...ship, name: "Soviet cruiser" }]), order });
+  assert.deepEqual([first.label, first.ordered, first.task?.kind], ["ORDER: SHADOW SOVIET CRUISER · 12 NM", true, "contact"]);
+  stores.objective = "contact";
+  stores.contact = ship.id;
+  const current = (accepted: boolean) => pointChoices({ ...situation(stores, [ship]), order: { ...order, accepted } }, CRUISER_ID)[0].current;
+  assert.deepEqual([current(false), current(true)], [false, true]);
+});

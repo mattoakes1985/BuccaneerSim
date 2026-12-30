@@ -27,6 +27,7 @@ import {
   type FlightState,
 } from "./simulation";
 import { createMorayTheatre } from "./morayTheatre";
+import { orderText, type Order } from "./orders";
 import { clearTheStart, newWorld, placeShips, repairShips, restoreWorld, saveWorld, strikeTarget, targetMotion } from "./morayWorld";
 import { isSceneLink, readWorld, takeForgotten, writeWorld } from "./worldStore";
 import { createShip } from "./vessels";
@@ -392,7 +393,7 @@ function updateFlightReadout(state: FlightState, landing?: LandingRunway): void 
 
 const objectiveText = (objective: Objective, training: boolean) => (objective === "contact" ? "Go to contact" : objective === "target" && !training ? "Strike a ship" : objectives[objective]).toUpperCase();
 
-function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling, steer?: Steer): string {
+function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeGuide, deck?: DeckUse, marshalling?: Marshalling, steer?: Steer, order?: Order): string {
   if (state.fuelKg <= 0 && !state.onGround) {
     missionElement.textContent = "FUEL EXHAUSTED · ENGINES OUT";
     return "NO FUEL";
@@ -419,7 +420,8 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
       return "";
     }
     const bearing = headingText(mark.bearing), minutes = Math.floor((mark.age ?? 0) / 60);
-    missionElement.textContent = `${mark.name.toUpperCase()} · ${bearing}° · ${mark.nm.toFixed(1)} NM${minutes ? ` · SEEN ${minutes} MIN AGO` : ""}`;
+    missionElement.textContent = `${mark.name.toUpperCase()} · ${bearing}° · ${mark.nm.toFixed(1)} NM${minutes ? ` · SEEN ${minutes} MIN AGO` : ""}`
+      + (order?.accepted && stores.objective === "contact" && stores.contact === order.target ? "\n" + orderText(order) : "");
     return "TGT " + bearing;
   }
   const ship = selectedShip(stores);
@@ -712,6 +714,8 @@ async function start(): Promise<void> {
   const createRadio = () => traffic.length && lossie ? createMorayTheatre(lossie, (north, east) => terrain.coarseHeight(east, north), world.seed, world.saved) : undefined;
   let radioTraffic = createRadio();
   let keptAt = world.time;
+  /** The ship the player has agreed to stay with. */
+  let shadowing: string | undefined;
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
@@ -760,7 +764,7 @@ async function start(): Promise<void> {
   };
   if (panel) map = createMapPanel({ terrain, seed: world.seed + world.time, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
     runways: { all: region.airfields.flatMap(field => landingRunways(field)), current: () => panel.landing },
-    tasks: { stores: () => stores, assign: panel.assign },
+    tasks: { stores: () => stores, assign: panel.assign, order: () => radioTraffic?.order, accept: () => radioTraffic?.accept() },
     places: () => [{ id: ARK_POINT, name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...practice()] });
   map?.reset(world.navigation, world.time);
   brief();
@@ -935,7 +939,11 @@ async function start(): Promise<void> {
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
-      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown); });
+      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); });
+    // Relieved of the ship, the crew is free again.
+    const order = radioTraffic?.order;
+    if (shadowing && !order && stores.objective === "contact" && stores.contact === shadowing) stores.objective = "free";
+    shadowing = order?.kind === "shadow" && order.accepted ? order.target : undefined;
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
     chase.jolt = fire.jolt;
     for (const { loudness, delay } of fire.heard) sound?.thump(loudness, delay);
@@ -962,7 +970,7 @@ async function start(): Promise<void> {
     touch?.update(session.flight);
     stores.mark = map?.fix();
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
-    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
+    const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer(), radioTraffic?.order) : "";
     const damage = session.flight.lost ? "AIRCRAFT LOST" : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;

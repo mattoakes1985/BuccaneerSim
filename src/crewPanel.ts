@@ -280,8 +280,8 @@ export function createCrewPanel(
       b.innerHTML = `<kbd>${replyButtons.length + 1}</kbd><span>${reply.label}</span>`;
       b.title = "To " + radioStation(call!.stationId)?.callsign;
       b.onclick = () => { if (!navAvailable) return; ask({ reply, to: call! }, call!.stationId); offer(); showMenu(false);
-        // Agreeing to look at a contact makes it the navigator's target.
-        if (reply.clip === "investigating" && call!.contact) assign({ kind: "contact", contact: call!.contact.id }); };
+        // Agreeing to look at a contact, or to stay with it, makes it the navigator's target.
+        if (["investigating", "shadowing"].includes(reply.clip) && call!.contact) assign({ kind: "contact", contact: call!.contact.id }); };
       replyButtons.push(b);
       (replyButtons.at(-2) ?? header).after(b);
     }
