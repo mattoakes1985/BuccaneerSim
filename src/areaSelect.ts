@@ -177,6 +177,9 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       b.querySelector("small")!.textContent = contacts[b.dataset.target as Contact].kind + (shown()?.stopped.includes(b.dataset.target!) ? " · stopped" : "");
     for (const b of overlay.querySelectorAll("button[data-target]"))
       b.setAttribute("aria-pressed", String(plan.objective === "target" && b.getAttribute("data-target") === id));
+    // Exercises need the Moray world.
+    get('[data-objective="exercise"]').hidden = area !== "moray";
+    if (area !== "moray" && plan.objective === "exercise") plan.objective = "free";
     get(".sea-name").textContent = area === "moray" ? "MORAY FIRTH" : "TRAINING COAST";
     get(".training-note").textContent = area === "glens" ? "Fictional training coast · " : "";
     const region = regionFor(area);
@@ -193,7 +196,7 @@ export function showAreaSelect(onSelect: (area: Area, plan: Plan) => void, curre
       runway: [200, 252, 45],
       "lossie-final": [187, 265, 45],
     }[plan.start];
-    const goal = { ark: arkAt, lossiemouth: plot(0, 0), target: point(id), free: null, contact: null }[plan.objective];
+    const goal = { ark: arkAt, lossiemouth: plot(0, 0), target: point(id), free: null, contact: null, exercise: null }[plan.objective];
     const beyondChart = y > 360;
     get(".jet").setAttribute("transform", beyondChart ? "scale(0)" : `translate(${x} ${y})rotate(${angle})`);
     if (beyondChart) get(".training-note").textContent = "Highland start south of chart · ";
