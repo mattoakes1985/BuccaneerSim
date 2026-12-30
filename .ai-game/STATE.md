@@ -791,3 +791,11 @@ The user reported that being shot at did not register except in outside views, w
 Pass condition: from the cockpit alone the player knows they are being tracked, shot at or hit, from where, and what was damaged; watching her stays silent.
 
 The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
+
+## E01.3 · Cockpit gauge layout · 2026-12-30
+
+The user reported that the engine gauges look cut off by the canopy and the gauges on the dash do not sit well.
+
+Pass condition: from the resting eye at 16:9 and 16:10 every dial is whole, the coaming cases sit on the coaming with clear gaps, and the engine cluster is evenly spaced.
+
+Cause: the pressure-gauge case was set by the coaming's surface height, not by the edge the pilot sees, so its base sank behind the coaming and its right end ran towards the canopy bow. The clock was overlapped by the sight's foot and leftovers of the source model's gauges showed around the dials. `coamingCase` in `src/shroud.ts` now seats each case on the visible edge; the dials stay upright. `src/cockpitGauges.test.ts` checks clearances (characterisation, not sourced). Positions were fitted by eye, not to a Buccaneer drawing. [Before and after](evidence/E01.3-gauge-layout.jpg), checked in software WebGL2 only. User verdict pending.
