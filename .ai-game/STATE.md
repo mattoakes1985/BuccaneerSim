@@ -838,3 +838,11 @@ Pass condition: a pilot who sees nothing and only follows the controller arrives
 A simulated pilot who reacts two seconds late, holds headings half a degree off and descends 12% too fast or too slow was flown from seven starting points to all six runway ends. Every one of the 42 reached decision height within 25 m of the centreline and 12 m of the glidepath, and never came within 150 m of the ground before final. From 240 random starts all got down, two of them at the second attempt. The simulated pilot has simple turning and no wind, so a person in the full flight model will do worse. Wording and tolerances are provisional and no period source was checked. No voice yet. User verdict pending.
 
 One talk-down flown at normal speed on real hardware ended accurately at the second attempt (5 m off line, 2 m above the path). The first was sent around: no speed was asked for, the descent and clearance came while still turning, and one turn took four headings. All of that was changed, and the changes have not been flown on real hardware.
+
+## E01.3 · Gauges inside the windscreen · 2026-12-30
+
+After flying the first layout the user reported that the engine gauges still conflict with the canopy, "looks like half sit outside the glass", and asked for real cockpits as a guide.
+
+Pass condition: every corner of every coaming case is inside the windscreen surface, and every dial is still whole from the resting eye.
+
+Measured: the pressure-gauge case ran about 6 cm through the starboard side pane, roughly half its width. The first pass had only checked the view against the canopy frame, not the glass. The museum photographs in `references/` show the pressure gauges low on the starboard curve of the coaming, close to the pilot and just inside the glass, so the case now stands about 5 cm further aft, is shallower and carries slightly smaller dials; the timer and radar altimeter closed up to make room. `src/cockpitGauges.test.ts` rebuilds the glass surface from the same points as the game and checks all case corners. Checked in software WebGL2 only. User verdict pending.

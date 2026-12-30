@@ -5,7 +5,7 @@
  */
 import { fetchAsset, loadAsset } from "./assetUrls";
 import { addCreviceDirt, addMottle, bodyLuma, normaliseToPaint } from "./weather";
-import { MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, angleAt, coamingCase, innerY, mountY, outerY, tiltAt } from "./shroud";
+import { CASE, MOUNT_STYLE, POWDER_COAT, PSI_TILT, SHROUD, TOP_MOUNTS, WINDSCREEN_ARCH, angleAt, coamingCase, innerY, mountY, outerY, tiltAt, windscreenWing } from "./shroud";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
@@ -134,13 +134,6 @@ function createCockpitEye(scene: Scene): FreeCamera {
   }, 1 << COCKPIT_GROUP);
   return eye;
 }
-
-/** The rear edge of the windscreen glass, port to starboard: the bow frame rises from it (metres, model frame). */
-const WINDSCREEN_ARCH = [
-  [-0.452, 0.76, -5.683], [-0.438, 0.868, -5.707], [-0.41, 1.002, -5.743], [-0.355, 1.109, -5.769], [-0.287, 1.199, -5.791],
-  [-0.196, 1.263, -5.809], [-0.107, 1.289, -5.812], [-0.032, 1.297, -5.815], [0.042, 1.294, -5.813], [0.132, 1.263, -5.809],
-  [0.222, 1.199, -5.789], [0.29, 1.109, -5.767], [0.345, 1.002, -5.741], [0.372, 0.868, -5.705], [0.387, 0.76, -5.681],
-];
 
 /** The canopy bow: a smooth frame round the windscreen with a deep inner face and a rubber seal along its rear edge. */
 function buildBow(scene: Scene, parent: TransformNode, paint: PBRMaterial): Mesh[] {
@@ -541,9 +534,10 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
   // Cases the top-mounted instruments stand in, resting on the outer surface.
   const housing = (name: string, cx: number, cy: number, halfW: number, halfH: number, tilt: number,
     style: typeof MOUNT_STYLE[keyof typeof MOUNT_STYLE], instruments: readonly { x: number; r: number }[]): void => {
-    const lip = .0035, faceZ = .018, brimZ = layout ? .033 : .0165 + style.hood;
+    const lip = .0035, faceZ = CASE.face, brimZ = layout ? CASE.rim : .0165 + style.hood;
     const seated = layout ? coamingCase(name === "radar-block" ? "radar" : name === "psi-case" ? "psi" : name === "top-case-asi" ? "asi" : "timer") : undefined;
     if (seated) ({ tilt, halfW, halfH } = seated);
+    const backZ = seated?.back ?? -.025;
 
     const loop = (w: number, h: number, z: number) => {
       const radius = Math.min(w, h) * (0.15 + 0.3 * style.round);
@@ -557,7 +551,7 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
       points.push(points[0].clone());
       return points;
     };
-    const rear = loop(halfW, halfH, -0.025);
+    const rear = loop(halfW, halfH, backZ);
     const face = loop(halfW - lip, halfH - lip, faceZ);
     // The outer body rolls over the hood rim and ends at the recessed
     // faceplate. These surfaces meet at edges and never overlap.
@@ -577,12 +571,12 @@ function buildHudAndHood(scene: Scene, parent: TransformNode, mounts: Map<number
       data.applyToMesh(mesh);
       return mesh;
     };
-    const body = Mesh.MergeMeshes([shell, cap(rear, -0.025, false), cap(face, faceZ, true)], true, true)!;
+    const body = Mesh.MergeMeshes([shell, cap(rear, backZ, false), cap(face, faceZ, true)], true, true)!;
     body.name = name;
     const mat = satin;
     mat.backFaceCulling = false;
-    keep(body, mat, seated?.x ?? cx, seated?.y ?? cy, layout ? -5.833 : -5.8085);
-    body.rotation.set(layout ? -.19 : style.pitch, seated?.yaw ?? style.yaw, tilt);
+    keep(body, mat, seated?.x ?? cx, seated?.y ?? cy, seated?.z ?? -5.8085);
+    body.rotation.set(layout ? CASE.pitch : style.pitch, seated?.yaw ?? style.yaw, tilt);
 
     const cos = Math.cos(tilt), sin = Math.sin(tilt);
     for (const instrument of instruments) {
@@ -673,10 +667,8 @@ function buildCurvedWindscreen(scene: Scene, parent: TransformNode, paint: PBRMa
   glass.roughness = .17;
   glass.backFaceCulling = false;
   const wing = (side: -1 | 1): Vector3[] => {
-    const bow = side < 0 ? WINDSCREEN_ARCH.slice(1, 8).reverse() : WINDSCREEN_ARCH.slice(7, 14);
     // The outer edge meets the existing canopy bow and wraps around the sill.
-    const edge = [...bow, [EYE.x + side * .31, .70, -6.53], port[port.length - 1]];
-    return Curve3.CreateCatmullRomSpline(edge.map(p => Vector3.FromArray(p)), divisions, false).getPoints();
+    return Curve3.CreateCatmullRomSpline(windscreenWing(side, port[port.length - 1]).map(p => Vector3.FromArray(p)), divisions, false).getPoints();
   };
   const panes = [
     MeshBuilder.CreateRibbon("model-windscreen-centre", { pathArray: [seamPort, seamStarboard] }, scene),
