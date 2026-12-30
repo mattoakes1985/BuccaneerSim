@@ -138,7 +138,7 @@ test("the next flight does not inherit an unfinished order, and is asked afresh"
   const { theatre, cruiser, aircraft } = sortie(["Investigating", "Shadowing"], { seconds: 200 });
   assert.equal(theatre.order?.accepted, true);
   const world = newWorld(1), stores = createStores("free");
-  const text = saveWorld(world, { time: 200, aircraft, ships: stores.ships, cruiser, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: theatre.state, radio: theatre.memory() });
+  const text = saveWorld(world, { time: 200, aircraft, ships: stores.ships, cruiser, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: theatre.state, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() });
   const saved = restoreWorld(text)!.saved!;
   assert.equal(saved.theatre.order, undefined);
   assert.ok(createMorayTheatre(field, () => 0, 1, saved).recognised(CRUISER_ID), "she is still known");

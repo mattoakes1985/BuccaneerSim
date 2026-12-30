@@ -18,11 +18,11 @@ const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth
 const STEP = 1 / 30, NM = 1852, base = createFlightState("runway", 0);
 
 /** The player starts `out` miles from the Bear on its far side, answers ten seconds after being asked, and flies to it only if they agreed. */
-function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, seconds = 900, unasked = false } = {}) {
-  const aircraft = createMorayAirTraffic(0, 0, 1), theatre = createMorayTheatre(field, () => 0, 1), lines: string[] = [], calls: SentRadio[] = [];
+function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, seconds = 900, unasked = false, seed = 2 } = {}) {
+  const aircraft = createMorayAirTraffic(0, 0, seed), theatre = createMorayTheatre(field, () => 0, seed), lines: string[] = [], calls: SentRadio[] = [];
   const find = (id: string) => aircraft.find(a => a.id === id)?.state, bear = find(BEAR_ID)!;
   const at = near ? { north: 25 * NM, east: 18 * NM, altitude: 3000 } : { north: -30 * NM, east: 0, altitude: 3000 };
-  const watch = createCallWatch(), shown: string[] = [], overAt: number[] = [];
+  const watch = createCallWatch(), shown: string[] = [], overAt: number[] = [], givenBack: number[] = [];
   let asked: SentRadio | undefined, answered = false, going = unasked;
   let north = 0, east = 200;
   const chase = (target: AutonomousAircraft) => {
@@ -42,7 +42,7 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
     theatre.observe(flight, () => aircraft);
     const { status, over } = watch(theatre, CRUISER_ID, going ? BEAR_ID : undefined, "NEXT", t), stage = status && `${status.state}: ${status.todo.replace(/ · \d$/, "")}`;
     if (stage && stage !== shown.at(-1)) shown.push(stage);
-    if (over) { going = false; overAt.push(t); }
+    if (over) { going = false; overAt.push(t); givenBack.push(lines.length); }
     const sent = theatre.next(t, { busy: false, routine: true });
     if (sent) { lines.push(transmissionCaption(sent)); calls.push(sent); }
     if (sent && needsDecision(sent) && sent.contact?.id === BEAR_ID) asked ??= sent;
@@ -53,7 +53,7 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
     }
   }
   if (process.env.SHOW) for (const c of calls) console.log(c.simulationTime.toFixed(0).padStart(5), transmissionCaption(c));
-  return { lines, asked, shown, overAt, calls, scrambles: theatre.state.scrambles };
+  return { lines, asked, shown, overAt, givenBack, calls, scrambles: theatre.state.scrambles };
 }
 const inOrder = (lines: string[], texts: string[]) => {
   let at = -1;
@@ -70,6 +70,13 @@ test("the Phantoms go first, then a player who can be there sooner is asked to l
     "Stay with it until Sabre arrives", "Sabre, Moray Radar. Soviet Bear", "we have the contact. You are released", "Roger, Jackal One"]);
   assert.equal(lines.filter(l => l.includes("Can you investigate")).length, 1);
   assert.equal(lines.filter(l => l.includes("You are released")).length, 1);
+});
+
+test("when the Bear turns for home before the Phantoms arrive, the player is released and can take the exercise up again", () => {
+  const { lines, givenBack } = sortie("Investigating", { seed: 1 });
+  inOrder(lines, ["Jackal One, investigating", "It is going home. You are released"]);
+  assert.equal(lines.filter(l => l.includes("released")).length, 1);
+  assert.deepEqual(givenBack.map(n => n >= lines.findIndex(l => l.includes("released"))), [true], "the call ends once, with the release and not before");
 });
 
 test("a player who says no is not asked again, and the Phantoms still deal with it", () => {
@@ -92,7 +99,7 @@ test("each stage of looking at the Bear is shown, and the job is over once Sabre
   assert.deepEqual(shown, [...seen, "counting: IDENTIFIED · STAY UNTIL SABRE ARRIVES", "done: JOB DONE · SOVIET BEAR IDENTIFIED"]);
   assert.equal(overAt.length, 1);
   const released = calls.find(c => c.text.includes("You are released"))!;
-  assert.ok(overAt[0] >= released.simulationTime + released.seconds, "the crew hears it first");
+  assert.ok(overAt[0] > released.simulationTime, "not before the call goes out, though an urgent one may cut it short");
 });
 
 test("flying to the Bear without being asked has an end too", () => {

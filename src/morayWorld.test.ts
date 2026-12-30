@@ -38,7 +38,7 @@ function fly(world: World) {
       for (let i = 0; i < seconds * 10; i++) session.advance(neutralControls, 0.1, flatFlightEnvironment, () => 0,
         state => theatre.observe(state, aircraft, () => [{ id: CRUISER_ID, state: cruiser() }]));
     },
-    save: () => saveWorld(world, { time: session.flight.simulationTime, aircraft: aircraft(), ships: stores.ships, cruiser: cruiser(), stocks: service, theatre: theatre.state, radio: theatre.memory() }),
+    save: () => saveWorld(world, { time: session.flight.simulationTime, aircraft: aircraft(), ships: stores.ships, cruiser: cruiser(), stocks: service, theatre: theatre.state, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() }),
   };
 }
 const quiet = <T>(work: () => T): T => { const { warn } = console; console.warn = () => {}; try { return work(); } finally { console.warn = warn; } };
@@ -85,7 +85,7 @@ test("contacts already reported are not announced again in the next flight, even
       const call = theatre.next(time, { busy: false, routine: true });
       for (const line of call ? [transmissionCaption(call)] : []) if (line.includes("New contact")) called.push(line);
     }
-    return { called, text: saveWorld(world, { time: from + seconds, aircraft, ships: flight.stores.ships, cruiser: flight.cruiser(), stocks: flight.service, theatre: theatre.state, radio: theatre.memory() }) };
+    return { called, text: saveWorld(world, { time: from + seconds, aircraft, ships: flight.stores.ships, cruiser: flight.cruiser(), stocks: flight.service, theatre: theatre.state, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() }) };
   };
   const first = listen(newWorld(1, { bear: 100 }), 300, 0);
   assert.ok(first.called.length >= 2, first.called.join("\n"));

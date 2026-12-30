@@ -355,7 +355,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       // Everyone on the channel has now heard what it is, so it needs no further introduction.
       if (call(station, "contact", [{ ...line(listener.stationId, station, report),
         contact: { id, name: title, friendly: false, surface: !!ship, position: { bearing: airContact(listener, s).bearing, rangeNm: distanceNm(s) } } }, line(station, listener.stationId, "player", stay ? "bearStay" : reply)], 60, "prompt")) {
-        if (stay) looking.add(id); else looking.delete(id);
+        if (stay) { looking.add(id); requested.add(id); } else looking.delete(id);
         known.add(id);
         reported.set(id, time);
         // Fighters already on their way are told what they will find.
@@ -379,6 +379,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** The fighters have arrived, so the listener need not stay with the contact any longer. */
   function handOver() {
     const target = mission()?.target, { listener } = world;
+    // It has turned for home, so the fighters were called back before they got there.
+    for (const id of looking) if (options.strangers?.[id] && !world.ships?.some(s => s.id === id) && requested.has(id) && !fightersAfter(id) && !listener.onGround
+      && call(options.radar, "handOver", [line(options.radar, listener.stationId, "player", "seenOff")], 40, "prompt")) looking.delete(id);
     if (!target || !looking.has(target) || !fightersAfter(target) || mission()!.seen < TAKEN_OVER_SECONDS || listener.onGround) return;
     const { leader, radar } = options.flights[0];
     if (audible(leader) ? call(radar, "handOver", [line(leader, listener.stationId, "takeOver")], 40, "prompt") : call(radar, "handOver", [line(radar, listener.stationId, "player", "sabreThere")], 40, "prompt")) looking.delete(target);

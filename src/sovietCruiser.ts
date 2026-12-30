@@ -1,5 +1,5 @@
-import { CRUISER_TARGET, type HULK, shipMotion, steam, type FleetShip, type ShipMotion } from "./fleet.ts";
-import { undamaged, type ShipDamage } from "./shipDamage.ts";
+import { CRUISER_TARGET, type HULK, shipMotion, type FleetShip, type ShipMotion } from "./fleet.ts";
+import { stepDamage, undamaged, type ShipDamage } from "./shipDamage.ts";
 import type { RadarSpec } from "./radarSensor.ts";
 
 export const CRUISER_ID = "ship:sverdlov-1";
@@ -8,6 +8,8 @@ export interface SurfaceShip extends FleetShip, ShipDamage {
   id: typeof CRUISER_TARGET | typeof HULK;
   trackTime: number;
   motion: ShipMotion;
+  /** What her captain has ordered. Until then she keeps to the circle she started on. */
+  helm?: { heading: number; /** Metres per second. */ speed: number };
   /** The player knows what it is, so it can be chosen as a target by name. */
   named?: boolean;
 }
@@ -27,8 +29,28 @@ export function createCruiser(close = false): SurfaceShip {
   const ship = close ? closeTrack : track;
   return { ...ship, trackTime: 0, motion: shipMotion(ship, 0), ...undamaged() };
 }
+export const CRUISER_CRUISE = track.speedMps;
+/** A big ship: she turns on a wide circle and takes minutes to gather way. Provisional. */
+const TURN_RADIUS = 1200, GATHER = 0.03;
+/** Move her as ordered, without anything happening to her damage. */
+export function sail(ship: SurfaceShip, seconds: number): void {
+  if (!ship.helm) {
+    ship.trackTime += seconds * ship.way;
+    const motion = shipMotion(ship, ship.trackTime);
+    ship.motion = { ...motion, northMps: motion.northMps * ship.way, eastMps: motion.eastMps * ship.way };
+    return;
+  }
+  const { motion, helm } = ship, was = Math.hypot(motion.northMps, motion.eastMps), wanted = helm.speed * ship.way;
+  // Damage takes the way off her at once; otherwise she is slow to change speed.
+  const speed = ship.way < 1 ? Math.min(was, wanted) : was + Math.max(-GATHER * seconds, Math.min(GATHER * seconds, wanted - was));
+  const turn = Math.atan2(Math.sin(helm.heading - motion.heading), Math.cos(helm.heading - motion.heading)), most = speed / TURN_RADIUS * seconds;
+  const heading = motion.heading + Math.max(-most, Math.min(most, turn)), northMps = speed * Math.cos(heading), eastMps = speed * Math.sin(heading);
+  ship.trackTime += seconds * ship.way;
+  ship.motion = { north: motion.north + northMps * seconds, east: motion.east + eastMps * seconds, heading, northMps, eastMps };
+}
 export function stepSurfaceShip(ship: SurfaceShip, seconds: number, now = 0): void {
-  steam(ship, ship, seconds, now);
+  stepDamage(ship, seconds, now);
+  sail(ship, seconds);
 }
 
 /** Height of the part of a cruiser that shows on radar, metres. Provisional. */
