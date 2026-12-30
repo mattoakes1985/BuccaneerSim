@@ -82,6 +82,21 @@ test("a Bear nobody meets may stay longer, and gets bolder; one that is met does
   assert.ok(alone.every(r => r.measures.trust === MIDDLE), "nobody blames the player");
 });
 
+test("a Bear that comes in closer and is then met makes one story, not two that contradict each other", () => {
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 40; seed++) {
+    let closer = false, story = "";
+    run(seed, 3 * 3600, ({ bear }) => closer ? { fighters: [beside(bear)] } : {}, undefined, ({ soviet: { notes, bear } }) => {
+      const probes = notes.map(n => n.note).filter(n => /^probe|^deeper/.test(n));
+      closer ||= probes.includes("probeDeeper");
+      if (closer && !story && bear.decided) story = probes.filter(n => n !== "probeUnmet").join();
+    });
+    // One that was already leaving when they came has nothing to decide.
+    if (story) seen.add(story);
+  }
+  assert.deepEqual([...seen].sort(), ["deeperMet", "deeperTurned"]);
+});
+
 test("what a meeting does to their confidence depends on how long Britain took, whoever came", () => {
   const after = (from: number, who: "fighters" | "player") => run(2, 4000, ({ bear, soviet }) => {
     const there = soviet.bear.here >= from && soviet.bear.waypoint < soviet.bear.route.length - 1;

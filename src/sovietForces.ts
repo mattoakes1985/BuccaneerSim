@@ -66,7 +66,7 @@ export interface ShipVenture extends Venture {
   /** She was stopped or sunk, so the next to come is another ship. */
   lost: boolean;
 }
-export const NOTES = ["arkSeen", "arkStayed", "arkTurned", "probeUnmet", "probeDeeper", "probeMet", "probeTurned", "passed", "cruiserVisit", "bearCrowded",
+export const NOTES = ["arkSeen", "arkStayed", "arkTurned", "probeUnmet", "probeDeeper", "probeMet", "probeTurned", "deeperMet", "deeperTurned", "passed", "cruiserVisit", "bearCrowded",
   "shipWatch", "shipTrail", "shipCoast", "shipLeft", "shipShadowed", "shipStubborn", "shipBombed"] as const;
 export type Note = (typeof NOTES)[number];
 export interface SovietState {
@@ -197,7 +197,7 @@ function chooseAim(soviet: SovietState, input: SovietInput, bear: AutonomousAirc
   const last = soviet.notes.at(-1)?.note, mood = input.measures.confidence, tension = input.heat.tension / 100;
   const shipHere = input.ship && soviet.ship.aim !== "away" && !soviet.ship.lost;
   // A coast that nobody guarded is worth another look, and a cruiser in trouble needs one.
-  const aim = pick<BearAim>(soviet, { ark: 3, probe: (1 + 2 * mood) * (last === "probeUnmet" || last === "probeDeeper" ? 1.6 : last === "probeTurned" ? 0.4 : 1),
+  const aim = pick<BearAim>(soviet, { ark: 3, probe: (1 + 2 * mood) * (last === "probeUnmet" || last === "probeDeeper" ? 1.6 : last === "probeTurned" || last === "deeperTurned" ? 0.4 : 1),
     // When things are tense they keep an eye on the ships that matter.
     pass: 1.5 * (1 - 0.6 * tension), ...(shipHere ? { cruiser: last === "shipBombed" ? 6 : 1 + tension } : {}) });
   const crew = venture(soviet), bold = boldness(input, crew.nerve);
@@ -251,17 +251,24 @@ function stepBear(soviet: SovietState, input: SovietInput, bear: AutonomousAircr
     plan.reached = true;
     if (plan.aim === "ark") note(soviet, "arkSeen");
     if (plan.aim === "cruiser") note(soviet, "cruiserVisit");
-    if (plan.met < MET_SECONDS && !home) pushOn(soviet, input, bear);
+    if (!plan.met && !home) pushOn(soviet, input, bear);
   }
   if (plan.decided || plan.met < DECIDE_SECONDS || plan.aim === "pass" || home) return;
   plan.decided = true;
   const bold = boldness(input, plan.nerve);
   if (roll(soviet) < 0.75 - 0.7 * bold + (plan.crowded ? 0.15 : 0)) {
-    note(soviet, plan.aim === "probe" ? "probeTurned" : "arkTurned", input.measures);
+    note(soviet, plan.aim !== "probe" ? "arkTurned" : cameCloser(soviet) ? "deeperTurned" : "probeTurned", input.measures);
     events.push({ type: "turnedBack", who: BEAR_ID });
     plan.reached = true;
     fly(soviet, bear, homeFrom(bear), 0);
-  } else if (plan.aim === "probe") note(soviet, "probeMet");
+  } else if (plan.aim === "probe") note(soviet, cameCloser(soviet) ? "deeperMet" : "probeMet");
+}
+/** This Bear had met nobody and come in closer. That is then part of the story of how it was met, not a story of its own. */
+function cameCloser({ bear, notes }: SovietState): boolean {
+  if (bear.goal !== 0) return false;
+  const at = notes.map(n => n.note).lastIndexOf("probeDeeper");
+  if (at >= 0) notes.splice(at, 1);
+  return true;
 }
 
 /** It has what it came for and nobody has come. */
@@ -285,7 +292,7 @@ function judgeBear(soviet: SovietState, input: SovietInput, events: SovietEvent[
   const unmet = plan.met < MET_SECONDS && !plan.crowded;
   if (unmet) {
     events.push({ type: "unanswered", who: BEAR_ID });
-    if (plan.aim === "probe" && soviet.notes.at(-1)?.note !== "probeDeeper") note(soviet, "probeUnmet");
+    if (plan.aim === "probe" && plan.goal !== 0) note(soviet, "probeUnmet");
   }
   conclude(soviet, input, BEAR_ID, unmet ? "unanswered" : plan.crowded ? "aggressive" : "calm", plan.player || plan.crowded > 0, plan.waited);
 }

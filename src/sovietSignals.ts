@@ -10,6 +10,8 @@ const text: Record<Note, string> = {
   probeDeeper: "A Bear flew at the coast, met nobody, and came in closer.",
   probeMet: "A Bear testing the coast was met, but pressed on.",
   probeTurned: "A Bear testing the coast was met, and turned for home.",
+  deeperMet: "A Bear testing the coast came in closer when nobody met it, and pressed on when somebody did.",
+  deeperTurned: "A Bear testing the coast came in closer when nobody met it, and turned for home when somebody did.",
   passed: "A Bear went by far out, on its way somewhere else.",
   cruiserVisit: "A Bear flew out to the Soviet cruiser.",
   bearCrowded: "One of our aircraft flew much too close to a Bear.",
