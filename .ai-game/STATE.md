@@ -994,3 +994,9 @@ Tain range and an attack on Ark Royal as the enemy join the search for a hulk. U
 Pass condition: the same kind of exercise generated from two different states of the world differs in more than position; no kind is ever ruled out; the crew are told why in words; a finished exercise moves trust once and never tension or confidence.
 
 `termsFor` turns tension and trust into a standard and a distance, and `kindOdds` turns all three measures into odds. Reports, search time, aims and surprises follow the standard. A numbered link always uses the usual terms, so it repeats exactly. All 504 tests, typecheck and production build passed. Every threshold is a guess; nobody has flown it.
+
+## E06.6 · Radar talks to other aircraft · 2026-12-30
+
+Pass condition: on an ordinary flight more of radar's calls are to others than to the player, they answer, and none asks the player for anything.
+
+Six simulated half-hour flights (three seeds, at 100 m and 900 m): 72 to 80% of radar's calls went to the player before, 11 to 31% after. The radio is in use 20 to 29% of the time, up from 14 to 17%. The cooldowns are guesses to be judged by ear. Not flown by anyone.

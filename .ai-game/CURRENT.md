@@ -47,6 +47,8 @@ E10.4b Phantom pair merged in PR #50: `src/aiSortie.ts` is the shared lifecycle 
 
 E06.5 event radio merged in PRs #52, #53 and #55. `src/radioTraffic.ts` turns events into calls, `src/radioNetwork.ts` shares one channel, `src/morayRadio.ts` lists who talks to whom. Voices: [sound notes](../public/sound/README.md#radio-stations).
 
+E06.6 radar works everyone: `others()` in `src/radioTraffic.ts` gives the Phantoms directions once a minute, passes contacts to the nearest patrol, warns patrols of friendly traffic (the player included) and answers check-ins, all from its own tracks. A Bear the Phantoms are handling is no longer reported to a player who is not going to it. Captions between other people are marked **OVERHEARD**. User flight pending.
+
 E11.3 sensor radar merged in PR #54, its phrases recorded. `src/radarSensor.ts` is a reusable sensor; `morayRadarSpec` in `src/morayRadio.ts` holds Moray Radar's figures. Contact calls and the air picture read tracks only. Collision and occupied-runway warnings keep true positions on purpose.
 
 F11.3 merged in PR #46; CI and pre-merge browser remote/fallback tests passed. Render R2 configuration is user-reported complete; live network verification and bandwidth measurement remain open. Read [R2 delivery and agent checklist](../docs/asset-pipeline.md#f113-r2-delivery) before asset changes. Keep local copies and shared loaders. F11.4 is non-blocking; custom domain deferred.

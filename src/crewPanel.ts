@@ -10,7 +10,7 @@ import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./na
 import type { createFlightAudio } from "./flightAudio";
 import type { Task } from "./missionChoices";
 import type { Objective } from "./missions";
-import { morayRadioStations, radioStation, transmissionCaption, type RadioRole } from "./radioStations";
+import { morayRadioStations, playerRadioStation, radioStation, transmissionCaption, type RadioRole } from "./radioStations";
 import { radioClips, type Channel, type SentRadio } from "./radioNetwork";
 import { lineText } from "./navSpeech";
 import { needsDecision, radioReplies } from "./radioReplies";
@@ -182,6 +182,7 @@ export function createCrewPanel(
     if (urgent) clear();
     trafficPages.show(transmissionCaption(message), flight.simulationTime, message.seconds);
     traffic.classList.toggle("urgent", urgent);
+    traffic.classList.toggle("overheard", message.recipientId !== playerRadioStation.id && message.stationId !== playerRadioStation.id);
     radioUntil = flight.simulationTime + message.seconds + 1.2;
     const takes = radioClips(radioStation(message.stationId)?.voiceId ?? "", message.clips);
     if (takes) audio.transmit(takes, urgent);
