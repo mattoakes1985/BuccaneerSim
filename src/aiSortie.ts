@@ -4,6 +4,7 @@
  * same tracks as its leader at a formation offset, and separates for take-off and landing.
  * Plans hold base-local positions only. A ship's plan is measured on her moving deck, and its `deck` says where that is (E25.3).
  */
+import type { LandingRun } from "./sortie.ts";
 import { flyInFormation, flyMission, levelPitch, type Mission } from "./aiIntercept.ts";
 import { configurationForPhase } from "./aiAircraftConfiguration.ts";
 import { type Point, type Runway, offset } from "./airfieldGeometry.ts";
@@ -82,7 +83,9 @@ export interface Sortie {
 }
 export interface OtherTraffic { north: number; east: number; altitude: number; speed: number;
   /** Movement, for keeping clear in the air. */
-  northMps?: number; eastMps?: number; climbMps?: number }
+  northMps?: number; eastMps?: number; climbMps?: number;
+  /** The runway it has been given and is lined up with. */
+  landing?: LandingRun }
 
 const TAXI_ACCELERATION = 1.2, TAKEOFF_ACCELERATION = 3.6, AIR_ACCELERATION = 2.5, BRAKES = 3;
 const LEADER_ROLL_GAP = 250, TAXI_GAP = 60, JOIN_OVERTAKE = 45;
@@ -113,8 +116,18 @@ export function runwayBusy(r: Runway, elevation: number, other: OtherTraffic | u
   if (Math.abs(across) > r.width / 2 + 40) return false;
   return other.speed > 15 ? beyond < 3000 : !movingOnly && beyond < 60 && other.altitude < elevation + 30;
 }
+/** Metres of the player's final within which AI aircraft stay off that runway: time to take off or land and get clear. Provisional. */
+const LAUNCH_ROOM = 6000, LAUNCH_ROOM_OPPOSED = 10_000, LAND_ROOM = 5000, RUN_IN_LIFT = 300;
+/** The player is about to land on the runway this sortie uses, perhaps from the other end. */
+function promised({ runway, air }: SortiePlan, other: OtherTraffic | undefined, step?: "launch" | "land"): boolean {
+  const run = other?.landing;
+  if (!run || Math.hypot(run.centre[0] - runway.centre[0], run.centre[1] - runway.centre[1]) > 1) return false;
+  if (!step) return true;
+  const opposed = Math.cos(run.heading - air.track.heading[0]) < 0;
+  return run.range < (step === "land" ? LAND_ROOM : opposed ? LAUNCH_ROOM_OPPOSED : LAUNCH_ROOM);
+}
 const runwayClear = (plan: SortiePlan, other: OtherTraffic | undefined, step: "launch" | "land") =>
-  plan.deck ? plan.deck.clear(step, other) : !runwayBusy(plan.runway, plan.elevation, other) && !plan.crossingRunways.some(r => runwayBusy(r, plan.elevation, other, true));
+  plan.deck ? plan.deck.clear(step, other) : !promised(plan, other, step) && !runwayBusy(plan.runway, plan.elevation, other) && !plan.crossingRunways.some(r => runwayBusy(r, plan.elevation, other, true));
 
 const stoppedOnRunway = (partner?: AutonomousAircraft) => Boolean(partner?.sortie?.leg === "air"
   && partner.sortie.along > partner.sortie.plan.air.touchdown && partner.speed < 10);
@@ -295,7 +308,9 @@ function fly(state: AutonomousAircraft, sortie: Sortie, dt: number, partner: Aut
   const airborne = sortie.along > air.liftoff && sortie.along < air.touchdown;
   place(state, sortie, air.track, dt, airborne);
   const height = (s: number) => sample(air.heights, air.track.spacing, s);
-  sortie.heightError = approach(sortie.heightError, 0, 11 * dt);
+  // The run in to the break follows the player's final, only faster, so pass well above them.
+  const lift = !plan.deck && sortie.along > air.divert && sortie.along < air.breakTurn && promised(plan, other) ? RUN_IN_LIFT : 0;
+  sortie.heightError = approach(sortie.heightError, lift, 11 * dt);
   state.altitude = height(sortie.along) + sortie.heightError;
   if (slot && sortie.joined > 0) {
     // Hold the slot in the leader's banked plane, with a little drift so the pair is not locked together.
@@ -312,7 +327,7 @@ function fly(state: AutonomousAircraft, sortie: Sortie, dt: number, partner: Aut
   }
   let pitch = 0;
   if (airborne) {
-    const slope = (height(sortie.along + 20) - height(sortie.along - 20)) / 40 + (sortie.heightError < 0 ? 11 / Math.max(70, state.speed) : 0);
+    const slope = (height(sortie.along + 20) - height(sortie.along - 20)) / 40 + (sortie.heightError < lift ? 11 / Math.max(70, state.speed) : 0);
     pitch = Math.atan(slope) + levelPitch(state.speed);
   } else if (sortie.along <= air.liftoff && sortie.along > air.liftoff - 170 && !plan.deck) pitch = 0.16;
   state.pitch = approach(state.pitch ?? 0, pitch, 0.09 * dt);

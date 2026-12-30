@@ -141,11 +141,11 @@ To try damage, add `&damage=port,fuel` to a link. The aircraft then starts airbo
 
 ## Runway practice
 
-Choose **Land at Lossiemouth** for runway 05 guidance. The navigator gives a bearing and distance for each leg of the approach. When returning from over the firth, follow **DOWNWIND**, **BASE** and **JOIN 05** to line up. Starting on **Lossiemouth · final** puts you straight onto the practice descent. Asking for Lossiemouth with another objective active still gives a direct fix to the airfield.
+Choose **Land at an airfield** to pick a runway at Lossiemouth or Kinloss. The navigator gives a bearing and distance for each leg of the approach: follow **DOWNWIND**, **BASE** and **JOIN** to line up. Starting on **Lossiemouth · final** puts you straight onto the practice descent to 05. Asking for an airfield with another objective active still gives a direct fix to it. See [choosing a runway](airfields.md#choosing-a-runway).
 
 On final, the arrow and three-digit heading show the turn to make. The second line describes your current position. For example, **20 M R OF LINE** means the aircraft is 20 metres right of centre. Range is measured to the game's aiming point 300 m beyond the threshold. The 130 kt cue and the gear, flap and blow prompts reflect the simulator's practice setup.
 
-Select **NAV → Talk me down** for extra distance calls at 2 km and 500 m and a reminder to brake after landing. Corrections take priority. Watch for **GO AROUND** if the approach is badly off near the strip. After touchdown the display shows the runway remaining as you slow. All controls stay with the pilot.
+Select **NAV → Talk me down** in the Moray area for a radar controller who gives headings, heights and corrections to the centreline and glidepath. See [being talked down](airfields.md#being-talked-down). Without it, the navigator gives the corrections on final. Watch for **GO AROUND** if the approach is badly off near the strip. After touchdown the display shows the runway remaining as you slow. All controls stay with the pilot.
 
 ## Asking the navigator
 
@@ -156,7 +156,7 @@ Tap **NAV** or press **Q** in flight or while paused. Tap an instruction or pres
 | 1 | Target | Bearing and distance to the selected ship. Follow up with **7** for damage or **8** for the next ship. |
 | 2 | Status | Gear, hook and stores. The caption includes flap setting and, for strikes, release mode. |
 | 3 / 4 | Lossiemouth / Kinloss | Bearing and range to the airfield. Asking leaves the selected destination unchanged. |
-| 5 | Talk me in / Talk me down | More frequent guidance on the current leg. Includes range on a steady run or distance calls on a stable final. Choose **End guidance** to return to normal. |
+| 5 | Talk me in / Talk me down | More frequent guidance on the current leg. Includes range on a steady run or distance calls on a stable final. Choose **End guidance** to return to normal. For an airfield in the Moray area it asks for a [radar talk-down](airfields.md#being-talked-down) instead. |
 | 6 | Say again | Repeats the last report, including the original numbers. Ask for a fresh bearing to update them. |
 | 7 | Quiet / Resume calls | Stops all unsolicited reports, including warnings. The navigator still answers requests. |
 | 8 | Mute voice / Unmute voice | Toggles audio while leaving captions available. Y also works directly. |

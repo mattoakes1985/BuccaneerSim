@@ -9,7 +9,8 @@ export const starts = {
 export const objectives = {
   target: "Strike a ship",
   ark: "Land on Ark Royal",
-  lossiemouth: "Land at Lossiemouth",
+  /** The first one was Lossiemouth, and links still say so. `Stores.landing` says which airfield and runway. */
+  lossiemouth: "Land at an airfield",
   free: "Free flight",
 };
 export type Start = keyof typeof starts;

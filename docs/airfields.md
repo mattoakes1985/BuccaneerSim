@@ -25,6 +25,41 @@ Bearings come from the mapped axes, with reciprocal headings rounded. The instru
 * [Historic Environment Record MAB3915](https://her.aberdeenshire.gov.uk/Monument/MAB3915), [Airfields of Britain Conservation Trust](https://www.abct.org.uk/airfields/kinloss/) and [RAF Kinloss history](https://en.wikipedia.org/wiki/RAF_Kinloss) describe wartime secondary runways, postwar changes including conversion of a secondary strip to apron space, and the Nimrod era. No contemporary evidence found for marking either wartime secondary or the northern parallel pavement as an operational second runway. The model treats the latter as a taxiway. Disused diagonals, an unconfirmed north ramp hangar, a launchpad, later barracks installations and temporary Poseidon works are omitted.
 * The mapped southern route, parallel taxiway, loops, outlying pans and North, East and West ramps agree broadly with the diagram. Parking strips and intervening taxilanes are joined into full aprons. Fourteen large hangar footprints and the [tower between West and East ramps](https://www.openstreetmap.org/node/9243727630) are mapped. No verified hardened shelter group was found. Kinloss was a Nimrod station. The seven aircraft on each field are game stands populated with the existing Buccaneer model.
 
+## Choosing a runway
+
+You can land on any end of any runway: 05, 23, 10 and 28 at Lossiemouth, 08 and 26 at Kinloss.
+
+| Way to choose | How |
+| --- | --- |
+| Objective menu | **N**, then **Land at an airfield**, then a number, click or tap |
+| Radio | **Q**, **Tower**, then a tower |
+| Map | Select an airfield, then a **LAND** button |
+| One button | **9**, or "Next landing runway" bound to a controller under **K**. The nearest airfield's suggested runway comes first, then the others, then Ark Royal |
+
+The runway most into wind is listed first. The flight model has no wind, so this follows the drift of the clouds, a westerly. It makes no difference to the landing. It gives 28 at Lossiemouth, which the Phantoms use, and 26 at Kinloss.
+
+The choice drives the guidance line, the BASE bearing and distance, the navigator, the centreline on the map and the tower. The tower clears you to join within 15 NM and to land on final. If the runway is in use it says to continue, and sends you around if it is still blocked. It waits until you have kept a choice for four seconds, and drops calls about a runway you have left.
+
+The Phantoms keep clear of the runway you chose once you are lined up within 10 km. They wait to take off, go around rather than land in front of you, and pass 300 m higher on their way in. These distances are game values, tested against finals begun at 20-second intervals through a sortie. The other AI aircraft do not use the airfields.
+
+`src/landing.ts` holds the choice. `?land=kinloss-26` picks a runway in a link, and with `start=lossie-final` starts you on its final approach.
+
+## Being talked down
+
+A radar controller, Moray Talkdown, can talk you down to the runway you chose. In flight within 30 NM of Lossiemouth, press **Q**, then **Approach**, then **Request talkdown**. With an airfield as the objective, **Q**, **Navigator**, **Talk me down** does the same. The same button ends it, and so does landing or choosing another objective.
+
+1. **Headings and heights.** The controller takes you out and round to a final of about six miles, at 2,000 ft and then 1,500 ft, higher where the ground is. They ask for 250 knots, then for your landing checks and 130 knots with room to slow down, and give you a range or a word every 40 seconds or so. If you start too fast or too high for a straight run in, they take you round first. The readout shows the heading and height to fly.
+2. **Final.** You hear when to begin the descent once you are lined up, each mile to touchdown, and where you are against the centreline and a three degree glidepath, with a heading to put it right. The readout shows the same, all the way in.
+3. **Decision height.** At about 200 ft the controller tells you to look ahead, and the landing is yours.
+
+The controller also gives the landing clearance. If the runway is still in use, or you are too fast or too far off the line or path, they break off the approach from about four miles in and bring you back for another try. The navigator leaves the headings to them and still calls the gear and the round out. Other routine radio traffic goes quiet.
+
+**TALKDOWN · NO CONTACT** means you are out of range or too low for the radio. The controller judges your speed over the ground but cannot see your wheels or flaps, so watch the prompts on the readout.
+
+This is modelled loosely on precision approach radar. The station, wording, distances and tolerances are game choices, not checked against RAF procedure of the period. `src/talkdown.ts` decides what to say. `?region=moray&start=airborne&objective=lossiemouth&land=kinloss-26&talkdown` starts with the request made.
+
+Ark Royal has no talk-down of this kind. She keeps her own approach guidance.
+
 ## Mapping, licence and reproduction
 
 * Contains OS data © Crown copyright and database right 2026. [OS Terrain 50](https://www.ordnancesurvey.co.uk/products/os-terrain-50) and [OS OpenMap Local](https://www.ordnancesurvey.co.uk/products/os-open-map-local) under the [Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Every modelled hangar centre falls in an existing OS building box. Generic building boxes are culled using their half-diagonal, so close neighbours may also be removed. The check on the affected tiles removed 48 records at Lossiemouth and 24 at Kinloss.
