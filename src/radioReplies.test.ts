@@ -114,3 +114,17 @@ test("asking the tower to land gives joining instructions far out and one cleara
   assert.equal(far.filter(t => /Lossie Tower, clear/.test(t)).length, 1);
   assert.equal(run(4800, 1).filter(t => /Lossie Tower, clear to land/.test(t)).length, 1);
 });
+
+test("an answer goes out ahead of other calls that are waiting, however long the channel was busy", () => {
+  const radio = createRadioTraffic({ flights: [{ leader: RAIDER, wingman: RAIDER, ground: RADAR, tower: RADAR, radar: RADAR }], patrols: [], radar: RADAR });
+  const listener: RadioListener = { stationId: ME, north: 0, east: 0, altitude: 600, heading: 0, northMps: 100, eastMps: 0, onGround: false }, heard: string[] = [];
+  for (let time = 0; time < 60; time += 0.25) {
+    if (time === 1) radio.report([{ type: "scramble", target: RAIDER }, { type: "alert", alert: "raised", eased: false }]);
+    if (time === 2) assert.ok(radio.request({ reply: { label: "Unable", clip: "unable", answer: "roger" }, to: { ...call("shadow"), contact: { id: "ship", name: "Ship", friendly: false, surface: true } } }, RADAR));
+    radio.observe(time, () => ({ time, listener, aircraft: [], tracks: [] }));
+    const sent = radio.next(time, { busy: time < 30, routine: true });
+    if (sent) heard.push(sent.text);
+  }
+  assert.deepEqual(heard.slice(0, 2), ["Jackal One, unable.", "Jackal One, Moray Radar. Roger. Nobody will be watching the ship."]);
+  assert.ok(heard.some(t => /Scramble/.test(t)));
+});

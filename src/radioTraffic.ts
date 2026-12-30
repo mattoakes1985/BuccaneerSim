@@ -103,6 +103,8 @@ const ATTACK_COOLDOWN = 40, TRAFFIC_COOLDOWN = 60, GO_AROUND_COOLDOWN = 30, GO_A
 const SETTLED_SECONDS = 4;
 /** An order to find a ship goes unsaid this soon after the report that asked for it. */
 const JUST_ASKED_SECONDS = 60;
+/** An answer goes ahead of other calls, and waits this long for the channel, so that it is never lost behind a long one. */
+const ANSWER_WAIT = 45;
 const NM = 1852, FEET = 0.3048;
 
 /** Closest approach within 40 s, passing within 1 km and 1,000 ft. Slow closure, as when joining formation, is ignored. */
@@ -197,7 +199,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   };
   const line = (stationId: string, recipientId: string, ...clips: string[]): RadioTransmission =>
     ({ stationId, recipientId, clips, simulationTime: world.time, text: phraseText(radioStation(stationId)!.voiceId, clips) });
-  function call(controller: string, topic: string, lines: RadioTransmission[], expires = 20, priority: QueuedRadio["priority"] = "routine"): boolean {
+  function call(controller: string, topic: string, lines: RadioTransmission[], expires = 20, priority: QueuedRadio["priority"] = "routine", next = false): boolean {
     if (!inService(controller)) return false;
     // A talk-down has a frequency to itself, so only calls that matter to the listener come through.
     if (world.listener.landing?.talkdown && !world.listener.onGround && priority === "routine") return false;
@@ -205,7 +207,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     const last = heard.at(-1), reply = last && acknowledgement(last);
     if (reply && isAi(last.recipientId)) heard.push(line(last.recipientId, last.stationId, reply));
     const [first, ...replies] = heard;
-    return !!first && network.submit({ ...first, replies, topic, priority, expiresAt: world.time + expires }, world.time);
+    return !!first && network.submit({ ...first, replies, topic, priority, ...(next ? { next } : {}), expiresAt: world.time + expires }, world.time);
   }
 
   function formation(flight: RadioFlight) {
@@ -577,7 +579,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     // Ships are the listener's to find. An aircraft they will not look at is left to the fighters.
     const decided = contact?.surface && clip !== "unable" ? "yours" : contact?.surface ? "goesUnwatched" : contact && !contact.surface && clip === "unable" ? "leaveIt" : "roger";
     const back = answer === "repeat" ? [{ ...line(stationId, me, ...clips), ...(contact ? { contact } : {}) }] : answer && stationId === options.radar ? [line(stationId, me, "player", decided)] : [];
-    call(stationId, "answer", [line(me, stationId, clip), ...back], 15, "prompt");
+    call(stationId, "answer", [line(me, stationId, clip), ...back], ANSWER_WAIT, "prompt", true);
   }
 
   function fulfil(request: RadioRequest, alert?: string) {
