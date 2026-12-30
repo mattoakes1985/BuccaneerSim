@@ -157,6 +157,6 @@ export function createTalkdown() {
       if (keys.some(k => /^(onPath|slightHigh|slightLow|high|low|beginDescent)$/.test(k))) pathAt = end;
     },
     /** What the controller wants flown, for the display. */
-    get steer() { return introduced ? steer : undefined; },
+    get steer() { return steer; },
   };
 }
