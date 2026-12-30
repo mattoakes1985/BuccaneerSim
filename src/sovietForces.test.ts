@@ -9,7 +9,7 @@ import { liveBetweenFlights, newWorld, restoreWorld, saveWorld, type World } fro
 import { createMeasures, fromResponse, judge, judgeExercise, MIDDLE, nervousness, readMeasures, settle, VERDICTS, type Heat, type Measures } from "./measures.ts";
 import { createCruiser, sail, stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
 import { createSovietState, passTime, SEA_ROOM, seaRoom, stepSoviets, type SovietEvent, type SovietInput, type SovietState } from "./sovietForces.ts";
-import { sovietSignals } from "./sovietSignals.ts";
+import { readSignals } from "./sovietSignals.ts";
 import { createStores } from "./stores.ts";
 import { createTerrainStore, type TerrainManifest } from "./terrain.ts";
 
@@ -217,13 +217,13 @@ test("their plans, and the cruiser's place, are kept with the world, and older w
 });
 
 test("the start menu says what they did and why, and survives a damaged save", () => {
-  const { soviet } = run(4, 4 * 3600), lines = sovietSignals(soviet);
+  const { soviet } = run(4, 4 * 3600), lines = readSignals(soviet).map(s => `${s.text} ${s.ago}`);
   const seen = { encounters: [{ who: "x", verdict: "calm", player: true, at: soviet.age - 9000 }] };
-  assert.match(sovietSignals(soviet, seen)[0], /^Command is pleased/);
-  assert.equal(sovietSignals(soviet, seen).length, 3);
+  assert.match(readSignals(soviet, seen)[0].text, /^Command is pleased/);
+  assert.equal(readSignals(soviet, seen).length, 3);
   assert.equal(lines.length, 3);
-  for (const line of lines) assert.match(line, /^[A-Z].+\. \d+ (min|h) ago\./);
-  for (const bad of [undefined, null, 7, {}, { age: 5, notes: [null, { note: "x", at: 1 }] }]) assert.deepEqual(sovietSignals(bad), []);
+  for (const line of lines) assert.match(line, /^[A-Z].+\. \d+ (min|h) ago$/);
+  for (const bad of [undefined, null, 7, {}, { age: 5, notes: [null, { note: "x", at: 1 }] }]) assert.deepEqual(readSignals(bad), []);
 });
 
 test("she sails smoothly from her circle into her own course", () => {

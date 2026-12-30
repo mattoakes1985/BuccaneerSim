@@ -209,7 +209,7 @@ def pencil():
         if sides > 8: bpy.ops.object.shade_smooth()
     barrel(.25, .25, -4.7, 3.5, red); barrel(.245, .1, 3.5, 4.35, wood, 40); barrel(.1, .03, 4.35, 4.75, lead, 24); barrel(.26, .26, -4.95, -4.65, brass, 40); render("pencil", 86)
 
-def wax(name, strokes, width, height, thick, colour, seed):
+def wax(name, strokes, width, height, thick, colour, seed, scale=1):
     """Marks made by hand with a chinagraph pencil: thick soft wax that catches on the paper's grain, skips, and leaves crumbs."""
     rng, k = np.random.default_rng(seed), 2; h, w = height * k, width * k
     laid, y, x = np.zeros((h, w), np.float32), *np.mgrid[0:h, 0:w].astype(np.float32)
@@ -229,7 +229,7 @@ def wax(name, strokes, width, height, thick, colour, seed):
     near = blur((laid > .1).astype(np.float32), thick * k * .35); crumbs = (rng.random((h, w)) > .9988) * np.clip(near * 1.4, 0, 1) * (laid < .1)
     cover = np.clip((laid * 1.25 - .52 - tooth * .40) * 1.7, 0, 1) * (laid > .02); cover = np.maximum(blur(cover, .8), np.clip(blur(crumbs.astype(np.float32), 1.3) * 7, 0, .8))
     body = 1 + .06 * tooth + .10 * noise(rng, h, w, 14 * k, 2)
-    out = np.dstack([np.clip(np.array(colour) * body[..., None], 0, 1), cover * .94]); image = Image.fromarray((out * 255 + .5).astype(np.uint8)).resize((width, height), 1)
+    out = np.dstack([np.clip(np.array(colour) * body[..., None], 0, 1), cover * .94]); image = Image.fromarray((out * 255 + .5).astype(np.uint8)).resize((round(width * scale), round(height * scale)), 1)
     image.save(OUT / f"{name}.webp", quality=84, method=6, alpha_quality=85); print(name, image.size, (OUT / f"{name}.webp").stat().st_size // 1024, "kB", flush=True)
 
 RED_WAX, BLUE_WAX = (.60, .09, .07), (.10, .14, .27)
@@ -244,7 +244,68 @@ def ark_name():
         *R(334, 40), [(448, 48), (420, 58), (408, 92), (420, 130), (448, 140), (474, 118), (478, 80), (462, 50), (436, 47)],
         [(500, 38), (513, 64), (528, 86)], [(566, 32), (546, 62), (526, 92), (515, 146)], *A(568, 42), [(668, 34), (666, 90), (663, 141), (690, 139), (712, 133)]]), 760, 190, 15, RED_WAX, 31)
 
-PROPS = {"ark-name": ark_name,
+# Capitals as they are written, stroke by stroke, in a box 60 wide and 100 high.
+LETTERS = {
+    "A": [[(2, 100), (18, 50), (31, 0)], [(30, 2), (43, 48), (57, 101)], [(11, 64), (50, 60)]],
+    "B": [[(6, 1), (5, 50), (4, 100)], [(2, 4), (36, 2), (44, 22), (34, 42), (6, 48)], [(8, 47), (44, 52), (54, 74), (40, 97), (2, 100)]],
+    "D": [[(6, 0), (5, 50), (4, 100)], [(0, 3), (34, 8), (55, 38), (52, 70), (30, 96), (0, 100)]],
+    "E": [[(50, 1), (6, 3), (5, 50), (4, 98), (52, 97)], [(6, 50), (42, 47)]],
+    "F": [[(50, 1), (6, 3), (5, 50), (3, 101)], [(6, 48), (40, 45)]],
+    "G": [[(50, 15), (32, 1), (10, 20), (3, 55), (16, 92), (38, 98), (54, 82), (54, 58)], [(32, 58), (60, 56)]],
+    "H": [[(5, 0), (4, 50), (3, 100)], [(52, 0), (52, 50), (54, 101)], [(4, 52), (52, 48)]],
+    "I": [[(14, 0), (13, 50), (12, 100)]],
+    "K": [[(6, 0), (5, 50), (3, 100)], [(52, 2), (28, 32), (6, 56)], [(20, 44), (38, 72), (58, 101)]],
+    "L": [[(6, 0), (5, 50), (4, 98), (28, 98), (50, 95)]],
+    "M": [[(2, 100), (6, 50), (10, 0)], [(10, 1), (22, 36), (34, 66)], [(34, 66), (46, 34), (59, 0)], [(59, 1), (62, 50), (67, 101)]],
+    "N": [[(4, 100), (5, 50), (6, 0)], [(6, 1), (30, 50), (53, 99)], [(53, 99), (54, 50), (54, -2)]],
+    "O": [[(34, 0), (12, 14), (2, 50), (14, 90), (32, 100), (52, 82), (58, 46), (46, 10), (28, 1)]],
+    "P": [[(6, 0), (5, 50), (4, 101)], [(1, 4), (38, 1), (52, 24), (40, 50), (6, 56)]],
+    "R": [[(6, 0), (5, 50), (4, 101)], [(1, 5), (36, 0), (50, 22), (38, 46), (6, 53), (30, 74), (57, 102)]],
+    "S": [[(50, 13), (32, 0), (10, 12), (10, 34), (32, 48), (52, 66), (48, 90), (26, 101), (4, 88)]],
+    "T": [[(0, 4), (28, 2), (58, 0)], [(29, 2), (28, 50), (26, 101)]],
+    "U": [[(4, 0), (3, 50), (10, 88), (28, 101), (46, 88), (53, 50), (54, -1)]],
+    "W": [[(0, 0), (8, 50), (17, 99)], [(17, 99), (28, 60), (36, 28)], [(36, 28), (46, 64), (56, 99)], [(56, 99), (66, 50), (74, -2)]],
+    "Y": [[(2, 0), (14, 26), (28, 48)], [(56, -2), (40, 32), (22, 100)]],
+}
+WHITE_WAX, YELLOW_WAX, SCARLET_WAX = (.93, .92, .86), (.95, .78, .30), (.93, .33, .22)
+
+def written(name, words, colour, seed):
+    """Words on the state board. Every letter is written afresh: its size, slope and place all wander, so no two are alike."""
+    rng, strokes, at = np.random.default_rng(seed), [], 24.
+    for k, letter in enumerate(words):
+        if letter == " ": at += 50; continue
+        wide, tall, slope, drop = rng.normal(.98, .07), rng.normal(1, .05), rng.normal(.17, .035), rng.normal(0, 3) - k * rng.uniform(.2, .9)
+        for stroke in LETTERS[letter]:
+            strokes.append([(at + x * wide + (100 - y) * slope + rng.normal(0, 1.8), 26 + drop + (100 - (100 - y) * tall) + rng.normal(0, 1.8)) for x, y in stroke])
+        at += max(x for stroke in LETTERS[letter] for x, _ in stroke) * wide + rng.normal(18, 2.5)
+    wax("word-" + name, strokes, int(at + 24), 150, 13, colour, seed, .6)
+
+def board():
+    """A slip of hardboard painted black, as hung in rows in an operations room. The wax of earlier days has never quite come off."""
+    rng, h, w = np.random.default_rng(41), 420, 1300
+    c = np.ones((h, w, 3), np.float32) * np.array([.075, .085, .085]); c *= 1 + .10 * noise(rng, h, w, 200)[..., None] + .05 * noise(rng, h, w, 3, 2)[..., None]
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    # Rubbed out with a cloth, side to side.
+    wiped = np.clip(ndimage.gaussian_filter(rng.normal(size=(h, w)).astype(np.float32), (3, 60)) * 13 + .35 * noise(rng, h, w, 90), 0, 1.6) * np.exp(-((y - h / 2) / (h * .42)) ** 4)
+    c += wiped[..., None] * np.array([.05, .05, .045])
+    scratch = Image.new("L", (w, h), 0); draw = ImageDraw.Draw(scratch)
+    for _ in range(60):
+        px, py, a, n = rng.uniform(0, w), rng.uniform(0, h), rng.normal(0, .6), rng.exponential(45); draw.line([(px, py), (px + n * math.cos(a), py + n * math.sin(a))], fill=int(rng.uniform(30, 130)), width=1)
+    scratch = blur(np.asarray(scratch, np.float32) / 255, .6); c += scratch[..., None] * .16
+    d = edge_distance(h, w); chipped = np.clip(np.exp(-(d - 5) / 3.5) * np.clip(noise(rng, h, w, 16) + .1, 0, 2), 0, 1); c = c * (1 - chipped[..., None]) + chipped[..., None] * np.array([.36, .25, .15])
+    for cx in (34, w - 34):
+        q = np.hypot(x - cx, y - h / 2); c = np.where((q < 11)[..., None], np.array([.02, .02, .02]), c); c += (np.exp(-((q - 13) / 2) ** 2) * .13)[..., None]
+    height = save("board_h", np.repeat((.5 + .05 * noise(rng, h, w, 4, 3) - .2 * scratch - .15 * chipped)[..., None], 3, 2)); scene(w, h, 8.4); catcher()
+    sheet(8, 8 * h / w * .94, lambda u, v: .10 + 0 * u, material("bd", save("board", c, outline(rng, h, w, 5, .3)), height, .4, .02, .5), 60); render("board", 82)
+
+WORDS = {"normal": ("NORMAL", WHITE_WAX), "raised": ("RAISED", YELLOW_WAX), "high": ("HIGH", SCARLET_WAX), "ready": ("READY", WHITE_WAX), "ready-2": ("READY", WHITE_WAX), "ready-3": ("READY", WHITE_WAX),
+         "airborne": ("AIRBORNE", YELLOW_WAX), "turning": ("REFUELLING", YELLOW_WAX), "patrol": ("ON PATROL", WHITE_WAX), "short": ("ONE SHORT", SCARLET_WAX), "shorter": ("SHORT", SCARLET_WAX), "lost": ("LOST", SCARLET_WAX),
+         "low": ("FEW BOMBS", YELLOW_WAX), "unseen": ("NOT SEEN", WHITE_WAX), "near": ("IN AREA", YELLOW_WAX), "gone": ("GONE", WHITE_WAX), "sunk": ("SUNK", SCARLET_WAX)}
+
+def words():
+    for k, (name, (text, colour)) in enumerate(WORDS.items()): written(name, text, colour, 50 + k)
+
+PROPS = {"ark-name": ark_name, "board": board, "words": words,
          # The ship and the aircraft point up the page here, and are turned to their headings in the menu.
          "ark-mark": lambda: wax("mark-ark", [[(62, 20), (40, 62), (35, 130), (37, 216), (85, 217), (89, 130), (84, 62), (60, 18)], [(44, 78), (80, 60)], [(42, 104), (82, 80)], [(42, 132), (82, 106)], [(42, 160), (82, 132)], [(42, 188), (82, 160)], [(46, 210), (82, 186)]], 124, 240, 13, RED_WAX, 32),
          "jet": lambda: wax("mark-jet", [[(121, 18), (119, 90), (120, 214)], [(120, 88), (74, 118), (22, 148)], [(119, 90), (166, 116), (219, 150)], [(120, 196), (100, 208), (82, 220)], [(119, 197), (140, 207), (160, 221)], [(121, 60), (120, 160)]], 240, 240, 17, BLUE_WAX, 33),

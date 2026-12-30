@@ -14,7 +14,7 @@ import { createShipGuns } from "./shipGuns.ts";
 import { createFlightState } from "./simulation.ts";
 import { createSkirmish, fireOdds, nearRange, skirmishStatus, stepSkirmish, type SkirmishEvent, type SkirmishInput } from "./skirmish.ts";
 import { CRUISER_ID, createCruiser, stepSurfaceShip } from "./sovietCruiser.ts";
-import { sovietSignals } from "./sovietSignals.ts";
+import { readSignals } from "./sovietSignals.ts";
 import { createStores } from "./stores.ts";
 
 const NM = 1852;
@@ -93,7 +93,7 @@ test("a fight never runs on for ever, and losing the aircraft in one is remember
   const lost = play(80, (t, ship) => { if (t === 5) ship.nearMisses++; return { metres: 2 * NM, ...(t === 30 ? { lost: true, player: undefined } : {}) }; });
   assert.ok(lost.events.some(e => e.type === "fightOver" && e.how === "lost"));
   assert.deepEqual(lost.heat.losses, [{ who: "buccaneer", at: 30 }]);
-  assert.match(sovietSignals({ age: 40, notes: [] }, undefined, 3, lost.heat.losses).join(" "), /one Buccaneer short/);
+  assert.match(readSignals({ age: 40, notes: [] }, undefined, 3, lost.heat.losses).map(s => s.text).join(" "), /one Buccaneer short/);
 });
 
 test("every line of advice fits on the screen", () => {

@@ -23,6 +23,8 @@ E20.3/E12.5 orders from the world (merged in PR #95; endings and cut-off calls f
 
 E20.6 first exercise (merged in PR #97): `src/exercise.ts` holds the tasking, surprises, hulk and debrief; `exerciseTask` and `onExercise` are how a real call sets it aside and it is taken up again. User flight pending. Exercises are to be most of the game, with real calls interrupting them (Matt, 2026-12-30). Next: recorded voices, mock fighter attacks.
 
+E27.1 operations room, in review on `claude/project-thread-guspnw`, on top of PR #113: the start menu has three folder tabs (Flying, Signals, Log book) and a state board. `src/opsRoom.ts` reads it all from the save. The hours between flights are now lived as the menu opens (`liveOn` in `src/morayWorld.ts`), so that it can tell of them. `?room=quiet` and `?room=incident` show two made-up worlds. User verdict pending.
+
 Start menu (merged in PR #93): `src/flightMenu.ts` holds what it offers, `src/areaSelect.ts` draws it. An exercise is the default task, with free flight beside it. The menu must not say what an exercise holds.
 
 E09.3 missions on the map (merged in PR #92): the mission button is gone, `src/missionChoices.ts` lists what the player can do, and `assign(task)` on the crew panel carries it out. The `contact` objective steers to a reported contact; `stores.mark` is where the plot has it. Practice ships only in a training flight (`training` on the stores). Default objective is now free flight.
