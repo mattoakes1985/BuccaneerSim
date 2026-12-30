@@ -111,7 +111,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     /** The player has agreed to look at this contact and has not been released. */
     looking: traffic.looking,
     inSight: traffic.inSight,
-    awayNm: traffic.awayNm,
+    whereabouts: traffic.whereabouts,
     releasing: traffic.releasing,
     closing: traffic.closing,
     /** The player can hear the controller. */

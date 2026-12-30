@@ -24,6 +24,7 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
   const at = near ? { north: 25 * NM, east: 18 * NM, altitude: 3000 } : { north: -30 * NM, east: 0, altitude: 3000 };
   const watch = createCallWatch(), shown: string[] = [], overAt: number[] = [], givenBack: number[] = [];
   const doneAt: number[] = [];
+  let followed = 0;
   let asked: SentRadio | undefined, answered = false, going = unasked;
   let north = 0, east = 200;
   const chase = (target: AutonomousAircraft) => {
@@ -43,8 +44,11 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
     const other = { north: at.north, east: at.east, altitude: at.altitude, speed: Math.hypot(north, east), northMps: north, eastMps: east, climbMps: 0 };
     for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, other, find) : stepAutonomousAircraft(state, STEP);
     theatre.observe(flight, () => aircraft);
-    const { status, over } = watch(theatre, CRUISER_ID, going ? BEAR_ID : undefined, "NEXT", t), stage = status && `${status.state}: ${status.todo.replace(/ · \d$/, "")}`;
+    const { status, over, watched } = watch(theatre, CRUISER_ID, going ? BEAR_ID : undefined, "NEXT", t), stage = status && `${status.state}: ${status.todo.replace(/ · \d$/, "")}`;
     if (stage && stage !== shown.at(-1)) { shown.push(stage); if (status.state === "done") doneAt.push(t); }
+    // The distance shown comes from the mark the navigator keeps, so the two must never disagree.
+    if (watched && status!.todo.includes("SABRE")) assert.equal(status!.todo.startsWith("TOO FAR"), watched.position!.rangeNm > 5);
+    if (watched) followed++;
     if (over) { going = false; overAt.push(t); givenBack.push(lines.length); }
     const sent = theatre.next(t, { busy: false, routine: true });
     if (sent) { lines.push(transmissionCaption(sent)); calls.push(sent); }
@@ -56,7 +60,7 @@ function sortie(answer: "Investigating" | "Unable" | undefined, { near = true, s
     }
   }
   if (process.env.SHOW) for (const c of calls) console.log(c.simulationTime.toFixed(0).padStart(5), transmissionCaption(c));
-  return { lines, asked, shown, doneAt, overAt, givenBack, calls, scrambles: theatre.state.scrambles };
+  return { lines, asked, shown, followed, doneAt, overAt, givenBack, calls, scrambles: theatre.state.scrambles };
 }
 const inOrder = (lines: string[], texts: string[]) => {
   let at = -1;
@@ -116,7 +120,8 @@ test("flying to the Bear without being asked has an end too", () => {
 });
 
 test("a player who leaves the Bear before Sabre arrives is told to close in again", () => {
-  const { shown } = sortie("Investigating", { wander: true });
+  const { shown, followed } = sortie("Investigating", { wander: true });
+  assert.ok(followed > 100, "the mark is kept up to date");
   assert.ok(shown.includes("open: TOO FAR AWAY · STAY WITHIN 5 NM UNTIL SABRE ARRIVES"), shown.join("\n"));
   assert.equal(shown.at(-1), "done: JOB DONE · SOVIET BEAR IDENTIFIED");
 });

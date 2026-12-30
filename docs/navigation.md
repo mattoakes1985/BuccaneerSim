@@ -49,7 +49,7 @@ The plain arrow keys still fly the aircraft. A HOTAS binds "Map" and "Next map p
 
 ## The job in hand
 
-While there is a job to do, a short line under the mission line says what is still wanted. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`. With an unknown aircraft the job lasts until Sabre is heard to release you, and the line says so if you drift more than 5 NM away. Nothing is lost by drifting; it is a reminder.
+While there is a job to do, a short line under the mission line says what is still wanted. It is green while what you are doing counts. When the job is over, **✓** and the result take the whole line for 12 seconds, with what comes next. It is shown in every view, the cockpit included, and across the top of the map. The map rings the mark the job is about, last reported position only, and ticks it when done. Exercises and real calls share this through `src/taskStatus.ts`. With an unknown aircraft the job lasts until Sabre is heard to release you, and the line says so if you drift more than 5 NM away. Nothing is lost by drifting; it is a reminder. While you stay with a contact you have named, the navigator keeps its mark up to date out to 15 NM, so the distance shown and the job agree.
 
 ## Your position is an estimate
 
