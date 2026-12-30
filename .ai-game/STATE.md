@@ -908,3 +908,15 @@ Matt reported that missions and the map duplicate each other, that the navigator
 Pass condition: missions are chosen in one place; a contact reported by Moray Radar can be made the navigator's target, and map, mission line and voice agree on its reported position; practice ships appear only in a training flight.
 
 The mission button and its menu are removed. `src/missionChoices.ts` lists tasks from the navigator's plot. Ships are offered to investigate, aircraft only to steer to, after Matt pointed out that intercepting aircraft is the Phantoms' work. The cruiser is steered for by her last report until within 2 NM. On a phone held sideways the map tools stand beside the chart, which is about 147 px high instead of 103 with the mission row. Checked in headless Chrome at 844x345 with touch and 1280x720 by reading the page, without captures. Not checked on a real phone; user verdict pending. Practice ships still sail as ordinary shipping in normal flights.
+
+## E03.3 · Even frame rate while the ground builds · 2026-12-30
+
+A small stutter was traced to whole ground tiles being built in one frame as the aircraft flies.
+
+Pass condition: over two minutes at 600 m and 210 m/s on an M2 Pro, no more than two frames over 25 ms, with the finished ground unchanged and no slower to appear at the start of a flight.
+
+`rebuildChunk` in `src/worldView.ts` is now a job that `src/frameSlices.ts` runs for about 2 ms a frame. The old tile stays in view until the new one is swapped in whole. A job is dropped if the aircraft no longer wants it. While ground first loads, whole tiles are still built. Four or more tiles waiting raises the time allowed; twelve builds whole tiles again, because at a quarter of the processor speed a fixed 2 ms left more than 200 tiles waiting and coarse ground under the aircraft.
+
+Frames over 25 ms in 120 s, headless Chrome on the Mac: Moray 24 to 28 before (worst 61 to 101 ms), 1 after (28 ms). Glens 190 before (worst 91 ms), 1 after (25 ms). At a quarter speed over the Glens the backlog peaked at 14 and cleared. Finished tile geometry is identical in both regions. A real phone has not been tried.
+
+Satellite pictures were drawn from the tile's corner although terrain posts start half a cell in, so on Moray they sat about 25 m north-east of the buildings. `paintGround` now moves them back; the last half cell on the far edges is stretched. The offset was found and measured by the Kinloss and Inverness work (about 25 m to within 5 m on three tiles). User verdict pending.
