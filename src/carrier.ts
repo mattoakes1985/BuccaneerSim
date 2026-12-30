@@ -95,6 +95,8 @@ export interface CarrierState {
   phase: Phase;
   hook: boolean;
   hookPosition: number;
+  /** Metres left of a push back by the deck crew. */
+  push?: number;
   wingFold?: { selected: boolean; position: number };
   run?: {
     wire: number;
@@ -163,6 +165,13 @@ export function carrierAction(state: FlightState): FlightState {
   }
   if (c.phase === "flying" || c.phase === "bolter") return { ...state, carrier: { ...c, hook: !c.hook } };
   return state;
+}
+
+/** The deck crew push a stationary aircraft straight back, where it has already been. */
+export function pushBack(state: FlightState): FlightState {
+  const c = state.carrier;
+  if (c?.phase !== "taxi" || c.push || state.throttle >= 0.05 || deckTaxiStatus(state).speed > 0.1) return state;
+  return { ...state, carrier: { ...c, push: 12 } };
 }
 
 // Aim ahead of the moving ship. Fly a constant inertial heading during the initial descent.

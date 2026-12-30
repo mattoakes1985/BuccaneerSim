@@ -3,12 +3,12 @@ import test from "node:test";
 import { stepSortie } from "./aiSortie.ts";
 import { createArkBuccaneer } from "./arkBuccaneer.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
-import { CAT_START, CAT_X, SERVICE_BAY, carrierAction, carrierPose, deckPoint, deckTaxiStatus, localPoint } from "./carrier.ts";
+import { CAT_START, CAT_X, SERVICE_BAY, carrierAction, carrierPose, deckPoint, deckTaxiStatus, localPoint, pushBack } from "./carrier.ts";
 import { marshalPosts, stations } from "./deckLayout.ts";
 import { createMarshal, type Marshalling } from "./deckMarshal.ts";
 import { createDeckService, requestFuel, requestStores, servicing } from "./deckService.ts";
 import { deckUse } from "./deckTraffic.ts";
-import { FUEL_CAPACITY_KG, createCarrierFlight, flatFlightEnvironment, neutralControls, type FlightControls, type FlightState } from "./simulation.ts";
+import { FUEL_CAPACITY_KG, createCarrierFlight, flatFlightEnvironment, neutralControls, stepFlight, type FlightControls, type FlightState } from "./simulation.ts";
 import { createSimulationSession } from "./simulationSession.ts";
 import { createStores } from "./stores.ts";
 
@@ -118,4 +118,49 @@ test("the marshal waits clear of a launching aircraft, and so does the rest of t
   for (let i = 0; i < 10; i++) marshal.update(flight = { ...flight, simulationTime: i / 10 }, 8, service);
   const [x, z] = stations[marshalPosts.leader];
   assert.ok(Math.hypot(marshal.leader.x - x, marshal.leader.z - z) < 0.01);
+});
+
+/** Taxis from the wires on the signals alone until told to attach. `rudder` is how much of the steering is used. */
+function taxiOut(rudder: number, delay: number, listens: boolean) {
+  const stores = createStores("ark", "alpha", 8), service = createDeckService(), marshal = createMarshal(), calls: Marshalling[] = [];
+  const session = createSimulationSession(createCarrierFlight("approach"), stores, true, service);
+  while (session.flight.carrier?.phase !== "stopped") session.advance(neutralControls, 0.1, flatFlightEnvironment, () => 0);
+  session.flight = { ...carrierAction(session.flight), fuelKg: FUEL_CAPACITY_KG };
+  for (let i = 0; i < 180 * 30; i++) {
+    const m = marshal.update(session.flight, 8, service);
+    assert.ok(m, `lost the aircraft (${session.flight.carrier?.phase}) after ${calls.at(-1)?.text}`);
+    calls.push(m);
+    if (m.text.includes("ATTACH")) break;
+    if (listens && m.text.includes("PUSH BACK")) session.flight = pushBack(session.flight);
+    const heard = calls[Math.max(0, i - Math.round(delay * 30))], full = listens && /FULL|HARDER/.test(heard.text), controls = obey(heard, session.flight);
+    if (session.flight.carrier?.push) controls.throttle = -1;
+    session.advance({ ...controls, roll: Math.sign(controls.roll) * (full ? 1 : rudder) }, 1 / 30, flatFlightEnvironment, () => 0);
+  }
+  return calls;
+}
+
+test("a pilot who steers too gently is stopped before the bow, and gets round by doing as they are told", () => {
+  for (const rudder of [0.25, 0.5]) {
+    const calls = taxiOut(rudder, 0.4, false);
+    if (rudder === 0.25) assert.ok(calls.some(c => c.signal === "stop" && c.text.includes("DECK EDGE")), "warned");
+    assert.ok(taxiOut(rudder, 0.4, true).at(-1)!.text.includes("ATTACH"), `${rudder} of full rudder`);
+  }
+});
+
+test("stopped crooked or to one side at the shuttle, the pilot is told which way to creep", () => {
+  const marshal = createMarshal(), service = createDeckService();
+  for (const [x, z, h] of [[SERVICE_BAY.x, SERVICE_BAY.z, 0], [-19, 30, Math.PI], [-6, -15, 1.6], [CAT_X, 2, 0]] as const) marshal.update(taxiing(x, z, h, 0, FUEL_CAPACITY_KG), 8, service);
+  const at = (x: number, degrees: number) => marshal.update(taxiing(x, CAT_START - 1, degrees * Math.PI / 180, 0, FUEL_CAPACITY_KG), 8, service)!.text;
+  assert.match(at(CAT_X, 20), /TURN LEFT · SLOWLY, ONTO THE TRACK/);
+  assert.match(at(CAT_X, -20), /TURN RIGHT · SLOWLY, ONTO THE TRACK/);
+  assert.match(at(CAT_X, 0), /STOP · ATTACH/);
+});
+
+test("a parked aircraft stays put on the moving deck, and can be pushed back", () => {
+  const step = (s: FlightState, seconds: number) => { for (let i = 0; i < seconds * 120; i++) s = stepFlight(s, { ...neutralControls, throttle: -1, brakes: 1 }); return s; };
+  const parked = step(taxiing(-19, 30, 2), 2), later = step(parked, 60);
+  assert.ok(Math.hypot(at(later).x - at(parked).x, at(later).z - at(parked).z) < 0.05);
+  assert.ok(Math.abs(deckTaxiStatus(later).headingError - deckTaxiStatus(parked).headingError) < 0.01);
+  const pushed = step(pushBack(later), 15);
+  assert.ok(Math.abs(Math.hypot(at(pushed).x - at(later).x, at(pushed).z - at(later).z) - 12) < 0.2 && !pushed.carrier?.push);
 });
