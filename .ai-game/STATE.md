@@ -804,14 +804,6 @@ Pass condition: from the cockpit alone the player knows they are being tracked, 
 
 The radar warner (ARI 18228, rear cockpit, sourced) buzzes before the first shell; lights, captions, tones and wording are provisional because no Buccaneer source was found. Lights and captions were seen lit in software WebGL2; the sounds have not been heard. User verdict pending.
 
-## E01.3 · Cockpit gauge layout · 2026-12-30
-
-The user reported that the engine gauges look cut off by the canopy and the gauges on the dash do not sit well.
-
-Pass condition: from the resting eye at 16:9 and 16:10 every dial is whole, the coaming cases sit on the coaming with clear gaps, and the engine cluster is evenly spaced.
-
-Cause: the pressure-gauge case was set by the coaming's surface height, not by the edge the pilot sees, so its base sank behind the coaming and its right end ran towards the canopy bow. The clock was overlapped by the sight's foot and leftovers of the source model's gauges showed around the dials. `coamingCase` in `src/shroud.ts` now seats each case on the visible edge; the dials stay upright. `src/cockpitGauges.test.ts` checks clearances (characterisation, not sourced). Positions were fitted by eye, not to a Buccaneer drawing. [Before and after](evidence/E01.3-gauge-layout.jpg), checked in software WebGL2 only. User verdict pending.
-
 ## E03.2 · Sea flicker past the map edge · 2026-12-30
 
 The user reported awful flickering when flying out to sea towards the edge of the map, and expects the sea to go on more or less for ever.
@@ -819,6 +811,33 @@ The user reported awful flickering when flying out to sea towards the edge of th
 Pass condition: no dark patches, visible edge or flicker over open sea past the mapped area, low or high, in both regions, with the coast and frame rate unchanged.
 
 Past the mapped area the outer ground carried a seabed 0 to 4 m under the sea, too close for the depth buffer. It broke through in dark bands that moved with the eye. Open sea now has no bed there, as was already the rule inside the map. On an M2 Pro in Chrome, pixels that jump between two near-identical views at 1,000 m, 10 km past the edge, fell from 2.0% to 0.12%, against 0.10% near the coast. Views stay clean to 1,400 km in WebGPU, and to 125 km in WebGL2 at up to 11,000 m. Flights across the north and east edges held 60 fps. Beyond about 800 km the airframe itself starts to look slightly rough from rounding. The generated land past the edge still meets the mapped land in blocky steps. User verdict pending.
+## E06 · Navigator voice and wording · 2026-12-30
+
+Pass condition: the navigator speaks whole natural phrases in a voice no radio station has, repeats itself less, and says the being-shot-at and damage calls aloud.
+
+301 lines recorded with the Piper VCTK voice (speaker p287). `src/navSpeech.ts` turns heading, range and time tokens into recorded phrases and rotates alternatives. Headings are spoken exactly, ranges rounded, captions exact. Speech is decoded at 22.05 kHz, so the longer bank takes about the same memory as before. Light headset sound only, no radio effect. Tests cover every heading and range and that every line has a take. User verdict pending.
+## E01.3 · Cockpit gauge layout · 2026-12-30
+
+The user reported that the engine gauges look cut off by the canopy and the gauges on the dash do not sit well.
+
+Pass condition: from the resting eye at 16:9 and 16:10 every dial is whole, the coaming cases sit on the coaming with clear gaps, and the engine cluster is evenly spaced.
+
+Cause: the pressure-gauge case was set by the coaming's surface height, not by the edge the pilot sees, so its base sank behind the coaming and its right end ran towards the canopy bow. The clock was overlapped by the sight's foot and leftovers of the source model's gauges showed around the dials. `coamingCase` in `src/shroud.ts` now seats each case on the visible edge; the dials stay upright. `src/cockpitGauges.test.ts` checks clearances (characterisation, not sourced). Positions were fitted by eye, not to a Buccaneer drawing. [Before and after](evidence/E01.3-gauge-layout.jpg), checked in software WebGL2 only. User verdict pending.
+## E07.1 Choose a runway (2026-12-30)
+
+The user asked to choose runways at airfields when landing.
+
+Pass condition: in flight, with keyboard, mouse, touch or a controller, the player picks any runway end at either airfield, and the guidance, navigator, map and tower follow it, while the Phantoms stay clear.
+
+Tests fly finals to all four Lossiemouth ends from every 20 seconds of a Phantom sortie. They found an inbound pair passing 23 m from a player on 28, so the pair now passes 300 m higher. Menu, number keys, the 9 key and the tower menu were tried in headless Chrome, and the touch list was seen on a phone-sized screen. No controller was tried. User verdict pending.
+
+## E07.2 Radar talk-down (2026-12-30)
+
+Pass condition: a pilot who sees nothing and only follows the controller arrives at decision height on the centreline and glidepath, for every runway, from anywhere in range.
+
+A simulated pilot who reacts two seconds late, holds headings half a degree off and descends 12% too fast or too slow was flown from seven starting points to all six runway ends. Every one of the 42 reached decision height within 25 m of the centreline and 12 m of the glidepath, and never came within 150 m of the ground before final. From 240 random starts all got down, two of them at the second attempt. The simulated pilot has simple turning and no wind, so a person in the full flight model will do worse. Wording and tolerances are provisional and no period source was checked. No voice yet. User verdict pending.
+
+One talk-down flown at normal speed on real hardware ended accurately at the second attempt (5 m off line, 2 m above the path). The first was sent around: no speed was asked for, the descent and clearance came while still turning, and one turn took four headings. All of that was changed, and the changes have not been flown on real hardware.
 
 ## UI · Phone captions and the AI contacts panel · 2026-12-30
 
@@ -826,4 +845,4 @@ The user reported that radar call text takes over the screen on a phone, and ask
 
 Pass condition: on a phone in flight, radio and navigator text is at most two short lines, touches no control, and loses no words; the AI contacts panel, button and marker are gone and MAP is still offered.
 
-`src/captionPages.ts` splits a call into pages shown in turn while it is spoken. In flight on a phone, "Request air picture" uses the same line instead of its panel; paused, and on a desktop, it keeps the panel. `airContactOverlay.ts` and `?contacts` are removed. Checked in headless Chrome at 844x390, 667x375, 640x360, 390x844 and 360x740 for size and overlap. Not checked on a real phone; user verdict pending. The panel showed every aircraft's true position; the map shows only what has been reported.
+`src/captionPages.ts` splits a call into pages shown in turn while it is spoken. The large "Request air picture" panel is being replaced separately. `airContactOverlay.ts` and `?contacts` are removed. Checked in headless Chrome at 844x390, 667x375, 640x360, 390x844 and 360x740 for size and overlap. Not checked on a real phone; user verdict pending. The panel showed every aircraft's true position; the map shows only what has been reported.

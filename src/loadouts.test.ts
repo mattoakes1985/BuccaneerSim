@@ -81,7 +81,7 @@ test("the navigator can return to ships after three first hits and stops only wh
     report();
     for (let t = 0; t < 300; t++) stepStores(stores, f, sea);
     const result = report();
-    assert.equal(result?.keys[1], i === 5 ? "allOut" : i < 3 ? "hit" : "disabled");
+    assert.equal(result?.keys[1].replace("Alt", ""), i === 5 ? "allOut" : i < 3 ? "hit" : "disabled");
     if (i === 2) assert.equal(strikeGuide(stores, f, sea).complete, false);
     radio.ask("nextShip", f, stores);
   }

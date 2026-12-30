@@ -3,6 +3,7 @@ import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
 import { createMorayRadio, morayRadarSpec } from "./morayRadio.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
+import type { LandingRunway } from "./landing.ts";
 import type { RadioMemory } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
@@ -23,8 +24,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     state,
     /** The air picture, with how nervous the theatre is. */
     picture: () => `Alert state: ${state.alert}.\n${radio.picture()}`,
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[]) {
-      radio.observe(flight, aircraft, ships);
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], landing?: LandingRunway, talkdown = false) {
+      radio.observe(flight, aircraft, ships, landing, talkdown);
       const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(),
         aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised,
         attacks: ships?.().reduce((sum, { state: s }) => ({ hits: sum.hits + s.hits, nearMisses: sum.nearMisses + s.nearMisses, sunk: sum.sunk + Number(isFinite(s.sunkAt)) }), { hits: 0, nearMisses: 0, sunk: 0 }) });

@@ -1,7 +1,8 @@
-import { runwayApproach, legNames } from "./sortie.ts";
+import { runwayApproach, legName } from "./sortie.ts";
+import { fieldName } from "./landing.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { carrierPose, overDeck } from "./carrier.ts";
-import clips from "./intercom.json" with { type: "json" };
+import { createVariety, lineText, speechSeconds, type Line } from "./navSpeech.ts";
 import { createNavigator, headingText, relativeDirection, type Destination, type Call } from "./navigator.ts";
 import { contacts, CRUISER_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import type { FlightState } from "./simulation.ts";
@@ -14,7 +15,7 @@ export interface Reply {
   keys: Call[];
   caption: string;
 }
-const phrase = (key: Call): Reply => ({ keys: [key], caption: clips[key].text });
+const phrase = (key: Call): Reply => ({ keys: [key], caption: lineText(key) });
 const digits: Call[] = [
   "digit0",
   "digit1",
@@ -99,24 +100,28 @@ function status(state: FlightState, stores: Stores): Reply {
   const detail = ` · ${stores.ripple ? "Ripple" : "Single"}`;
   return {
     keys,
-    caption: keys.map((k) => clips[k].text.replace(/\.$/, "")).join(" · ") + ` · Flap ${state.flapSetting}${detail}`,
+    caption: keys.map((k) => lineText(k).replace(/\.$/, "")).join(" · ") + ` · Flap ${state.flapSetting}${detail}`,
   };
 }
 
-export const replyDuration = (reply: Reply) => reply.keys.reduce((s, key) => s + clips[key].seconds, 0) + 0.45;
+export const replyDuration = (reply: Reply) => speechSeconds(reply.keys) + 0.45;
 
 export function createNavRadio(fields: readonly Airfield[], base?: Airfield, initialMode: NavMode = "normal") {
   const automatic = createNavigator();
   let automaticUntil = -1,
     lastShip: StrikeId | undefined,
-    lastObjective: Stores["objective"] | undefined;
+    lastObjective: Stores["objective"] | undefined,
+    lastLanding: Stores["landing"];
   let subject: Destination | undefined,
     previousFix: Destination | undefined,
     useClock = false;
   let last: Reply | undefined,
     mode: NavMode = initialMode,
     busyUntil = -1;
+  const vary = createVariety();
   const acknowledge = (reply: Reply, now: number, remember = true) => {
+    // The same answer twice running gets different words.
+    if (remember && reply.keys.length === 1 && reply.caption === lineText(reply.keys[0])) reply = phrase(vary(reply.keys[0] as Line));
     if (remember) last = reply;
     busyUntil = now + Math.max(2.5, replyDuration(reply));
     return reply;
@@ -178,9 +183,9 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         }
         case "damage": {
           const ship = selectedShip(stores);
-          if (isFinite(ship.sunkAt)) return acknowledge({ keys: ship.id === CRUISER_TARGET ? ["disabled"] : [ship.id], caption: strikeName(ship.id) + " · Sunk" }, now);
+          if (isFinite(ship.sunkAt)) return acknowledge({ keys: ship.id === CRUISER_TARGET ? ["sunk"] : [ship.id, "sunk"], caption: strikeName(ship.id) + " · Sunk" }, now);
           const key = isFinite(ship.disabledAt) ? "disabled" : isFinite(ship.hitAt) ? "smoke" : "afloat";
-          return acknowledge({ keys: ship.id === CRUISER_TARGET ? [key] : [ship.id, key], caption: strikeName(ship.id) + " · " + clips[key].text }, now);
+          return acknowledge({ keys: ship.id === CRUISER_TARGET ? [key] : [ship.id, key], caption: strikeName(ship.id) + " · " + lineText(key) }, now);
         }
         case "nextShip": {
           if (stores.ships.every((ship) => isFinite(ship.disabledAt))) return acknowledge(phrase("allOut"), now);
@@ -201,21 +206,20 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
         case "kinloss": {
           const field = fields.find((f) => f.id === request);
           if (!field) return acknowledge(phrase("nothing"), now, false);
-          if (request === "lossiemouth" && stores.objective === "lossiemouth" && !state.onGround) {
-            const a = runwayApproach(state, field);
+          const intro = request === "kinloss" ? "toKinloss" : "toLossie";
+          if (stores.objective === "lossiemouth" && request === (stores.landing?.field.id ?? "lossiemouth") && !state.onGround) {
+            const a = runwayApproach(state, field, stores.landing?.runway), runway = "RWY " + a.number;
             if (a.goAround) return acknowledge(phrase("around"), now);
             if (a.flare) return acknowledge(phrase("roundOut"), now);
             if (a.final) {
               if (question)
-                return acknowledge(followUp(question, "RWY 05", a.course, a.range / 1852, state, 0, 0), now);
-              return acknowledge(vector("RWY 05", "toLossie", a.course, a.range / 1852), now);
+                return acknowledge(followUp(question, runway, a.course, a.range / 1852, state, 0, 0), now);
+              return acknowledge(vector(runway, intro, a.course, a.range / 1852), now);
             }
-            return fix(legNames[a.leg], "toJoin", a.join[1], a.join[0]);
+            return fix(legName(a), "toJoin", a.join[1], a.join[0]);
           }
           const [east, north] = field.runways[0].centre;
-          return request === "kinloss"
-            ? fix("Kinloss", "toKinloss", north, east)
-            : fix("Lossiemouth", "toLossie", north, east);
+          return fix(fieldName(field), intro, north, east);
         }
       }
     },
@@ -224,7 +228,8 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
     update(state: FlightState, stores: Stores, guide: StrikeGuide | null): Reply | null {
       // Continue tracking releases and impacts even during silence, so a
       // later request never causes a previous event to be announced.
-      if (lastObjective !== stores.objective || lastShip !== stores.selected) {
+      if (lastObjective !== stores.objective || lastShip !== stores.selected || lastLanding !== stores.landing) {
+        lastLanding = stores.landing;
         lastShip = stores.selected;
         automaticUntil = -1;
         lastObjective = stores.objective;
@@ -232,7 +237,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
       }
       const message = automatic(state, stores, guide, base, mode === "guided", Math.max(busyUntil, automaticUntil));
       if (!message || mode === "quiet") return null;
-      last = { keys: [message.key], caption: message.caption };
+      last = { keys: message.silent ? [] : [message.key], caption: message.caption };
       if (message.course !== undefined) {
         last.keys.push("bearing", ...readNumber(headingText(message.course)));
         automaticUntil = state.simulationTime + replyDuration(last);
@@ -247,7 +252,7 @@ export function createNavRadio(fields: readonly Airfield[], base?: Airfield, ini
           stores.remaining
         ) {
           last.keys.push("nextShip");
-          last.caption += " " + clips.nextShip.text;
+          last.caption += " " + lineText("nextShip");
         }
         automaticUntil = state.simulationTime + replyDuration(last);
       }

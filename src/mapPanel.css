@@ -8,6 +8,8 @@
 .map-tools button, .map-foot button { flex: 1 0 auto; min-width: 40px; min-height: 40px; padding: 0 6px; border: 1px solid #26313a80; border-radius: 4px; background: #efebd9; color: inherit; font: inherit;
   letter-spacing: .03em; cursor: pointer; touch-action: manipulation; }
 .map-tools button:disabled { opacity: .45; cursor: default; }
+.map-tools[hidden] { display: none; }
+.map-tools button[aria-pressed=true] { background: #6a3a78; color: #fff; }
 .map-foot button { flex: none; min-width: 62px; font-variant-numeric: tabular-nums; }
 :is(.map-tools, .map-foot) button:is(:focus-visible, :active) { background: #fff; outline: 2px solid #1f4e8c; }
 .map-foot { display: flex; gap: 4px; align-items: center; }

@@ -441,3 +441,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 .is-touch .radio-caption.urgent { border-left-color: #ff9d6b; }
 /* A radio call names its station, and the edge colour tells the two apart. */
 .is-touch .radio-caption::before { content: none; }
+/* The runway list takes the place of the objectives. */
+#objectives [hidden] {
+  display: none;
+}

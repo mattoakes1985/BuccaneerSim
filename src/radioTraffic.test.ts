@@ -19,8 +19,7 @@ const LEAD = "aircraft:phantom-patrol-1", WING = "aircraft:phantom-patrol-2", NI
 const options: RadioTrafficOptions = {
   flights: [{ leader: LEAD, wingman: WING, ground: "lossiemouth-ground", tower: "lossiemouth-tower", radar: "moray-radar" }],
   patrols: [{ id: NIMROD, radar: "moray-radar" }, { id: SHACK, radar: "moray-radar" }],
-  landing: { tower: "lossiemouth-tower", runway: main, crossing, elevation: field.elevation },
-  radar: "moray-radar",
+  radar: "moray-radar", identities: { [LEAD]: "sabre", [WING]: "sabre", [NIMROD]: "mariner", [SHACK]: "watchman" },
 };
 const parked: RadioListener = { stationId: "aircraft:player", north: -800, east: -800, altitude: 15, heading: 0, northMps: 0, eastMps: 0, onGround: true };
 const STEP = 1 / 30;
@@ -95,7 +94,8 @@ test("quiet keeps routine calls off the air but not safety calls", () => {
   // On short final to 05 while a Phantom is on the crossing runway.
   const r = crossing[0];
   const phantom: AutonomousAircraft = { aircraftId: "phantom-fgr2", phase: "takeoff", north: r.centre[1], east: r.centre[0], altitude: field.elevation, heading: r.heading + Math.PI, speed: 60, route: [], waypoint: 0 };
-  const radio = createRadioTraffic(options), own = { ...parked, altitude: 90, onGround: false, finalRange: 1500 };
+  const radio = createRadioTraffic(options), own = { ...parked, altitude: 90, onGround: false, 
+    landing: { id: "lossiemouth-05", requested: false, tower: "lossiemouth-tower", inbound: "inboundLossiemouth", join: "join05", runway: main, crossing, elevation: field.elevation, finalRange: 1500 } };
   const heard: SentRadio[] = [];
   for (let time = 0; time < 10; time += 0.25) {
     radio.observe(time, () => ({ time, listener: own, aircraft: [{ id: LEAD, state: phantom }], tracks: [] }));

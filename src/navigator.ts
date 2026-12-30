@@ -4,13 +4,14 @@ import { deckApproach } from "./carrierUi.ts";
 import type { FlightState } from "./simulation.ts";
 import { strikeName, type StrikeId } from "./fleet.ts";
 import { shipsHit, strikeShips, type Stores, type StrikeGuide } from "./stores.ts";
-import clips from "./intercom.json" with { type: "json" };
+import { createVariety, lineText, type Call, type Line } from "./navSpeech.ts";
+
+export type { Call };
 
 export function headingText(angle: number) {
   return String((Math.round((angle * 180) / Math.PI) + 360) % 360).padStart(3, "0");
 }
 
-export type Call = keyof typeof clips;
 const awayReports: Call[] = ["away0", "away1", "away2", "away3", "away4", "away5", "away6", "away7"];
 export type Destination = "ark" | "target" | "lossiemouth" | "kinloss";
 
@@ -22,11 +23,20 @@ export function relativeDirection(bearing: number, heading: number) {
 
 type Message = {
   key: Call;
+  /** The recording names a different runway, so only the caption is right. */
+  silent?: boolean;
   ship?: StrikeId;
   course?: number;
   caption: string;
   fix?: { destination: Destination; bearing: number; nm: number; clock: number };
 };
+
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** Some lines were recorded for runway 05. On another they become captions, until takes without a number replace them. */
+function forRunway(message: Message, number: string): Message {
+  if (number === "05" || !message.caption.includes("zero five")) return message;
+  return { ...message, silent: true, caption: message.caption.replace("zero five", [...number].map((d) => WORDS[Number(d)]).join(" ")) };
+}
 
 // Timing and deadbands are game tuning. Re-evaluate the situation instead of queueing old calls.
 export function createNavigator() {
@@ -36,9 +46,10 @@ export function createNavigator() {
     reported = 0,
     selected: StrikeId | undefined,
     objective: Stores["objective"] | undefined,
+    runway: Stores["landing"],
     landing = false,
     turning = false;
-  const alternate = new Set<Call>();
+  const vary = createVariety();
   const said = new Map<string, number>();
   return (
     state: FlightState,
@@ -56,14 +67,10 @@ export function createNavigator() {
       if (now - (said.get(group) ?? -Infinity) < interval) return null;
       lastTime = now;
       said.set(group, now);
-      const other = (key + "Alt") as Call;
-      if (other in clips) {
-        if (alternate.delete(key)) key = other;
-        else alternate.add(key);
-      }
-      return { key, caption: clips[key].text + detail };
+      const line = vary(key as Line);
+      return { key: line, caption: lineText(line) + detail };
     };
-    const vector = (destination: Destination, bearing: number, nm: number, changed = false, leg?: Call) => {
+    const vector = (destination: Destination, bearing: number, nm: number, changed = false, leg?: Call, place = "") => {
       const { turn, clock } = relativeDirection(bearing, state.headingRadians);
       const ahead = Math.abs(turn) < 0.09;
       if (turning && ahead && guided) {
@@ -80,13 +87,14 @@ export function createNavigator() {
         leg ?? destination,
       );
       if (message) {
-        if (leg) message.caption = "Lossie · " + message.caption;
+        if (leg) message.caption = place + " · " + message.caption;
         message.fix = { destination, bearing, nm, clock };
         turning = !ahead;
       }
       return message;
     };
-    const changed = objective !== undefined && (objective !== stores.objective || selected !== stores.selected);
+    const changed = objective !== undefined && (objective !== stores.objective || selected !== stores.selected || runway !== stores.landing);
+    runway = stores.landing;
     selected = stores.selected;
     if (changed) {
       landing = false;
@@ -155,8 +163,9 @@ export function createNavigator() {
       }
       return call("stable", 15);
     }
-    if (objective === "lossiemouth" && base) {
-      const a = runwayApproach(state, base);
+    const field = stores.landing?.field ?? base;
+    if (objective === "lossiemouth" && field) {
+      const a = runwayApproach(state, field, stores.landing?.runway);
       if (state.onGround) {
         if (a.onRunway && landing) {
           landing = false;
@@ -172,6 +181,8 @@ export function createNavigator() {
           said.clear();
           landing = false;
         }
+        // The radar controller gives the headings.
+        if (stores.talkdown) return null;
         if (
           a.leg !== "downwind" &&
           a.nm < 3 &&
@@ -181,7 +192,8 @@ export function createNavigator() {
         ) {
           return call("landingSpeed", 18);
         }
-        return vector("lossiemouth", a.bearing, a.nm, changed, a.leg);
+        const leg = vector(field.id === "kinloss" ? "kinloss" : "lossiemouth", a.bearing, a.nm, changed, a.leg, `${a.place} ${a.number}`);
+        return leg && forRunway(leg, a.number);
       }
       if (!landing) {
         landing = true;
@@ -193,7 +205,7 @@ export function createNavigator() {
         if (warning) return warning;
       }
       if (a.flare) return state.verticalSpeedMps < -1 ? call("roundOut", Infinity, true) : null;
-      if (a.range < 220) return null;
+      if (a.range < 220 || stores.talkdown) return null;
       // Give one correction at a time. Keep less urgent items available while
       // an earlier warning is cooling down, without calling an unstable pass good.
       const corrections: [Call, string][] = [];
@@ -226,11 +238,14 @@ export function createNavigator() {
         if (a.range <= range) return call(key, Infinity);
         if (a.range - range < (guided ? 180 : 290)) return null;
       }
-      if (a.range > 2200 && !said.has("onFinal")) return call("onFinal", Infinity);
+      if (a.range > 2200 && !said.has("onFinal")) {
+        const final = call("onFinal", Infinity, false, "  RWY " + a.number);
+        return final && forRunway(final, a.number);
+      }
       if (a.range > 2100 && !said.has("landingSpeed")) return call("landingSpeed", Infinity);
       // Keep stable reminders spaced even in talk-down mode.
       if (a.range < 1000 || now - (said.get("stable") ?? said.get("onFinal") ?? -Infinity) < 12) return null;
-      return call("stable", 12, false, "  RWY 05");
+      return call("stable", 12, false, "  RWY " + a.number);
     }
     if (state.onGround) return null;
     if (!guide || objective !== "target" || guide.falling || guide.complete) return null;
