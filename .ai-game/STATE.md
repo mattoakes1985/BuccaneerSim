@@ -883,6 +883,16 @@ Pass condition: at iPhone and small Android sizes, with the notch and Safari's b
 
 `src/touch.css` now gives each item one place: instruments, pause and VIEW on top, crew buttons below, then guidance or warning, radio and navigator in one column between the side controls. On the deck, SINGLE and an unusable ATTACH CAT are hidden. Checked at eleven sizes in headless Chrome with simulated safe areas and the longest texts. An open menu still covers what is under it. Not checked on a real iPhone; user verdict pending.
 
+## E12 · Who deals with an unknown contact · 2026-12-30
+
+Matt asked why a Buccaneer was told to intercept while the Phantoms were scrambled, and proposed: radar scrambles the fighters first, then asks the player to investigate and wait for Sabre.
+
+- Aircraft: the theatre scrambles as before. The first call says "Stand by". Once Sabre is sent, the player is asked once to investigate, only if they can be there at least 30 s sooner. Otherwise they are told to keep clear.
+- "Investigating" brings steers and updates. After the player's sighting report, radar tells them to stay and passes the identity to Sabre. Sabre calls when alongside and releases the player.
+- "Unable" ends it: "Leave it to Sabre", with fewer updates and no steers.
+- Ships stay the player's job: "Investigate", with a steer.
+- The player's replies never change whether the Phantoms go. Scramble time and speeds used in the comparison are estimates.
+
 ## UI · Only the phone controls needed now · 2026-12-30
 
 The user reported that the on-screen controls get in the way on a phone, that there are "too many" buttons along the top, and showed a radio caption across the aircraft.

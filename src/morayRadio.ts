@@ -51,7 +51,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     memory,
     surfaceSearch: NIMROD,
     strangers: {
-      [BEAR_ID]: { report: "bear", reply: "bearReply", identity: "bear", name: "Soviet Bear" },
+      [BEAR_ID]: { report: "bear", reply: "bearSeen", identity: "bear", name: "Soviet Bear" },
       [CRUISER_ID]: { report: "cruiser", reply: "cruiserReply", identity: "cruiser", name: "Soviet cruiser", sightNm: 2 },
     },
   });
