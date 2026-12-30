@@ -855,3 +855,14 @@ The user reported that radar call text takes over the screen on a phone, and ask
 Pass condition: on a phone in flight, radio and navigator text is at most two short lines, touches no control, and loses no words; the AI contacts panel, button and marker are gone and MAP is still offered.
 
 `src/captionPages.ts` splits a call into pages shown in turn while it is spoken. The large "Request air picture" panel is being replaced separately. `airContactOverlay.ts` and `?contacts` are removed. Checked in headless Chrome at 844x390, 667x375, 640x360, 390x844 and 360x740 for size and overlap. Not checked on a real phone; user verdict pending. The panel showed every aircraft's true position; the map shows only what has been reported.
+
+## E11 · Two-way radio and comms menu · 2026-12-30
+
+Matt asked for a comms menu that is easy to navigate and triggers two-way calls, with replies at the top and routine acknowledgements spoken automatically.
+
+- `radioTraffic.request` puts the player's calls on the shared channel: air picture, landing clearance, position of Sabre, Mariner and Watchman, and answers to calls.
+- `src/radioReplies.ts` decides which calls need a decision (contact report, traffic, cease attack, go around) and which the pilot acknowledges alone.
+- Replies are words only. "Investigating" stops repeat questions about that contact; nothing else changes.
+- Stations with nothing to ask of them are left out of the menu: both ground stations, Ark Royal, Sabre Two and Lance One.
+- All 157 missing lines are recorded, including the runway and talk-down calls from E07.
+- The menu was tried in emulated phone sizes, upright and on its side. Not tried on a real phone.

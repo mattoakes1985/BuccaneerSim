@@ -412,8 +412,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 #nav-menu { box-sizing: border-box; max-width: calc(100vw - 20px); max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
 #nav-menu button { white-space: normal; }
 /* Answers to the last call come first. */
-#nav-menu .reply, .is-touch #nav-menu .reply { border-color: #d5ee55; color: #d5ee55; min-height: 44px; }
-#nav-menu:has(.reply:not([hidden])) header, .is-touch #nav-menu:has(.reply:not([hidden])) header { display: flex; grid-column: 1/-1; }
+#nav-menu .reply, .is-touch #nav-menu .reply { border-color: #d5ee55; color: #d5ee55; }
 
 
 #deck-service p { grid-column: 1/-1; margin: 0; padding: 2px 4px 4px; line-height: 1.45; font-variant-numeric: tabular-nums; }
