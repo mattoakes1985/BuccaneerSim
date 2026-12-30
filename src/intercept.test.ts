@@ -69,7 +69,9 @@ test("the Phantoms go first, then a player who can be there sooner is asked to l
   inOrder(lines, ["Unidentified. Stand by.", "Scramble, scramble", "Can you investigate", "Jackal One, investigating", "Moray Radar. Roger.", "One Soviet Bear",
     "Stay with it until Sabre arrives", "Sabre, Moray Radar. Soviet Bear", "we have the contact. You are released", "Roger, Jackal One"]);
   assert.equal(lines.filter(l => l.includes("Can you investigate")).length, 1);
-  assert.equal(lines.filter(l => l.includes("You are released")).length, 1);
+  // Here a traffic warning cuts the release off, so it is said again and only then answered.
+  inOrder(lines, ["You are released", "Traffic", "You are released", "Roger, Jackal One"]);
+  assert.equal(lines.filter(l => l.includes("You are released")).length, 2);
 });
 
 test("when the Bear turns for home before the Phantoms arrive, the player is released and can take the exercise up again", () => {

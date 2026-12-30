@@ -929,7 +929,7 @@ Matt, after flying: "it's hard to know when a mission is completed exactly when 
 
 Pass condition: for the Bear and the cruiser, the player is told what is still wanted, the moment it counts, and an end that says the job is done and what comes next; the same in the cockpit, outside, on a phone and on the map.
 
-The likely cause: the mission line was hidden in the desktop cockpit, and nothing ever said a job was over. `src/callStatus.ts` works the stages out and `src/taskStatus.ts` shows them. Steering for a stranger without being asked is a job too. The navigator's three closing sentences are captions only. User verdict pending.
+The likely cause: the mission line was hidden in the desktop cockpit, and nothing ever said a job was over. `src/callStatus.ts` works the stages out and `src/taskStatus.ts` shows them. Steering for a stranger without being asked is a job too.. User verdict pending.
 
 ## E20.6 · First exercise · 2026-12-30
 
