@@ -839,6 +839,10 @@ A simulated pilot who reacts two seconds late, holds headings half a degree off 
 
 One talk-down flown at normal speed on real hardware ended accurately at the second attempt (5 m off line, 2 m above the path). The first was sent around: no speed was asked for, the descent and clearance came while still turning, and one turn took four headings. All of that was changed, and the changes have not been flown on real hardware.
 
+## E07.2 follow-up (2026-12-30)
+
+After the merge of PR #83 the navigator speaks the chosen runway with its recorded takes, and the talk-down lets a slow turn finish before giving another heading. A second talk-down on real hardware had shown a new heading part way round a turn and one said twice. An approach not lined up by about 3.8 NM is now broken off, because the descent would start too late. In 240 random simulated starts all got down, three at the second attempt.
+
 ## UI · Phone captions and the AI contacts panel · 2026-12-30
 
 The user reported that radar call text takes over the screen on a phone, and asked for the AI contacts readout to go now that there is a map.

@@ -23,20 +23,13 @@ export function relativeDirection(bearing: number, heading: number) {
 
 type Message = {
   key: Call;
-  /** The recording names a different runway, so only the caption is right. */
-  silent?: boolean;
+  /** Said after the call, when it is about lining up with a runway. */
+  runway?: string;
   ship?: StrikeId;
   course?: number;
   caption: string;
   fix?: { destination: Destination; bearing: number; nm: number; clock: number };
 };
-
-const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-/** Some lines were recorded for runway 05. On another they become captions, until takes without a number replace them. */
-function forRunway(message: Message, number: string): Message {
-  if (number === "05" || !message.caption.includes("zero five")) return message;
-  return { ...message, silent: true, caption: message.caption.replace("zero five", [...number].map((d) => WORDS[Number(d)]).join(" ")) };
-}
 
 // Timing and deadbands are game tuning. Re-evaluate the situation instead of queueing old calls.
 export function createNavigator() {
@@ -193,7 +186,8 @@ export function createNavigator() {
           return call("landingSpeed", 18);
         }
         const leg = vector(field.id === "kinloss" ? "kinloss" : "lossiemouth", a.bearing, a.nm, changed, a.leg, `${a.place} ${a.number}`);
-        return leg && forRunway(leg, a.number);
+        // The runway is named when it is chosen and when turning in for it.
+        return leg && (changed || a.leg === "turnIn") ? { ...leg, runway: a.number } : leg;
       }
       if (!landing) {
         landing = true;
@@ -240,7 +234,7 @@ export function createNavigator() {
       }
       if (a.range > 2200 && !said.has("onFinal")) {
         const final = call("onFinal", Infinity, false, "  RWY " + a.number);
-        return final && forRunway(final, a.number);
+        return final && { ...final, runway: a.number };
       }
       if (a.range > 2100 && !said.has("landingSpeed")) return call("landingSpeed", Infinity);
       // Keep stable reminders spaced even in talk-down mode.

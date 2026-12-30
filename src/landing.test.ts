@@ -47,7 +47,7 @@ test("guidance leads to every runway end by name", () => {
     stores.landing = l;
     const nav = createNavRadio(region.airfields, lossie), said = nav.update(f, stores, null)!;
     assert.match(said.caption, new RegExp("RWY " + l.number));
-    assert.ok(!said.caption.includes("zero five") || l.number === "05", said.caption);
+    assert.equal(said.keys.at(-1), "runway" + l.number, "the navigator says which runway");
     assert.match(nav.ask(l.field.id as "kinloss" | "lossiemouth", f, stores).caption, new RegExp("^RWY " + l.number));
   }
 });
