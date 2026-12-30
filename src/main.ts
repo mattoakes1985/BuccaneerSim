@@ -78,6 +78,7 @@ import { contacts, strikeName } from "./fleet";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
 import { createGunfire } from "./gunfire";
+import { createCockpitAlerts } from "./cockpitAlerts";
 import { createFlakView } from "./flakView";
 import { createTouchControls, isTouchDevice } from "./touch";
 import { createGamepadControls } from "./gamepad";
@@ -676,7 +677,12 @@ async function start(): Promise<void> {
   const { cruiser } = world;
   const already = scene.materials.length;
   const drawFlak = createFlakView(scene);
-  let gunfire = createGunfire();
+  let gunfire = createGunfire(), alertsFor = createCockpitAlerts(session.flight);
+  // The mission block is hidden in the cockpit, so being shot at and damage have their own line there.
+  const cockpitWarning = document.createElement("div");
+  cockpitWarning.className = "cockpit-warning";
+  cockpitWarning.setAttribute("role", "alert");
+  document.body.append(cockpitWarning);
   const cruiserView = cruiser && createShip(scene, cruiser.kind, cruiser.id, air, cruiser.speedMps);
   shadeScenery(scene.materials.slice(already), air);
   const surfaceShips = () => { const state = session.registry.get(CRUISER_ID)?.state as SurfaceShip | undefined; return state ? [{ id: CRUISER_ID, state }] : []; };
@@ -852,6 +858,7 @@ async function start(): Promise<void> {
       stores = createLoad();
       service = createSupplies();
       session = createSimulationSession(restartedFlight, stores, missionsEnabled, service);
+      alertsFor = createCockpitAlerts(session.flight);
       spawnTraffic();
       radioTraffic = createRadio();
       keptAt = world.time;
@@ -905,6 +912,9 @@ async function start(): Promise<void> {
     chase.jolt = fire.jolt;
     for (const { loudness, delay } of fire.heard) sound?.thump(loudness, delay);
     if (session.flight.lost && !lost) sound?.thump(1, 0);
+    const alerts = alertsFor(session.guns, session.flight);
+    if (alerts.tone) sound?.alarm(alerts.tone);
+    if (alerts.tone === "hit") { gunfire.state.jolt = 1; sound?.thump(1, 0); }
     for (const { id, state } of surfaceShips()) state.named = radioTraffic?.recognised(id);
     if (session.flight.simulationTime - keptAt >= 5) keepWorld();
     updateStores?.(stores);
@@ -918,17 +928,21 @@ async function start(): Promise<void> {
     updateShadow(session.flight, marshal);
     vapour.draw(cameraMode !== PILOT);
     updateExhaust(session.clock.seconds, session.flight.engineSpool);
-    if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds);
+    if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds, alerts);
     headTrackingUi?.update();
     updateFlightReadout(session.flight);
     touch?.update(session.flight);
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling) : "";
-    const damage = session.flight.lost ? "AIRCRAFT LOST" : [session.guns.some(g => g.bursts.length) && "UNDER FIRE", damageReport(session.flight)].filter(Boolean).join("\n");
+    const damage = session.flight.lost ? "AIRCRAFT LOST" : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
+    const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
+    if (cockpitWarning.textContent !== warning) cockpitWarning.textContent = warning;
+    cockpitWarning.classList.toggle("flash", alerts.attention);
     if (guide && damage) missionElement.textContent += "\n" + damage;
     if (guide && subtitle.textContent !== objectives[stores.objective].toUpperCase()) subtitle.textContent = objectives[stores.objective].toUpperCase();
     if (session.flight.lost) aircraft.setEnabled(false);
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
+    if (alerts.call) panel?.warn(alerts.call, session.flight.simulationTime);
     panel?.update(session.flight, stores, guide, holding, warming);
     map?.update(session.flight, warming);
     servicePanel?.(session.flight, stores, service, holding);

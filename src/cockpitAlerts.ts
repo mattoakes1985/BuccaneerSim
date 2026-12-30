@@ -1,0 +1,69 @@
+/**
+ * What the crew is told when they are shot at or damaged: warning lights, tones and the navigator's calls.
+ * Sourced: the Buccaneer carried the ARI 18228 radar warning receiver in the rear cockpit; its single-seat version
+ * sounded an "attention getter" and showed direction (https://on-target-aviation.com/harrier.html). So the navigator
+ * hears the gun radar first and calls it. Provisional: every sound, light, caption, limit and the wording.
+ * The cruiser's aim is not affected by any of this.
+ */
+import { damagedParts, type DamagedPart } from "./airframeDamage.ts";
+import { relativeDirection, type Call } from "./navigator.ts";
+import type { ShipGuns } from "./shipGuns.ts";
+import type { FlightState } from "./simulation.ts";
+
+export type Tone = "radar" | "chirp" | "hit";
+export interface Alerts {
+  /** The red attention lights are flashing. */
+  attention: boolean;
+  parts: readonly DamagedPart[];
+  /** Always on show in the cockpit while there is something to say. */
+  banner: string;
+  /** Sounds and calls that start on this frame. */
+  tone?: Tone;
+  call?: { keys: Call[]; caption: string };
+}
+
+const words: Record<DamagedPart, string> = { portWing: "Port wing.", starboardWing: "Starboard wing.", engine: "Engine's down on power.",
+  fuel: "We're losing fuel.", controls: "Controls are stiff.", skin: "Holes in the skin." };
+const REPEAT_SECONDS = 20, CHIRP_SECONDS = 4, HIT_FLASH_SECONDS = 8, LOCK_FLASH_SECONDS = 4;
+
+export function createCockpitAlerts(start: FlightState) {
+  let last = start, known = new Set(damagedParts(start)), flashUntil = -Infinity, calledAt = -Infinity, chirpAt = Infinity, saidClock = 0, hitCalledAt = -Infinity;
+  let was: "quiet" | "tracked" | "fired" = "quiet";
+  return (guns: readonly ShipGuns[], flight: FlightState): Alerts => {
+    const now = flight.simulationTime, parts = damagedParts(flight), before = last.airframe, d = flight.airframe;
+    last = flight;
+    const gun = flight.lost ? undefined : guns.find(g => g.tracking(flight));
+    const clock = gun ? relativeDirection(Math.atan2(gun.muzzle().east - flight.positionNed.y, gun.muzzle().north - flight.positionNed.x), flight.headingRadians).clock : 0;
+    const where = `${clock} o'clock`, spoken = [`clock${clock}` as Call];
+    const is = !gun ? "quiet" : gun.bursts.length ? "fired" : "tracked";
+    const result: Alerts = { attention: false, parts, banner: "" };
+    const say = (caption: string, keys: Call[] = []) => { result.call = { caption, keys }; calledAt = now; if (gun) saidClock = clock; };
+
+    if (gun && was === "quiet") {
+      result.tone = "radar"; flashUntil = Math.max(flashUntil, now + LOCK_FLASH_SECONDS); chirpAt = now + CHIRP_SECONDS;
+      say(`Gun radar on us! ${where}.`, spoken);
+    } else if (is === "fired" && was === "tracked") say(`They're shooting! ${where}. Keep turning.`, spoken);
+    else if (!gun && was !== "quiet" && !flight.lost) say("Gun radar's gone. We're clear of him.");
+    else if (gun && (now - calledAt > REPEAT_SECONDS || (now - calledAt > 6 && saidClock && Math.min((clock - saidClock + 12) % 12, (saidClock - clock + 12) % 12) >= 3)))
+      say(`Still on us, ${where}.`, spoken);
+    // Once fired on, stay "fired" until she loses us: the gap between bursts is not news.
+    was = !gun ? "quiet" : was === "fired" ? "fired" : is;
+    if (gun && !result.tone && now >= chirpAt) { result.tone = "chirp"; chirpAt = now + CHIRP_SECONDS; }
+
+    // A jump is a hit. Bending her in a hard turn creeps up instead, and is called once for each new fault.
+    const jump = d && Math.max(Math.abs(d.wing - (before?.wing ?? 0)), d.drag - (before?.drag ?? 0), d.engine - (before?.engine ?? 0), d.controls - (before?.controls ?? 0), (d.leak - (before?.leak ?? 0)) / 6) > 0.02;
+    const fresh = parts.filter(p => !known.has(p));
+    known = new Set(parts);
+    if (!flight.lost && (jump || fresh.length)) {
+      result.tone = "hit"; flashUntil = now + HIT_FLASH_SECONDS;
+      if (fresh.length || now - hitCalledAt > 8) {
+        const news = (fresh.length ? fresh : parts).slice(0, 2).map(p => words[p]).join(" ");
+        say(`${jump ? fresh.length ? "We're hit!" : "Hit again!" : "We've bent her."} ${news}`);
+        hitCalledAt = now;
+      }
+    }
+    result.attention = !flight.lost && now < flashUntil;
+    result.banner = flight.lost ? "" : gun ? `${was === "fired" ? "UNDER FIRE" : "GUN RADAR"} · ${clock} O'CLOCK` : "";
+    return result;
+  };
+}

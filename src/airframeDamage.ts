@@ -52,12 +52,20 @@ export function stepAirframeDamage(state: FlightState, before: FlightState, impa
   }
 }
 
-/** What the crew would notice, worst first. Empty when nothing is wrong. */
-export function damageReport({ airframe: d }: FlightState): string {
-  if (!d) return "";
-  const parts = [Math.abs(d.wing) > 0.05 && (d.wing < 0 ? "PORT WING" : "STARBOARD WING"), d.engine > 0.05 && "ENGINE", d.leak > 0.1 && "FUEL LEAK",
-    d.controls > 0.05 && "CONTROLS", d.drag > 0.05 && "SKIN"].filter(Boolean);
-  return parts.length ? "DAMAGE · " + parts.slice(0, 3).join(" · ") : "";
+export type DamagedPart = "portWing" | "starboardWing" | "engine" | "fuel" | "controls" | "skin";
+/** What the crew would notice, worst first. */
+export function damagedParts({ airframe: d }: FlightState): DamagedPart[] {
+  if (!d) return [];
+  const parts: (DamagedPart | false)[] = [Math.abs(d.wing) > 0.05 && (d.wing < 0 ? "portWing" : "starboardWing"), d.engine > 0.05 && "engine", d.leak > 0.1 && "fuel",
+    d.controls > 0.05 && "controls", d.drag > 0.05 && "skin"];
+  return parts.filter(p => p !== false);
+}
+const partNames: Record<DamagedPart, string> = { portWing: "PORT WING", starboardWing: "STARBOARD WING", engine: "ENGINE", fuel: "FUEL LEAK", controls: "CONTROLS", skin: "SKIN" };
+
+/** Empty when nothing is wrong. */
+export function damageReport(state: FlightState): string {
+  const parts = damagedParts(state);
+  return parts.length ? "DAMAGE · " + parts.slice(0, 3).map(p => partNames[p]).join(" · ") : "";
 }
 
 /** `?damage=port,starboard,engine,fuel,controls` starts with that damage, to try it. */
