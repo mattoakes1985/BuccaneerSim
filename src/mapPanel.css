@@ -1,5 +1,5 @@
 .crew-panel button.map-button[data-map] { visibility: visible; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#nav-map { position: fixed; z-index: 7; left: max(16px, 2.2vw); top: 12.4rem; bottom: 16px; width: min(41vw, 620px); display: flex; flex-direction: column;
+#nav-map { position: fixed; z-index: 7; left: max(16px, 2.2vw); top: 106px; bottom: 16px; width: min(41vw, 620px); display: flex; flex-direction: column;
   padding: 6px; gap: 6px; box-sizing: border-box; border-radius: 6px; background: #d9d3bb; color: #26313a; box-shadow: 0 8px 24px #0006;
   font: 600 12px/1.2 "Gill Sans", "Gill Sans MT", Optima, system-ui, sans-serif; }
 #nav-map[hidden] { display: none; }
@@ -25,21 +25,20 @@
 /* Usable while paused, to plan a route in peace. */
 body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
 /* Calls stay readable beside the open map. */
-.has-map:not(.is-touch) :is(.radio-caption, .nav-caption) { left: 72%; max-width: 40vw; }
-.has-map .hud__hint { visibility: hidden; }
-.is-touch #nav-map { top: calc(env(safe-area-inset-top) + 94px); bottom: calc(env(safe-area-inset-bottom) + 8px); left: calc(env(safe-area-inset-left) + 166px);
+.map-full:not(.is-touch) :is(.radio-caption, .nav-caption) { left: 72%; max-width: 40vw; }
+.is-touch #nav-map { top: calc(env(safe-area-inset-top) + 56px); bottom: calc(env(safe-area-inset-bottom) + 8px); left: calc(env(safe-area-inset-left) + 166px);
   right: calc(env(safe-area-inset-right) + 236px); width: auto; padding: 4px; gap: 4px; }
-.is-touch.has-map :is(.radio-caption, .nav-caption) { z-index: 9; }
+.is-touch.map-full :is(.radio-caption, .nav-caption) { z-index: 9; }
 .is-touch .map-tools { gap: 3px; }
 .is-touch .map-tools button, .map-foot button { font-size: 9.5px; letter-spacing: 0; min-width: 33px; padding: 0 2px; }
 @media (orientation: portrait) {
-  .is-touch #nav-map { top: calc(env(safe-area-inset-top) + 182px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 280px); }
-  .is-touch.has-map :is(.radio-caption, .nav-caption) { top: auto; bottom: calc(env(safe-area-inset-bottom) + 350px); }
-  .is-touch.has-map .radio-caption { bottom: calc(env(safe-area-inset-bottom) + 394px); }
+  .is-touch #nav-map { top: calc(env(safe-area-inset-top) + 134px); left: calc(env(safe-area-inset-left) + 8px); right: calc(env(safe-area-inset-right) + 8px); bottom: calc(env(safe-area-inset-bottom) + 280px); }
+  .is-touch.map-full :is(.radio-caption, .nav-caption) { top: auto; bottom: calc(env(safe-area-inset-bottom) + 350px); }
+  .is-touch.map-full .radio-caption { bottom: calc(env(safe-area-inset-bottom) + 394px); }
 }
 /* A phone on its side is short, so the tools stand beside the chart instead of above it. Pinching zooms. */
 @media (orientation: landscape) {
-  .is-touch #nav-map:not([hidden]) { display: grid; grid-template: "choices choices" auto "chart tools" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) 92px; }
+  .is-touch #nav-map:not([hidden], .is-small) { display: grid; grid-template: "choices choices" auto "chart tools" minmax(0, 1fr) "foot foot" auto / minmax(0, 1fr) 92px; }
   .is-touch #nav-map canvas { grid-area: chart; height: 100%; }
   .is-touch .map-choices { grid-area: choices; }
   .is-touch .map-task { grid-area: chart; align-self: start; z-index: 1; padding: 2px 6px; font-size: 11px; }
@@ -47,4 +46,24 @@ body:has(.sim-cover:not(.is-hidden)) #nav-map { z-index: 57; }
   .is-touch .map-tools:not(.map-choices) { grid-area: tools; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); }
   .is-touch .map-tools:not(.map-choices) button { min-height: 0; }
   .is-touch :is([data-do="in"], [data-do="out"]) { display: none; }
+}
+
+/* To glance at while flying: the chart alone, in a corner. A tap opens the whole one. */
+#nav-map.is-small { top: auto; bottom: 16px; width: 270px; height: 230px; padding: 3px; opacity: .92; }
+#nav-map.is-small > :not(canvas) { display: none; }
+#nav-map.is-small canvas { cursor: pointer; }
+body.has-map:not(.is-touch, .map-full) :is(.radio-caption, .nav-caption) { max-width: min(45vw, calc(100vw - 640px)); }
+/* On a phone it goes at the top left, beside the buttons for landing when those are out, and the words go lower. */
+.is-touch #nav-map.is-small { right: auto; left: calc(env(safe-area-inset-left) + 156px); top: calc(env(safe-area-inset-top) + 56px); bottom: auto; width: 140px; height: clamp(84px, calc(100dvh - 256px), 110px); }
+.is-touch:not(.all-controls):has(.t-config.is-clean) #nav-map.is-small { left: calc(env(safe-area-inset-left) + 70px); }
+@media (orientation: landscape) {
+  body.is-touch.has-map:not(.map-full) { --sky: 172px; }
+}
+@media (orientation: portrait) {
+  .is-touch.is-touch #nav-map.is-small { left: calc(env(safe-area-inset-left) + 10px); top: calc(env(safe-area-inset-top) + 92px); width: 130px; height: 130px; }
+  body.is-touch.has-map:not(.map-full) { --sky: 230px; }
+}
+/* Beside the whole map, words stay on the chart and off its buttons. */
+@media (orientation: landscape) {
+  body.is-touch.map-full :is(.radio-caption, .nav-caption) { left: calc(env(safe-area-inset-left) + 170px); transform: none; max-width: calc(100vw - 508px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
 }

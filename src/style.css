@@ -37,18 +37,15 @@ dd { font: 650 .78rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter
 
 .hud__hint { position: absolute; right: clamp(1rem, 2.2vw, 2.5rem); left: clamp(1rem, 2.2vw, 2.5rem); bottom: clamp(1rem, 2.2vw, 2.5rem); opacity: .82; }
 
-/* From the cockpit, only the mission line stays, and only on the deck or while there is a job to do. */
-body:not(.is-touch).is-pilot-view:is(.is-on-deck, .has-task) .hud__brand { display: block; position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: .35rem .8rem; border: 0; border-radius: .4rem; background: rgba(8, 19, 27, .62); text-align: center; }
-body:not(.is-touch).is-pilot-view:is(.is-on-deck, .has-task) .hud__brand > :not(#mission) { display: none; }
-body:not(.is-touch).is-pilot-view:is(.is-on-deck, .has-task) #mission { white-space: pre-line; color: #eaf5f3; font-size: .85rem; font-weight: 650; }
-.is-pilot-view .readout, .is-pilot-view:not(.is-on-deck, .has-task) .hud__brand, .is-pilot-view .hud__hint { display: none; }
-.cockpit-warning { display: none; position: fixed; z-index: 20; top: calc(max(10px, env(safe-area-inset-top)) + 52px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: .4rem .9rem; border: 2px solid #ff5a3c; border-radius: .4rem; background: rgba(40, 6, 4, .78); color: #ffd9cf; font: 750 .92rem/1.35 system-ui, sans-serif; letter-spacing: .06em; text-align: center; white-space: pre-line; pointer-events: none; }
+/* One line for the job, in the same place in every view. From the cockpit it shows only on the deck or while there is a job to do. */
+.strike .hud { background: none; }
+.strike .hud__brand > :not(#mission), .strike.is-idle .hud__brand { display: none; }
+.strike:not(.is-touch) .hud__brand { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: max(350px, calc(100vw - 760px)); padding: .35rem .8rem; border: 0; border-radius: .4rem; background: rgba(8, 19, 27, .62); text-align: center; }
+.strike:not(.is-touch) #mission { color: #eaf5f3; font-size: .85rem; font-weight: 650; letter-spacing: .06em; text-wrap: balance; }
+.is-pilot-view .readout, .is-pilot-view:not(.is-on-deck, .has-task) .hud__brand { display: none; }
+body:not(.strike).is-pilot-view .hud__hint { display: none; }
+.cockpit-warning { display: none; position: fixed; z-index: 20; top: calc(max(10px, env(safe-area-inset-top)) + 76px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: .4rem .9rem; border: 2px solid #ff5a3c; border-radius: .4rem; background: rgba(40, 6, 4, .78); color: #ffd9cf; font: 750 .92rem/1.35 system-ui, sans-serif; letter-spacing: .06em; text-align: center; white-space: pre-line; pointer-events: none; }
 .is-pilot-view:not(.is-on-deck) .cockpit-warning:not(:empty) { display: block; }
-/* A warning takes the top place, and the job goes under it. */
-body:not(.is-touch).is-pilot-view.has-task:not(.is-on-deck):has(.cockpit-warning:not(:empty)) .hud__brand { top: calc(max(10px, env(safe-area-inset-top)) + 136px); }
-/* From outside, the job needs the room more than the titles do. */
-body.has-task:not(.is-touch, .is-pilot-view) .hud__brand > :not(#mission) { display: none; }
-body.has-task:not(.is-touch, .is-pilot-view) #mission { padding: .4rem .7rem; border-radius: .4rem; background: rgba(8, 19, 27, .62); color: #eaf5f3; font-size: .85rem; font-weight: 650; }
 body.has-task #mission#mission[data-task=counting] { color: #d5ee55; }
 body #mission#mission[data-task=done], body #mission#mission[data-task=ended] { padding: .4rem .8rem; border-radius: .4rem; background: #1f6b34; color: #fff; font-weight: 750; }
 body #mission#mission[data-task=ended] { background: #e9ac59; color: #17212a; }
@@ -73,11 +70,18 @@ body #mission#mission[data-task=ended] { background: #e9ac59; color: #17212a; }
 .headtrack input { width: 6rem; vertical-align: middle; }
 .headtrack[data-state="error"] .headtrack__status, .headtrack[data-state="lost"] .headtrack__status { color: #ff9d8a; }
 .headtrack__debug { flex-basis: 100%; text-align: right; font-family: monospace; }
+/* Off, head tracking is offered only while paused. H still turns it on at any time. */
+.strike .headtrack { right: calc(max(16px, 2.2vw) + 56px); }
+.strike:has(.sim-cover.is-hidden) .headtrack[data-state="off"] { display: none; }
+.strike:has(.sim-cover:not(.is-hidden)) .headtrack { z-index: 56; }
+/* The keys and credits, on the pause screen. */
+.strike:has(.sim-cover:not(.is-hidden)) .readout { display: none; }
+.sim-cover .hud__hint { position: static; order: 9; margin: 0; max-width: min(62rem, 92vw); white-space: normal; font: 500 11px/1.6 system-ui, sans-serif; letter-spacing: .06em; color: #c2d5d5; }
 .headtrack[hidden], .headtrack [hidden] { display: none; }
 
 .sim-cover { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(10, 18, 24, 0.82); color: #e8eef2; font: 600 20px system-ui, sans-serif; z-index: 50; pointer-events: none; transition: opacity 0.4s; }
 .sim-cover.is-hidden { opacity: 0; }
-.sim-pause { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.5); background: rgba(0,0,0,0.45); color: #fff; font: 700 16px system-ui, sans-serif; }
+.sim-pause { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(16px, 2.2vw); z-index: 60; width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.5); background: rgba(0,0,0,0.45); color: #fff; font: 700 16px system-ui, sans-serif; }
 
 .sim-ai-control { position: fixed; top: calc(max(10px, env(safe-area-inset-top)) + 96px); left: 50%; transform: translateX(-50%); z-index: 60; min-height: 44px; padding: 0 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 22px; background: rgba(10,18,24,.9); color: #fff; font: 650 13px system-ui, sans-serif; cursor: pointer; }
 body:has(.sim-cover:not(.is-hidden)) .sim-ai-control { display: none; }

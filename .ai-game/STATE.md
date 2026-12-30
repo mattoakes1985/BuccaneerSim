@@ -1006,3 +1006,9 @@ Six simulated half-hour flights (three seeds, at 100 m and 900 m): 72 to 80% of 
 Pass condition: from anywhere within 30 NM, doing only what the ship says brings the aircraft to the wires; after any landing the player can taxi in and park before the debrief.
 
 Sixty simulated approaches from random places, headings and speeds: none waved off, all within 8 m of the line and 7 m of the slope at 250 m. The trimmed approach start flown by the real flight model is talked to a wire with no wave-off. These used a simple simulated pilot, not a person. Tolerances and wording are guesses.
+
+## One layout for the flying screen · 2026-12-30
+
+Pass condition: one line for the job, one place for voices, a small map by default, and no two items overlapping on phone or desktop.
+
+Headless Chrome measured every on-screen item for overlap in the chase and cockpit views, airborne and on the deck, with two people talking at once, at 844x372, 740x325, 390x700, 1280x720 and 1000x620. Left over: on the shortest phone held sideways, the job line can touch the corner of the small map; the TAP FOR SOUND button, gone after the first touch, can cross a caption. Not tried on a real iPhone or flown by anyone. Which items are hidden, and when, is the agent's choice.
