@@ -43,7 +43,6 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     landing: { tower, runway: main, crossing, elevation: lossiemouth.elevation },
     carrier: { ship: "ark-royal", aircraft: ARK_BUCCANEER_ID },
     radar: RADAR,
-    identities: { [PHANTOM_PATROL_ID]: "sabre", [PHANTOM_WINGMAN_ID]: "sabre", [NIMROD]: "mariner", [SHACKLETON]: "watchman" },
     memory,
     surfaceSearch: NIMROD,
     strangers: {

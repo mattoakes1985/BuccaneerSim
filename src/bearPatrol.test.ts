@@ -67,7 +67,7 @@ test("radar reports a stranger at long range and does not name it to a pilot who
   const { lines, pictures, recognised } = intercept(400, () => ({ north: 4500, east: 6000, altitude: 600 }));
   const reports = lines.filter(l => /contact, bearing/i.test(l));
   assert.equal(reports.length > 0, true);
-  assert.match(reports[0], /New contact, bearing \d{3} range \d\d miles, above you\. Unidentified\. Investigate\./);
+  assert.match(reports[0], /New contact, bearing \d{3} range \d\d miles, angels \d+ heading \d{3}\. Unidentified\. Investigate\.( Steer \d{3}\.)?/);
   assert.ok(!lines.join().includes("Bear") && ![...pictures.values()].join().includes("Bear"));
   assert.match(pictures.get(60)!, /Unidentified: \d{3}° true/);
   assert.equal(recognised.length, 0);

@@ -20,7 +20,7 @@ const options: RadioTrafficOptions = {
   flights: [{ leader: LEAD, wingman: WING, ground: "lossiemouth-ground", tower: "lossiemouth-tower", radar: "moray-radar" }],
   patrols: [{ id: NIMROD, radar: "moray-radar" }, { id: SHACK, radar: "moray-radar" }],
   landing: { tower: "lossiemouth-tower", runway: main, crossing, elevation: field.elevation },
-  radar: "moray-radar", identities: { [LEAD]: "sabre", [WING]: "sabre", [NIMROD]: "mariner", [SHACK]: "watchman" },
+  radar: "moray-radar",
 };
 const parked: RadioListener = { stationId: "aircraft:player", north: -800, east: -800, altitude: 15, heading: 0, northMps: 0, eastMps: 0, onGround: true };
 const STEP = 1 / 30;
@@ -60,22 +60,12 @@ test("a Phantom sortie is heard in order from the ground, without overlaps or ch
   assert.ok(!lines.some(l => l.includes("Jackal One")), "no radar service on the ground");
 });
 
-test("an airborne listener gets each radar contact once, spaced apart, addressed to its own station", () => {
-  const air = { ...parked, north: 4500, east: 6000, altitude: 305, onGround: false };
-  const calls = run(300, () => air).filter(c => c.text.includes("New contact"));
-  const names = calls.map(c => /Friendly, (\w+)/.exec(c.text)?.[1]);
-  assert.deepEqual([...names].sort(), ["Mariner", "Sabre", "Watchman"]);
-  for (const c of calls) assert.equal(c.recipientId, "aircraft:player");
-  assert.match(calls[0].text, /bearing \d{3} range \d+ miles?, (above|below) you\. Friendly/);
-  for (const c of calls) {
-    const [, bearing, miles] = /bearing (\d{3}) range (\d+)/.exec(c.text)!;
-    assert.deepEqual(c.contact!.position, { bearing: Number(bearing), rangeNm: Number(miles) }, "the plot shows what was said");
-    assert.equal(c.contact!.friendly, true);
-  }
-  for (let i = 1; i < calls.length; i++) assert.ok(calls[i].simulationTime - calls[i - 1].simulationTime >= 45);
+test("known friendly aircraft are never announced", () => {
+  const calls = run(300, () => ({ ...parked, north: 4500, east: 6000, altitude: 305, onGround: false })).filter(c => c.recipientId === "aircraft:player");
+  assert.deepEqual(calls.map(c => c.text), ["Jackal One, Moray Radar. Identified."]);
 });
 
-test("the radar controller identifies the listener at height, loses it at low level and then stops giving contacts", () => {
+test("the radar controller identifies the listener at height, and loses it at low level", () => {
   // 10 NM out to sea: 2,000 ft, then 200 ft from 100 s, then 2,000 ft again from 200 s.
   const at = (t: number) => ({ ...parked, north: 18_520, east: 0, altitude: t > 100 && t < 200 ? 61 : 610, onGround: false });
   const calls = run(260, at).filter(c => c.recipientId === "aircraft:player");
@@ -83,8 +73,6 @@ test("the radar controller identifies the listener at height, loses it at low le
   assert.deepEqual(service.map(c => c.text), ["Identified.", "Radar contact lost.", "Identified."].map(t => "Jackal One, Moray Radar. " + t));
   const [first, lost, again] = service.map(c => c.simulationTime);
   assert.ok(first < 20 && lost > 108 && lost < 130 && again > 206 && again < 230, `${first} ${lost} ${again}`);
-  assert.ok(calls.some(c => c.text.includes("New contact") && c.simulationTime < lost));
-  assert.ok(!calls.some(c => c.text.includes("New contact") && c.simulationTime > lost && c.simulationTime < again));
 });
 
 test("a collision warning does not depend on radar", () => {

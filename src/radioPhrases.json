@@ -56,6 +56,7 @@
     "mariner": "Friendly, Mariner One, Nimrod.",
     "watchman": "Friendly, Watchman One, Shackleton.",
     "unknown": "Unidentified. Investigate.",
+    "bearing": "Bearing", "fromLossie": "from Lossiemouth,", "angels": "angels", "low": "low level,", "heading": "heading", "steer": "Steer",
     "unknownAt": "Unidentified contact, bearing",
     "bear": "Soviet Bear.",
     "bearReply": "Roger, Soviet Bear. Stay with it.",

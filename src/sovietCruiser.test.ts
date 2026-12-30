@@ -76,7 +76,7 @@ test("the Nimrod reports an unknown ship and Moray Radar gives the player its be
   const { lines, pictures, truth } = search(300, false, offshore);
   const found = lines.indexOf("Mariner One: Moray Radar, Mariner One, unidentified surface contact.");
   assert.ok(found >= 0, lines.join("\n"));
-  const report = /^Moray Radar: Jackal One, Moray Radar\. New contact, bearing 0[34]\d range (\d+) miles, on the surface\. Unidentified\. Investigate\.$/.exec(lines[found + 1]);
+  const report = /^Moray Radar: Jackal One, Moray Radar\. New contact, bearing 0[34]\d range (\d+) miles, on the surface\. Unidentified\. Investigate\.(?: Steer \d{3}\.)?$/.exec(lines[found + 1]);
   assert.ok(report && Math.abs(Number(report[1]) - truth) <= 1, `${lines[found + 1]} (${truth})`);
   assert.equal(lines.filter(l => l.includes("surface contact")).length, 1);
   assert.match(pictures.at(-1)!, /Unidentified: 0[34]\d° true, \d+ NM, on the surface/);
