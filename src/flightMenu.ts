@@ -4,17 +4,18 @@ import { defaultLoadout, defaultSea, defaultWeather, loadouts, phantomPlan, seaS
 /** The day's work. Says nothing of what an exercise holds: the crew hears that on the radio. */
 export const duties = {
   exercise: { label: "Fly an exercise", note: "Orders by radio" },
+  patrol: { label: "Combat air patrol", note: "Cover Ark Royal" },
   free: { label: "Free flight", note: "Go where you like" },
 } satisfies Partial<Record<Objective, { label: string; note: string }>>;
 export type Duty = keyof typeof duties;
 
-/** What to fly. The Phantom has no exercises or deck landings yet, so those boxes cannot be ticked with it. */
+/** What to fly. The Phantom has no exercises or deck landings yet, and the Buccaneer no patrols, so those boxes cannot be ticked with them. */
 export const aircraft = {
   buccaneer: { label: "Buccaneer", note: "Low-level strike" },
   phantom: { label: "Phantom", note: "Fighter, radar and missiles" },
 };
 export type AircraftChoice = keyof typeof aircraft;
-export const offered = ({ aircraft }: Pick<Briefing, "aircraft">, choice: string) => !aircraft || (choice !== "exercise" && choice !== "deck");
+export const offered = ({ aircraft }: Pick<Briefing, "aircraft">, choice: string) => !aircraft ? choice !== "patrol" : (choice !== "exercise" && choice !== "deck");
 
 /** What the printed chart covers, in kilometres from the mission origin. Must match `SHEET` in scripts/build-briefing-charts.py. */
 export const chartSheet = { west: -46, east: 50, south: -22, north: 46 };
@@ -44,13 +45,13 @@ export function readBriefing(text: string | null | undefined): Briefing {
   if (typeof weather === "string" && Object.hasOwn(skies, weather)) briefing.weather = weather as Weather;
   briefing.loadout = loadouts.find(n => n === loadout) ?? briefing.loadout;
   briefing.sea = seaStates.find(s => s === sea) ?? briefing.sea;
-  return kept.aircraft === "phantom" ? choosePhantom(briefing) : briefing;
+  return chooseAircraft(briefing, kept.aircraft === "phantom" ? "phantom" : "buccaneer");
 }
 
 const choosePhantom = (briefing: Briefing) => phantomPlan(briefing) as Briefing;
 /** Changes the aircraft, and with it any choice that the new one cannot fly. */
 export function chooseAircraft({ aircraft: _, ...briefing }: Briefing, choice: AircraftChoice): Briefing {
-  return choice === "phantom" ? choosePhantom(briefing) : briefing;
+  return choice === "phantom" ? choosePhantom(briefing) : briefing.objective === "patrol" ? { ...briefing, objective: "exercise" } : briefing;
 }
 
 /** Opens the menu on the flight in progress. Tasks and starts the menu does not offer keep the last choice. */

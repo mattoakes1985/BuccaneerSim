@@ -9,6 +9,7 @@ import { fieldName, findLanding, landingRunway, landingRunways, nearestFields, t
 import type { FieldId } from "./navigator";
 import { createNavRadio, replyDuration, type NavCommand, type Reply } from "./navRadio";
 import type { createFlightAudio } from "./flightAudio";
+import { PATROL_POINT } from "./airPatrol";
 import type { Task } from "./missionChoices";
 import { CRUISER_TARGET } from "./fleet";
 import type { Objective } from "./missions";
@@ -111,6 +112,10 @@ export function createCrewPanel(
     else if (task.kind === "contact") {
       // The navigator gives the first bearing as soon as the target changes.
       stores.contact = task.contact;
+      stores.objective = "contact";
+    } else if (task.kind === "patrol") {
+      stores.patrol = task.charge;
+      stores.contact = PATROL_POINT;
       stores.objective = "contact";
     } else if (task.kind === "strike") {
       stores.selected = task.ship;

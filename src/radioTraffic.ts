@@ -19,6 +19,7 @@ import { createRadioNetwork, phraseText, transmissionSeconds, type Channel } fro
 import type { QueuedRadio } from "./radioQueue.ts";
 import { ARK_STATION, type DeckFix } from "./shipTalkdown.ts";
 import { createTalkdown, type Steer, type TalkdownFix } from "./talkdown.ts";
+import type { PatrolEvent } from "./airPatrol.ts";
 import type { FighterEvent } from "./playerIntercept.ts";
 import { acknowledgement, agrees, type RadioReply } from "./radioReplies.ts";
 import { cruiserRadioStation, radioStation, type RadioTransmission } from "./radioStations.ts";
@@ -374,6 +375,14 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     return { clips: [options.strangers![id].identity, "bearing", ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles", ...(own ? [] : ["fromLossie"])],
       contact: { id, name: contactName(id, strangerName), friendly: false, surface: true, position: { bearing: degrees, rangeNm: miles, ...(own ? {} : { from: { north: from.north, east: from.east } }) } } };
   }
+  /** The listener takes up a patrol station, and the controller keeps an eye on them there. */
+  function patrolling({ say, charge }: PatrolEvent) {
+    const station = options.radar, me = world.listener.stationId;
+    network.withdraw("patrol");
+    call(station, "patrol", say === "onStation" ? [line(me, station, "onStation"), line(station, me, "player", charge === "ark" ? "coverArk" : "coverMariner")]
+      : say === "left" ? [line(me, station, "leavingStation"), line(station, me, "player", "roger")]
+      : [line(station, me, "player", say === "offStation" ? "offStation" : "patrolOver")], 60, "prompt");
+  }
   /** The controller sends the listener after an aircraft, and lets them go again. */
   function fighterControl({ say, target }: FighterEvent) {
     const { listener, tracks, time } = world, station = options.radar, me = listener.stationId, site = radioStation(station)!.site!;
@@ -462,6 +471,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       return;
     }
     if (event.type === "fighter") { fighterControl(event); return; }
+    if (event.type === "patrol") { patrolling(event); return; }
     if (event.type === "order") { shipOrder(event.kind, event.target); return; }
     if (event.type === "relieved" || event.type === "unwatched") {
       looking.delete(event.target);

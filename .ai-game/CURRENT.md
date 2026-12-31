@@ -5,7 +5,9 @@ Updated 2026-12-31. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
-E15.1 radar, missiles and the scramble, in review on `claude/project-thread-y69far`, on top of the front cockpit: the Phantom flies as Falcon One (`flyAs` in `src/radioStations.ts`), is scrambled to the Bear before Sabre, and has a radar and missiles. `src/playerIntercept.ts` is the job, `src/fighter.ts` the weapons, `src/radarScope.ts` the screen on Codex's `radarMount`. See [phantom.md](../docs/phantom.md#the-scramble). User flight pending. Next: combat air patrol as the Phantom's second mission (agreed by Matt 2026-12-31).
+E15.1 combat air patrol, in review on `claude/project-thread-d43ahs`: `src/airPatrol.ts` holds the station and its clock, `patrol` on the stores says whom the player covers, and an interception met on the way is the same job as the scramble. See [phantom.md](../docs/phantom.md#the-combat-air-patrol). User flight pending. Next: escort, then practice interceptions.
+
+E15.1 radar, missiles and the scramble, in review on `claude/project-thread-y69far`, on top of the front cockpit: the Phantom flies as Falcon One (`flyAs` in `src/radioStations.ts`), is scrambled to the Bear before Sabre, and has a radar and missiles. `src/playerIntercept.ts` is the job, `src/fighter.ts` the weapons, `src/radarScope.ts` the screen on Codex's `radarMount`. See [phantom.md](../docs/phantom.md#the-scramble). User flight pending.
 
 E15.1 Phantom cockpit enclosure follows #120 and the merged radar and player exterior. The pilot view shares the current airframe's canopy and nearby skin, with fitted sills, liners and an aft partition. The pilot eye and radar mount are the same. See [enclosure research](research/2026-12-31-phantom-cockpit-enclosure.md). User visual review and physical phone performance are open.
 

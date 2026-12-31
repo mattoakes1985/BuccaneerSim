@@ -1071,6 +1071,8 @@ Checked by unit tests and by views of the model in six poses, in headless Chrome
 
 On a sideways phone the Phantom's guidance line sits beside the instruments and voices sit on the bottom edge, so neither covers the horizon or compass. Phones under 780 pixels wide move only the voices.
 
+2026-12-31, E15.1 combat air patrol: `src/airPatrol.ts`. A station 8 NM north-east of Ark Royal or of the Nimrod's patrol, 15 minutes, with interceptions offered to the player there. In simulated flights a call came within 15 minutes on 12 of 12 first flights in a new world and 20 of 40 later ones. Checked by unit tests, simulated patrols and one headless Chrome run of the link, the map choices and giving the patrol up. Not flown by the user.
+
 ## E15.1 · Closed Phantom front station · 2026-12-31
 
 Matt found the first front station's layout acceptable and its construction unconvincing. The revised station follows the FG.1 references and the player's current canopy and forward skin. The old exterior cockpit fittings are cut from the pilot copy. The new inner windshield frame, sill seals, angled liners, latches, aft bulkhead and stepped instrument carriers make a continuous enclosure. Claude's active radar is still mounted to the original 164 mm by 95 mm recess, and both eye transforms keep their prior values.

@@ -1,3 +1,4 @@
+import { createAirPatrol, onPatrol, patrolStation, type Charge } from "./airPatrol.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
@@ -7,6 +8,7 @@ import type { LandingRunway } from "./landing.ts";
 import type { RadioMemory, RadioRequest } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
+import { carrierPose } from "./carrier.ts";
 import { createMeasures, judge, type Measures } from "./measures.ts";
 import { onExercise } from "./exercise.ts";
 import { isLost } from "./losses.ts";
@@ -28,12 +30,13 @@ const options: TheatreOptions = {
 };
 
 /** What the player has chosen to do. */
-export type PlayerTask = Pick<Stores, "objective" | "contact" | "selected" | "training">;
+export type PlayerTask = Pick<Stores, "objective" | "contact" | "selected" | "training"> & { patrol?: Stores["patrol"] };
 
 const landing = ({ objective }: PlayerTask) => objective === "lossiemouth" || objective === "ark";
 /** Busy with the exercise itself. A real call may interrupt that, but not the way home. */
 const exercising = (task: PlayerTask) => onExercise(task) && !landing(task);
 
+const NIMROD = "aircraft:nimrod-patrol-1";
 /** A fighter with less fuel than this is not sent anywhere. Provisional. */
 const LEAST_FUEL = 0.35;
 
@@ -55,12 +58,12 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   const skirmish = createSkirmish();
   let reply: "engage" | "decline" | undefined, downed = false;
   /** The Phantom's own work: what its player is sent after, what they have said about it, and what their radar has locked. */
-  const intercept = createPlayerIntercept();
+  const intercept = createPlayerIntercept(), patrol = createAirPatrol();
   let word: "accept" | "decline" | undefined, ownRadar: string | undefined, isFighter = false, ending: { id: string; how: "seenOff" | "left" | "shot" } | undefined, shotDown = 0, takenUp: string | undefined, tasked: string | undefined;
   /** An aircraft that has been shot down is off everybody's screens at once. */
   const gone = (a: { id: string; state: AutonomousAircraft }) => a.id === BEAR_ID && !!a.state.down;
   const canGo = (flight: FlightState, task: PlayerTask | undefined, id: string) => isFighter && !!task && !flight.lost && radio.inTouch() && flight.fuelKg > LEAST_FUEL * definitionOf(flight).FUEL_CAPACITY_KG
-    && (task.objective === "free" || (task.objective === "contact" && task.contact === id));
+    && (task.objective === "free" || onPatrol(task) || (task.objective === "contact" && task.contact === id));
   /** The player's part in an interception, once a second after the controller has thought. */
   function scramble(flight: FlightState, task: PlayerTask | undefined, seconds: number) {
     const target = intercept.job?.target;
@@ -76,6 +79,14 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
       if (e.broken) judge(measures, state, { who: target, verdict: "abandoned", player: true, at: soviet?.age ?? 0 });
     }
     return events;
+  }
+  const stationFor = (charge: Charge, time: number, aircraft: readonly { id: string; state: AutonomousAircraft }[]) => patrolStation(charge, carrierPose(time), aircraft.find(a => a.id === NIMROD)?.state);
+  /** The player's combat air patrol, once a second. */
+  function guard(flight: FlightState, task: PlayerTask | undefined, seconds: number, aircraft: readonly { id: string; state: AutonomousAircraft }[]) {
+    const charge = isFighter ? task?.patrol : undefined, station = charge && stationFor(charge, flight.simulationTime, aircraft), { objective, contact } = task ?? {};
+    return patrol.step({ seconds, charge, flying: !!task && onPatrol(task), aside: objective === "contact", onGround: flight.onGround, there: !!station,
+      called: objective === "contact" && !!contact && (radio.looking(contact) || radio.releasing()),
+      rangeNm: station ? Math.hypot(station.north - flight.positionNed.x, station.east - flight.positionNed.y) / 1852 : Infinity, lowFuel: flight.fuelKg < LEAST_FUEL * definitionOf(flight).FUEL_CAPACITY_KG });
   }
   /** Counts down to the next time an exercise may be interrupted. Time on the ground does not count. */
   function countDown(flight: FlightState, task: PlayerTask) {
@@ -116,7 +127,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   function standoff(flight: FlightState, aircraft: readonly { id: string; state: AutonomousAircraft }[], ship: SurfaceShip | undefined, doors: boolean, seconds: number): SkirmishEvent[] {
     if (!soviet) return [];
     const { x: north, y: east } = flight.positionNed, dice = soviet;
-    const nimrod = aircraft.find(a => a.id === "aircraft:nimrod-patrol-1")?.state, lost = !!flight.lost && !downed && !flight.aircraft;
+    const nimrod = aircraft.find(a => a.id === NIMROD)?.state, lost = !!flight.lost && !downed && !flight.aircraft;
     downed = !!flight.lost;
     const events = stepSkirmish(skirmish, { time: flight.simulationTime, seconds, age: soviet.age, ship, lost, inTouch: radio.inTouch(), confidence: measures.confidence, trust: measures.trust, heat: state,
       player: flight.onGround || flight.lost ? undefined : { north, east, altitude: flight.altitudeMeters, northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, doors },
@@ -179,6 +190,10 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     ending: (id: string): "seenOff" | "left" | "shot" | undefined => ending?.id === id ? ending.how : undefined,
     /** Once: a contact the player has just agreed to go after. */
     takeTask(): string | undefined { const id = tasked; tasked = undefined; return id; },
+    /** The player's combat air patrol: how it stands, and how it ended. */
+    patrol,
+    /** Where to patrol to cover each of them, as things are now. Left out where there is nobody to cover. */
+    stationFor,
     /** What the player's own radar has locked, for the controller to be told of. */
     lockedOn(id: string | undefined): void { ownRadar = id; },
     /** Command has given leave to shoot at this aircraft. Nobody has it yet. */
@@ -217,6 +232,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
       if (state.steppedAt !== steppedAt) {
         answer = undefined;
         events.push(...scramble(flight, task, isFinite(steppedAt) ? Math.min(5, state.steppedAt - steppedAt) : 0));
+        events.push(...guard(flight, task, isFinite(steppedAt) ? Math.min(5, state.steppedAt - steppedAt) : 0, aircraft()));
         intercept.forget(id => !!state.contacts[id]);
         if (intercept.job) ending = undefined;
       }

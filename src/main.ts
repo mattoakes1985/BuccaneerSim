@@ -93,6 +93,7 @@ import { apronView, createChaseState, exteriorView, stepChaseCamera, type ChaseS
 import { contacts, CRUISER_TARGET, HULK, strikeName } from "./fleet";
 import { judgeExercise, readMeasures } from "./measures";
 import { createNews, createTaskHold, isResult, TAG, taskText, type TaskStatus } from "./taskStatus";
+import { onPatrol, PATROL_POINT, type Charge } from "./airPatrol";
 import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, randomFrom, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
 import { addResult, EXERCISE_KINDS, nextKind, record, termsFor, USUAL, type ExerciseResult } from "./exerciseResults";
 import { createRangeMarks } from "./rangeView";
@@ -727,7 +728,7 @@ async function start(): Promise<void> {
   document.body.classList.toggle("strike", missionsEnabled);
   document.body.classList.toggle("is-phantom", phantom);
   const updateStores = missionsEnabled && !phantom ? createStoreView(scene, aircraft) : undefined;
-  const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), phantom ? 0 : plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown") || (hasTraffic && plan.start === "approach"); placeShips(world, load); return load; };
+  const createLoad = () => { const load = createStores(plan.objective === "exercise" || plan.objective === "patrol" ? "free" : plan.objective, strikeTarget(world, plan.target), phantom ? 0 : plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown") || (hasTraffic && plan.start === "approach"); placeShips(world, load); if (plan.objective === "patrol" && hasTraffic) Object.assign(load, { patrol: "ark", objective: "contact", contact: PATROL_POINT }); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   /** The exercise being flown, if the flight was briefed as one. */
@@ -828,10 +829,16 @@ async function start(): Promise<void> {
     const { north, east } = world.cruiser.motion;
     map?.plot([{ id: CRUISER_ID, name: "Soviet cruiser", friendly: false, surface: true, position: { bearing: 0, rangeNm: 0, from: { north, east } } }]);
   };
+  /** The patrol station, which the controller keeps the crew told of. */
+  const stationMark = (charge: Charge) => {
+    const at = radioTraffic?.stationFor(charge, session.flight.simulationTime, trafficStates());
+    return at && [{ id: PATROL_POINT, name: "Patrol station", kind: "target" as const, ...at }];
+  };
   if (panel) map = createMapPanel({ terrain, seed: world.seed + world.time, fields: region.airfields, towns: region.id === "moray" ? morayTowns : [], askRadar: radioTraffic && askRadar,
     runways: { all: region.airfields.flatMap(field => landingRunways(field)), current: () => panel.landing },
-    tasks: { stores: () => stores, assign: panel.assign, order: () => radioTraffic?.order, accept: () => radioTraffic?.accept() },
-    places: () => [{ id: ARK_POINT, name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...(exercise ? exerciseMarks(exercise) : []), ...practice()] });
+    tasks: { stores: () => stores, assign: panel.assign, order: () => radioTraffic?.order, accept: () => radioTraffic?.accept(),
+      charges: () => radioTraffic ? (["ark", "nimrod"] as const).filter(charge => stationMark(charge)) : [] },
+    places: () => [{ id: ARK_POINT, name: "Ark Royal", kind: "ship", ...carrierPose(session.flight.simulationTime) }, ...(exercise ? exerciseMarks(exercise) : []), ...(stores.patrol && stationMark(stores.patrol) || []), ...practice()] });
   map?.reset(world.navigation, world.time);
   brief();
   /** Sets up the exercise the flight was briefed for. Called once the map has the world's chart. */
@@ -869,7 +876,7 @@ async function start(): Promise<void> {
   const awaitingOrders = () => !!exercise && exercise.elapsed < 1 && exerciseNews.length > 0;
   const showTask = createTaskHold(), taskNews = createNews(), waitingNews = createNews();
   /** How the job in hand stands, from whoever owns it. */
-  const taskStatus = (): TaskStatus | undefined => radioTraffic?.danger ?? realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : undefined);
+  const taskStatus = (): TaskStatus | undefined => radioTraffic?.danger ?? realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : stores.objective === "contact" && !onPatrol(stores) && !radioTraffic?.patrol.end ? undefined : radioTraffic?.patrol.status());
   /** The crew hears the news once the panel is ready for it. */
   const tellCrew = () => {
     for (const { plot, assign, say, debrief, result } of exerciseNews.splice(0)) {
@@ -1083,17 +1090,21 @@ async function start(): Promise<void> {
     const danger = radioTraffic?.danger, wasFighting = fighting;
     fighting = !!radioTraffic?.fighting;
     if (radioTraffic) {
-      const waiting = exercise && exercise.phase !== "done" ? exerciseTask(exercise) : undefined;
+      const waiting = exercise && exercise.phase !== "done" ? exerciseTask(exercise) : undefined, station = stores.patrol && !radioTraffic.patrol.end ? { kind: "patrol", charge: stores.patrol } as const : undefined;
       // A fight puts any other business with her aside, and afterwards the crew goes back to what it was doing.
       if (fighting) realCall = { over: false };
       else if (wasFighting && ((stores.objective === "target" && stores.selected === CRUISER_TARGET) || (stores.objective === "contact" && stores.contact === CRUISER_ID))) panel?.assign(waiting ?? { kind: "free" });
       else
-      realCall = watchCall(radioTraffic, CRUISER_ID, stores.objective === "contact" ? stores.contact : undefined, waiting ? "BACK TO THE EXERCISE" : "NOTHING ELSE FOR NOW · FREE FLIGHT", session.flight.simulationTime);
+      realCall = watchCall(radioTraffic, CRUISER_ID, stores.objective === "contact" ? stores.contact : undefined, waiting ? "BACK TO THE EXERCISE" : station ? "BACK TO YOUR STATION" : "NOTHING ELSE FOR NOW · FREE FLIGHT", session.flight.simulationTime);
       if (realCall.over) {
-        panel?.assign(waiting ?? { kind: "free" });
-        const line = realCall.status?.state !== "done" ? "jobOver" : waiting ? "backToExercise" : "jobDone";
+        panel?.assign(waiting ?? station ?? { kind: "free" });
+        const line = realCall.status?.state !== "done" ? "jobOver" : waiting ? "backToExercise" : station ? "backToStation" : "jobDone";
         panel?.warn({ keys: [line], caption: lineText(line) }, session.flight.simulationTime);
       }
+    }
+    if (stores.patrol && radioTraffic?.patrol.end) {
+      stores.patrol = undefined;
+      if (onPatrol(stores)) panel?.assign({ kind: "free" });
     }
     const fire = gunfire.step(session.guns, session.flight, session.clock.seconds);
     chase.jolt = fire.jolt;
@@ -1159,7 +1170,7 @@ async function start(): Promise<void> {
     if (guide && damage && (cameraMode !== PILOT || document.body.classList.contains("is-on-deck"))) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
-    const doing = exercise && exercise.phase !== "done" && !danger && onExercise(stores) ? "EXERCISE" : objectiveText(stores.objective, stores.training);
+    const doing = exercise && exercise.phase !== "done" && !danger && onExercise(stores) ? "EXERCISE" : onPatrol(stores) ? "COMBAT AIR PATROL" : objectiveText(stores.objective, stores.training);
     if (guide && subtitle.textContent !== doing) subtitle.textContent = doing;
     if (session.flight.lost) aircraft.setEnabled(false);
     sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);

@@ -6,6 +6,7 @@
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { HIT_TENSION, NEAR_MISS_TENSION, TENSION_HALF_LIFE } from "./measures.ts";
 import { stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
+import type { PatrolEvent } from "./airPatrol.ts";
 import type { FighterEvent } from "./playerIntercept.ts";
 import type { SkirmishEvent } from "./skirmish.ts";
 import type { Loss } from "./losses.ts";
@@ -44,7 +45,7 @@ export interface TheatreState extends OrderBook {
   /** Attacks already reacted to. */
   answered: Attacks;
 }
-export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack"; /** Weapons had been released. */ cleared?: boolean } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent | SkirmishEvent | FighterEvent;
+export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack"; /** Weapons had been released. */ cleared?: boolean } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent | SkirmishEvent | FighterEvent | PatrolEvent;
 export interface TheatreInput {
   time: number;
   /** Everything the radar station holds. */
