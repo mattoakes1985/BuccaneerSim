@@ -76,7 +76,7 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode, authored
   function placard(title: string, legend: string, black: boolean, seed: number): PBRMaterial {
     const tex = new DynamicTexture(title + "-print", { width: 512, height: 256 }, scene, true);
     const ctx = tex.getContext() as unknown as CanvasRenderingContext2D;
-    ctx.fillStyle = black ? "#262a2e" : "#666f7c";
+    ctx.fillStyle = black ? "#292b2b" : "#686e74";
     ctx.fillRect(0, 0, 512, 256);
     let state = seed;
     const rand = () => (state = (state * 16807) % 2147483647) / 2147483647;
@@ -95,12 +95,12 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode, authored
         ctx.stroke();
       }
     }
-    ctx.strokeStyle = black ? "#9a8c70" : "#a8a69a";
+    ctx.strokeStyle = black ? "#605e55" : "#a8a69a";
     ctx.lineWidth = 3;
     ctx.strokeRect(7, 7, 498, 242);
     ctx.strokeStyle = "#202125";
     ctx.strokeRect(13, 13, 486, 230);
-    ctx.fillStyle = "#e2d9b9";
+    ctx.fillStyle = "#e1ddcb";
     ctx.textAlign = "center";
     ctx.font = "bold 21px system-ui";
     ctx.fillText(title, 256, 36);
