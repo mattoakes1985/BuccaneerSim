@@ -101,10 +101,13 @@ Licence and author are as embedded in the file. `assets/phantom-andertan-aligned
 The current patrol asset carries 892 NAS's XT869/R-002 Ark Royal markings from 1973.
 The updated conversion splits the skin and adds working flight surfaces, landing gear and doors,
 hook, and wing-fold pivots while keeping the published span and the sortie's ground origin.
+The bombs are removed, and the pylons, missiles and tanks are separate parts. The player's Phantom wears this model too.
 The artwork uses [1973 photos and contemporary 892 NAS references](https://falkeeinsmodel.blogspot.com/2017/05/rn-phantoms-of-892-sqn-airfix-new-tool.html).
 Regenerate with `python3 -B scripts/build-phantom-patrol.py` using NumPy, SciPy and Pillow.
 
 ## `phantom-player.glb`
+
+Not loaded at present: the player's Phantom uses `phantom-patrol.glb`.
 
 Adapted from [F4](https://sketchfab.com/3d-models/f4-f7d8189af9fb40db9b4968830aabe29e) by manilov.ap, licensed
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `assets/phantom-manilov.glb` is the unchanged source.

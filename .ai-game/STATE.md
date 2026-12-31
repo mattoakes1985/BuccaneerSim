@@ -1061,4 +1061,10 @@ The player Phantom has a front station model with a raised radar surround, a nes
 
 Pass condition: called by Moray Radar as Falcon One, the player takes off, finds and identifies the Bear on their own radar, sees it off and is released; the Buccaneer's calls and missions do not change.
 
-Checked by unit tests, by simulated interceptions run through the theatre, and in headless Chrome: the scope in the front cockpit, a lock on the Bear, the navigator's warning, a Sparrow launch, the hit and the controller's rebuke. The browser fight used a temporary start beside the Bear, not a whole flight from the runway. All ranges, times and odds are the agents' estimates. Limits: nothing may properly be shot at yet; only the Bear is intercepted; the US-painted model stays until Codex's is fitted. User verdict pending.
+Checked by unit tests, by simulated interceptions run through the theatre, and in headless Chrome: the scope in the front cockpit, a lock on the Bear, the navigator's warning, a Sparrow launch, the hit and the controller's rebuke. The browser fight used a temporary start beside the Bear, not a whole flight from the runway. All ranges, times and odds are the agents' estimates. Limits: nothing may properly be shot at yet; only the Bear is intercepted. User verdict pending.
+
+## E15.1 · Royal Navy exterior on the player's Phantom · 2026-12-31
+
+The player's Phantom loads the same XT869 model as the computer-flown pair. The stick, pedals, flaps, airbrakes and gear move its surfaces and doors through `phantomPose`. Wheel positions, shadow, nozzles, wing tips and outside eye point follow the new model. Tanks, pylons and missiles are separate nodes. Unused textures are gone and the missiles' 4096-pixel sheet is reduced, so the file went from 7.8 MB to 4.2 MB. The computer-flown pair's tailplane moved the wrong way in a climb and now follows the pitch. The cockpit's screws and rails no longer glare.
+
+Checked by unit tests and by views of the model in six poses, in headless Chrome. Not flown by the user, and not run on a physical phone. The nose leg stands about 1.1 m too close to the main legs.

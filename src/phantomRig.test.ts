@@ -5,7 +5,7 @@ import { NullEngine } from "@babylonjs/core/Engines/nullEngine.js";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import { Scene } from "@babylonjs/core/scene.js";
 import { configurationForPhase } from "./aiAircraftConfiguration.ts";
-import { bindPhantomRig } from "./phantomRig.ts";
+import { bindPhantomPose, bindPhantomRig, phantomPose } from "./phantomRig.ts";
 
 test("the patrol rig binds the shipped joints and sequences the gear doors", () => {
   const asset = readFileSync(new URL("../public/models/phantom-patrol.glb", import.meta.url));
@@ -60,6 +60,33 @@ test("the patrol rig binds the shipped joints and sequences the gear doors", () 
     assert.ok(joint("mainGearL").rotationQuaternion!.equals(stowed));
     assert.equal(angle("noseDoorL"), 0);
     assert.equal(angle("hook"), 0);
+  } finally {
+    engine.dispose();
+  }
+});
+
+test("the player's stick, pedals and levers move the parts the right way", () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const sides = ["flap", "leadingFlap", "tipFlap", "aileron", "spoiler", "brake", "fold", "mainGear", "mainDoorInner", "mainDoorOuter", "noseDoor"];
+    const nodes = ["rudder", "stabilator", "hook", "noseGear", ...sides.flatMap(name => [name + "L", name + "R"])].map(name => new TransformNode(name, scene));
+    const pose = bindPhantomPose(nodes);
+    const at = (change: Partial<Parameters<typeof phantomPose>[0]>) =>
+      pose(phantomPose({ gearPosition: 0, flapPosition: 0, airbrakePosition: 0, aileron: 0, elevator: 0, rudder: 0, ...change }));
+    // About +X, a positive turn lifts a trailing edge. The model's +X is its left, so about +Y one moves it to the right.
+    const turn = (name: string, axis: "x" | "y" | "z") => nodes.find(node => node.name === name)!.rotationQuaternion![axis];
+    at({ aileron: 1 });
+    assert.ok(turn("aileronL", "x") < 0 && turn("spoilerR", "x") > 0, "right stick: left aileron down, right spoiler up");
+    assert.ok(turn("spoilerL", "x") === 0);
+    at({ elevator: 1 });
+    assert.ok(turn("stabilator", "x") > 0, "back stick: trailing edge up");
+    at({ rudder: 1 });
+    assert.ok(turn("rudder", "y") > 0, "right pedal: trailing edge right");
+    at({ flapPosition: 2 });
+    assert.ok(turn("flapL", "x") < 0 && turn("flapR", "x") < 0);
+    at({ gearPosition: 1 });
+    assert.ok(Math.abs(turn("mainGearL", "z")) < 1e-6 && Math.abs(turn("noseGear", "x")) < 1e-6, "legs hang straight");
   } finally {
     engine.dispose();
   }

@@ -58,8 +58,6 @@ from the navigator; a second within five seconds fires. All ranges, times and od
 - Other fighter missions: combat air patrol is next, then escort and practice interceptions. Until practice interceptions there is nothing
   the player may properly shoot at, so firing on the Bear is the only way to see a missile hit, and it counts as an attack without leave.
 - The nose gun, exercises, Ark Royal's deck, the hook.
-- British paint and nose. The model is in US colours and probably an F-4E.
-- Moving flaps, ailerons, rudder, airbrakes and wheel doors. The wheels fold and vanish, and the tailplanes move.
 
 ## Front cockpit
 
@@ -88,7 +86,13 @@ display mesh.
 
 The missiles hang at `PHANTOM_RAILS` in `src/phantomAirframe.ts` and are drawn by `src/missileView.ts`; a model's own fixed missiles are hidden.
 
-`scripts/build-phantom-player.py` turns the source file into `public/models/phantom-player.glb` with named parts. Everything else that
-depends on the file is in the constants at the top of `src/phantomAirframe.ts` and `src/phantomCockpit.ts`: part names, hinge axes,
+The player and the computer-flown pair share `public/models/phantom-patrol.glb`, XT869 of 892 Naval Air Squadron in 1973, made by
+`scripts/build-phantom-patrol.py`. `src/phantomRig.ts` moves its parts: `phantomPose` reads the player's controls, and `bindPhantomRig`
+works them out from a computer-flown aircraft's phase of flight. Hanging things are nodes of their own: `tanks`, `pylons`, `sidewinders`
+and `sparrows`. The inboard pylons stand 1.15 m forward of the source's, clear of the wheel wells. The wheelbase is about 1.1 m short.
+
+`public/models/phantom-player.glb`, the first exterior in US paint, is no longer loaded. It is kept until Matt has accepted this one.
+
+Everything else that depends on the file is in the constants at the top of `src/phantomAirframe.ts` and `src/phantomCockpit.ts`: part names,
 nozzles, wing tips, the pilot's eye and the outline for the shadow. The wheel positions in
 `src/aircraftDefinitions/phantom.ts` follow the model too. Handling does not.
