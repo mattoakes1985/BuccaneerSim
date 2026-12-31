@@ -88,6 +88,7 @@ export function createCallWatch() {
       if (ending === "left") return end("ended", "JOB OVER · YOU LEFT THE BEAR", "LEFT");
       if (named(id) && mine && ending) return end("done", "JOB DONE · THE BEAR HAS GONE HOME", "SEEN OFF");
       if (named(id)) return mine ? end("done", `JOB DONE · ${what} IDENTIFIED`, "IDENTIFIED") : end("done", `JOB DONE · SABRE HAS THE ${surface ? "SHIP" : "BEAR"}`, "IDENTIFIED");
+      if (ending === "seenOff") return end("ended", "JOB OVER · IT HAS GONE · DO NOT FOLLOW", "GONE");
       return order?.accepted && order.idle > 0 ? end("ended", "JOB OVER · YOU DID NOT REACH THE SHIP", "NOT FOUND") : end("ended", "JOB OVER · NO LONGER NEEDED", "CALLED OFF");
     }
   };

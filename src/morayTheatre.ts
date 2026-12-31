@@ -66,14 +66,26 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     && (task.objective === "free" || onPatrol(task) || (exercising(task) && !undisturbed(task)) || (task.objective === "contact" && task.contact === id));
   /** The player's part in an interception, once a second after the controller has thought. */
   function scramble(flight: FlightState, task: PlayerTask | undefined, seconds: number) {
-    const target = intercept.job?.target;
+    const heading = task?.objective === "contact" ? task.contact : undefined;
+    // Picking a stranger on the map is as good as being sent, even with Sabre after it too. Otherwise nobody would say when it had gone.
+    if (ending && heading !== ending.id) ending = undefined;
+    if (isFighter && !flight.onGround && heading && !options.friendly(heading) && !radio.recognised(heading) && !ending && !intercept.job) {
+      intercept.take(takenUp = heading, flight.simulationTime);
+      radio.pursue(heading);
+      word = undefined;
+      return [];
+    }
+    const target = intercept.job?.target, own = intercept.job?.own;
     if (!target) return [];
-    const held = state.contacts[target], events = intercept.step({ time: flight.simulationTime, seconds, onGround: flight.onGround, moving: flight.airspeedKnots > 25, heading: task?.objective === "contact" ? task.contact : undefined, answer: word,
+    const held = state.contacts[target], events = intercept.step({ time: flight.simulationTime, seconds, onGround: flight.onGround, moving: flight.airspeedKnots > 25, heading, answer: word,
       contact: held && threat(held, options.base), recognised: radio.recognised(target), playerNm: radio.whereabouts(target)?.position?.rangeNm, looking: radio.looking(target) });
     word = undefined;
     const { job } = intercept;
     if (job?.acceptedAt !== undefined && takenUp !== target) { takenUp = tasked = target; radio.pursue(target); }
-    if (!job) takenUp = undefined;
+    if (!job) {
+      takenUp = undefined;
+      if (own && !events.length) radio.drop(target);
+    }
     for (const e of events) {
       if (e.say === "over" || e.say === "left") ending = { id: target, how: e.say === "over" ? "seenOff" : "left" };
       if (e.broken) judge(measures, state, { who: target, verdict: "abandoned", player: true, at: soviet?.age ?? 0 });
@@ -220,7 +232,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
       aircraft = () => everyone().filter(a => !gone(a));
       if (task) countDown(flight, task);
       radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? undisturbed(task) ? "undisturbed" : "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined), talkdown && task?.objective === "ark" && !!flight.carrier,
-        isFighter ? { target: intercept.job?.target, ownRadar } : undefined);
+        isFighter ? { target: intercept.job?.target, ownRadar, heading: task?.objective === "contact" ? task.contact : undefined } : undefined);
       const before = soviet?.at;
       soviets(flight, aircraft(), ships?.() ?? []);
       const cleared = released(flight.simulationTime);

@@ -16,6 +16,7 @@ export function radarReports(callerId: string, site: { north: number; east: numb
       id: t.id, name: contactName(t.id, strangerName), friendly: !!radioStation(t.id),
       position: { bearing: Math.round(bearing) % 360, rangeNm: rangeNm < 1 ? 0.5 : Math.round(rangeNm), ...(own ? {} : { from: { north: site.north, east: site.east } }) },
       ...(t.surface ? { surface: true } : { altitudeFt: Math.max(500, Math.round(altitudeFt / 500) * 500) }),
+      ...(t.surface ? {} : { track: { northMps: t.northMps, eastMps: t.eastMps } }),
       ...(t.live ? {} : { age: Math.round(time - t.seenAt) }),
     })) };
 }

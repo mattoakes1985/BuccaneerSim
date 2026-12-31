@@ -15,7 +15,7 @@ export interface Echo {
   rangeNm: number;
   friendly: boolean;
 }
-export interface Lock extends Echo { north: number; east: number; altitude: number; /** Metres per second, positive while the range shrinks. */ closing: number }
+export interface Lock extends Echo { north: number; east: number; altitude: number; /** Metres per second, positive while the range shrinks. */ closing: number; northMps: number; eastMps: number }
 export interface RadarView { echoes: readonly Echo[]; lock?: Lock; /** Where the aerial is pointing, from -1 at the left edge to 1. */ sweep: number }
 
 const NM = 1852, DEG = Math.PI / 180;
@@ -58,7 +58,7 @@ export function createInterceptRadar(ground: (north: number, east: number) => nu
     if (now - heldAt > LOCK_LOST_SECONDS) { lockId = lock = undefined; return; }
     const v = velocityOf(t), own = flight!.velocityNed;
     const closing = -((t.north - flight!.positionNed.x) * (v.north - own.x) + (t.east - flight!.positionNed.y) * (v.east - own.y) + (t.altitude - flight!.altitudeMeters) * (v.up + own.z)) / Math.max(1, range);
-    lock = { id: t.id, azimuth, elevation, rangeNm: range / NM, friendly: friendly(t.id), north: t.north, east: t.east, altitude: t.altitude, closing };
+    lock = { id: t.id, azimuth, elevation, rangeNm: range / NM, friendly: friendly(t.id), north: t.north, east: t.east, altitude: t.altitude, closing, northMps: v.north, eastMps: v.east };
   }
   return {
     /** Call every simulation tick. `wanted` is the contact the crew has been sent to. */

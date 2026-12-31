@@ -101,3 +101,11 @@ test("a saved chart comes back, and damaged marks are dropped without losing the
   const mixed = { waypoints: [null, { id: "Z", north: 0, east: 0 }, { id: "B", north: "1", east: 0 }, { id: "A", north: 1, east: 2 }, { id: "A", north: 9, east: 9 }], contacts: [{ id: "x", north: 0, east: 0 }] };
   assert.deepEqual(readNavigation(mixed, 0), { waypoints: [{ id: "A", north: 1, east: 2 }], contacts: [] });
 });
+test("a contact is carried along the way it was going, for as long as that is a fair guess", () => {
+  const nav = createNavigation(), track = { northMps: 200, eastMps: -100 };
+  plotContact(nav, { id: "x", name: "Unidentified", friendly: false, position: { bearing: 0, rangeNm: 10 }, track }, { north: 0, east: 0 }, 1000);
+  const at = (now: number) => chartPoints(nav, [], now)[0];
+  assert.deepEqual([at(1000), at(1060)].map(p => [Math.round(p.north), Math.round(p.east)]), [[18520, 0], [30520, -6000]]);
+  assert.deepEqual(at(1300), at(1900), "after five minutes nobody can say");
+  assert.deepEqual(readNavigation(JSON.parse(JSON.stringify(nav)), 1100), nav);
+});
