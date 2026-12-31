@@ -154,7 +154,6 @@ const horizonFace = (g: CanvasRenderingContext2D): void => {
   }
 };
 const aircraftSymbol = (g: CanvasRenderingContext2D): void => {
-  g.translate(0, 512); g.scale(1, -1); // overlays load upside down
   const shade = g.createRadialGradient(256, 256, 190, 256, 256, 256);
   shade.addColorStop(0, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,0.45)");
   g.fillStyle = shade; g.fillRect(0, 0, 512, 512);
@@ -321,6 +320,7 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       const lay = new DynamicTexture(`dial-overlay-${index}`, { width: 512, height: 512 }, scene, true);
       dial.overlay(lay.getContext() as unknown as CanvasRenderingContext2D); lay.hasAlpha = true; lay.update();
       lay.uScale = -1; lay.uOffset = 1;
+      lay.vScale = -1; lay.vOffset = 1; // as the faces: without this the marks sit upside down
       const lm = new StandardMaterial(`dial-overlay-mat-${index}`, scene);
       lm.diffuseTexture = lay;
       lm.disableLighting = true;
