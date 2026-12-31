@@ -75,7 +75,7 @@ In deck practice the navigator watches the same line and slope as the carrier re
 
 ## Finding the Soviet cruiser
 
-In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and Moray Radar passes you a bearing and range. She shoots only if you attack her, press on after her warnings, or [things are very tense](soviet-forces.md#the-skirmish).
+In Moray, a Sverdlov-class cruiser steams about 33 NM north-east of Lossiemouth. The patrolling Nimrod finds it by radar and calls you with a bearing and range. She shoots only if you attack her, press on after her warnings, or [things are very tense](soviet-forces.md#the-skirmish).
 
 1. Open `?region=moray&start=airborne&objective=free` and climb to about 5,000 ft. Moray Radar can only give you positions while it can see you.
 2. Fly the bearing you are given. Calls repeat as you close, and the radar picture in **Comms** lists the ship.

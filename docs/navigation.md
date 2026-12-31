@@ -27,6 +27,18 @@ The row above the chart is the only place missions are chosen. With nothing sele
 
 Tapping a contact, or answering "Investigating" to a radar call, also makes it the navigator's target. From then on the map, the mission line, the navigator's voice and **Comms → Navigator → Target** all use its last reported position. A contact with no report for 30 minutes goes, and the mission line says so. A red ring marks the mission while you steer for something else, such as a waypoint on the way.
 
+### Who reports what
+
+Whoever's radar holds a contact reports it, to you, to the Phantoms and to the other patrol.
+
+| Speaker | Reports | Reach |
+|---|---|---|
+| Watchman One (Shackleton) | unidentified aircraft, including low ones the radar ashore cannot see; steers the Phantoms to them | 60 NM from the aircraft |
+| Mariner One (Nimrod) | ships | 40 NM from the aircraft |
+| Moray Radar | your own radar service, scrambles, orders, alert states, traffic warnings, and any contact no patrol holds or whose patrol you cannot hear | 70 NM from Lossiemouth |
+
+If the Nimrod is lost, Watchman reports ships too, out to 25 NM. An aircraft Watchman holds can also start a scramble. The ranges aloft are game values, and Watchman's radar has no sea clutter. Code: `holder` in `src/radioTraffic.ts` and the radars in `src/morayRadio.ts`.
+
 ### Orders
 
 Moray Radar gives orders about the Soviet cruiser when the Nimrod has her on radar, you are flying, and you have no other mission. They do not come in training flights.

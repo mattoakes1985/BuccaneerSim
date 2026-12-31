@@ -58,7 +58,7 @@ function fly(world: World, seconds: number, { down = false, ask = 0, losses }: {
 
 test("with the Nimrod lost a Shackleton finds the cruiser, and the radio says why when she is called", () => {
   const { heard, clips } = fly(newWorld(3, { closeCruiser: true }), 240, { losses: [{ who: "nimrod", at: 0 }], ask: 150 });
-  assert.equal(heard.find(h => h.clips?.includes("surface") && h.stationId.startsWith("aircraft:"))?.stationId, "aircraft:shackleton-patrol-1");
+  assert.equal(heard.find(h => h.clips?.includes("surfaceContact"))?.stationId, "aircraft:shackleton-patrol-1");
   assert.ok(clips.includes("marinerGone") && !heard.some(h => h.stationId === NIMROD));
 });
 

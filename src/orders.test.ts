@@ -121,7 +121,7 @@ test("in the running theatre the player finds the cruiser, is told to shadow her
 
 test("refusing to find her loses her until she is found afresh, without raising the alert state", () => {
   const { theatre, lines, calls } = sortie(["Unable"], { seconds: 1100 });
-  inOrder(lines, ["Unidentified. Investigate.", "Jackal One, unable.", "Nobody will be watching the ship", "unidentified surface contact", "Unidentified. Investigate."]);
+  inOrder(lines, ["Unidentified. Investigate.", "Jackal One, unable.", "Nobody will be watching the ship", "New surface contact"]);
   const about = calls.filter(c => c.contact?.id === CRUISER_ID && needsDecision(c));
   assert.ok(about.length === 2 && about[1].simulationTime - about[0].simulationTime > 900, "silence while she is lost");
   assert.deepEqual([theatre.order?.kind, theatre.state.alert, theatre.state.tension], ["identify", "normal", 0]);
@@ -153,7 +153,7 @@ const looking = { objective: "contact" as const, contact: HULK }, attacking = { 
 test("a real call interrupts an exercise, says that it is real, and gives the exercise back when it is over", () => {
   for (const task of [looking, attacking, { objective: "target" as const, selected: RANGE_TARGET }, { objective: "contact" as const, contact: START_POINT }]) {
     const { lines, resumed, calls, theatre } = sortie(["Investigating", "Shadowing"], { task });
-    inOrder(lines, ["No duff, no duff. New contact", "Jackal One, investigating.", "One Soviet cruiser", "Shadow the ship", "You are relieved"]);
+    inOrder(lines, ["No duff, no duff. New surface contact", "Jackal One, investigating.", "One Soviet cruiser", "Shadow the ship", "You are relieved"]);
     assert.equal(resumed.length, 1, "once, not between finding her and shadowing her");
     assert.equal(theatre.order, undefined);
   }
@@ -174,7 +174,7 @@ test("a call about the ship that goes no further than naming her gives the exerc
 
 test("nobody is sent to look at anything on the way home", () => {
   const { lines, theatre } = sortie([], { seconds: 300, task: { objective: "lossiemouth" } });
-  assert.ok(lines.some(l => l.includes("on the surface.") && l.includes("Stand by.")));
+  assert.ok(lines.some(l => l.includes("New surface contact") && l.includes("Stand by.")));
   assert.ok(!lines.some(l => /Investigate|No duff|Can you/.test(l)));
   assert.equal(theatre.order, undefined);
 });

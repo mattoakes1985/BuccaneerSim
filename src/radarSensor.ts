@@ -26,6 +26,8 @@ export interface RadarTrack extends RadarTarget {
   live: boolean;
   /** A ship, reported without a height. */
   surface?: boolean;
+  /** The aircraft whose own radar holds it, which then reports it. Otherwise it is the ground station's. */
+  by?: string;
 }
 
 export const CONFIRM_HITS = 3, STALE_MISSES = 3, DROP_MISSES = 10;

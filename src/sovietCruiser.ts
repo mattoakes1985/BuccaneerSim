@@ -71,3 +71,8 @@ export const surfaceSearchSpec: RadarSpec = {
 };
 /** A Shackleton standing in. That she sees less far is a game value, not a sourced one. */
 export const standInSearchSpec: RadarSpec = { ...surfaceSearchSpec, rangeNm: 25 };
+/**
+ * The Shackleton watching for aircraft. It looks down, so it finds low ones that the station ashore cannot.
+ * All its figures are provisional game values, and sea clutter is not modelled.
+ */
+export const airSearchSpec: RadarSpec = { ...surfaceSearchSpec, rangeNm: 60, ceilingFt: 40_000, sweepSeconds: 4, heightError: 150 };
