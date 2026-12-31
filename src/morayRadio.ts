@@ -9,11 +9,11 @@ import { deckUse, foulDeck, type DeckUse } from "./deckTraffic.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { radarPicture, radarReports } from "./radarPicture.ts";
-import { createRadarSensor, type RadarSpec } from "./radarSensor.ts";
+import { createRadarSensor, type RadarSpec, type RadarTrack } from "./radarSensor.ts";
 import { radioStation } from "./radioStations.ts";
 import { createRadioTraffic, type RadioListener, type RadioMemory, type RadioWorld } from "./radioTraffic.ts";
 import { PLAYER_ENTITY_ID } from "./sessionEntities.ts";
-import { CRUISER_ID, SURFACE_TARGET_HEIGHT, standInSearchSpec, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
+import { CRUISER_ID, SURFACE_TARGET_HEIGHT, airSearchSpec, standInSearchSpec, surfaceSearchSpec, type SurfaceShip } from "./sovietCruiser.ts";
 import type { FlightState } from "./simulation.ts";
 
 const SAFE_FEET = 800;
@@ -37,13 +37,21 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
   lost: (id: string, time: number) => boolean = () => false) {
   const tower = "lossiemouth-tower";
   const radar = createRadarSensor(morayRadarSpec, ground);
-  // The Nimrod reports ships to Moray Radar, which knows where the player is.
+  // The Nimrod finds ships and the Shackleton finds aircraft. Each reports what it holds itself, and Moray Radar covers the rest.
   // Once she is lost, a Shackleton takes over with a set of its own.
   let searcher: AutonomousAircraft | undefined, standIn = false;
   const site = () => searcher ?? surfaceSearchSpec.site, sets = [createRadarSensor(surfaceSearchSpec, ground, site), createRadarSensor(standInSearchSpec, ground, site)];
   const search = { observe: (...seen: Parameters<typeof sets[0]["observe"]>) => sets[Number(standIn)].observe(...seen), tracks: (time: number) => sets[Number(standIn)].tracks(time) };
   const followed = (time: number) => search.tracks(time).filter(t => !lost(t.id, time));
-  const tracks = (time: number) => [...radar.tracks(time), ...followed(time).map(t => ({ ...t, surface: true }))];
+  let watchman: AutonomousAircraft | undefined;
+  const watch = createRadarSensor(airSearchSpec, ground, () => watchman ?? airSearchSpec.site);
+  /** Aircraft held by either radar. The Shackleton has the say on strangers it can see, and leaves friendly aircraft to the station. */
+  const airTracks = (time: number): RadarTrack[] => {
+    const ashore = radar.tracks(time), aloft = watch.tracks(time).filter(t => t.id === BEAR_ID).map(t => ({ ...t, by: SHACKLETON }));
+    const kept = aloft.filter(t => t.live || !ashore.some(other => other.id === t.id));
+    return [...ashore.filter(t => !kept.some(other => other.id === t.id)), ...kept];
+  };
+  const tracks = (time: number): RadarTrack[] => [...airTracks(time), ...followed(time).map(t => ({ ...t, surface: true, by: standIn ? SHACKLETON : NIMROD }))];
   let now = 0;
   const traffic = createRadioTraffic({
     flights: [{ leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID, ground: "lossiemouth-ground", tower, radar: RADAR }],
@@ -88,6 +96,12 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         // A stranger comes next, so escorts flying beside it do not hide it.
         ...[...aircraft()].sort((a, b) => Number(b.id === BEAR_ID) - Number(a.id === BEAR_ID)).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
       const flying = (id: string) => aircraft().find(a => a.id === id && !a.state.down)?.state;
+      watch.observe(time, () => {
+        watchman = flying(SHACKLETON);
+        // The player comes first here too, so a stranger alongside merges into the player's contact.
+        return watchman ? [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
+          ...aircraft().filter(a => a.id === BEAR_ID).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))] : [];
+      });
       standIn = !flying(NIMROD);
       search.observe(time, () => {
         searcher = flying(standIn ? SHACKLETON : NIMROD);
@@ -102,12 +116,12 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     next: traffic.next,
     /** What the talk-down controller wants flown. */
     steer: () => traffic.steer,
-    /** What the radar itself holds, without the ships the Nimrod reports, for the controller's decisions. */
-    tracks: () => radar.tracks(now),
+    /** Aircraft held by the radar ashore or the Shackleton, without the ships, for the controller's decisions. */
+    tracks: () => airTracks(now),
     request: traffic.request,
     /** Orders and reports to put on the air. */
     report: traffic.report,
-    /** Air picture on request, from the radar's tracks and the ships the Nimrod reports. */
+    /** Air picture on request, from everything the radar ashore, the Shackleton and the Nimrod hold. */
     picture: () => radarPicture(PLAYER_ENTITY_ID, morayRadarSpec.site, "Lossiemouth", tracks(now), now, traffic.strangerName),
     /** The same picture as figures, for the navigator to plot. */
     reports: () => radarReports(PLAYER_ENTITY_ID, morayRadarSpec.site, tracks(now), now, traffic.strangerName),
