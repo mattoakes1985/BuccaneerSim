@@ -971,6 +971,22 @@
   "falcon:player": {
    "at": 928.49243,
    "seconds": 1.72245
+  },
+  "coverArk": {
+   "at": 949.69887,
+   "seconds": 4.52789
+  },
+  "coverMariner": {
+   "at": 954.3356,
+   "seconds": 4.22014
+  },
+  "offStation": {
+   "at": 958.66458,
+   "seconds": 2.45692
+  },
+  "patrolOver": {
+   "at": 961.23034,
+   "seconds": 3.60163
   }
  },
  "pilot-jackal": {
@@ -1887,6 +1903,14 @@
   "ownRadar": {
    "at": 842.6722,
    "seconds": 5.13977
+  },
+  "onStation": {
+   "at": 944.10358,
+   "seconds": 2.87302
+  },
+  "leavingStation": {
+   "at": 947.08544,
+   "seconds": 2.50458
   }
  }
 }
