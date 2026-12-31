@@ -1070,3 +1070,5 @@ The player's Phantom loads the same XT869 model as the computer-flown pair. The 
 Checked by unit tests and by views of the model in six poses, in headless Chrome. Not flown by the user, and not run on a physical phone. The first version of the model had its legs 1.1 m too close together; the main legs moved 0.75 m aft and the nose leg 0.3 m forward, which shortened the airbrakes.
 
 On a sideways phone the Phantom's guidance line sits beside the instruments and voices sit on the bottom edge, so neither covers the horizon or compass. Phones under 780 pixels wide move only the voices.
+
+2026-12-31, E15.1 combat air patrol: `src/airPatrol.ts`. A station 8 NM north-east of Ark Royal or of the Nimrod's patrol, 15 minutes, with interceptions offered to the player there. In simulated flights a call came within 15 minutes on 12 of 12 first flights in a new world and 20 of 40 later ones. Checked by unit tests, simulated patrols and one headless Chrome run of the link, the map choices and giving the patrol up. Not flown by the user.

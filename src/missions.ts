@@ -11,6 +11,8 @@ export const starts = {
 export const objectives = {
   exercise: "Exercise",
   free: "Free flight",
+  /** Phantom only. */
+  patrol: "Combat air patrol",
   ark: "Land on Ark Royal",
   /** The first one was Lossiemouth, and links still say so. `Stores.landing` says which airfield and runway. */
   lossiemouth: "Land at an airfield",
@@ -65,13 +67,14 @@ export function readPlan(params: URLSearchParams): Plan {
   if (sea) plan.sea = sea;
   const weather = params.get("weather");
   if (weather && Object.hasOwn(skies, weather)) plan.weather = weather as Weather;
-  return params.get("aircraft") === "phantom" ? phantomPlan(plan) : plan;
+  if (params.get("aircraft") === "phantom") return phantomPlan(plan);
+  return plan.objective === "patrol" ? { ...plan, objective: "free" } : plan;
 }
 
-/** The Phantom flies from airfields, and has nothing to attack with yet. */
+/** The Phantom flies from airfields, and has work of its own. */
 export function phantomPlan<T extends Pick<Plan, "start" | "objective">>(plan: T): T & { aircraft: "phantom" } {
   const start = plan.start === "deck" || plan.start === "approach" ? "runway" : plan.start;
-  return { ...plan, aircraft: "phantom", start, objective: plan.objective === "lossiemouth" ? "lossiemouth" : "free" };
+  return { ...plan, aircraft: "phantom", start, objective: plan.objective === "lossiemouth" || plan.objective === "patrol" ? plan.objective : "free" };
 }
 
 export function setWeather(url: URL, plan: Plan) {

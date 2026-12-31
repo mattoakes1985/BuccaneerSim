@@ -2,6 +2,7 @@ import { bayStations, createBay, stepBay, travelTicks } from "./bombBay.ts";
 import { advancePatrol, ARK_DRILL, contacts, createPatrol, CRUISER_TARGET, strikeName, shipMotion, type PatrolShip, type StrikeId } from "./fleet.ts";
 import { strikeHit } from "./shipDamage.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
+import type { Charge } from "./airPatrol.ts";
 import type { LandingRunway } from "./landing.ts";
 import { defaultLoadout, type Loadout, type Objective } from "./missions.ts";
 import { rotate, SIMULATION_STEP_SECONDS, type FlightState, type Vec3 } from "./simulation.ts";
@@ -45,6 +46,8 @@ export const createStores = (
   selected,
   /** The practice ships are in play. Otherwise they are ordinary shipping, off the map and never suggested. */
   training: objective === "target" && selected !== CRUISER_TARGET,
+  /** Whom the player is covering on a combat air patrol. It lasts through an interception met on the way. */
+  patrol: undefined as Charge | undefined,
   /** The reported contact to go to, by its id on the plot. */
   contact: undefined as string | undefined,
   /** Where the navigator's plot has the contact, or whatever else is being steered for. Set from the map, and absent without a fresh report. */

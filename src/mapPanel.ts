@@ -10,6 +10,7 @@ import type { TerrainStore } from "./terrain";
 import { ANGLE, carrierPose } from "./carrier";
 import { offset, type Airfield, type Runway } from "./airfieldGeometry";
 import type { LandingRunway } from "./landing";
+import type { Charge } from "./airPatrol";
 import { allChoices, ARK_POINT, pointChoices, taskPoint, type Choice, type Task } from "./missionChoices";
 import type { Order } from "./orders";
 import type { Mark, Stores } from "./stores";
@@ -81,7 +82,7 @@ export interface MapOptions {
   /** Runways that can be landed on, and the one in use. */
   runways?: { all: readonly LandingRunway[]; current: () => LandingRunway | undefined };
   /** What the player is doing, and how to give them something else to do. */
-  tasks?: { stores: () => Stores; assign: (task: Task) => void; /** What the controller has ordered, and how to say that it will be done. */ order?: () => Order | undefined; accept?: () => void };
+  tasks?: { stores: () => Stores; assign: (task: Task) => void; /** What the controller has ordered, and how to say that it will be done. */ order?: () => Order | undefined; charges?: () => readonly Charge[]; accept?: () => void };
 }
 export type MapPanel = ReturnType<typeof createMapPanel>;
 
@@ -129,7 +130,9 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   /** Turning to a contact makes it the navigator's target too, unless the crew is busy with something else. */
   function follow(): void {
     if (!tasks) return;
-    const { objective, contact } = tasks.stores(), id = nav.selected;
+    const { objective, contact, patrol } = tasks.stores(), id = nav.selected;
+    // A patrol is given up by choosing something else to do, not by looking at another mark.
+    if (patrol) return;
     if (objective !== "free" && objective !== "contact") return;
     if (id && (objective === "free" || id !== contact) && nav.contacts.some(c => c.id === id)) tasks.assign({ kind: "contact", contact: id });
     else if (!id && objective === "contact") tasks.assign({ kind: "free" });
@@ -147,7 +150,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   /** Offers what can be done about the mark being steered for, or everything there is to do. */
   function drawChoices(): void {
     if (!tasks) return;
-    const situation = { stores: tasks.stores(), order: tasks.order?.(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
+    const situation = { stores: tasks.stores(), order: tasks.order?.(), charges: tasks.charges?.(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
       contacts: nav.contacts.filter(c => now - c.time < CONTACT_LIFE).map(c => ({ ...c, rangeNm: steer(own, speed, c).rangeNm })) };
     const here = nav.selected && !listing ? pointChoices(situation, nav.selected) : [];
     choices = here.length ? here : allChoices(situation);

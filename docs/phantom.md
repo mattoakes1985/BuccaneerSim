@@ -53,9 +53,24 @@ The radar sees a large aircraft at 60 NM and a small one at 30 NM, 60° to each 
 Four Sidewinders need a view of the target's tail. The first press on an aircraft Command has not released brings a warning
 from the navigator; a second within five seconds fires. All ranges, times and odds are the agents' estimates, not from a source.
 
+## The combat air patrol
+
+Hold a station over the sea, between whoever you are covering and the north-east, where strangers come from. Choose **Combat air patrol** on
+the start menu to cover Ark Royal, or either patrol on the map in flight. The station moves with the ship; for Mariner One it is fixed, ahead
+of the middle of its patrol. Link: `?region=moray&start=runway&objective=patrol&aircraft=phantom`, with `&bear=0` for a Bear soon after the start.
+
+- Within 8 NM of the mark counts. After 15 minutes the controller relieves you.
+- Nothing is set up for it. Whatever the world sends is offered to you before Sabre, as in the scramble. An interception counts as time on
+  patrol, and the navigator then takes you back to the station.
+- Off station for 45 seconds brings a reminder, and for four minutes ends it. So does choosing to land, or fuel under 35%. None of that costs trust.
+- It gives no leave to fire. The rules for missiles are those of the scramble.
+
+In simulated flights the controller called a patrol within 15 minutes on all 12 first flights in a new world, and on 20 of 40 later ones.
+`src/airPatrol.ts` holds the station and the clock. All distances and times are the agents' estimates.
+
 ## Left out
 
-- Other fighter missions: combat air patrol is next, then escort and practice interceptions. Until practice interceptions there is nothing
+- Other fighter missions: escort is next, then practice interceptions. Until practice interceptions there is nothing
   the player may properly shoot at, so firing on the Bear is the only way to see a missile hit, and it counts as an attack without leave.
 - The nose gun, exercises, Ark Royal's deck, the hook.
 
