@@ -16,25 +16,31 @@ import { mountPhantomCockpitExterior } from "./phantomCockpitExterior";
 import { finishPhantomCockpit } from "./phantomCockpitFinish";
 import { PHANTOM_EYE } from "./phantomAirframe";
 import { buildPhantomCockpitModel, PHANTOM_PANEL_Z } from "./phantomCockpitModel";
+import { centrePaneEdge, quarterPaneEdge, reflectorOutline } from "./phantomWindscreen";
 import type { FlightState } from "./simulation";
 
 const DEG = 180 / Math.PI;
-const GLASS = { bottomWidth: .080, topWidth: .069, bottom: 2.854, top: 2.980, bottomZ: 6.589, topZ: 6.641 };
-
 const percent = (v: number) => String(v / 10);
-const small = { radius: 0.03, max: 100, step: 20, minorPerStep: 2, from: 20, to: 340 };
+const small = { radius: .028, max: 100, step: 20, minorPerStep: 2, from: 20, to: 340 };
 const DIALS: readonly Dial[] = [
-  gaugeDial({ x: -.169, y: 2.618, radius: 0.04, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots }),
-  horizon(0, 2.464, .05),
-  gaugeDial({ x: .169, y: 2.618, radius: 0.04, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true }),
+  gaugeDial({ x: -.139, y: 2.504, radius: .041, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots }),
+  horizon(0, 2.479, .049),
+  gaugeDial({ x: .139, y: 2.504, radius: .040, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true }),
   // Angle of attack in degrees. The real gauge reads in its own units.
-  gaugeDial({ x: -.235, y: 2.515, radius: 0.036, title: "ALPHA", max: 30, step: 5, minorPerStep: 5, from: 20, to: 340, label: String, value: s => s.angleOfAttackRadians * DEG }),
-  compassCard(0, 2.341, .045),
-  gaugeDial({ x: .179, y: 2.509, radius: 0.036, title: "VSI", max: 60, step: 10, minorPerStep: 2, from: -150, to: 150, label: v => String(Math.abs(v / 10 - 3)), value: s => 30 + s.verticalSpeedMps * 196.85 / 100 }),
-  ...[.270, .352].map(x => gaugeDial({ ...small, x, y: 2.498, title: "RPM", label: percent, value: (s: FlightState) => s.engineSpool * 100 })),
-  // The nozzles open as reheat lights.
-  ...[.270, .352].map(x => gaugeDial({ ...small, x, y: 2.413, title: "NOZZLE", label: percent, value: (s: FlightState) => 15 + 75 * (s.reheat ?? 0) })),
-  gaugeDial({ ...small, x: .291, y: 2.590, title: "FUEL", label: percent, value: s => 100 * s.fuelKg / definitionOf(s).FUEL_CAPACITY_KG }),
+  gaugeDial({ x: -.233, y: 2.502, radius: .035, title: "ALPHA", max: 30, step: 5, minorPerStep: 5, from: 20, to: 340, label: String, value: s => s.angleOfAttackRadians * DEG }),
+  compassCard(0, 2.351, .046),
+  compassCard(-.139, 2.416, .030),
+  gaugeDial({ x: .139, y: 2.410, radius: .034, title: "VSI", max: 60, step: 10, minorPerStep: 2, from: -150, to: 150, label: v => String(Math.abs(v / 10 - 3)), value: s => 30 + s.verticalSpeedMps * 196.85 / 100 }),
+  gaugeDial({ x: .139, y: 2.324, radius: .031, title: "RAD ALT", max: 20, step: 5, minorPerStep: 5, from: 15, to: 345, label: String, value: s => s.heightAboveGroundMeters * 3.28084 / 100 }),
+  ...[.251, .326].flatMap(x => [
+    gaugeDial({ ...small, x, y: 2.522, title: "RPM", label: percent, value: s => s.engineSpool * 100 }),
+    // The Buccaneer uses the same spool-based approximation for exhaust temperature.
+    gaugeDial({ ...small, x, y: 2.444, title: "JPT", max: 800, step: 200, label: v => String(v / 100), value: s => 300 + 450 * s.engineSpool }),
+    gaugeDial({ ...small, x, y: 2.366, title: "NOZZLE", label: percent, value: s => 15 + 75 * (s.reheat ?? 0) }),
+    // Oil pressure is not modelled. Show the printed face without a live needle.
+    { ...gaugeDial({ ...small, x, y: 2.289, title: "OIL", label: String, value: () => 0 }), hands: [] },
+  ]),
+  gaugeDial({ ...small, x: -.232, y: 2.322, title: "FUEL", label: percent, value: s => 100 * s.fuelKg / definitionOf(s).FUEL_CAPACITY_KG }),
 ];
 
 export interface PhantomCockpit extends PilotCockpit {
@@ -51,32 +57,49 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, 
   const model = buildPhantomCockpitModel(scene, body);
   const nearbyAirframe = mountPhantomCockpitExterior(body, exterior, environment);
   const stencils = finishPhantomCockpit(scene, body, model.meshes);
-  const glass = new Mesh("phantom-optical-combiner", scene), g = GLASS, shape = new VertexData();
-  shape.positions = [[-1, 0], [1, 0], [1, .84], [.83, 1], [-.83, 1], [-1, .84]].flatMap(([x, t]) =>
-    [x * (g.bottomWidth + (g.topWidth - g.bottomWidth) * t),
-      g.bottom + (g.top - g.bottom) * t, g.bottomZ + (g.topZ - g.bottomZ) * t]);
-  shape.indices = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5];
-  shape.normals = Array.from({ length: 6 }, () => [0, 0, -1]).flat();
+  const glazing = (name: string, colour: Color3, alpha: number) => {
+    const material = new PBRMaterial(name, scene);
+    material.albedoColor = colour;
+    material.alpha = alpha;
+    material.metallic = 0;
+    material.roughness = .25;
+    material.backFaceCulling = false;
+    material.reflectionTexture = environment;
+    material.environmentIntensity = .12;
+    return material;
+  };
+
+  const centre = [-1, 1].map(side => centrePaneEdge(side).map(point => Vector3.FromArray(point)));
+  const centreGlass = MeshBuilder.CreateRibbon("phantom-armoured-windscreen", { pathArray: centre }, scene);
+  const quarterGlass = [-1, 1].map((side, i) =>
+    MeshBuilder.CreateRibbon("phantom-quarter-windscreen", {
+      pathArray: [quarterPaneEdge(side).map(point => Vector3.FromArray(point)), centre[i]],
+    }, scene));
+  const sides = glazing("phantom-quarter-glass", new Color3(.43, .55, .55), .048);
+  centreGlass.material = glazing("phantom-armoured-glass", new Color3(.34, .51, .47), .10);
+  for (const piece of [centreGlass, ...quarterGlass]) {
+    piece.parent = body;
+    piece.material ??= sides;
+    piece.alphaIndex = 1;
+  }
+
+  const glass = new Mesh("phantom-optical-combiner", scene);
+  const shape = new VertexData();
+  const reflector = reflectorOutline();
+  shape.positions = reflector.flat();
+  shape.indices = reflector.slice(2).flatMap((_, i) => [0, i + 1, i + 2]);
+  shape.normals = reflector.flatMap(() => [0, .38, -.92]);
   shape.applyToMesh(glass);
   glass.parent = body;
-  const pane = new PBRMaterial("phantom-combiner-glass", scene);
-  pane.albedoColor = new Color3(.44, .55, .51);
-  pane.alpha = .058;
-  pane.metallic = 0;
-  pane.roughness = .15;
-  pane.backFaceCulling = false;
-  pane.reflectionTexture = environment;
-  pane.environmentIntensity = .12;
-  glass.material = pane;
+  glass.material = glazing("phantom-combiner-glass", new Color3(.47, .57, .51), .085);
   glass.alphaIndex = 2;
-  const outline = MeshBuilder.CreateLines("phantom-combiner-edge", {
-    points: [...Array.from({ length: 6 }, (_, i) => Vector3.FromArray(shape.positions!, 3 * i)),
-      Vector3.FromArray(shape.positions)],
+  const edge = MeshBuilder.CreateLines("phantom-combiner-polished-edge", {
+    points: reflector.slice(1).concat([reflector[0]]).map(point => Vector3.FromArray(point)),
   }, scene);
-  outline.parent = body;
-  outline.color = new Color3(.60, .70, .66);
-  outline.alpha = .19;
-  outline.alphaIndex = 3;
+  edge.parent = body;
+  edge.color = new Color3(.55, .64, .59);
+  edge.alpha = .16;
+  edge.alphaIndex = 3;
 
   // The shared artwork and needle drives face +Z in their own space.
   const facing = new TransformNode("phantom-panel-face", scene);
@@ -90,7 +113,7 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, 
   alertsAt.position.set(.297, 2.142, 3.045);
   const warnings = buildCockpitWarnings(scene, alertsAt, 0);
 
-  const rendered = [...model.meshes, stencils, glass, outline, ...dials.meshes, ...warnings.meshes];
+  const rendered = [...model.meshes, stencils, centreGlass, ...quarterGlass, glass, edge, ...dials.meshes, ...warnings.meshes];
   const lit = rendered.filter(mesh => mesh.material);
   const glow = scene.getGlowLayerByName("glow");
   for (const mesh of [...rendered, ...nearbyAirframe.meshes]) {
@@ -102,7 +125,7 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, 
   // One fill for the front station. The shared world lights provide
   // direction; a second cockpit shadow map would duplicate that render pass.
   const fill = new HemisphericLight("phantom-cockpit-fill", new Vector3(-.2, .94, -.3), scene);
-  fill.intensity = .82;
+  fill.intensity = 1.16;
   fill.groundColor = new Color3(.35, .36, .37);
   fill.includedOnlyMeshes = lit;
 

@@ -86,8 +86,9 @@ readouts.
 The model is based on Matt's two front-view photographs and the
 [XV591 front cockpit walkaround at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
 The mounting and dimensions are game proportions adapted from the references.
-The enclosed station shares the player airframe's outer glazing, radome, intake shoulders and wing
-surfaces. The nose and sidewall liners meet the canopy sill, while the aft partition closes the
+The enclosed station shares the player airframe's canopy bubbles, radome, intake shoulders and wing
+surfaces. Its fixed windscreen has a riveted bow, an armoured centre pane and glazed quarters. The
+optical reflector sits in a two-sided cradle on its projector housing. The nose and sidewall liners meet the canopy sill, while the aft partition closes the
 space behind the seat. The cockpit cut removes the source model's baked cabin and separate dial
 lenses from the pilot view. The shell and controls use shared materials and two small in-memory
 textures; they require no additional cockpit download. [Enclosure research](../.ai-game/research/2026-12-31-phantom-cockpit-enclosure.md)

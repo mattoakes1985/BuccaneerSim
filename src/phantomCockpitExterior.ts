@@ -66,7 +66,8 @@ function windowPanes(positions: ArrayLike<number>, indices: ArrayLike<number>): 
   const kept: number[] = [];
   for (let i = 0; i < indices.length; i += 3) {
     const span = extents.get(root(indices[i]))!;
-    if (span.max - span.min > .15) kept.push(indices[i], indices[i + 1], indices[i + 2]);
+    // The fixed windscreen is built with the cockpit liner. Keep the canopy bubbles.
+    if (span.max - span.min > .15 && span.min < 6.30) kept.push(indices[i], indices[i + 1], indices[i + 2]);
   }
   return kept;
 }

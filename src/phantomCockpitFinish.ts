@@ -31,11 +31,12 @@ export function finishPhantomCockpit(scene: Scene, parent: TransformNode, parts:
     if (mesh.material instanceof StandardMaterial && finishes.has(mesh.material.name)) mesh.material.diffuseTexture = paint;
   }
 
-  const labels = new DynamicTexture("phantom-panel-legends", { width: 512, height: 256 }, scene, true);
+  const columns = 4, cellWidth = 128, cellHeight = 32, size = 512;
+  const labels = new DynamicTexture("phantom-panel-legends", { width: size, height: size }, scene, true);
   labels.hasAlpha = true;
   const print = labels.getContext() as unknown as CanvasRenderingContext2D;
   print.fillStyle = "#d9d1b8";
-  print.font = "bold 18px sans-serif";
+  print.font = "bold 19px monospace";
   print.textBaseline = "middle";
   print.textAlign = "center";
   const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
@@ -43,20 +44,38 @@ export function finishPhantomCockpit(scene: Scene, parent: TransformNode, parts:
   // Metering and equipment labels as on the reference panel. Keep each strip
   // on its own plate and leave the existing readings on the live instruments.
   const legends = [
-    ["ANGLE OF ATTACK", -.247, 2.567, .089], ["AIR SPEED", -.172, 2.670, .062],
-    ["ALTIMETER", .174, 2.670, .067], ["FUEL", .293, 2.632, .039],
-    ["L ENG     R ENG", .310, 2.542, .115], ["NOZZLE POS", .310, 2.369, .083],
-    ["FLIGHT INSTRUMENTS", 0, 2.531, .137], ["NAVIGATION", 0, 2.276, .086],
-    ["GLASS HEAT", -.324, 2.365, .085], ["PANEL LIGHTS", .277, 2.354, .082],
+    ["RADAR", -.244, 2.699, .073, .028],
+    ["RANGE", -.263, 2.638, .026, .029],
+    ["GAIN", -.220, 2.638, .024, .029],
+    ["DISPLAY", .114, 2.723, .037, .022],
+    ["BRT", .114, 2.574, .023, .018],
+    ["RADIO", .241, 2.716, .056, .056],
+    ["STATUS", -.365, 2.563, .051, .021],
+    ["ANGLE OF ATTACK", -.232, 2.556, .082, .004],
+    ["AIR SPEED", -.139, 2.556, .059, .004],
+    ["ALTIMETER", .139, 2.556, .061, .004],
+    ["L ENG", .251, 2.565, .044, .004],
+    ["R ENG", .326, 2.565, .044, .004],
+    ["MASTER", -.319, 2.509, .036, .024],
+    ["SELECT", -.320, 2.447, .038, .024],
+    ["TEST", -.320, 2.414, .025, .024],
+    ["FLIGHT", 0, 2.545, .064, .005],
+    ["NAVIGATION", 0, 2.283, .073, .004],
+    ["GLASS HEAT", -.336, 2.384, .065, .016],
+    ["PANEL LT", -.077, 2.246, .050, .024],
+    ["CONSOLE LT", 0, 2.246, .058, .024],
+    ["FLOOD LT", .077, 2.246, .050, .024],
   ] as const;
-  for (const [i, [text, x, y, width]] of legends.entries()) {
-    const col = i % 2, row = Math.floor(i / 2), x0 = col * 256, y0 = row * 42;
-    print.fillText(text, x0 + 128, y0 + 21, 238);
-    const z = PHANTOM_PANEL_Z - (text === "GLASS HEAT" ? .0155 : .0025);
-    const height = width * 42 / 256;
+  for (const [i, [text, x, y, width, inset]] of legends.entries()) {
+    const col = i % columns, row = Math.floor(i / columns);
+    const x0 = col * cellWidth, y0 = row * cellHeight;
+    print.fillText(text, x0 + cellWidth / 2, y0 + cellHeight / 2, cellWidth - 12);
+    const z = PHANTOM_PANEL_Z - inset;
+    const height = width * cellHeight / cellWidth;
     positions.push(x - width / 2, y + height / 2, z, x + width / 2, y + height / 2, z,
       x + width / 2, y - height / 2, z, x - width / 2, y - height / 2, z);
-    const left = x0 / 512, right = (x0 + 256) / 512, top = 1 - y0 / 256, bottom = 1 - (y0 + 42) / 256;
+    const left = x0 / size, right = (x0 + cellWidth) / size;
+    const top = 1 - y0 / size, bottom = 1 - (y0 + cellHeight) / size;
     uvs.push(left, top, right, top, right, bottom, left, bottom);
     const start = 4 * i;
     indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
@@ -66,7 +85,7 @@ export function finishPhantomCockpit(scene: Scene, parent: TransformNode, parts:
   material.diffuseTexture = labels;
   material.useAlphaFromDiffuseTexture = true;
   material.disableLighting = true;
-  material.emissiveColor = new Color3(.32, .32, .30);
+  material.emissiveColor = new Color3(.57, .56, .51);
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
   const mesh = new Mesh("phantom-panel-stencils", scene);

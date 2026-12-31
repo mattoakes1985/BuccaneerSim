@@ -9,7 +9,7 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData.js";
 import type { Scene } from "@babylonjs/core/scene.js";
 
-type Point = [number, number, number];
+import { centrePaneEdge, SIGHT_CRADLE, WINDSCREEN_BROW, type CockpitPoint as Point } from "./phantomWindscreen.ts";
 
 export const PHANTOM_PANEL_Z = 6.755;
 /** Usable circular opening. Mount origin is on the screen plane, local -Z faces the pilot. */
@@ -27,17 +27,21 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     const material = new StandardMaterial("phantom-" + name, scene);
     material.diffuseColor = Color3.FromInts(...rgb).toLinearSpace();
     material.emissiveColor = material.diffuseColor.scale(.20);
-    material.specularColor = new Color3(.045, .047, .047);
+    material.specularColor = new Color3(.025, .025, .025);
     material.specularPower = 36;
     material.backFaceCulling = false;
     return material;
   };
   const shell = finish("shell", [76, 84, 86]);
-  const panel = finish("panel", [113, 116, 112]);
+  const panel = finish("panel", [127, 130, 125]);
   const trim = finish("trim", [58, 65, 69]);
   const black = finish("coaming", [39, 44, 47]);
   const insert = finish("switch-panels", [58, 65, 66]);
-  const metal = finish("hardware", [92, 95, 90]);
+  const metal = finish("hardware", [112, 116, 116]);
+  const worn = finish("worn-edge", [145, 150, 147]);
+  const glassSeat = finish("sight-shoe", [61, 66, 64]);
+  const greenLens = finish("indicator-green", [78, 121, 96]);
+  const amberLens = finish("indicator-amber", [140, 113, 61]);
   const seal = finish("canopy-seals", [37, 39, 36]);
   const liner = finish("wall-liners", [65, 68, 62]);
   const ivory = finish("indices", [199, 190, 160]);
@@ -93,7 +97,7 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
 
   function knob(at: Point, radius: number, height: number, material: StandardMaterial, parent = body, upright = false) {
     const mesh = MeshBuilder.CreateCylinder("cockpit-knob", {
-      diameterTop: radius * 1.7, diameterBottom: radius * 2, height, tessellation: 10,
+      diameterTop: radius * 1.7, diameterBottom: radius * 2, height, tessellation: radius < .006 ? 6 : 12,
     }, scene);
     mesh.position.copyFromFloats(...at);
     mesh.rotation.x = upright ? 0 : -Math.PI / 2;
@@ -116,13 +120,55 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   box([.338, 2.522, z + .02], [.175, .215, .041], panel);
   box([0, 2.388, z + .011], [.201, .244, .022], panel);
   box([-.335, 2.345, z - .001], [.151, .105, .027], insert);
-  box([.290, 2.364, z + .009], [.270, .165, .018], panel);
+  box([.286, 2.407, z + .010], [.171, .299, .022], panel);
+  box([-.193, 2.373, z + .010], [.167, .272, .024], insert);
+  // Distinct left status/selector strip and the switch row beneath the
+  // navigation display. Keep physical banks compact instead of scattering props.
+  box([-.365, 2.535, z - .003], [.096, .077, .032], trim);
+  for (const x of [-.393, -.365, -.337]) {
+    knob([x, 2.543, z - .022], .0085, .009, black);
+    knob([x, 2.543, z - .028], .0046, .004, greenLens);
+  }
+  box([-.299, 2.568, z - .005], [.110, .046, .031], insert);
+  for (const x of [-.337, -.314, -.291, -.268]) {
+    box([x, 2.571, z - .024], [.018, .027, .010], black);
+    box([x, 2.578, z - .030], [.013, .006, .002], liner);
+    box([x, 2.565, z - .031], [.013, .004, .003], ivory);
+  }
+  box([.187, 2.583, z - .010], [.101, .037, .028], trim);
+  for (const x of [.151, .178, .205, .231]) {
+    box([x, 2.586, z - .026], [.018, .014, .004], black);
+    box([x, 2.588, z - .029], [.011, .004, .002], x === .151 ? amberLens : liner);
+  }
+  knob([.369, 2.566, z - .017], .018, .019, black);
+  knob([.369, 2.566, z - .028], .010, .006, metal);
+  rail([[.350, 2.688, 6.702], [.326, 2.649, 6.688], [.281, 2.624, 6.686]], .0045, liner, body, true);
+  for (const x of [-.239, -.204, -.169, .182, .221]) {
+    box([x, 2.303, z - .009], [.025, .023, .019], black);
+    rail([[x, 2.300, z - .020], [x + .004, 2.314, z - .032]], .0035, worn);
+  }
+  for (const x of [-.078, -.040, 0, .04, .078]) {
+    box([x, 2.262, z - .017], [.031, .017, .014], metal);
+    box([x, 2.264, z - .025], [.025, .012, .002], ivory);
+  }
+  for (const x of [-.106, -.047, .047, .106]) {
+    knob([x, 2.220, z - .026], .015, .015, black);
+    box([x, 2.225, z - .035], [.004, .012, .003], ivory);
+  }
+  knob([-.251, 2.379, z - .022], .015, .018, metal);
+  knob([-.179, 2.355, z - .022], .014, .017, black);
+  box([-.238, 2.405, z - .013], [.067, .029, .021], trim);
+  for (let i = 0; i < 4; i++) {
+    box([-.260 + i * .014, 2.406, z - .025], [.011, .015, .005], i === 3 ? amberLens : liner);
+  }
   // Recessed instrument carriers, independent of the dial meshes. Their
   // mounting screws and edges stand below the working faces.
-  for (const [x, y, w, h] of [[0, 2.464, .119, .112], [0, 2.341, .113, .101],
-    [-.169, 2.618, .099, .095], [.169, 2.618, .098, .095], [-.235, 2.515, .090, .087],
-    [.179, 2.509, .091, .087], [.291, 2.590, .079, .077], [.270, 2.498, .073, .073],
-    [.352, 2.498, .073, .073], [.270, 2.413, .073, .073], [.352, 2.413, .073, .073]]) {
+  for (const [x, y, w, h] of [[0, 2.479, .118, .108], [0, 2.351, .115, .106],
+    [-.139, 2.504, .096, .092], [.139, 2.504, .092, .090], [-.233, 2.502, .080, .080],
+    [-.139, 2.416, .068, .071], [-.232, 2.322, .066, .066], [.139, 2.410, .079, .076], [.139, 2.324, .077, .072],
+    [.251, 2.522, .063, .063], [.326, 2.522, .063, .063], [.251, 2.444, .063, .063],
+    [.326, 2.444, .063, .063], [.251, 2.366, .063, .063], [.326, 2.366, .063, .063],
+    [.251, 2.289, .063, .063], [.326, 2.289, .063, .063]]) {
     box([x, y, z + .001], [w, h, .011], trim);
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
@@ -137,7 +183,7 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     for (let i = 0; i < 4; i++) {
       const y = 2.490 - i * .020;
       box([x, y, z - .022], [.025, .014, .006], black);
-      box([x, y + .002, z - .026], [.019, .005, .002], i === 3 ? red : liner);
+      box([x, y + .002, z - .026], [.019, .005, .002], i === 3 ? red : i < 2 ? greenLens : liner);
     }
   }
   knob([-.321, 2.429, z - .023], .013, .014, black);
@@ -148,9 +194,10 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     for (const y of [2.282, 2.401, 2.573]) knob([side * .419, y, z - .011], .007, .005, metal);
     for (const y of [2.278, 2.489]) knob([side * .10, y, z - .008], .005, .005, metal);
   }
-  for (const x of [-.365, -.319, -.277, .205, .247, .292, .337]) {
-    knob([x, 2.323, z - .025], .012, .016, metal);
-    box([x, 2.332, z - .036], [.003, .008, .002], ivory);
+  for (const [x, y] of [[-.365, 2.323], [-.319, 2.323], [-.277, 2.323],
+    [.199, 2.323], [.251, 2.240], [.288, 2.240], [.326, 2.240]]) {
+    knob([x, y, z - .025], .012, .016, metal);
+    box([x, y + .009, z - .036], [.003, .008, .002], ivory);
   }
 
   // Chamfered recess with a continuous wall and a backing plate outside
@@ -167,13 +214,28 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     return [radarX + t * vx, radarY + t * vy, pz];
   });
   surface([surround, circle(radius + .009, z - .007)], insert);
-  surface([circle(radius + .009, z - .007), circle(radius, z + .006)], trim);
+  surface([circle(radius + .009, z - .007), circle(radius, z + .006)], worn);
+  box([.240, 2.677, z - .012], [.125, .097, .066], black);
+  box([.240, 2.675, z - .047], [.111, .078, .012], liner);
+  for (let row = 0; row < 4; row++) {
+    for (const x of [.210, .240, .270]) {
+      box([x, 2.701 - row * .016, z - .055], [.024, .012, .004], black);
+      box([x, 2.701 - row * .016, z - .058], [.017, .003, .002], row === 3 ? amberLens : worn);
+    }
+  }
+  box([-.242, 2.666, z - .005], [.095, .081, .041], insert);
+  knob([-.264, 2.665, z - .030], .017, .016, metal);
+  knob([-.221, 2.665, z - .032], .013, .018, black);
+  for (const y of [2.687, 2.644, 2.617]) {
+    knob([-.105, y, z - .012], .005, .008, worn);
+    box([.095, y, z - .013], [.009, .010, .004], liner);
+  }
   surface([circle(radius, z + .006), circle(radius, radarZ + PHANTOM_RADAR_BAY.depth)], shadow);
   box([radarX, radarY, radarZ + PHANTOM_RADAR_BAY.depth + .006], [.178, .174, .010], shadow);
   const radarMount = mount("phantom-radar-mount", PHANTOM_RADAR_BAY.center);
   for (const side of [-1, 1]) {
-    for (const y of [2.596, 2.696]) {
-      knob([side * .117, y, z - .013], .0095, .013, black);
+    for (const y of [2.598, 2.702]) {
+      knob([side * .117, y, z - .014], .012, .015, metal);
       box([side * .117, y, z - .021], [.004, .012, .002], metal);
     }
     box([side * .127, 2.739, z - .009], [.022, .006, .010], ivory);
@@ -192,11 +254,18 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   surface(hood, black);
   rail(hood[0], .012, black, body, true);
   rail(hood[0].map(([x, y, z]) => [x * .985, y - .014, z + .008]), .004, liner, body, true);
-  box([0, 2.791, 6.692], [.148, .035, .104], black);
+  // Boxed reflector projector and its bolted shoe. The glass occupies the
+  // same cradle coordinates by construction; the shoulders are physical.
+  const shoe = SIGHT_CRADLE;
+  box([0, 2.812, 6.681], [.198, .044, .118], black);
+  box([0, 2.833, 6.630], [.177, .034, .102], glassSeat);
+  box([0, shoe.y - .004, shoe.z], [.164, .019, shoe.depth], worn);
+  box([0, shoe.y + .002, shoe.z + .016], [.146, .009, .014], black);
   for (const side of [-1, 1]) {
-    rail([[side * .064, 2.799, 6.668], [side * .069, 2.867, 6.596]], .007, trim);
-    // Close the space below the rolled hood. This lip joins the cowl
-    // and the instrument shoulders without crossing the radar aperture.
+    box([side * (shoe.halfWidth + .004), shoe.y + .013, shoe.z + .007], [.017, .031, .032], glassSeat);
+    knob([side * .074, shoe.y - .006, shoe.z - .029], .005, .005, worn);
+    rail([[side * .089, 2.797, 6.698], [side * .086, 2.835, 6.655]], .006, metal);
+    // Close the space between the radar trough and the instrument shoulders.
     surface([
       [[side * .133, 2.754, 6.721], [side * .281, 2.669, 6.720], [side * .391, 2.595, 6.728]],
       [[side * .133, 2.656, 6.788], [side * .287, 2.650, 6.788], [side * .400, 2.573, 6.790]],
@@ -208,32 +277,48 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   const sill = [[5.10, .445, 2.941], [5.36, .461, 2.907], [5.68, .465, 2.862],
     [6.03, .466, 2.801], [6.25, .464, 2.766], [6.47, .462, 2.745],
     [6.69, .432, 2.690], [6.96, .416, 2.632]] as const;
-  const arch: Point[] = [[-.458, 2.742, 6.462], [-.437, 2.871, 6.500], [-.366, 3.006, 6.493],
-    [-.272, 3.107, 6.454], [-.135, 3.166, 6.420], [0, 3.185, 6.410], [.135, 3.166, 6.420],
-    [.272, 3.107, 6.454], [.366, 3.006, 6.493], [.437, 2.871, 6.500], [.458, 2.742, 6.462]];
-  // The sculpted inner bow has depth and a narrow recessed seal. The
-  // opaque frame and glazing beyond it are the player airframe's own.
-  surface([arch.map(([x, y, z]) => [x, y, z + .024]), arch.map(([x, y, z]) => [x, y, z - .028]),
-    arch.map(([x, y, z]) => [x * .967, y - .024, z - .031]),
-    arch.map(([x, y, z]) => [x * .961, y - .033, z + .011])], trim);
-  rail(arch.map(([x, y, z]) => [x * .965, y - .024, z - .033]), .007, seal, body, true);
-  for (const [x, y, z] of arch.slice(1, -1)) knob([x * .985, y - .012, z - .039], .0042, .0035, metal);
-  box([0, 3.159, 6.379], [.102, .037, .018], black, body, .12);
-  box([0, 3.157, 6.368], [.085, .025, .004], liner, body, .12);
+  // A rolled brow and its continuous double lip read as a single arch,
+  // with the flat centre pane framed below and the curved quarters outside.
+  const arch = Curve3.CreateCatmullRomSpline(WINDSCREEN_BROW.map(p => Vector3.FromArray(p)), 3, false)
+    .getPoints().map(p => [p.x, p.y, p.z] as Point);
+  surface([arch.map(([x, y, z]) => [x * 1.012, y + .012, z + .020]),
+    arch.map(([x, y, z]) => [x * 1.010, y + .006, z - .039]),
+    arch.map(([x, y, z]) => [x * .970, y - .034, z - .043]),
+    arch.map(([x, y, z]) => [x * .950, y - .048, z - .002])], trim);
+  rail(arch.map(([x, y, z]) => [x * 1.013, y + .008, z - .037]), .0044, worn);
+  rail(arch.map(([x, y, z]) => [x * .972, y - .030, z - .043]), .0054, seal);
+  for (const [x, y, z] of arch.slice(1, -1)) {
+    knob([x * .982, y - .015, z - .045], .0034, .003, worn);
+    box([x * .982, y - .014, z - .047], [.003, .0009, .001], seal);
+  }
+
+  // Top bracket, demist duct, shoulder fittings and the small upper-right
+  // compass housing. They attach to the bow and flank the clear centre.
+  box([0, 3.027, 6.603], [.110, .021, .040], black, body, .11);
+  box([-.151, 3.012, 6.599], [.123, .037, .030], liner, body, .13);
+  for (const x of [-.186, -.153, -.120]) {
+    knob([x, 3.008, 6.580], .009, .008, seal);
+    box([x, 3.012, 6.575], [.003, .008, .002], worn);
+  }
+  box([.169, 2.995, 6.602], [.069, .074, .048], black, body, .14);
+  box([.170, 2.997, 6.573], [.056, .060, .012], panel, body, .14);
+  knob([.170, 2.997, 6.564], .020, .008, black);
+  for (const x of [.157, .166, .175, .184]) {
+    box([x, 2.995, 6.559], [.002, .008, .001], liner);
+  }
+  box([.170, 3.010, 6.558], [.0025, .012, .002], ivory);
+  rail([[-.245, 2.945, 6.589], [-.218, 2.979, 6.576], [-.153, 3.006, 6.579]], .006, metal, body, true);
   for (const side of [-1, 1]) {
-    for (const [x, y, z] of [[.25, 3.081, 6.407], [.43, 2.825, 6.442]]) {
-      box([side * x, y, z], [.035, .021, .022], black);
-      box([side * x, y, z - .013], [.023, .012, .004], metal);
-    }
-    // Flat centre windscreen posts swept down to the front pressure deck.
-    // The outer side lights run to the sill, without a bar across the pane.
-    const post: Point[] = [[side * .130, 3.173, 6.425], [side * .097, 3.097, 6.533], [side * .094, 3.040, 6.637], [side * .108, 2.958, 6.792],
-      [side * .122, 2.826, 7.049], [side * .137, 2.633, 7.325]];
-    surface([post.map(([x,y,z]) => [x - .007, y, z]),
-      post.map(([x,y,z]) => [x + .007, y, z]),
-      post.map(([x,y,z]) => [x + .009, y - .013, z - .009]),
-      post.map(([x,y,z]) => [x - .008, y - .012, z - .010])], trim);
-    rail(post.map(([x,y,z]) => [x, y - .012, z - .012]), .0047, seal, body, true);
+    const post = centrePaneEdge(side);
+    surface([post.map(([x, y, z]) => [x - .014, y, z]),
+      post.map(([x, y, z]) => [x + .014, y, z]),
+      post.map(([x, y, z]) => [x + .014, y - .017, z - .018]),
+      post.map(([x, y, z]) => [x - .014, y - .017, z - .018])], trim);
+    rail(post.map(([x, y, z]) => [x, y - .014, z - .020]), .006, seal, body, true);
+    rail([[side * .129, 3.006, 6.568], [side * .150, 2.951, 6.669],
+      [side * .183, 2.851, 6.842]], .0048, metal, body, true);
+    box([side * .148, 2.932, 6.741], [.041, .051, .033], black, body, .22);
+    knob([side * .152, 2.935, 6.721], .010, .008, metal);
     surface(sill.map(([z, x, y]): Point[] => [
       [side * (x - .069), y - .075, z], [side * (x - .060), y - .020, z],
       [side * (x - .026), y + .002, z], [side * (x + .009), y - .012, z],
@@ -276,11 +361,11 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     // beside the knees, with the paired throttles on the port tray.
     const tray = (pz: number, inner: number, outside: number, y: number): Point[] =>
       [[side * inner, 1.966, pz], [side * inner, y, pz], [side * outside, y + .035, pz],
-        [side * outside, 2.586, pz]];
+        [side * outside, pz < 6.60 ? 2.586 : 2.453, pz]];
     surface([tray(5.22, .230, .426, 2.227), tray(5.82, .251, .432, 2.224),
-      tray(6.15, .243, .431, 2.239), tray(6.46, .228, .425, 2.289), tray(6.738, .272, .414, 2.389)], shell);
+      tray(6.15, .243, .431, 2.239), tray(6.46, .281, .426, 2.265), tray(6.738, .376, .433, 2.261)], shell);
     for (const [pz, x, y, width, len] of [[5.55, .302, 2.261, .128, .225], [5.83, .302, 2.260, .130, .245],
-      [6.15, .302, 2.274, .134, .264], [6.448, .303, 2.321, .121, .223]]) {
+      [6.15, .302, 2.274, .134, .264], [6.448, .352, 2.307, .100, .211]]) {
       box([side * x, y, pz], [width, .016, len], insert);
       for (const edge of [-1, 1]) {
         knob([side * (x + edge * (width / 2 - .011)), y + .01, pz - len / 2 + .022], .005, .006, metal, body, true);
