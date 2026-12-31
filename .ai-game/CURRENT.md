@@ -5,6 +5,8 @@ Updated 2026-12-31. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+E14.1 navigator's seat, first version, in review on `claude/project-thread-irckr5`: `src/navigatorSeat.ts` is the station, `src/orderedPilot.ts` the pilot who flies its orders, `src/surfaceRadar.ts` the radar. `&seat=back`, or `/` in flight. See [navigators-seat.md](../docs/navigators-seat.md). User flight pending. Next: his voice, radar fixes and the rear cockpit.
+
 E15.1 practice interceptions and the second part of E15.2, in review on `claude/project-thread-o7ubcb`: `src/raidExercise.ts` is the Phantom's exercise, and `simulated` on the fighter (`src/fighter.ts`) makes the trigger a practice one. See [phantom.md](../docs/phantom.md#practice-interceptions). User flight pending. Next: escort.
 
 E15.1 combat air patrol, merged in PR #123: `src/airPatrol.ts` holds the station and its clock, `patrol` on the stores says whom the player covers, and an interception met on the way is the same job as the scramble. See [phantom.md](../docs/phantom.md#the-combat-air-patrol). User flight pending.
