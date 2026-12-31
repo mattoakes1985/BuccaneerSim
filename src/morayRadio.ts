@@ -6,6 +6,7 @@ import { ARK_BUCCANEER_ID } from "./arkBuccaneer.ts";
 import { DECK, carrierPose } from "./carrier.ts";
 import { deckFix } from "./shipTalkdown.ts";
 import { deckUse, foulDeck, type DeckUse } from "./deckTraffic.ts";
+import { BADGER_ID, isSovietAircraft } from "./badgerPatrol.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
 import { PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { radarPicture, radarReports } from "./radarPicture.ts";
@@ -47,7 +48,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
   const watch = createRadarSensor(airSearchSpec, ground, () => watchman ?? airSearchSpec.site);
   /** Aircraft held by either radar. The Shackleton has the say on strangers it can see, and leaves friendly aircraft to the station. */
   const airTracks = (time: number): RadarTrack[] => {
-    const ashore = radar.tracks(time), aloft = watch.tracks(time).filter(t => t.id === BEAR_ID).map(t => ({ ...t, by: SHACKLETON }));
+    const ashore = radar.tracks(time), aloft = watch.tracks(time).filter(t => isSovietAircraft(t.id)).map(t => ({ ...t, by: SHACKLETON }));
     const kept = aloft.filter(t => t.live || !ashore.some(other => other.id === t.id));
     return [...ashore.filter(t => !kept.some(other => other.id === t.id)), ...kept];
   };
@@ -65,7 +66,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     memory,
     get surfaceSearch() { return standIn ? SHACKLETON : NIMROD; },
     strangers: {
-      [BEAR_ID]: { report: "bear", reply: "bearSeen", identity: "bear", name: "Soviet Bear" },
+      [BEAR_ID]: { report: "bear", reply: "bearSeen", identity: "bear", name: "Soviet Bear", stay: "bearStay", escort: "escort" },
+      [BADGER_ID]: { report: "badger", reply: "badgerSeen", identity: "badger", name: "Soviet Badger", stay: "badgerStay", escort: "escortBadger" },
       [CRUISER_ID]: { report: "cruiser", reply: "cruiserReply", identity: "cruiser", name: "Soviet cruiser", sightNm: 2 },
     },
   });
@@ -94,13 +96,13 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
       radar.observe(time, () => [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
         // A stranger comes next, so escorts flying beside it do not hide it.
-        ...[...aircraft()].sort((a, b) => Number(b.id === BEAR_ID) - Number(a.id === BEAR_ID)).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
+        ...[...aircraft()].sort((a, b) => Number(isSovietAircraft(b.id)) - Number(isSovietAircraft(a.id))).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))]);
       const flying = (id: string) => aircraft().find(a => a.id === id && !a.state.down)?.state;
       watch.observe(time, () => {
         watchman = flying(SHACKLETON);
         // The player comes first here too, so a stranger alongside merges into the player's contact.
         return watchman ? [{ id: PLAYER_ENTITY_ID, north: flight.positionNed.x, east: flight.positionNed.y, altitude: flight.altitudeMeters },
-          ...aircraft().filter(a => a.id === BEAR_ID).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))] : [];
+          ...aircraft().filter(a => isSovietAircraft(a.id)).map(({ id, state }) => ({ id, north: state.north, east: state.east, altitude: state.altitude }))] : [];
       });
       standIn = !flying(NIMROD);
       search.observe(time, () => {

@@ -90,7 +90,7 @@ export interface RadioTrafficOptions {
   /** Patrol aircraft that finds ships. */
   surfaceSearch?: string;
   /** Aircraft and ships that are not friendly. The controller reports these and nothing else, and cannot name them until the listener has seen them: the listener's report, the reply, and the name from then on. */
-  strangers?: Readonly<Record<string, { report: string; reply: string; identity: string; name: string; sightNm?: number }>>;
+  strangers?: Readonly<Record<string, { report: string; reply: string; identity: string; name: string; sightNm?: number; /** The reply when the listener is to wait with an aircraft for the fighters, and when they are the fighter and see it home. */ stay?: string; escort?: string }>>;
   /** What was heard on earlier flights. */
   memory?: RadioMemory;
   /** Stations worked by a player are never spoken for. */
@@ -483,7 +483,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (type === "scramble") call(radar, leader + ":mission", [line(radar, leader, "sabreCall", "scramble")], 45, "prompt");
     if (type === "vector") vector(target);
     if (type === "identified") {
-      call(radar, leader + ":mission", [{ ...line(leader, radar, "bear"), contact: { id: target, name: options.strangers?.[target]?.name ?? "Soviet Bear", friendly: false } }, line(radar, leader, "patrol")], 60);
+      call(radar, leader + ":mission", [{ ...line(leader, radar, options.strangers?.[target]?.report ?? "bear"), contact: { id: target, name: options.strangers?.[target]?.name ?? "Soviet Bear", friendly: false } }, line(radar, leader, "patrol")], 60);
       // The controller knows from now on, whether or not the listener was in range to hear it.
       known.add(target);
       reported.set(target, time);
@@ -510,7 +510,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** The listener recognises a stranger by eye and tells the controller, who can name it until the track is long gone. */
   function sightings() {
     const { listener, time, tracks } = world, station = options.radar;
-    for (const [id, { report, reply, identity, name: title, sightNm = SIGHT_NM }] of Object.entries(options.strangers ?? {})) {
+    for (const [id, { report, reply, identity, name: title, sightNm = SIGHT_NM, stay: waitWith = reply, escort = reply }] of Object.entries(options.strangers ?? {})) {
       const ship = world.ships?.find(other => other.id === id), s = ship ? { ...ship, altitude: 0 } : state(id);
       if (!s) continue;
       const rangeNm = Math.hypot(distanceNm(s), (s.altitude - listener.altitude) / NM);
@@ -527,7 +527,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       const stay = !ship && fightersAfter(id) && mission()!.seen < TAKEN_OVER_SECONDS, mine = world.fighter?.target === id;
       // Everyone on the channel has now heard what it is, so it needs no further introduction.
       if (call(station, "contact", [{ ...line(listener.stationId, station, report),
-        contact: { id, name: title, friendly: false, surface: !!ship, position: { bearing: airContact(listener, s).bearing, rangeNm: distanceNm(s) } } }, line(station, listener.stationId, "player", mine ? "escort" : stay ? "bearStay" : reply)], 60, "prompt")) {
+        contact: { id, name: title, friendly: false, surface: !!ship, position: { bearing: airContact(listener, s).bearing, rangeNm: distanceNm(s) } } }, line(station, listener.stationId, "player", mine ? escort : stay ? waitWith : reply)], 60, "prompt")) {
         if (mine) looking.add(id);
         else if (stay) { looking.add(id); requested.add(id); } else looking.delete(id);
         known.add(id);

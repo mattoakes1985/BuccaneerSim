@@ -119,6 +119,10 @@
   "falcon:takeOver": {
    "at": 749.56435,
    "seconds": 3.34367
+  },
+  "badger": {
+   "at": 964.94082,
+   "seconds": 3.37882
   }
  },
  "pilot-sabre-two": {
@@ -497,6 +501,10 @@
   "falcon:player": {
    "at": 766.73859,
    "seconds": 1.35837
+  },
+  "badger": {
+   "at": 968.42848,
+   "seconds": 1.33515
   }
  },
  "ground-lossie": {
@@ -987,6 +995,22 @@
   "patrolOver": {
    "at": 961.23034,
    "seconds": 3.60163
+  },
+  "badger": {
+   "at": 979.69528,
+   "seconds": 1.0619
+  },
+  "badgerSeen": {
+   "at": 980.86603,
+   "seconds": 3.94971
+  },
+  "badgerStay": {
+   "at": 984.92458,
+   "seconds": 3.88054
+  },
+  "escortBadger": {
+   "at": 988.91397,
+   "seconds": 4.68893
   }
  },
  "pilot-jackal": {
@@ -1109,6 +1133,10 @@
   "breakingOff": {
    "at": 619.70018,
    "seconds": 1.44431
+  },
+  "badger": {
+   "at": 969.87247,
+   "seconds": 4.68662
   }
  },
  "pilot-lance": {
@@ -1911,6 +1939,10 @@
   "leavingStation": {
    "at": 947.08544,
    "seconds": 2.50458
+  },
+  "badger": {
+   "at": 974.66794,
+   "seconds": 4.9185
   }
  }
 }

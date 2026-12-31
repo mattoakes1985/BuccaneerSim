@@ -1,5 +1,5 @@
 /**
- * What the Soviets are up to, for reasons of their own. The Bear and the cruiser each choose something to do, get on with it whether
+ * What the Soviets are up to, for reasons of their own. The Bear, the Badger and the cruiser each choose something to do, get on with it whether
  * or not anyone is watching, and may change their minds because of what they meet. Nobody in Britain can see this state: the radar
  * station still knows only its tracks.
  * They see true positions, which stands in for their own radar and lookouts. State is plain data and is saved with the world.
@@ -8,7 +8,8 @@
  * Aims, chances, times and distances are provisional game values.
  */
 import { stepAutonomousAircraft, type AirWaypoint, type AutonomousAircraft } from "./autonomousAircraft.ts";
-import { BEAR_ID, bearVisit, chance, CRUISE, CRUISE_SPEED, ENTRY, FEET, LOW_SPEED, meetShip, SHIP, type Spot } from "./bearPatrol.ts";
+import { BADGER_ID, BADGER_STYLE, restingTrack } from "./badgerPatrol.ts";
+import { BEAR_ID, BEAR_STYLE, bearVisit, chance, ENTRY, FEET, meetShip, SHIP, type FlyingStyle, type Spot } from "./bearPatrol.ts";
 import { carrierPose } from "./carrier.ts";
 import { contacts, shipMotion } from "./fleet.ts";
 import { judge, nervousness, settle, type Heat, type Measures, type Verdict } from "./measures.ts";
@@ -38,6 +39,7 @@ interface Venture {
   /** How long Britain would take to answer this one while the player is away. */
   reply: number;
 }
+/** What the crew of a Soviet aircraft is doing. */
 export interface BearVenture extends Venture {
   aim: BearAim;
   route: AirWaypoint[];
@@ -80,9 +82,10 @@ export interface SovietState {
   /** Seconds they have been busy, counting the time between flights. */
   age: number;
   bear: BearVenture;
+  badger: BearVenture;
   ship: ShipVenture;
   /** What happened, newest last. */
-  notes: { at: number; note: Note; /** How the last Bear had fared, where that made this likelier. */ after?: Verdict }[];
+  notes: { at: number; note: Note; /** How the last aircraft of its type had fared, where that made this likelier. */ after?: Verdict; /** Left out for the Bear. */ by?: "badger" }[];
   /** World time up to which the time between flights has been lived. */
   caughtUp?: number;
   /** Their clock when the last flight ended. */
@@ -97,6 +100,7 @@ export interface SovietInput {
   time: number;
   seconds: number;
   bear?: AutonomousAircraft;
+  badger?: AutonomousAircraft;
   ship?: SurfaceShip;
   measures: Measures;
   /** Where tension is kept. */
@@ -121,12 +125,21 @@ const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
 const venture = (soviet: { seed: number; choices: number }): Venture => ({ nerve: chance(soviet.seed, soviet.choices++, 20), met: 0, decided: false, player: false, crowded: 0, here: 0, waited: undefined, reply: chance(soviet.seed, soviet.choices++, 20) < 0.2 ? NEVER : (2 + 14 * chance(soviet.seed, soviet.choices++, 20)) * MINUTE });
 
 /** They begin as they always have: the Bear on its way to look at Ark Royal and the cruiser watching the approaches. */
-export function createSovietState(seed: number, route = bearVisit(seed, 0), waypoint = ENTRY, bombs = 0, at = 0): SovietState {
+export function createSovietState(seed: number, route = bearVisit(seed, 0), waypoint = ENTRY, bombs = 0, at = 0, badger?: AutonomousAircraft): SovietState {
   const dice = { seed, choices: 0 };
   const bear = venture(dice), ship = venture(dice);
   return { ...dice, at, age: 0, notes: [],
     bear: { ...bear, aim: "ark", route, waypoint, goal: SHIP, reached: waypoint > SHIP, close: 0, alone: 0, judged: false, until: 0 },
+    badger: firstBadger(seed, badger),
     ship: { ...ship, aim: "watch", until: 25 * MINUTE + 35 * MINUTE * chance(seed, 0, 21), arrived: true, clear: true, bombs, lost: false } };
+}
+
+/** The Badger waits its turn far out, unless a link has started it on a visit. It draws its own numbers, so that nothing else changes. */
+function firstBadger(seed: number, badger?: AutonomousAircraft): BearVenture {
+  const crew = venture({ seed: seed ^ 0x2f6e2b1, choices: 0 }), rest = restingTrack(BADGER_STYLE);
+  const visiting = badger && badger.route.length > rest.length, route = visiting ? badger.route.map(w => ({ ...w })) : rest, waypoint = badger?.waypoint ?? 1;
+  return { ...crew, aim: visiting ? "ark" : "rest", route, waypoint, goal: visiting ? SHIP : 0, reached: visiting ? waypoint > SHIP : false, close: 0, alone: 0, judged: !visiting,
+    until: visiting ? 0 : (6 + 14 * chance(seed, 0, 26)) * MINUTE };
 }
 
 export function stepSoviets(soviet: SovietState, input: SovietInput): SovietEvent[] {
@@ -134,7 +147,7 @@ export function stepSoviets(soviet: SovietState, input: SovietInput): SovietEven
   soviet.at = input.time;
   soviet.age += input.seconds;
   settle(input.measures, input.seconds, input.heat);
-  if (input.bear) stepBear(soviet, input, input.bear, events);
+  for (const type of TYPES) { const aircraft = input[type.key]; if (aircraft) stepBear(soviet, input, type, aircraft, events); }
   if (input.ship) stepShip(soviet, input, input.ship, events);
   return events;
 }
@@ -149,9 +162,9 @@ function pick<T extends string>(soviet: SovietState, weights: Partial<Record<T, 
 }
 /** How the last Bear fared goes with what it helps to explain. */
 const EXPLAINED: Partial<Record<Note, readonly Verdict[]>> = { arkTurned: ["calm"], probeTurned: ["calm"], arkStayed: ["unanswered"], probeDeeper: ["unanswered"] };
-function note(soviet: SovietState, what: Note, measures?: Measures) {
-  const after = measures?.encounters.filter(e => e.who === BEAR_ID).at(-1)?.verdict;
-  soviet.notes.push({ at: soviet.age, note: what, ...(after && EXPLAINED[what]?.includes(after) ? { after } : {}) });
+function note(soviet: SovietState, what: Note, measures?: Measures, type = BEAR) {
+  const after = measures?.encounters.filter(e => e.who === type.id).at(-1)?.verdict;
+  soviet.notes.push({ at: soviet.age, note: what, ...(after && EXPLAINED[what]?.includes(after) ? { after } : {}), ...(type === BADGER ? { by: "badger" as const } : {}) });
   if (soviet.notes.length > KEPT_NOTES) soviet.notes.shift();
 }
 const conclude = (soviet: SovietState, { measures, heat, unattended }: SovietInput, who: string, verdict: Verdict, player: boolean, waited?: number) =>
@@ -160,7 +173,19 @@ const conclude = (soviet: SovietState, { measures, heat, unattended }: SovietInp
 const boldness = ({ measures: { confidence }, heat }: SovietInput, nerve: number) =>
   Math.max(0, 0.7 * confidence + 0.3 * nerve - 0.3 * nervousness(confidence, heat.tension / 100));
 
-// ---- The Bear ----
+// ---- The Bear and the Badger ----
+
+interface AircraftType {
+  id: string; key: "bear" | "badger"; style: FlyingStyle;
+  /** How likely it is to do each thing. A type does only what is listed. */
+  aims: Partial<Record<BearAim, number>>;
+  /** Metres per second on a run at the coast, and minutes between ventures, each from least to most. */
+  probeSpeed: readonly [number, number]; rest: readonly [number, number];
+}
+const BEAR: AircraftType = { id: BEAR_ID, key: "bear", style: BEAR_STYLE, aims: { ark: 3, probe: 1, pass: 1.5, cruiser: 1 }, probeSpeed: [170, 215], rest: [5, 25] };
+/** It goes for ships and the coast. The long patrols, and working with their own cruiser, are the Bear's. */
+const BADGER: AircraftType = { id: BADGER_ID, key: "badger", style: BADGER_STYLE, aims: { ark: 3, probe: 1.3, pass: 0.7 }, probeSpeed: [200, 235], rest: [12, 35] };
+const TYPES = [BEAR, BADGER];
 
 /** Fighters or the player this close, for this long, count as being met. The crew then takes a while to decide what to do about it. */
 const MET_METRES = 3000, MET_SECONDS = 20, DECIDE_SECONDS = 60;
@@ -170,65 +195,65 @@ const CROWDED_METRES = 110, CROWDED_SECONDS = 4;
 /** From here on Moray Radar could see it, so the wait for an answer begins. */
 const REACH_METRES = 125_000;
 /** Beyond Moray Radar's 70 NM. */
-const OUT: AirWaypoint = { north: 125_000, east: 85_000, altitude: CRUISE, speed: CRUISE_SPEED };
-const RESTING: AirWaypoint[] = [{ north: 150_000, east: 115_000, altitude: CRUISE, speed: CRUISE_SPEED }, { north: 185_000, east: 90_000, altitude: CRUISE, speed: CRUISE_SPEED }];
+const out = ({ cruise: altitude, cruiseSpeed: speed }: FlyingStyle): AirWaypoint => ({ north: 125_000, east: 85_000, altitude, speed });
 
-function fly(soviet: SovietState, bear: AutonomousAircraft, route: AirWaypoint[], goal: number) {
+function fly(soviet: SovietState, { key }: AircraftType, bear: AutonomousAircraft, route: AirWaypoint[], goal: number) {
   bear.route = route.map(w => ({ ...w }));
   bear.waypoint = 0;
-  Object.assign(soviet.bear, { route, waypoint: 0, goal });
+  Object.assign(soviet[key], { route, waypoint: 0, goal });
 }
 /** Out to sea first, clear of Caithness, then away north-east. */
-const homeFrom = (at: Spot): AirWaypoint[] =>
-  [{ north: Math.max(80_000, at.north + 25_000), east: Math.max(52_000, at.east + 12_000), altitude: CRUISE, speed: CRUISE_SPEED }, OUT];
+const homeFrom = (at: Spot, style: FlyingStyle): AirWaypoint[] =>
+  [{ north: Math.max(80_000, at.north + 25_000), east: Math.max(52_000, at.east + 12_000), altitude: style.cruise, speed: style.cruiseSpeed }, out(style)];
 const COAST_CLEAR = 14_000;
 /** Once round a place, starting from the side it is on. A moving place is met where it will be. */
-function orbit(from: AutonomousAircraft, radius: number, altitude: number, centre: (seconds: number) => Spot): AirWaypoint[] {
+function orbit(from: AutonomousAircraft, radius: number, altitude: number, speed: number, centre: (seconds: number) => Spot): AirWaypoint[] {
   const start = centre(0), bearing = Math.atan2(from.east - start.east, from.north - start.north);
-  const side = Math.sin(wrap(from.heading - bearing)) < 0 ? -1 : 1, quarter = radius * Math.SQRT2 / LOW_SPEED;
+  const side = Math.sin(wrap(from.heading - bearing)) < 0 ? -1 : 1, quarter = radius * Math.SQRT2 / speed;
   return [1, 2, 3, 4].map(i => {
     const { north, east } = centre(quarter * i), angle = bearing + side * i * Math.PI / 2;
     // Never over the coast.
-    return { north: Math.max(COAST_CLEAR, north + radius * Math.cos(angle)), east: east + radius * Math.sin(angle), altitude, speed: LOW_SPEED };
+    return { north: Math.max(COAST_CLEAR, north + radius * Math.cos(angle)), east: east + radius * Math.sin(angle), altitude, speed };
   });
 }
 /** A run at the coast that turns away `reach` metres from Lossiemouth. */
-function probe(soviet: SovietState, reach: number): AirWaypoint[] {
-  const bearing = roll(soviet, 28, 52) * Math.PI / 180, altitude = roll(soviet, 9_000, 30_000) * FEET, speed = roll(soviet, 170, 215);
+function probe(soviet: SovietState, { style, probeSpeed }: AircraftType, reach: number): AirWaypoint[] {
+  const bearing = roll(soviet, 28, 52) * Math.PI / 180, altitude = roll(soviet, 9_000, 30_000) * FEET, speed = roll(soviet, ...probeSpeed);
   const north = BASE.north + reach * Math.cos(bearing), east = BASE.east + reach * Math.sin(bearing);
-  return [{ north, east, altitude, speed }, { north: north + 6_000, east: east + 28_000, altitude, speed }, { north: 115_000, east: 110_000, altitude: CRUISE, speed: CRUISE_SPEED }];
+  return [{ north, east, altitude, speed }, { north: north + 6_000, east: east + 28_000, altitude, speed }, { north: 115_000, east: 110_000, altitude: style.cruise, speed: style.cruiseSpeed }];
 }
 
-function chooseAim(soviet: SovietState, input: SovietInput, bear: AutonomousAircraft) {
+function chooseAim(soviet: SovietState, input: SovietInput, type: AircraftType, bear: AutonomousAircraft) {
+  const { aims, style } = type, { cruise: CRUISE, cruiseSpeed: CRUISE_SPEED, lowSpeed: LOW_SPEED } = style;
   const last = soviet.notes.at(-1)?.note, mood = input.measures.confidence, tension = input.heat.tension / 100;
   const shipHere = input.ship && soviet.ship.aim !== "away" && !soviet.ship.lost;
   // A coast that nobody guarded is worth another look, and a cruiser in trouble needs one.
-  const aim = pick<BearAim>(soviet, { ark: 3, probe: (1 + 2 * mood) * (last === "probeUnmet" || last === "probeDeeper" ? 1.6 : last === "probeTurned" || last === "deeperTurned" ? 0.4 : 1),
+  const aim = pick<BearAim>(soviet, { ark: aims.ark, probe: aims.probe! * (1 + 2 * mood) * (last === "probeUnmet" || last === "probeDeeper" ? 1.6 : last === "probeTurned" || last === "deeperTurned" ? 0.4 : 1),
     // When things are tense they keep an eye on the ships that matter.
-    pass: 1.5 * (1 - 0.6 * tension), ...(shipHere ? { cruiser: last === "shipBombed" ? 6 : 1 + tension } : {}) });
+    pass: aims.pass! * (1 - 0.6 * tension), ...(shipHere && aims.cruiser ? { cruiser: last === "shipBombed" ? 6 : 1 + tension } : {}) });
   const crew = venture(soviet), bold = boldness(input, crew.nerve);
-  Object.assign(soviet.bear, crew, { aim, reached: false, close: 0, alone: 0, judged: false });
-  if (aim === "ark") fly(soviet, bear, meetShip(bear, soviet.seed, soviet.choices++, input.time), SHIP);
-  else if (aim === "probe") fly(soviet, bear, [{ north: 108_000 + roll(soviet, 0, 15_000), east: 70_000 + roll(soviet, 0, 25_000), altitude: CRUISE, speed: CRUISE_SPEED }, ...probe(soviet, 85_000 - 50_000 * bold)], 1);
+  Object.assign(soviet[type.key], crew, { aim, reached: false, close: 0, alone: 0, judged: false });
+  if (aim === "ark") fly(soviet, type, bear, meetShip(bear, soviet.seed, soviet.choices++, input.time, style), SHIP);
+  else if (aim === "probe") fly(soviet, type, bear, [{ north: 108_000 + roll(soviet, 0, 15_000), east: 70_000 + roll(soviet, 0, 25_000), altitude: CRUISE, speed: CRUISE_SPEED }, ...probe(soviet, type, 85_000 - 50_000 * bold)], 1);
   else if (aim === "cruiser") {
     const at = input.ship!.motion, spot = { north: at.north, east: at.east };
-    fly(soviet, bear, [{ north: 105_000, east: 80_000 + roll(soviet, -8_000, 8_000), altitude: 18_000 * FEET, speed: CRUISE_SPEED }, { ...spot, altitude: 3_000 * FEET, speed: LOW_SPEED },
-      ...orbit({ ...bear, north: spot.north + 1000, east: spot.east + 1000, heading: -2.4 }, 11_000, 3_000 * FEET, () => spot), ...homeFrom(spot)], 1);
+    fly(soviet, type, bear, [{ north: 105_000, east: 80_000 + roll(soviet, -8_000, 8_000), altitude: 18_000 * FEET, speed: CRUISE_SPEED }, { ...spot, altitude: 3_000 * FEET, speed: LOW_SPEED },
+      ...orbit({ ...bear, north: spot.north + 1000, east: spot.east + 1000, heading: -2.4 }, 11_000, 3_000 * FEET, LOW_SPEED, () => spot), ...homeFrom(spot, style)], 1);
   } else {
     const track: AirWaypoint[] = [{ north: 122_000, east: 40_000 + roll(soviet, 0, 25_000) }, { north: 75_000, east: 82_000 + roll(soviet, 0, 25_000) }, { north: 10_000, east: 122_000 + roll(soviet, 0, 10_000) }]
       .map(p => ({ ...p, altitude: CRUISE, speed: CRUISE_SPEED }));
-    fly(soviet, bear, roll(soviet) < 0.5 ? [...track, { ...track[2], north: -20_000, east: 185_000 }, { ...track[2], north: 90_000, east: 170_000 }] : [{ ...track[2], north: 60_000, east: 185_000 }, ...track.reverse(), OUT], 1);
+    fly(soviet, type, bear, roll(soviet) < 0.5 ? [...track, { ...track[2], north: -20_000, east: 185_000 }, { ...track[2], north: 90_000, east: 170_000 }] : [{ ...track[2], north: 60_000, east: 185_000 }, ...track.reverse(), out(style)], 1);
   }
 }
 
-function stepBear(soviet: SovietState, input: SovietInput, bear: AutonomousAircraft, events: SovietEvent[]) {
-  const plan = soviet.bear, { seconds } = input, was = plan.waypoint, finished = bear.waypoint === 0 && was === plan.route.length - 1;
+function stepBear(soviet: SovietState, input: SovietInput, type: AircraftType, bear: AutonomousAircraft, events: SovietEvent[]) {
+  const plan = soviet[type.key], { seconds } = input, was = plan.waypoint, finished = bear.waypoint === 0 && was === plan.route.length - 1;
   plan.waypoint = bear.waypoint;
   if (plan.aim === "rest") {
-    if (soviet.age >= plan.until) chooseAim(soviet, input, bear);
+    if (soviet.age >= plan.until) chooseAim(soviet, input, type, bear);
     return;
   }
-  if (finished) { finishBear(soviet, input, bear, events); return; }
+  if (finished) { finishBear(soviet, input, type, bear, events); return; }
 
   if (apart(bear, BASE) < REACH_METRES) plan.here += seconds;
   // Who is with it?
@@ -239,7 +264,7 @@ function stepBear(soviet: SovietState, input: SovietInput, bear: AutonomousAircr
   if (company) {
     if (plan.met < MET_SECONDS && plan.met + seconds >= MET_SECONDS) {
       plan.waited = plan.here;
-      events.push({ type: "met", who: BEAR_ID });
+      events.push({ type: "met", who: type.id });
     }
     plan.met += seconds;
     if (input.player && near(input.player) < MET_METRES) plan.player = true;
@@ -247,83 +272,86 @@ function stepBear(soviet: SovietState, input: SovietInput, bear: AutonomousAircr
   plan.close = input.player && near(input.player) < CROWDED_METRES ? plan.close + seconds : 0;
   if (plan.close >= CROWDED_SECONDS && !plan.crowded) {
     plan.crowded++;
-    note(soviet, "bearCrowded");
-    events.push({ type: "pressed", who: BEAR_ID });
+    note(soviet, "bearCrowded", undefined, type);
+    events.push({ type: "pressed", who: type.id });
   }
 
   const home = plan.waypoint >= plan.route.length - 2 && plan.reached;
-  if (home && plan.alone > GONE_SECONDS && apart(bear, BASE) > GOING_METRES) judgeBear(soviet, input, events);
+  if (home && plan.alone > GONE_SECONDS && apart(bear, BASE) > GOING_METRES) judgeBear(soviet, input, type, events);
   if (!plan.reached && plan.waypoint > plan.goal) {
     plan.reached = true;
-    if (plan.aim === "ark") note(soviet, "arkSeen");
+    if (plan.aim === "ark") note(soviet, "arkSeen", undefined, type);
     if (plan.aim === "cruiser") note(soviet, "cruiserVisit");
-    if (!plan.met && !home) pushOn(soviet, input, bear);
+    if (!plan.met && !home) pushOn(soviet, input, type, bear);
   }
   if (plan.decided || plan.met < DECIDE_SECONDS || plan.aim === "pass" || home) return;
   plan.decided = true;
   const bold = boldness(input, plan.nerve);
   if (roll(soviet) < 0.75 - 0.7 * bold + (plan.crowded ? 0.15 : 0)) {
-    note(soviet, plan.aim !== "probe" ? "arkTurned" : cameCloser(soviet) ? "deeperTurned" : "probeTurned", input.measures);
-    events.push({ type: "turnedBack", who: BEAR_ID });
+    note(soviet, plan.aim !== "probe" ? "arkTurned" : cameCloser(soviet, type) ? "deeperTurned" : "probeTurned", input.measures, type);
+    events.push({ type: "turnedBack", who: type.id });
     plan.reached = true;
-    fly(soviet, bear, homeFrom(bear), 0);
-  } else if (plan.aim === "probe") note(soviet, cameCloser(soviet) ? "deeperMet" : "probeMet");
+    fly(soviet, type, bear, homeFrom(bear, type.style), 0);
+  } else if (plan.aim === "probe") note(soviet, cameCloser(soviet, type) ? "deeperMet" : "probeMet", undefined, type);
 }
-/** This Bear had met nobody and come in closer. That is then part of the story of how it was met, not a story of its own. */
-function cameCloser({ bear, notes }: SovietState): boolean {
-  if (bear.goal !== 0) return false;
-  const at = notes.map(n => n.note).lastIndexOf("probeDeeper");
+/** This aircraft had met nobody and come in closer. That is then part of the story of how it was met, not a story of its own. */
+function cameCloser(soviet: SovietState, { key }: AircraftType): boolean {
+  const { notes } = soviet;
+  if (soviet[key].goal !== 0) return false;
+  const at = notes.map(n => (n.by ?? "bear") === key && n.note).lastIndexOf("probeDeeper");
   if (at >= 0) notes.splice(at, 1);
   return true;
 }
 
 /** It has what it came for and nobody has come. */
-function pushOn(soviet: SovietState, input: SovietInput, bear: AutonomousAircraft) {
-  const { aim, nerve } = soviet.bear, bold = boldness(input, nerve);
+function pushOn(soviet: SovietState, input: SovietInput, type: AircraftType, bear: AutonomousAircraft) {
+  const { style } = type, { aim, nerve } = soviet[type.key], bold = boldness(input, nerve);
   if (roll(soviet) > 0.25 + 0.6 * bold) return;
   if (aim === "ark") {
-    note(soviet, "arkStayed", input.measures);
-    fly(soviet, bear, [...orbit(bear, 13_000, 3_000 * FEET, after => carrierPose(input.time + after)), ...homeFrom(carrierPose(input.time))], 0);
+    note(soviet, "arkStayed", input.measures, type);
+    fly(soviet, type, bear, [...orbit(bear, 13_000, 3_000 * FEET, style.lowSpeed, after => carrierPose(input.time + after)), ...homeFrom(carrierPose(input.time), style)], 0);
   } else if (aim === "probe" && apart(bear, BASE) > 34_000) {
-    note(soviet, "probeDeeper", input.measures);
-    fly(soviet, bear, probe(soviet, Math.max(28_000, apart(bear, BASE) * roll(soviet, 0.5, 0.7))), 0);
+    note(soviet, "probeDeeper", input.measures, type);
+    fly(soviet, type, bear, probe(soviet, type, Math.max(28_000, apart(bear, BASE) * roll(soviet, 0.5, 0.7))), 0);
   }
 }
 
 /** One verdict for the whole venture, once it is on its way out and nobody is with it. */
-function judgeBear(soviet: SovietState, input: SovietInput, events: SovietEvent[]) {
-  const plan = soviet.bear;
+function judgeBear(soviet: SovietState, input: SovietInput, type: AircraftType, events: SovietEvent[]) {
+  const plan = soviet[type.key];
   if (plan.judged || plan.aim === "rest" || (plan.aim === "pass" && !plan.crowded)) return;
   plan.judged = true;
   const unmet = plan.met < MET_SECONDS && !plan.crowded;
   if (unmet) {
-    events.push({ type: "unanswered", who: BEAR_ID });
-    if (plan.aim === "probe" && plan.goal !== 0) note(soviet, "probeUnmet");
+    events.push({ type: "unanswered", who: type.id });
+    if (plan.aim === "probe" && plan.goal !== 0) note(soviet, "probeUnmet", undefined, type);
   }
-  conclude(soviet, input, BEAR_ID, unmet ? "unanswered" : plan.crowded ? "aggressive" : "calm", plan.player || plan.crowded > 0, plan.waited);
+  conclude(soviet, input, type.id, unmet ? "unanswered" : plan.crowded ? "aggressive" : "calm", plan.player || plan.crowded > 0, plan.waited);
 }
-function finishBear(soviet: SovietState, input: SovietInput, bear: AutonomousAircraft, events: SovietEvent[]) {
-  const plan = soviet.bear;
-  judgeBear(soviet, input, events);
-  if (plan.aim === "pass") note(soviet, "passed");
+function finishBear(soviet: SovietState, input: SovietInput, type: AircraftType, bear: AutonomousAircraft, events: SovietEvent[]) {
+  const plan = soviet[type.key];
+  judgeBear(soviet, input, type, events);
+  if (plan.aim === "pass") note(soviet, "passed", undefined, type);
   plan.aim = "rest";
   // The surer they are, and the tenser things are, the sooner they are back.
-  plan.until = soviet.age + roll(soviet, 5, 25) * MINUTE * (1 - 0.6 * Math.max(input.measures.confidence, input.heat.tension / 100));
-  fly(soviet, bear, RESTING, 0);
+  plan.until = soviet.age + roll(soviet, ...type.rest) * MINUTE * (1 - 0.6 * Math.max(input.measures.confidence, input.heat.tension / 100));
+  fly(soviet, type, bear, restingTrack(type.style), 0);
 }
 
 /** The time before another crew comes after one has been shot down. */
 const SHOT_DOWN_HOURS = 3;
 /** Someone British has shot it down without leave. The next to come is another aircraft, much later. */
-export function loseBear(soviet: SovietState, minds: { measures: Measures; heat: Heat }, bear: AutonomousAircraft): void {
-  note(soviet, "bearDowned");
-  conclude(soviet, { ...minds, time: soviet.at, seconds: 0, fighters: [] }, BEAR_ID, "attacked", true);
-  Object.assign(soviet.bear, { aim: "rest", judged: true, until: soviet.age + SHOT_DOWN_HOURS * 60 * MINUTE });
-  fly(soviet, bear, RESTING, 0);
+export function loseAircraft(soviet: SovietState, minds: { measures: Measures; heat: Heat }, id: string, bear: AutonomousAircraft): void {
+  const type = TYPES.find(t => t.id === id);
+  if (!type) return;
+  note(soviet, "bearDowned", undefined, type);
+  conclude(soviet, { ...minds, time: soviet.at, seconds: 0, fighters: [] }, id, "attacked", true);
+  Object.assign(soviet[type.key], { aim: "rest", judged: true, until: soviet.age + SHOT_DOWN_HOURS * 60 * MINUTE });
+  fly(soviet, type, bear, restingTrack(type.style), 0);
 }
-/** Another Bear, far out of everyone's sight, takes the place of the one that was lost. */
-export function replaceBear(lost: AutonomousAircraft): AutonomousAircraft {
-  const { down: _, ...bear } = lost, [from, to] = RESTING;
+/** Another of the same type, far out of everyone's sight, takes the place of the one that was lost. */
+export function replaceAircraft(lost: AutonomousAircraft): AutonomousAircraft {
+  const { down: _, ...bear } = lost, [from, to] = restingTrack(TYPES.find(t => t.style.aircraftId === lost.aircraftId)?.style ?? BEAR_STYLE);
   return { ...bear, ...from, heading: Math.atan2(to.east - from.east, to.north - from.north), bank: 0, pitch: 0, waypoint: 0, route: lost.route };
 }
 
@@ -525,7 +553,7 @@ function steerShip(soviet: SovietState, { time }: SovietInput, ship: SurfaceShip
  * The hours between two flights. Only the Soviets live through them: the clock, repairs and everyone else stand still.
  * It ends at the present world time, so nothing jumps once the flight begins. `salt` makes each return different.
  */
-export function passTime(soviet: SovietState, hours: number, time: number, minds: { measures: Measures; heat: Heat }, bear?: AutonomousAircraft, ship?: SurfaceShip, salt = 0): void {
+export function passTime(soviet: SovietState, hours: number, time: number, minds: { measures: Measures; heat: Heat }, bear?: AutonomousAircraft, ship?: SurfaceShip, salt = 0, badger?: AutonomousAircraft): void {
   // Whatever the player was doing with her when the flight ended is over.
   judgeVisit(soviet, { ...minds, time, seconds: 0, fighters: [] });
   soviet.seed = (soviet.seed ^ Math.imul(salt, 0x9e3779b1)) >>> 0;
@@ -543,9 +571,10 @@ export function passTime(soviet: SovietState, hours: number, time: number, minds
   const trackTime = ship?.trackTime;
   for (let i = 1; i <= seconds / dt; i++) {
     if (bear) stepAutonomousAircraft(bear, dt);
+    if (badger) stepAutonomousAircraft(badger, dt);
     if (i % 4) continue;
     if (ship && !soviet.ship.lost) sail(ship, 1);
-    stepSoviets(soviet, { time: time - seconds + i * dt, seconds: 1, bear, ship, fighters: [], unattended: true, ...minds });
+    stepSoviets(soviet, { time: time - seconds + i * dt, seconds: 1, bear, badger, ship, fighters: [], unattended: true, ...minds });
   }
   if (ship) ship.trackTime = trackTime!;
   soviet.caughtUp = time;

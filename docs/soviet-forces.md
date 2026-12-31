@@ -7,11 +7,14 @@ Soviet ships and aircraft have their own reasons for being here. They start, cha
 | | Aims | What changes their minds |
 |---|---|---|
 | Bear | look for Ark Royal, test the coast, visit the cruiser, or just pass by | Company may turn it back. If nobody comes it may circle the ship, or try the coast again closer in. |
+| Badger | look for Ark Royal, test the coast, or just pass by | As for the Bear. It is a jet: faster, lower over the ship (800 ft against 1,500 ft), and it rests longer between visits. |
 | Cruiser | watch the approaches, follow Ark Royal, come inshore, or leave | Calm shadowing for over three minutes may send her away once she is left alone. Two low passes make her stay. Bombs make her withdraw. |
 
 Each crew has its own nerve. With confidence and tension it sets the odds; nothing is certain. Rests, routes, heights and distances vary each time.
 
-Between flights they live through two to six hours. The world clock, repairs, tension and the British side stand still. Contacts and unfinished orders are cleared, because by then nobody knows where they are. A flight of under three minutes counts as a false start and nothing moves on. The same state and seed always play out the same way; the time between flights is what brings in something new, so opening the same save twice gives two different scenes. Scene links such as `?bear=` and `?cruiser=` begin as they always did.
+The Bear and the Badger plan separately, so both can be about at once. Lossiemouth has one pair of Phantoms to send. A pair seeing off the first can be sent straight on to the second, once it is well clear and if it took off less than 30 minutes ago (`SENT_AGAIN_SECONDS` in `src/theatre.ts`). Otherwise the second goes unmet unless the player goes. `src/badgerPatrol.ts` holds how the Badger flies, `AircraftType` in `src/sovietForces.ts` what each type does and how often. `?region=moray&start=airborne&objective=free&badger=0` brings one close, and `&inspect=badger` follows it.
+
+Between flights they live through two to six hours. The world clock, repairs, tension and the British side stand still. Contacts and unfinished orders are cleared, because by then nobody knows where they are. A flight of under three minutes counts as a false start and nothing moves on. The same state and seed always play out the same way; the time between flights is what brings in something new, so opening the same save twice gives two different scenes. Scene links such as `?bear=`, `?badger=` and `?cruiser=` begin as they always did.
 
 The start menu says what they did and, where it is known, why (`src/sovietSignals.ts`). The hours between two flights are lived when the menu opens, or at the start of the flight if the player is quicker.
 

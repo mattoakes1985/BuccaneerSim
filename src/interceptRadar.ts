@@ -22,7 +22,7 @@ const NM = 1852, DEG = Math.PI / 180;
 /** The search ahead of the nose, and how far a locked target can be followed before the aerial reaches its stops. */
 export const SCAN_AZIMUTH = 60 * DEG;
 const SCAN_ELEVATION = 30 * DEG, HOLD_ANGLE = 65 * DEG, SWEEP_SECONDS = 2;
-/** A Bear is a very large echo. */
+/** A Bear or a Badger is a very large echo. */
 export const RADAR_NM = 60;
 const SMALL_NM = 30, LOCK_LOST_SECONDS = 3, LOCK_CHECK_SECONDS = 0.25;
 const spec = { rangeNm: RADAR_NM, ceilingFt: 80_000, sweepSeconds: SWEEP_SECONDS, minElevation: -Math.PI / 2, beamWidth: 3 * DEG, rangeResolution: 300,
