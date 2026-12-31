@@ -100,7 +100,7 @@ Choose the Phantom and press **C** to enter the pilot view. The main panel is an
 model based on the FG.1 front station. Its pressed backing, removable instrument plates, radar
 bezel, switches and fasteners use one 1024 × 1024 atlas with baked ambient occlusion and paint
 wear. The [editable Blender source](../assets/phantom-main-panel.blend) is in `assets`. The
-1.97 MB [runtime GLB](../public/cockpit/phantom-main-panel.glb) contains 36,230 triangles in one
+2.00 MB [runtime GLB](../public/cockpit/phantom-main-panel.glb) contains 36,230 triangles in one
 primitive and loads through the shared asset loader.
 
 The [editable front cabin](../assets/phantom-front-cabin.blend) has a padded coaming, rolled canopy
@@ -118,7 +118,10 @@ Gilles Galvao's [Mk.7A seat photo study](https://master194.com/2026/08/08/martin
 supplied the seat shape and harness reference. The mounting and dimensions are game proportions
 adapted from the references.
 The enclosed station shares the player airframe's canopy bubbles, radome, intake shoulders and wing
-surfaces. Its fixed windscreen has a riveted bow, an armoured centre pane and glazed quarters. The
+surfaces. Its fixed windscreen has a slim, rolled bow with an exposed retaining flange, a recessed seal,
+closely spaced fasteners and separate jambs around the armoured centre pane. The port bracket and
+loom sit under the bow. The cabin and panel bakes pick out rubbed edges, patchy oxidation and fine
+abrasion on the metal surfaces. The
 optical reflector sits in a two-sided cradle on its projector housing. The lined footwell joins both sills and the
 forward and aft partitions. The pilot-view copy of the airframe excludes the source cabin,
 dial lenses and skin triangles that cross the footwell. A ray sweep checks the opaque cabin

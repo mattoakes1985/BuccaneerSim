@@ -1102,3 +1102,7 @@ The section-by-section photo review led to a wider scope chassis, a darker and t
 ## E15.1 · Blender front cabin · 2026-12-31
 
 Matt approved the revised main panel and reported a see-through footwell. The new cabin GLB adds the coaming, both canopy hoops and sills, consoles, seat and three separate control meshes. The floor, sidewalls and bulkheads form an opaque liner. The pilot-view airframe copy drops exterior triangles crossing the liner in cockpit coordinates. [Camera sweep](evidence/E15.1-phantom-blender-cabin.jpg) shows the footwell, seat and sidewalls from the established eye. Chrome also drew landscape and portrait phone-size viewports through WebGL2. Physical iPhone timing is pending.
+
+## E15.1 · Windscreen frame and weathered finish · 2026-12-31
+
+Matt approved the cabin apart from the front windscreen frame and asked for more weathered metal. The revised bow uses an exposed retaining flange, recessed seal, closer fastener spacing, slimmer jambs and the port-side bracket and wiring visible in his FG.1 photo. Both Blender assets now bake edge abrasion and oxidation into their existing atlases. [Matched frame and finish captures](evidence/E15.1-phantom-windscreen-weathering.jpg). The main panel triangle positions match the approved export exactly.
