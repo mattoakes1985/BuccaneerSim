@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { RELEASE_FOLDERS } from "../src/assetUrls.ts";
 
 interface Inventory { objects: number; bytes: number }
@@ -22,7 +23,40 @@ export async function publishedReleaseUrl(
   }
 }
 
-export async function resolveBuildAssetRelease(base: string, cwd: string): Promise<string> {
+/** How long a Render build waits for the upload of its own assets. Uploads take about two minutes. */
+const RENDER_WAIT_SECONDS = 480;
+
+/** Only Render deploys wait: a commit on main can be building before its upload has finished. */
+export function releaseWaitMs(env: Record<string, string | undefined>): number {
+  const set = env.ASSET_RELEASE_WAIT_SECONDS?.trim();
+  const seconds = set && Number.isFinite(Number(set)) ? Number(set) : env.RENDER === "true" ? RENDER_WAIT_SECONDS : 0;
+  return Math.max(0, seconds) * 1_000;
+}
+
+export interface Wait {
+  waitMs: number;
+  intervalMs?: number;
+  request?: typeof fetch;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<unknown>;
+}
+
+/** Ask again until the release is published or the time is up. An empty result means use local assets. */
+export async function waitForRelease(
+  base: string, version: string, inventory: Inventory,
+  { waitMs, intervalMs = 15_000, request = fetch, now = Date.now, sleep = delay }: Wait,
+): Promise<string> {
+  const deadline = now() + waitMs;
+  for (;;) {
+    const release = await publishedReleaseUrl(base, version, inventory, request);
+    const left = deadline - now();
+    if (release || left <= 0) return release;
+    console.info(`Waiting for asset release ${version} (up to ${Math.ceil(left / 1_000)} s more)`);
+    await sleep(Math.min(intervalMs, left));
+  }
+}
+
+export async function resolveBuildAssetRelease(base: string, cwd: string, wait: Wait = { waitMs: 0 }): Promise<string> {
   if (!base) return "";
   try {
     const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" });
@@ -37,7 +71,7 @@ export async function resolveBuildAssetRelease(base: string, cwd: string): Promi
       inventory.objects++;
       inventory.bytes += file.size;
     }
-    return await publishedReleaseUrl(base, version, inventory);
+    return await waitForRelease(base, version, inventory, wait);
   } catch {
     return "";
   }
