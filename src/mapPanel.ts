@@ -1,7 +1,7 @@
 /** The navigator's chart on the player's knee: drawn from the terrain data, with a pencilled plot on top. */
 import { CHART_CELL, CHART_CELLS, chartCorner, chartRow, GRID_ORIGIN, type Town } from "./navChart";
 import { addWaypoint, chartPoints, CONTACT_LIFE, courseText, createNavigation, layOff, NM, passWaypoint, plotContact, removeWaypoint, selectNext, steer, timeText,
-  type ChartPoint, type ContactCall, type NavigationState, type Place } from "./navigation";
+  reckoned, type ChartPoint, type ContactCall, type NavigationState, type Place } from "./navigation";
 import { createReckoning, FIX_ACCURACY, placeBelow, pressWatch, reckon, takeFix, watchSeconds, type Reckoning, type Stopwatch } from "./deadReckoning";
 import type { radarReports } from "./radarPicture";
 import type { InputCommand } from "./inputCommands";
@@ -151,7 +151,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   function drawChoices(): void {
     if (!tasks) return;
     const situation = { stores: tasks.stores(), order: tasks.order?.(), charges: tasks.charges?.(), runways: runways?.all ?? [], carrier: places().some(p => p.id === ARK_POINT),
-      contacts: nav.contacts.filter(c => now - c.time < CONTACT_LIFE).map(c => ({ ...c, rangeNm: steer(own, speed, c).rangeNm })) };
+      contacts: nav.contacts.filter(c => now - c.time < CONTACT_LIFE).map(c => reckoned(c, now)).map(c => ({ ...c, age: now - c.time, rangeNm: steer(own, speed, c).rangeNm })) };
     const here = nav.selected && !listing ? pointChoices(situation, nav.selected) : [];
     choices = here.length ? here : allChoices(situation);
     const keys = [...(here.length ? ["all"] : []), ...choices.map(choice => choice.key)];

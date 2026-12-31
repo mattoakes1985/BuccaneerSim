@@ -37,6 +37,10 @@ The Phantom flies as **Falcon One**, with a pilot's voice of its own, and is off
 stranger looked at she calls Falcon One before Sabre: answer *Scrambling* on the ground or *Intercepting* in the air, or just take off. She
 then gives steers until the radar has the contact. Within 1 NM the Bear is identified by eye; stay with it until it turns for home, and
 the job ends. Saying *Unable*, not answering for 90 seconds, taking too long, or leaving sends Sabre instead.
+Picking a stranger on the map is a job of the same kind, except that giving it up costs no trust. The controller calls either job off once
+the contact is more than 45 NM out and going home, unless you are within 5 NM of it, or once nobody has it on radar. The map only offers
+aircraft worth going after: seen in the last five minutes, and not already well on their way home. Between reports the navigator moves a
+mark along the way it was going, for five minutes at most.
 Link: `?region=moray&start=runway&objective=free&aircraft=phantom&bear=200`.
 
 | Key | Does | Phone |

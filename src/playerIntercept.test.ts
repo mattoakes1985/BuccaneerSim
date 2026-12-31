@@ -21,22 +21,24 @@ const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth
 const STEP = 1 / 30, NM = 1852, base = { ...createFlightState("runway", 0), aircraft: phantomDefinition.id, fuelKg: 5000 };
 
 /** A Phantom on the runway at Lossiemouth. It answers ten seconds after the call, takes off 30 s later, and flies to the Bear. */
-function sortie({ answer = "Scrambling" as string | null, takeOff = answer === "Scrambling", leave = false, seconds = 2400, seed = 2, locks = false, shoot = false } = {}) {
+function sortie({ answer = "Scrambling" as string | null, takeOff = answer === "Scrambling", leave = false, seconds = 2400, seed = 2, locks = false, shoot = false, pick = Infinity, speed = 300 } = {}) {
   flyAs(fighterRadioStation);
   const aircraft = createMorayAirTraffic(0, 200, seed), theatre = createMorayTheatre(field, () => 0, seed), lines: string[] = [], calls: SentRadio[] = [], shown: string[] = [];
   const find = (id: string) => aircraft.find(a => a.id === id)?.state, bear = find(BEAR_ID)!, watch = createCallWatch();
   const at = { north: 0, east: 0, altitude: 10 };
-  let north = 0, east = 0, asked: SentRadio | undefined, answered = false, task: PlayerTask = { objective: "free", contact: undefined, selected: "alpha", training: false }, reached = 0, sabreAt = 0;
+  let north = 0, east = 0, asked: SentRadio | undefined, answered = false, task: PlayerTask = { objective: "free", contact: undefined, selected: "alpha", training: false }, reached = 0, sabreAt = 0, farthest = 0, picked = false;
   for (let i = 1; i <= seconds / STEP; i++) {
-    const t = i * STEP, go = takeOff && !!asked && t > asked.simulationTime + 40, n = bear.north - at.north, e = bear.east - 600 - at.east, range = Math.hypot(n, e);
+    const t = i * STEP, go = t > pick || takeOff && !!asked && t > asked.simulationTime + 40, n = bear.north - at.north, e = bear.east - 600 - at.east, range = Math.hypot(n, e);
     if (go && leave && theatre.recognised(BEAR_ID)) { north = -250; east = 0; at.north += north * STEP; }
     else if (go) {
-      const step = Math.min(range, 300 * STEP);
+      const step = Math.min(range, speed * STEP);
       north = range ? n / range * step / STEP : 0; east = range ? e / range * step / STEP : 0;
       at.north += north * STEP; at.east += east * STEP;
       at.altitude += Math.max(-60, Math.min(60, bear.altitude - at.altitude)) * STEP;
       if (range < 1000) reached ||= t;
     }
+    if (task.objective === "contact") farthest = Math.max(farthest, Math.hypot(at.north, at.east) / NM);
+    if (t > pick && !picked) { picked = true; task = { ...task, objective: "contact", contact: BEAR_ID }; }
     const flight = { ...base, simulationTime: t, onGround: !go, altitudeMeters: at.altitude, positionNed: { x: at.north, y: at.east, z: -at.altitude }, velocityNed: { x: north, y: east, z: 0 } };
     const other = { north: at.north, east: at.east, altitude: at.altitude, speed: Math.hypot(north, east), northMps: north, eastMps: east, climbMps: 0 };
     for (const { state } of aircraft) state.sortie ? stepSortie(state, STEP, other, find) : stepAutonomousAircraft(state, STEP);
@@ -59,7 +61,7 @@ function sortie({ answer = "Scrambling" as string | null, takeOff = answer === "
   }
   flyAs(playerRadioStation);
   if (process.env.SHOW) { for (const c of calls) console.log(c.simulationTime.toFixed(0).padStart(5), transmissionCaption(c)); console.log(shown, { reached, sabreAt }); }
-  return { lines, shown, asked, sabreAt, reached, theatre, calls };
+  return { lines, shown, farthest, task, asked, sabreAt, reached, theatre, calls };
 }
 const inOrder = (lines: string[], texts: string[]) => {
   let at = -1;
@@ -96,6 +98,29 @@ test("the crew say when their own radar has it, and are given no more steers", (
   const { calls } = sortie({ locks: true, seconds: 900 }), at = calls.findIndex(c => c.text.includes("contact on our own radar"));
   assert.ok(at > 0);
   assert.ok(!calls.slice(at).some(c => c.clips?.includes("steer")));
+});
+test("a contact picked on the map while it is going home is called off, and is not chased out to sea", () => {
+  // Hardly faster than the Bear, so it would take the length of the North Sea to catch.
+  const { lines, shown, farthest, task, theatre } = sortie({ answer: null, pick: 1200, speed: 205, seconds: 3600 });
+  inOrder(lines, ["Leave the contact to Sabre", "It is going home. You are released"]);
+  assert.deepEqual(shown.slice(-2), ["IDENTIFY THE AIRCRAFT · FLY WITHIN 1 NM", "JOB OVER · IT HAS GONE · DO NOT FOLLOW"]);
+  assert.ok(farthest < 60, `flew ${farthest} NM out`);
+  assert.equal(task.objective, "free");
+  assert.ok(!theatre.measures.encounters.some(e => e.verdict === "abandoned"));
+});
+test("a contact picked on the map while it is coming in is a job like any other", () => {
+  const { shown } = sortie({ answer: "Unable", pick: 200, seconds: 1200 });
+  inOrder(shown, ["IDENTIFY THE AIRCRAFT", "IN SIGHT"]);
+  assert.ok(shown.at(-1)!.startsWith("JOB DONE"), shown.join(" / "));
+});
+test("a fighter is not offered an aircraft that has gone, or is well on its way home", () => {
+  const stores = createStores("free", "alpha", 0), plot = { id: "a", name: "Unidentified", friendly: false, time: 0, rangeNm: 40, north: 50 * NM, east: 0 };
+  const offered = (more: object, s = stores) => allChoices({ stores: s, contacts: [{ ...plot, ...more }], runways: [], carrier: false }).some(c => c.label.startsWith("INTERCEPT"));
+  assert.equal(offered({ track: { northMps: -150, eastMps: 0 } }), true);
+  assert.equal(offered({ track: { northMps: 150, eastMps: 0 } }), false);
+  assert.equal(offered({ track: { northMps: 150, eastMps: 0 }, north: 30 * NM }), true);
+  assert.equal(offered({ age: 600 }), false);
+  assert.equal(offered({ age: 600 }, { ...stores, objective: "contact", contact: "a" }), true);
 });
 test("shooting the Bear down is an attack without leave, and it is gone from the radio", () => {
   const { lines, shown, theatre } = sortie({ shoot: true, seconds: 1200 });

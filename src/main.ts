@@ -1103,6 +1103,8 @@ async function start(): Promise<void> {
       else
       realCall = watchCall(radioTraffic, CRUISER_ID, stores.objective === "contact" ? stores.contact : undefined, waiting ? "BACK TO THE EXERCISE" : station ? "BACK TO YOUR STATION" : "NOTHING ELSE FOR NOW · FREE FLIGHT", session.flight.simulationTime);
       if (realCall.over) {
+        // A mark for something that has gone would only lead the crew after it again.
+        if (stores.contact && stores.contact !== CRUISER_ID && !radioTraffic.recognised(stores.contact)) map?.rub(stores.contact);
         panel?.assign(waiting ?? station ?? { kind: "free" });
         const line = realCall.status?.state !== "done" ? "jobOver" : waiting ? "backToExercise" : station ? "backToStation" : "jobDone";
         panel?.warn({ keys: [line], caption: lineText(line) }, session.flight.simulationTime);
@@ -1145,7 +1147,7 @@ async function start(): Promise<void> {
     // The exercise keeps its own raiders plotted until one is dealt with.
     if (lock && !realCall.watched && !(isRaider(lock.id) && lock.friendly) && session.flight.simulationTime - lockPlottedAt >= 1) {
       lockPlottedAt = session.flight.simulationTime;
-      map?.plot([{ id: lock.id, name: contactName(lock.id, id => exercise?.raid?.raiders.find(r => r.id === id)?.name ?? (radioTraffic?.recognised(id) === false ? "Unidentified" : "Soviet Bear")), friendly: lock.friendly, altitudeFt: Math.round(lock.altitude / 0.3048),
+      map?.plot([{ id: lock.id, name: contactName(lock.id, id => exercise?.raid?.raiders.find(r => r.id === id)?.name ?? (radioTraffic?.recognised(id) === false ? "Unidentified" : "Soviet Bear")), friendly: lock.friendly, altitudeFt: Math.round(lock.altitude / 0.3048), track: { northMps: lock.northMps, eastMps: lock.eastMps },
         position: { bearing: Math.atan2(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) * 180 / Math.PI, rangeNm: Math.hypot(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) / 1852 } }]);
     }
     stores.mark = map?.fix();

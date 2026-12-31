@@ -13,6 +13,8 @@ export interface Job {
   outbound: number; away: number;
   /** Sabre has been sent to take over. */
   relief: boolean;
+  /** The player went after it unasked. Giving it up is then no broken promise. */
+  own?: boolean;
 }
 export type FighterEvent = { type: "fighter"; say: "call" | "late" | "left" | "over" | "relief"; target: string; /** The player had agreed to it, so it counts against them. */ broken?: boolean };
 export interface JobInput {
@@ -37,6 +39,10 @@ export interface JobInput {
 const ANSWER_SECONDS = 90, TAKE_OFF_SECONDS = 480, REACH_SECONDS = 1500, RELIEF_SECONDS = 720;
 /** Going home: away from base for this long and this far off, or simply far away and leaving. */
 const OUTBOUND_SECONDS = 45, OUTBOUND_NM = 25, LEAVING_NM = 45, CLOSING = 20;
+/** A player this near a contact that is leaving may finish the job, but not beyond the edge of the radar. */
+const NEARLY_NM = 5, FARTHEST_NM = 75;
+/** Going home with too much of a start to be worth following. Range is from base. */
+export const outOfReach = ({ rangeNm, closing }: { rangeNm: number; closing: number }): boolean => rangeNm > LEAVING_NM && closing < -CLOSING;
 const AWAY_NM = 15, AWAY_SECONDS = 60;
 
 export function createPlayerIntercept() {
@@ -53,18 +59,26 @@ export function createPlayerIntercept() {
       called = false;
       return true;
     },
+    /** The player has gone after a contact of their own accord, so the controller follows it through as if they had been asked. */
+    take(target: string, time: number): void {
+      if (job) return;
+      job = { target, calledAt: time, acceptedAt: time, outbound: 0, away: 0, relief: false, own: true };
+      called = true;
+    },
     step(input: JobInput): FighterEvent[] {
       if (!job) return [];
       const { time, seconds, contact, answer } = input, { target } = job, events: FighterEvent[] = [];
-      const say = (what: FighterEvent["say"], broken = false) => { events.push({ type: "fighter", say: what, target, ...(broken ? { broken } : {}) }); };
+      const say = (what: FighterEvent["say"], broken = false) => { events.push({ type: "fighter", say: what, target, ...(broken && !job!.own ? { broken } : {}) }); };
       const finish = () => { done.add(target); job = undefined; };
       if (!called) { called = true; say("call"); return events; }
       if (answer === "decline" && !job.acceptedAt) { finish(); return events; }
       // Setting off, or steering for it, says yes as well as words do.
       if (job.acceptedAt === undefined && (answer === "accept" || (input.onGround ? input.moving : input.heading === target))) job.acceptedAt = time;
       if (input.recognised) job.identifiedAt ??= time;
+      // Changing your mind about something nobody asked for needs no words.
+      if (job.own && job.identifiedAt === undefined && input.heading !== target) { finish(); return events; }
       if (job.identifiedAt === undefined) {
-        if (!contact || (contact.rangeNm > LEAVING_NM && contact.closing < -CLOSING)) { say("over"); finish(); }
+        if (!contact || (outOfReach(contact) && !((input.playerNm ?? Infinity) <= NEARLY_NM && contact.rangeNm < FARTHEST_NM))) { say("over"); finish(); }
         else if (job.acceptedAt === undefined ? time - job.calledAt > ANSWER_SECONDS : time - job.acceptedAt > REACH_SECONDS || (input.onGround && time - job.acceptedAt > TAKE_OFF_SECONDS)) { say("late", job.acceptedAt !== undefined); finish(); }
         return events;
       }
