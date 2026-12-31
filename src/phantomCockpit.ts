@@ -12,12 +12,14 @@ import { definitionOf } from "./aircraftRegistry";
 import { COCKPIT_GROUP, createCockpitEye, SCALE, type PilotCockpit } from "./cockpit";
 import { buildCockpitWarnings } from "./cockpitWarnings";
 import { buildDials, compassCard, gaugeDial, horizon, type Dial } from "./dials";
+import { mountPhantomCockpitExterior } from "./phantomCockpitExterior";
+import { finishPhantomCockpit } from "./phantomCockpitFinish";
 import { PHANTOM_EYE } from "./phantomAirframe";
 import { buildPhantomCockpitModel, PHANTOM_PANEL_Z } from "./phantomCockpitModel";
 import type { FlightState } from "./simulation";
 
 const DEG = 180 / Math.PI;
-const GLASS = { bottomWidth: .082, topWidth: .073, bottom: 2.878, top: 3.06, bottomZ: 6.664, topZ: 6.734 };
+const GLASS = { bottomWidth: .080, topWidth: .069, bottom: 2.854, top: 2.980, bottomZ: 6.589, topZ: 6.641 };
 
 const percent = (v: number) => String(v / 10);
 const small = { radius: 0.03, max: 100, step: 20, minorPerStep: 2, from: 20, to: 340 };
@@ -39,7 +41,7 @@ export interface PhantomCockpit extends PilotCockpit {
   radarMount: TransformNode;
 }
 
-export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture): PhantomCockpit {
+export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, exterior: TransformNode): PhantomCockpit {
   const root = new TransformNode("cockpit-root", scene);
   const body = new TransformNode("phantom-cockpit", scene);
   body.parent = root;
@@ -47,6 +49,8 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture):
   body.position.copyFrom(PHANTOM_EYE).scaleInPlace(-SCALE);
 
   const model = buildPhantomCockpitModel(scene, body);
+  const nearbyAirframe = mountPhantomCockpitExterior(body, exterior, environment);
+  const stencils = finishPhantomCockpit(scene, body, model.meshes);
   const glass = new Mesh("phantom-optical-combiner", scene), g = GLASS, shape = new VertexData();
   shape.positions = [[-1, 0], [1, 0], [1, .84], [.83, 1], [-.83, 1], [-1, .84]].flatMap(([x, t]) =>
     [x * (g.bottomWidth + (g.topWidth - g.bottomWidth) * t),
@@ -64,13 +68,15 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture):
   pane.reflectionTexture = environment;
   pane.environmentIntensity = .12;
   glass.material = pane;
+  glass.alphaIndex = 2;
   const outline = MeshBuilder.CreateLines("phantom-combiner-edge", {
     points: [...Array.from({ length: 6 }, (_, i) => Vector3.FromArray(shape.positions!, 3 * i)),
       Vector3.FromArray(shape.positions)],
   }, scene);
   outline.parent = body;
   outline.color = new Color3(.60, .70, .66);
-  outline.alpha = .22;
+  outline.alpha = .19;
+  outline.alphaIndex = 3;
 
   // The shared artwork and needle drives face +Z in their own space.
   const facing = new TransformNode("phantom-panel-face", scene);
@@ -84,10 +90,10 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture):
   alertsAt.position.set(.297, 2.142, 3.045);
   const warnings = buildCockpitWarnings(scene, alertsAt, 0);
 
-  const rendered = [...model.meshes, glass, outline, ...dials.meshes, ...warnings.meshes];
+  const rendered = [...model.meshes, stencils, glass, outline, ...dials.meshes, ...warnings.meshes];
   const lit = rendered.filter(mesh => mesh.material);
   const glow = scene.getGlowLayerByName("glow");
-  for (const mesh of rendered) {
+  for (const mesh of [...rendered, ...nearbyAirframe.meshes]) {
     mesh.renderingGroupId = COCKPIT_GROUP;
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.isPickable = false;
@@ -96,7 +102,7 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture):
   // One fill for the front station. The shared world lights provide
   // direction; a second cockpit shadow map would duplicate that render pass.
   const fill = new HemisphericLight("phantom-cockpit-fill", new Vector3(-.2, .94, -.3), scene);
-  fill.intensity = 1.15;
+  fill.intensity = .82;
   fill.groundColor = new Color3(.35, .36, .37);
   fill.includedOnlyMeshes = lit;
 
@@ -108,6 +114,7 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture):
       model.stick.rotation.x = -.20 * state.elevator;
       model.stick.rotation.z = -.23 * state.aileron;
       for (const throttle of model.throttles) throttle.rotation.x = -.33 + .72 * state.throttle;
+      nearbyAirframe.update();
       dials.update(state);
       warnings.update(alerts, seconds);
     },

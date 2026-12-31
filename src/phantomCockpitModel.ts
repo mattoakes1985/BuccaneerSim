@@ -1,4 +1,5 @@
 /** Front station in the player model's metres, +X starboard, +Y up, +Z forward. */
+import { Curve3 } from "@babylonjs/core/Maths/math.path.js";
 import { Color3 } from "@babylonjs/core/Maths/math.color.js";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
@@ -26,17 +27,19 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     const material = new StandardMaterial("phantom-" + name, scene);
     material.diffuseColor = Color3.FromInts(...rgb).toLinearSpace();
     material.emissiveColor = material.diffuseColor.scale(.20);
-    material.specularColor = new Color3(.10, .11, .12);
+    material.specularColor = new Color3(.045, .047, .047);
     material.specularPower = 36;
     material.backFaceCulling = false;
     return material;
   };
-  const shell = finish("shell", [94, 104, 111]);
-  const panel = finish("panel", [112, 120, 124]);
+  const shell = finish("shell", [76, 84, 86]);
+  const panel = finish("panel", [113, 116, 112]);
   const trim = finish("trim", [58, 65, 69]);
   const black = finish("coaming", [39, 44, 47]);
   const insert = finish("switch-panels", [58, 65, 66]);
   const metal = finish("hardware", [92, 95, 90]);
+  const seal = finish("canopy-seals", [37, 39, 36]);
+  const liner = finish("wall-liners", [65, 68, 62]);
   const ivory = finish("indices", [199, 190, 160]);
   const red = finish("red-controls", [156, 47, 37]);
   const yellow = finish("yellow-controls", [203, 160, 53]);
@@ -80,9 +83,11 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     part(mesh, material, parent);
   }
 
-  function rail(points: Point[], radius: number, material: StandardMaterial, parent = body) {
+  function rail(points: Point[], radius: number, material: StandardMaterial, parent = body, curved = false) {
+    const path = points.map(point => Vector3.FromArray(point));
     part(MeshBuilder.CreateTube("cockpit-rail", {
-      path: points.map(point => Vector3.FromArray(point)), radius, tessellation: 8, cap: Mesh.CAP_ALL,
+      path: curved ? Curve3.CreateCatmullRomSpline(path, 3, false).getPoints() : path,
+      radius, tessellation: 8, cap: Mesh.CAP_ALL,
     }, scene), material, parent);
   }
 
@@ -112,6 +117,31 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   box([0, 2.388, z + .011], [.201, .244, .022], panel);
   box([-.335, 2.345, z - .001], [.151, .105, .027], insert);
   box([.290, 2.364, z + .009], [.270, .165, .018], panel);
+  // Recessed instrument carriers, independent of the dial meshes. Their
+  // mounting screws and edges stand below the working faces.
+  for (const [x, y, w, h] of [[0, 2.464, .119, .112], [0, 2.341, .113, .101],
+    [-.169, 2.618, .099, .095], [.169, 2.618, .098, .095], [-.235, 2.515, .090, .087],
+    [.179, 2.509, .091, .087], [.291, 2.590, .079, .077], [.270, 2.498, .073, .073],
+    [.352, 2.498, .073, .073], [.270, 2.413, .073, .073], [.352, 2.413, .073, .073]]) {
+    box([x, y, z + .001], [w, h, .011], trim);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        knob([x + side * (w / 2 - .007), y + end * (h / 2 - .007), z - .006], .0036, .003, metal);
+      }
+    }
+  }
+  // The lower left panel carries a bank of status lenses and rotary
+  // selectors. They are recessed into the plate beside the working dials.
+  box([-.321, 2.457, z - .009], [.084, .139, .021], insert);
+  for (const x of [-.344, -.300]) {
+    for (let i = 0; i < 4; i++) {
+      const y = 2.490 - i * .020;
+      box([x, y, z - .022], [.025, .014, .006], black);
+      box([x, y + .002, z - .026], [.019, .005, .002], i === 3 ? red : liner);
+    }
+  }
+  knob([-.321, 2.429, z - .023], .013, .014, black);
+  box([-.321, 2.434, z - .032], [.003, .009, .002], ivory);
   for (const side of [-1, 1]) {
     const x = side * .398;
     box([x, 2.441, z + .026], [.075, .195, .075], trim);
@@ -137,80 +167,149 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     return [radarX + t * vx, radarY + t * vy, pz];
   });
   surface([surround, circle(radius + .009, z - .007)], insert);
-  surface([circle(radius + .009, z - .007), circle(radius, z + .006)], metal);
+  surface([circle(radius + .009, z - .007), circle(radius, z + .006)], trim);
   surface([circle(radius, z + .006), circle(radius, radarZ + PHANTOM_RADAR_BAY.depth)], shadow);
   box([radarX, radarY, radarZ + PHANTOM_RADAR_BAY.depth + .006], [.178, .174, .010], shadow);
   const radarMount = mount("phantom-radar-mount", PHANTOM_RADAR_BAY.center);
   for (const side of [-1, 1]) {
-    for (const y of [2.596, 2.696]) knob([side * .117, y, z - .015], .011, .016, metal);
+    for (const y of [2.596, 2.696]) {
+      knob([side * .117, y, z - .013], .0095, .013, black);
+      box([side * .117, y, z - .021], [.004, .012, .002], metal);
+    }
     box([side * .127, 2.739, z - .009], [.022, .006, .010], ivory);
   }
 
-  // Rolled anti-glare hood and lowered scuttle. The centre section stays
-  // below the datum of the windshield even with the head at the low stop.
-  surface([
-    [[-.444, 2.603, 6.716], [-.327, 2.688, 6.709], [-.166, 2.755, 6.711], [0, 2.776, 6.711], [.166, 2.755, 6.711], [.327, 2.688, 6.709], [.444, 2.603, 6.716]],
-    [[-.425, 2.620, 6.821], [-.302, 2.699, 6.835], [-.150, 2.757, 6.849], [0, 2.769, 6.861], [.150, 2.757, 6.849], [.302, 2.699, 6.835], [.425, 2.620, 6.821]],
-    [[-.400, 2.635, 7.026], [-.282, 2.692, 7.021], [-.144, 2.715, 7.052], [0, 2.719, 7.061], [.144, 2.715, 7.052], [.282, 2.692, 7.021], [.400, 2.635, 7.026]],
-  ], black);
-  rail([[-.448, 2.606, 6.713], [-.329, 2.691, 6.707], [-.168, 2.756, 6.710], [0, 2.778, 6.710],
-    [.168, 2.756, 6.710], [.329, 2.691, 6.707], [.448, 2.606, 6.713]], .014, black);
-  surface([
-    [[-.423, 2.620, 7.012], [-.235, 2.704, 7.022], [0, 2.725, 7.053], [.235, 2.704, 7.022], [.423, 2.620, 7.012]],
-    [[-.384, 2.588, 7.431], [-.209, 2.656, 7.431], [0, 2.679, 7.431], [.209, 2.656, 7.431], [.384, 2.588, 7.431]],
-    [[-.273, 2.474, 8.15], [-.136, 2.514, 8.15], [0, 2.522, 8.15], [.136, 2.514, 8.15], [.273, 2.474, 8.15]],
-    [[-.043, 2.360, 9.28], [-.022, 2.374, 9.28], [0, 2.377, 9.28], [.022, 2.374, 9.28], [.043, 2.360, 9.28]],
-  ], shell);
-  box([0, 2.792, 6.857], [.146, .035, .119], black);
-  for (const side of [-1, 1]) rail([[side * .065, 2.794, 6.819], [side * .063, 2.877, 6.657]], .007, trim);
-
-  // Three-piece windscreen frame with the slender pillars well outside the sight glass.
-  const arch: Point[] = [[-.470, 2.580, 6.497], [-.438, 2.836, 6.508], [-.355, 3.064, 6.527],
-    [-.232, 3.222, 6.541], [-.110, 3.294, 6.55], [0, 3.316, 6.554], [.110, 3.294, 6.55],
-    [.232, 3.222, 6.541], [.355, 3.064, 6.527], [.438, 2.836, 6.508], [.470, 2.580, 6.497]];
-  rail(arch, .020, trim);
-  rail(arch.map(([x, y, pz]) => [x * 1.026, y + .014, pz + .012]), .008, shell);
-  rail(arch.map(([x, y, pz]) => [x * .989, y - .008, pz - .020]), .003, metal);
-  rail(arch.map(([x, y, pz]) => [x * 1.058, y + .015, pz - 1.03]), .022, trim);
-  for (const [x, y, pz] of arch.slice(1, -1)) knob([x * .979, y - .012, pz - .024], .006, .005, metal);
+  // The real nose rises into the fixed windscreen. This is the padding
+  // and instrument shelf inside that skin, ending at the windscreen feet.
+  const hood: Point[][] = [
+    [[-.392, 2.595, 6.722], [-.290, 2.669, 6.715], [-.161, 2.754, 6.717], [0, 2.776, 6.718],
+      [.161, 2.754, 6.717], [.290, 2.669, 6.715], [.392, 2.595, 6.722]],
+    [[-.386, 2.598, 6.805], [-.284, 2.672, 6.819], [-.152, 2.751, 6.828], [0, 2.764, 6.833],
+      [.152, 2.751, 6.828], [.284, 2.672, 6.819], [.386, 2.598, 6.805]],
+    [[-.367, 2.557, 6.929], [-.266, 2.621, 6.941], [-.142, 2.679, 6.947], [0, 2.699, 6.949],
+      [.142, 2.679, 6.947], [.266, 2.621, 6.941], [.367, 2.557, 6.929]],
+  ];
+  surface(hood, black);
+  rail(hood[0], .012, black, body, true);
+  rail(hood[0].map(([x, y, z]) => [x * .985, y - .014, z + .008]), .004, liner, body, true);
+  box([0, 2.791, 6.692], [.148, .035, .104], black);
   for (const side of [-1, 1]) {
-    rail([[side * .233, 3.222, 6.536], [side * .253, 3.084, 6.695],
-      [side * .273, 2.896, 6.879], [side * .296, 2.686, 7.048]], .013, trim);
-    rail([[side * .479, 2.608, 5.408], [side * .481, 2.616, 5.891], [side * .470, 2.580, 6.497],
-      [side * .391, 2.631, 7.067], [side * .295, 2.688, 7.049]], .020, trim);
-    rail([[side * .234, 3.230, 5.511], [side * .252, 3.242, 6.028], [side * .233, 3.222, 6.531]], .010, trim);
+    rail([[side * .064, 2.799, 6.668], [side * .069, 2.867, 6.596]], .007, trim);
+    // Close the space below the rolled hood. This lip joins the cowl
+    // and the instrument shoulders without crossing the radar aperture.
+    surface([
+      [[side * .133, 2.754, 6.721], [side * .281, 2.669, 6.720], [side * .391, 2.595, 6.728]],
+      [[side * .133, 2.656, 6.788], [side * .287, 2.650, 6.788], [side * .400, 2.573, 6.790]],
+    ], black);
+  }
 
+  // Behind the flight instruments the window frame mates to a curved
+  // canopy sill. The rising profile follows the licensed player shell.
+  const sill = [[5.10, .445, 2.941], [5.36, .461, 2.907], [5.68, .465, 2.862],
+    [6.03, .466, 2.801], [6.25, .464, 2.766], [6.47, .462, 2.745],
+    [6.69, .432, 2.690], [6.96, .416, 2.632]] as const;
+  const arch: Point[] = [[-.458, 2.742, 6.462], [-.437, 2.871, 6.500], [-.366, 3.006, 6.493],
+    [-.272, 3.107, 6.454], [-.135, 3.166, 6.420], [0, 3.185, 6.410], [.135, 3.166, 6.420],
+    [.272, 3.107, 6.454], [.366, 3.006, 6.493], [.437, 2.871, 6.500], [.458, 2.742, 6.462]];
+  // The sculpted inner bow has depth and a narrow recessed seal. The
+  // opaque frame and glazing beyond it are the player airframe's own.
+  surface([arch.map(([x, y, z]) => [x, y, z + .024]), arch.map(([x, y, z]) => [x, y, z - .028]),
+    arch.map(([x, y, z]) => [x * .967, y - .024, z - .031]),
+    arch.map(([x, y, z]) => [x * .961, y - .033, z + .011])], trim);
+  rail(arch.map(([x, y, z]) => [x * .965, y - .024, z - .033]), .007, seal, body, true);
+  for (const [x, y, z] of arch.slice(1, -1)) knob([x * .985, y - .012, z - .039], .0042, .0035, metal);
+  box([0, 3.159, 6.379], [.102, .037, .018], black, body, .12);
+  box([0, 3.157, 6.368], [.085, .025, .004], liner, body, .12);
+  for (const side of [-1, 1]) {
+    for (const [x, y, z] of [[.25, 3.081, 6.407], [.43, 2.825, 6.442]]) {
+      box([side * x, y, z], [.035, .021, .022], black);
+      box([side * x, y, z - .013], [.023, .012, .004], metal);
+    }
+    // Flat centre windscreen posts swept down to the front pressure deck.
+    // The outer side lights run to the sill, without a bar across the pane.
+    const post: Point[] = [[side * .130, 3.173, 6.425], [side * .097, 3.097, 6.533], [side * .094, 3.040, 6.637], [side * .108, 2.958, 6.792],
+      [side * .122, 2.826, 7.049], [side * .137, 2.633, 7.325]];
+    surface([post.map(([x,y,z]) => [x - .007, y, z]),
+      post.map(([x,y,z]) => [x + .007, y, z]),
+      post.map(([x,y,z]) => [x + .009, y - .013, z - .009]),
+      post.map(([x,y,z]) => [x - .008, y - .012, z - .010])], trim);
+    rail(post.map(([x,y,z]) => [x, y - .012, z - .012]), .0047, seal, body, true);
+    surface(sill.map(([z, x, y]): Point[] => [
+      [side * (x - .069), y - .075, z], [side * (x - .060), y - .020, z],
+      [side * (x - .026), y + .002, z], [side * (x + .009), y - .012, z],
+      [side * (x + .013), y - .095, z],
+    ]), black);
+    rail(sill.map(([z, x, y]) => [side * (x - .020), y + .003, z]), .007, seal, body, true);
+    // Riveted side skins connect the sill to the console tray instead of
+    // opening onto the sky. The lower panels angle in around the pilot.
+    surface(sill.map(([z, x, y]): Point[] => [
+      [side * (x - .057), y - .061, z], [side * (x - .049), y - .157, z],
+      [side * (x - .029), Math.min(2.345, y - .13), z], [side * (x - .057), 1.979, z],
+    ]), liner);
+    for (const [z, x, y] of sill.slice(0, -1)) {
+      knob([side * (x - .056), y - .051, z + .038], .0047, .006, metal);
+      knob([side * (x - .056), y - .051, z + .100], .0047, .006, trim);
+    }
+    rail([[side * .323, 2.755, 5.44], [side * .328, 2.648, 5.90],
+      [side * .336, 2.533, 6.25], [side * .348, 2.441, 6.53]], .006, seal, body, true);
+    // Stiffeners and bolted access covers catch light just under the
+    // sill. The side lining carries them through to the rear bulkhead.
+    for (const [z, x, y] of [[5.47, .414, 2.714], [5.89, .420, 2.643], [6.28, .422, 2.574]]) {
+      surface([
+        [[side * x, y + .056, z - .123], [side * x, y + .042, z + .112]],
+        [[side * (x - .015), y - .062, z - .123], [side * (x - .016), y - .075, z + .112]],
+      ], insert);
+      for (const dz of [-.103, .089]) {
+        knob([side * (x - .005), y + .038, z + dz], .0045, .003, metal, body, true);
+      }
+    }
+    rail([[side * .391, 2.637, 5.28], [side * .411, 2.568, 5.67], [side * .418, 2.516, 6.00],
+      [side * .414, 2.486, 6.36], [side * .399, 2.434, 6.61]], .0055, metal, body, true);
+    // Interior canopy latch lever and boss on the starboard sill.
+    if (side > 0) {
+      box([.337, 2.608, 6.049], [.050, .047, .086], trim, body, -.12);
+      rail([[.316, 2.629, 6.073], [.305, 2.683, 6.047], [.311, 2.725, 5.973]], .009, black);
+      box([.310, 2.731, 5.955], [.041, .018, .043], black, body, -.17);
+    }
 
     // Sidewalls close down into the footwell; removable switch trays sit
     // beside the knees, with the paired throttles on the port tray.
     const tray = (pz: number, inner: number, outside: number, y: number): Point[] =>
       [[side * inner, 1.966, pz], [side * inner, y, pz], [side * outside, y + .035, pz],
         [side * outside, 2.586, pz]];
-    surface([tray(5.45, .242, .489, 2.227), tray(5.82, .258, .489, 2.224),
-      tray(6.15, .250, .484, 2.239), tray(6.46, .233, .468, 2.289), tray(6.738, .290, .423, 2.389)], shell);
-    surface([[[side * .489, 1.963, 5.425], [side * .489, 2.586, 5.425]],
-      [[side * .484, 1.963, 6.15], [side * .484, 2.586, 6.15]],
-      [[side * .423, 1.963, 6.738], [side * .423, 2.52, 6.738]]], shell);
-    for (const [pz, x, y, width, len] of [[5.65, .370, 2.263, .181, .216], [5.914, .37, 2.265, .175, .245],
-      [6.19, .353, 2.274, .162, .242], [6.438, .347, 2.319, .147, .216]]) {
+    surface([tray(5.22, .230, .426, 2.227), tray(5.82, .251, .432, 2.224),
+      tray(6.15, .243, .431, 2.239), tray(6.46, .228, .425, 2.289), tray(6.738, .272, .414, 2.389)], shell);
+    for (const [pz, x, y, width, len] of [[5.55, .302, 2.261, .128, .225], [5.83, .302, 2.260, .130, .245],
+      [6.15, .302, 2.274, .134, .264], [6.448, .303, 2.321, .121, .223]]) {
       box([side * x, y, pz], [width, .016, len], insert);
       for (const edge of [-1, 1]) {
         knob([side * (x + edge * (width / 2 - .011)), y + .01, pz - len / 2 + .022], .005, .006, metal, body, true);
         knob([side * (x + edge * (width / 2 - .011)), y + .01, pz + len / 2 - .022], .005, .006, metal, body, true);
       }
-      if (side < 0 && pz === 6.19) continue;
+      if (side < 0 && pz === 6.15) continue;
       for (const lane of [-1, 0, 1]) {
-        knob([side * (x + lane * .042), y + .015, pz - .034], .012, .013, black, body, true);
-        box([side * (x + lane * .042), y + .024, pz - .034], [.002, .002, .013], ivory);
-        rail([[side * (x + lane * .036), y + .013, pz + .033], [side * (x + lane * .036), y + .038, pz + .023]], .0035, metal);
+        knob([side * (x + lane * .038), y + .015, pz - .034], .012, .013, black, body, true);
+        box([side * (x + lane * .038), y + .024, pz - .034], [.002, .002, .013], ivory);
+        rail([[side * (x + lane * .034), y + .013, pz + .033], [side * (x + lane * .034), y + .038, pz + .023]], .0035, metal);
       }
       box([side * x, y + .019, pz + .072], [.022, .017, .021], pz > 6.3 ? red : trim);
     }
-    box([side * .426, 2.458, 6.509], [.059, .036, .192], trim, body, -.16);
+    box([side * .358, 2.452, 6.492], [.031, .032, .161], trim, body, -.16);
   }
   box([0, 1.958, 6.11], [.53, .055, 1.46], trim);
   box([0, 2.074, 6.753], [.576, .216, .062], trim);
-  box([0, 2.277, 5.435], [.965, .660, .070], shell);
+  // Canted aft pressure bulkhead, seat rails and canopy hinge cover.
+  surface([
+    [[-.448, 1.968, 5.386], [-.446, 2.277, 5.333], [-.441, 2.694, 5.246], [-.442, 2.931, 5.202]],
+    [[.448, 1.968, 5.386], [.446, 2.277, 5.333], [.441, 2.694, 5.246], [.442, 2.931, 5.202]],
+  ], shell);
+  box([0, 2.919, 5.246], [.882, .073, .146], trim, body, -.14);
+  for (const side of [-1, 1]) {
+    box([side * .266, 2.581, 5.285], [.114, .224, .042], liner, body, -.22);
+    rail([[side * .319, 2.861, 5.243], [side * .318, 2.640, 5.313],
+      [side * .306, 2.436, 5.389], [side * .283, 2.324, 5.492]], .009, seal, body, true);
+    box([side * .242, 2.904, 5.235], [.068, .050, .065], black, body, -.14);
+  }
   for (const side of [-1, 1]) {
     box([side * .141, 2.046, 6.665], [.101, .036, .087], trim, body, .73);
     box([side * .138, 2.072, 6.639], [.090, .013, .011], metal, body, .73);
@@ -245,8 +344,8 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   knob([.024, .341, -.053], .010, .011, black, stick, true);
   knob([-.017, .343, -.048], .009, .011, red, stick, true);
 
-  box([-.353, 2.284, 6.185], [.165, .037, .230], trim);
-  const throttles = [-.391, -.331].map((x, i) => {
+  box([-.302, 2.284, 6.185], [.126, .037, .230], trim);
+  const throttles = [-.331, -.278].map((x, i) => {
     const lever = mount(i ? "phantom-starboard-throttle" : "phantom-port-throttle", [x, 2.306, 6.179]);
     box([x, 2.304, 6.184], [.026, .008, .186], black);
     rail([[0, 0, 0], [0, .076, -.005], [0, .118, .014]], .012, metal, lever);

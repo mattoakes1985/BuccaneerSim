@@ -7,7 +7,7 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 E15.1 radar, missiles and the scramble, in review on `claude/project-thread-y69far`, on top of the front cockpit: the Phantom flies as Falcon One (`flyAs` in `src/radioStations.ts`), is scrambled to the Bear before Sabre, and has a radar and missiles. `src/playerIntercept.ts` is the job, `src/fighter.ts` the weapons, `src/radarScope.ts` the screen on Codex's `radarMount`. See [phantom.md](../docs/phantom.md#the-scramble). User flight pending. Next: combat air patrol as the Phantom's second mission (agreed by Matt 2026-12-31).
 
-E15.1 front cockpit is in review on `codex/phantom-front-cockpit`. The Phantom uses its existing eye and live dials with a new front station and optical sight. The empty centre radar mount is documented in [phantom.md](../docs/phantom.md#radar-mounting). User flight and physical phone performance remain open.
+E15.1 Phantom cockpit enclosure follows #120 and the merged radar and player exterior. The pilot view shares the current airframe's canopy and nearby skin, with fitted sills, liners and an aft partition. The pilot eye and radar mount are the same. See [enclosure research](research/2026-12-31-phantom-cockpit-enclosure.md). User visual review and physical phone performance are open.
 
 The player's Phantom now wears the computer-flown pair's Royal Navy exterior, with moving surfaces and gear doors, on `claude/project-thread-sz9y5g`. User flight pending.
 

@@ -1070,3 +1070,9 @@ The player's Phantom loads the same XT869 model as the computer-flown pair. The 
 Checked by unit tests and by views of the model in six poses, in headless Chrome. Not flown by the user, and not run on a physical phone. The first version of the model had its legs 1.1 m too close together; the main legs moved 0.75 m aft and the nose leg 0.3 m forward, which shortened the airbrakes.
 
 On a sideways phone the Phantom's guidance line sits beside the instruments and voices sit on the bottom edge, so neither covers the horizon or compass. Phones under 780 pixels wide move only the voices.
+
+## E15.1 · Closed Phantom front station · 2026-12-31
+
+Matt found the first front station's layout acceptable and its construction unconvincing. The revised station follows the FG.1 references and the player's current canopy and forward skin. The old exterior cockpit fittings are cut from the pilot copy. The new inner windshield frame, sill seals, angled liners, latches, aft bulkhead and stepped instrument carriers make a continuous enclosure. Claude's active radar is still mounted to the original 164 mm by 95 mm recess, and both eye transforms keep their prior values.
+
+[Research and sources](research/2026-12-31-phantom-cockpit-enclosure.md) record the areas fitted against the licensed model and the XV591 photographs. [Comparison](evidence/E15.1-phantom-enclosure.jpg) includes pilot-eye, side and touch views with the live scope. Typecheck, production build and 586 tests passed. The enclosure test checks forward, side, aft and radar rays. Physical phone frame rate and Matt's visual review are open.
