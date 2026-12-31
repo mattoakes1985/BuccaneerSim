@@ -1067,4 +1067,6 @@ Checked by unit tests, by simulated interceptions run through the theatre, and i
 
 The player's Phantom loads the same XT869 model as the computer-flown pair. The stick, pedals, flaps, airbrakes and gear move its surfaces and doors through `phantomPose`. Wheel positions, shadow, nozzles, wing tips and outside eye point follow the new model. Tanks, pylons and missiles are separate nodes. Unused textures are gone and the missiles' 4096-pixel sheet is reduced, so the file went from 7.8 MB to 4.2 MB. The computer-flown pair's tailplane moved the wrong way in a climb and now follows the pitch. The cockpit's screws and rails no longer glare.
 
-Checked by unit tests and by views of the model in six poses, in headless Chrome. Not flown by the user, and not run on a physical phone. The nose leg stands about 1.1 m too close to the main legs.
+Checked by unit tests and by views of the model in six poses, in headless Chrome. Not flown by the user, and not run on a physical phone. The first version of the model had its legs 1.1 m too close together; the main legs moved 0.75 m aft and the nose leg 0.3 m forward, which shortened the airbrakes.
+
+On a sideways phone the Phantom's guidance line sits beside the instruments and voices sit on the bottom edge, so neither covers the horizon or compass. Phones under 780 pixels wide move only the voices.

@@ -725,6 +725,7 @@ async function start(): Promise<void> {
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
+  document.body.classList.toggle("is-phantom", phantom);
   const updateStores = missionsEnabled && !phantom ? createStoreView(scene, aircraft) : undefined;
   const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), phantom ? 0 : plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown") || (hasTraffic && plan.start === "approach"); placeShips(world, load); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));

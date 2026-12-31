@@ -19,8 +19,8 @@ import type { FlightState } from "./simulation";
 
 /** The computer-flown pair's model: andertan's Phantom, CC BY 4.0, as an FG.1 of 892 NAS. See public/models/CREDITS.md. */
 const MODEL_URL = "/models/phantom-patrol.glb";
-/** From the model's origin, on the ground under the main wheels, to the aircraft's centre of gravity with the legs loaded. */
-const MOUNT = new Vector3(0, -2.2, -0.85);
+/** From the model's origin, on the ground 0.75 m ahead of the main wheels, to the aircraft's centre of gravity with the legs loaded. */
+const MOUNT = new Vector3(0, -2.2, -0.1);
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z).addInPlace(MOUNT);
 /** Drop tanks are left off: the fuel figure is for the internal tanks. */
 const UNUSED = ["tanks"];

@@ -89,7 +89,7 @@ The missiles hang at `PHANTOM_RAILS` in `src/phantomAirframe.ts` and are drawn b
 The player and the computer-flown pair share `public/models/phantom-patrol.glb`, XT869 of 892 Naval Air Squadron in 1973, made by
 `scripts/build-phantom-patrol.py`. `src/phantomRig.ts` moves its parts: `phantomPose` reads the player's controls, and `bindPhantomRig`
 works them out from a computer-flown aircraft's phase of flight. Hanging things are nodes of their own: `tanks`, `pylons`, `sidewinders`
-and `sparrows`. The inboard pylons stand 1.15 m forward of the source's, clear of the wheel wells. The wheelbase is about 1.1 m short.
+and `sparrows`. The inboard pylons stand 0.15 m forward of the source's, clear of the wheel wells. The wheelbase is 7.02 m; the real one is 7.07 m.
 
 `public/models/phantom-player.glb`, the first exterior in US paint, is no longer loaded. It is kept until Matt has accepted this one.
 

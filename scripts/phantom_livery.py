@@ -25,7 +25,8 @@ def side_coordinates(z, y, sign):
 
 
 def wing_coordinates(x, z, upper):
-    return 1024 + (1 if upper else -1) * 127 * x, (1302 if upper else 1745) - 46 * z
+    # Nose up on the page: +X, the left wing, is on the left from above and on the right from below.
+    return 1024 + (-1 if upper else 1) * 127 * x, (1302 if upper else 1745) - 46 * z
 
 
 def side_uv(skin, sign):
