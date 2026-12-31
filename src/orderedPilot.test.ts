@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attackCourse, createOrderedPilot, HEIGHTS_FT, ordersFrom, safeHeight, stepOf, turnTo, type PilotOrders } from "./orderedPilot.ts";
+import { attackCourse, createOrderedPilot, HEIGHTS_FT, ordersFrom, stepOf, turnTo, type PilotOrders } from "./orderedPilot.ts";
 import { CRUISER_TARGET } from "./fleet.ts";
-import { advanceFixedStep, createFlightState, type FlightState } from "./simulation.ts";
+import { advanceFixedStep, createFlightState, selectConfiguration, type FlightState } from "./simulation.ts";
 import { createStores, releaseStores, selectedShip, stepStores, strikeGuide } from "./stores.ts";
 
 const FT = 0.3048, DEG = Math.PI / 180;
@@ -33,7 +33,38 @@ test("told to stay low, he still clears high ground in the way and comes down ag
   const end = fly(cruise(150), { heading: 0, heightFt: 300, knots: 420 }, 220, hill, s => { least = Math.min(least, s.altitudeMeters - hill(s.positionNed.x)); });
   assert.ok(least > 60, String(least));
   assert.ok(Math.abs(end.altitudeMeters - 300 * FT) < 12);
-  assert.equal(safeHeight(300, 0), 300 * FT);
+});
+
+const rolling = (n: number) => Math.max(0, 260 + 180 * Math.sin(n / 2600));
+test("over land a low order is flown above the ground, not swapped for one that clears the highest hill about", () => {
+  let least = Infinity, sum = 0, ticks = 0;
+  fly(createFlightState("airborne", 0, { altitudeMetres: rolling(0) + 92, headingRadians: 0, speedMps: 216 }), { heading: 0, heightFt: 300, knots: 420 }, 150, rolling, s => {
+    if (s.simulationTime < 20) return;
+    const above = (s.altitudeMeters - rolling(s.positionNed.x)) / FT;
+    least = Math.min(least, above); sum += above; ticks++;
+  });
+  assert.ok(least > 180, `least ${least}`);
+  assert.ok(sum / ticks < 420, `mean ${sum / ticks}`);
+});
+
+test("above a thousand feet he keeps to the height ordered, and says when the ground will not let him", () => {
+  const ridge = (n: number) => n > 9000 && n < 30_000 ? 800 : 0, orders = { heading: 0, heightFt: 2000, knots: 420 }, pilot = createOrderedPilot(orders, ridge);
+  assert.equal(pilot.aim.held, false);
+  let state = cruise(), rest = 0, held = false;
+  for (let i = 0; i < 30 * 90; i++) { ({ state, remainingSeconds: rest } = advanceFixedStep(state, pilot, rest, 1 / 30)); held ||= pilot.aim.held; assert.ok(state.altitudeMeters - ridge(state.positionNed.x) > 100); }
+  assert.ok(held);
+});
+
+test("he asks for the airbrakes to lose a lot of speed, and puts them away again", () => {
+  const pilot = createOrderedPilot({ heading: 0, heightFt: 2000, knots: 300 }, sea);
+  let state = cruise(), rest = 0, used = false;
+  for (let i = 0; i < 30 * 40; i++) {
+    ({ state, remainingSeconds: rest } = advanceFixedStep(state, pilot, rest, 1 / 30));
+    if (pilot.aim.brake !== state.airbrake) state = selectConfiguration(state, { airbrake: pilot.aim.brake });
+    used ||= state.airbrake;
+  }
+  assert.ok(used && !state.airbrake);
+  assert.ok(Math.abs(state.airspeedKnots - 300) < 8, String(state.airspeedKnots));
 });
 
 test("he attacks in passes and the bombs hit a ship", () => {

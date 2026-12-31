@@ -6,8 +6,11 @@ import { canUseCruisePilot, hasPilotInput } from "./aiPilot";
 import { carrierPose } from "./carrier";
 import { CRUISER_TARGET, FLEET, HULK, RANGE_TARGET, shipMotion } from "./fleet";
 import type { MapPanel } from "./mapPanel";
+import { lineText } from "./navSpeech";
 import { courseText } from "./navigation";
-import { attackCourse, createOrderedPilot, HEIGHTS_FT, ordersFrom, SPEEDS_KT, stepOf, turnTo, type PilotOrders } from "./orderedPilot";
+import type { Reply } from "./navRadio";
+import { attackCourse, createOrderedPilot, HEIGHTS_FT, isLow, ordersFrom, SPEEDS_KT, stepOf, turnTo, type OrderedPilot, type PilotOrders } from "./orderedPilot";
+import { createPilotCalls } from "./pilotCalls";
 import type { FlightControls, FlightState } from "./simulation";
 import { byPlot, canRelease, releaseStores, type Stores, type StrikeGuide } from "./stores";
 import { createSurfaceRadar, echoAt, SWEEP_ANGLE, type RadarShip, type SeaEcho } from "./surfaceRadar";
@@ -29,19 +32,23 @@ export function shipsAfloat(stores: Stores, time: number, clock: number): RadarS
   ];
 }
 
-export function createNavigatorSeat({ map, ground, coarse, changed }: {
+export function createNavigatorSeat({ map, ground, coarse, changed, speak, airbrake }: {
   map: () => MapPanel | undefined;
   /** What bombs fall on, and the ground as the radar and the pilot know it, which must not depend on loaded scenery. */
   ground: Ground; coarse: Ground;
   /** Told when the player changes seat. */
   changed: (inBack: boolean) => void;
+  /** Says something to the player over the intercom. */
+  speak: (reply: Reply) => void;
+  airbrake: (out: boolean) => void;
 }) {
   let active = false, out = false, handing = false;
   let flight: FlightState | undefined, stores: Stores | undefined, held = true;
-  let orders: PilotOrders = { heading: 0, heightFt: 1000, knots: 420 }, fly: ((state: FlightState) => FlightControls) | undefined;
+  let orders: PilotOrders = { heading: 0, heightFt: 1000, knots: 420 }, fly: OrderedPilot | undefined;
   let course: "heading" | "chart" | "attack" = "heading";
-  let extending = false, inSight: string | undefined, cleared = false, dropped = 0, droppedAt = -Infinity;
-  let radar = createSurfaceRadar(coarse), drawnAt = 0, note = "", noteUntil = 0;
+  let extending = false, asked = false, inSight: string | undefined, cleared = false, dropped = 0, droppedAt = -Infinity;
+  const calls = createPilotCalls();
+  let radar = createSurfaceRadar(coarse), drawnAt = 0, note = "", noteUntil = 0, landingSaid = false;
 
   const root = document.createElement("section");
   root.id = "nav-seat";
@@ -71,7 +78,7 @@ export function createNavigatorSeat({ map, ground, coarse, changed }: {
     orders.heading = Math.round((from * DEG + degrees) / 5) * 5 / DEG;
   }
   const change = { height: (by: 1 | -1) => { orders.heightFt = stepOf(HEIGHTS_FT, orders.heightFt, by); }, speed: (by: 1 | -1) => { orders.knots = stepOf(SPEEDS_KT, orders.knots, by); } };
-  const toggleDrop = () => { if (course === "attack") cleared = !cleared; else say("ORDER AN ATTACK FIRST"); };
+  const toggleDrop = () => { if (course === "attack") cleared = !cleared; else { say("ORDER AN ATTACK FIRST"); return; } calls.say(cleared ? "pilotCleared" : "pilotHold", true); };
 
   function show(): void {
     root.hidden = !active || out;
@@ -85,6 +92,8 @@ export function createNavigatorSeat({ map, ground, coarse, changed }: {
     if (!active) return;
     active = out = false;
     handing = keep;
+    if (flight?.airbrake && !flight.onGround) airbrake(false);
+    if (keep) speak({ keys: ["pilotYours"], caption: "Pilot: " + lineText("pilotYours") });
     steady();
     show();
     changed(false);
@@ -98,6 +107,9 @@ export function createNavigatorSeat({ map, ground, coarse, changed }: {
     extending = cleared = false;
     inSight = undefined;
     fly = createOrderedPilot(orders, coarse);
+    landingSaid = false;
+    calls.reset(orders);
+    calls.say("pilotTake");
     show();
     changed(true);
     return true;
@@ -110,8 +122,8 @@ export function createNavigatorSeat({ map, ground, coarse, changed }: {
     if (by) turn(Number(by));
     else if (height) change.height(Number(height) as 1 | -1);
     else if (speed) change.speed(Number(speed) as 1 | -1);
-    else if (pressed === chartButton) course === "chart" ? steady() : (cleared = extending = false, course = "chart");
-    else if (pressed === attackButton) course === "attack" ? steady() : (extending = cleared = false, dropped = 0, course = "attack");
+    else if (pressed === chartButton) course === "chart" ? steady() : (cleared = extending = false, course = "chart", calls.say("pilotChart", true));
+    else if (pressed === attackButton) course === "attack" ? (steady(), calls.say("pilotBreakOff", true)) : (extending = cleared = asked = false, dropped = 0, course = "attack", calls.say("pilotAttack", true));
     else if (pressed === dropButton) toggleDrop();
     else if (pressed === rangeButton) radar.nextRange();
     else leave();
@@ -191,32 +203,36 @@ export function createNavigatorSeat({ map, ground, coarse, changed }: {
     if (course === "chart") {
       const point = map()?.steering();
       if (point) orders.heading = point.bearing / DEG;
-      else { steady(); say("NOTHING TO STEER FOR · TAP THE CHART"); }
+      else { steady(); calls.say("pilotNothing", true); }
       return;
     }
     if (course !== "attack") return;
     if (!canAttack() || !guide || guide.complete) { steady(); say(guide?.complete ? "ATTACK OVER" : "NO TARGET"); return; }
-    if (!byPlot(stores, state)) inSight = stores.selected;
+    if (!byPlot(stores, state) && inSight !== stores.selected) { inSight = stores.selected; calls.say("pilotSight"); }
     // Until the crew see her, he goes where the chart has her. Once seen, he keeps her in sight through the turns.
     if (inSight !== stores.selected) { if (stores.mark) orders.heading = stores.mark.bearing; return; }
     const was = extending;
     ({ heading: orders.heading, extending } = attackCourse(guide, state, orders.heading, extending));
-    if (extending && !was) dropped = 0;
+    if (extending && !was) { dropped = 0; asked = false; calls.say("pilotRound"); }
+    // He asks once on each run, in time for an answer.
+    if (!extending && !cleared && !asked && guide.along > 0 && guide.range < 5500) { asked = true; calls.say("pilotAsk"); }
     const most = stores.ripple || stores.simulated || stores.selected === RANGE_TARGET ? 1 : 2, now = state.simulationTime;
     if (!cleared || extending || !guide.onTarget || dropped >= most || now - droppedAt < DROP_SPACING || !(stores.simulated || canRelease(stores, state))) return;
     const before = stores.remaining + stores.drops.length;
     releaseStores(stores, state, ground);
-    if (stores.remaining + stores.drops.length !== before) { dropped++; droppedAt = now; }
+    if (stores.remaining + stores.drops.length !== before) { dropped++; droppedAt = now; if (dropped === most) calls.say("pilotGone"); }
   }
 
+  const feet = (value: number) => (Math.round(value / 10) * 10).toLocaleString("en-GB");
+  /** What he is doing now, with what was ordered beside what she is doing until the two agree. */
   function pilotSays(state: FlightState): string {
     const off = turnTo(state.headingRadians, orders.heading) * DEG, on = courseText((orders.heading * DEG % 360 + 360) % 360);
-    const height = state.altitudeMeters / FT, over = height > orders.heightFt + 300 && state.verticalSpeedMps > 2;
-    const doing = performance.now() < noteUntil ? note : over ? "CLIMBING OVER HIGH GROUND"
+    const low = isLow(orders.heightFt), height = (low ? state.heightAboveGroundMeters : state.altitudeMeters) / FT, gap = fly!.aim.height - state.altitudeMeters, fast = state.airspeedKnots - orders.knots;
+    const doing = performance.now() < noteUntil ? note
       : course === "attack" ? inSight !== stores!.selected ? `GOING TO THE TARGET ${on}` : extending ? "GOING ROUND AGAIN" : cleared ? "RUNNING IN · WILL DROP" : "RUNNING IN · NOT CLEARED TO DROP"
-      : ["ark", "lossiemouth"].includes(stores!.objective) && course === "heading" ? "TAKE THE FRONT SEAT TO LAND"
       : Math.abs(off) > 3 ? `TURNING ${off < 0 ? "LEFT" : "RIGHT"} ${on}` : `STEADY ${on}`;
-    return `${doing}\n${courseText((state.headingRadians * DEG + 360) % 360)} · ${(Math.round(height / 10) * 10).toLocaleString("en-GB")} FT · ${Math.round(state.airspeedKnots)} KT`;
+    const heightNow = fly!.aim.held && Math.abs(gap) < 25 ? `HIGH GROUND · HOLDING ${feet(height)} FT` : Math.abs(gap) > 25 ? `${gap > 0 ? "CLIMBING" : "DESCENDING"} · ${feet(height)} FT` : `${feet(height)} FT${low ? " ABOVE GROUND" : ""}`;
+    return `${doing}\n${heightNow} · ${Math.abs(fast) > 8 ? fast > 0 ? "SLOWING · " : "SPEEDING UP · " : ""}${Math.round(state.airspeedKnots)} KT`;
   }
 
   return {
@@ -241,6 +257,12 @@ export function createNavigatorSeat({ map, ground, coarse, changed }: {
       if (!active) return;
       if (!holding) {
         steerFor(state, now, guide);
+        if (fly && fly.aim.brake !== state.airbrake) airbrake(fly.aim.brake);
+        const landing = ["ark", "lossiemouth"].includes(now.objective);
+        if (landing && !landingSaid) calls.say("pilotLanding");
+        landingSaid = landing;
+        const reply = fly && calls.update(orders, fly.aim, state, course !== "heading", seconds);
+        if (reply) speak(reply);
         radar.step({ north: state.positionNed.x, east: state.positionNed.y, altitude: state.altitudeMeters, heading: state.headingRadians }, shipsAfloat(now, state.simulationTime, clock), seconds);
       }
       const wall = performance.now();

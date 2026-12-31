@@ -28,7 +28,9 @@
 .is-navigator:not(.is-looking-out) :is(.radio-caption, .nav-caption) { z-index: 9; }
 body.is-navigator:not(.is-touch, .is-looking-out) .nav-caption { left: 50%; top: calc(36vh - 58px); bottom: auto; max-width: 60vw; }
 body.is-navigator:not(.is-touch, .is-looking-out) .radio-caption { left: 50%; top: calc(36vh - 58px); bottom: auto; max-width: 60vw; }
-body.is-navigator:not(.is-touch, .is-looking-out):has(.nav-caption:not([hidden])) .radio-caption { top: calc(36vh - 112px); }
+body.is-navigator:not(.is-touch, .is-looking-out):has(.nav-caption:not([hidden])) .radio-caption { top: calc(36vh - 112px); bottom: auto; }
+/* His words are labelled "Pilot:" already. */
+.is-navigator .nav-caption::before { content: none; }
 
 /* A phone has no room for the window as well. VIEW looks out. */
 .is-touch #nav-seat { font-size: 11px; }

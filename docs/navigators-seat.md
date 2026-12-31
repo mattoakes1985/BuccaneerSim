@@ -8,14 +8,15 @@ You have the chart and stopwatch on the left, the radar in the middle and the pi
 |---|---|---|
 | Turn 10° or 30° | ◀ ▶ | ← → for 10° |
 | Steer for the point chosen on the chart, and keep to it | STEER TO … | – |
-| Height, 300 to 10,000 ft above the sea | − + | ↓ ↑ |
+| Height: 300, 500 or 1,000 ft above the ground, or 2,000 to 10,000 ft above the sea | − + | ↓ ↑ |
 | Speed, 300 to 480 kt | − + | − = |
 | Attack the target in level passes | ATTACK | – |
 | Let him drop on the attack; again to hold | CLEAR TO DROP | Space |
 | Look out of the window, and back | VIEW | C |
 | Front seat | FRONT SEAT | / |
 
-- Over or near land he climbs to clear the highest ground ahead by about 500 ft, whatever height was ordered, and says so.
+- Up to 1,000 ft he follows the shape of the ground or sea at the height ordered, starting up early for steep hills. From 2,000 ft he keeps that height above the sea. If the ground comes within about 500 ft of him he stays higher, tells you, and tells you when he is going back down.
+- He answers every order over the intercom, says when he has reached the height or speed, and asks to be cleared on a bombing run. The line above his buttons shows what he is still working towards. He uses the airbrakes to lose speed: 420 to 300 kt takes about 12 seconds.
 - **ATTACK** is there once the crew have a target. He goes to where the chart has her until she has been seen, then runs in, carries on past and turns back. Cleared, he drops two bombs a pass; one on Tain range, in a simulated attack or with RIPPLE set. RIPPLE still drops the whole load.
 - The navigator's routine bearings stop while you are the navigator. Radio calls, exercise orders and warnings still come through.
 
@@ -27,10 +28,11 @@ The horizon and high ground hide ships. At 300 ft a ship drops below the horizon
 
 ## Code
 
-- `src/orderedPilot.ts`: the pilot, his safe height and the attack passes. Runs each simulation tick.
+- `src/orderedPilot.ts`: the pilot, the height he needs over the ground ahead, and the attack passes. Runs each simulation tick.
+- `src/pilotCalls.ts`: what he says and when. The words are the `pilot…` lines in `src/navigatorLines.json`.
 - `src/surfaceRadar.ts`: the beam, land, ships and horizon.
 - `src/navigatorSeat.ts` and `.css`: the station, orders and changing seats. `pin`, `lay` and `steering` on the map panel are its use of the chart.
 
 Heights, speeds, radar range and angles, bombs a pass and all margins are provisional game values.
 
-Not yet: Doppler and a radar fix on a coastline, a drawn rear cockpit, the pilot's voice, landing with the player in the back, and the Phantom's back seat.
+Not yet: Doppler and a radar fix on a coastline, a modelled rear cockpit (being built), landing with the player in the back, and the Phantom's back seat.
