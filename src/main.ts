@@ -49,8 +49,8 @@ import { createRadarScope } from "./radarScope";
 import { contactName } from "./radarPicture";
 import { createMissileView } from "./missileView";
 import { fighterRadioStation, flyAs } from "./radioStations";
-import { BEAR_ID } from "./bearPatrol";
-import { replaceBear } from "./sovietForces";
+import { BADGER_ID, isSovietAircraft } from "./badgerPatrol";
+import { replaceAircraft } from "./sovietForces";
 import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
 import { keyboardAxisTargets } from "./controlMap";
 import { byPlot, selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
@@ -639,7 +639,7 @@ async function start(): Promise<void> {
   const remembers = hasTraffic && !isSceneLink(params);
   const pageSeed = Number(params.get("seed")) || 1 + Math.floor(Math.random() * 1e6);
   const openWorld = (seed = pageSeed) => (remembers ? restoreWorld(readWorld()) : undefined) ?? newWorld(seed, {
-    sortie: Number(params.get("sortie")) || 0, bear: params.has("bear") ? Number(params.get("bear")) || 0 : undefined,
+    sortie: Number(params.get("sortie")) || 0, bear: params.has("bear") ? Number(params.get("bear")) || 0 : undefined, badger: params.has("badger") ? Number(params.get("badger")) || 0 : undefined,
     ark: Number(params.get("ark")) || 0, closeCruiser: params.get("cruiser") === "close", cruiserHits: params.has("cruiser") ? Number(params.get("hits")) || 0 : 0, traffic: hasTraffic });
   takeForgotten();
   let world = openWorld();
@@ -655,8 +655,8 @@ async function start(): Promise<void> {
   const updateAirframe: (state: FlightState, bay?: number) => void = phantom ? bindPhantom(scene, aircraft) : bindAirframe(aircraft.getChildTransformNodes());
   const vapour = createWingVapour(camera, air, phantom ? PHANTOM_WING_TIPS : undefined);
   const updateExhaust = createExhaust(camera, aircraft, phantom ? PHANTOM_NOZZLES : undefined);
-  /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the Bear is a large echo. */
-  const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => id !== BEAR_ID, id => id === BEAR_ID) : undefined;
+  /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the big Soviet aircraft are large echoes. */
+  const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => !isSovietAircraft(id), isSovietAircraft) : undefined;
   let fighter = createArms();
   const phantomCockpit = phantom ? createPhantomCockpit(scene, environment, aircraft) : undefined, pilotCockpit = phantomCockpit ?? createPilotCockpit(scene, environment);
   const scope = fighter && phantomCockpit && createRadarScope(scene, phantomCockpit.radarMount);
@@ -738,7 +738,7 @@ async function start(): Promise<void> {
   let service = createSupplies();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
-  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark"].indexOf(params.get("inspect") ?? "");
+  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark","badger"].indexOf(params.get("inspect") ?? "");
   const patrolViews = traffic.map((a,i) => a.id === ARK_BUCCANEER_ID && arkView ? (state: AutonomousAircraft | undefined, eye: Vector3) => arkView(state, eye, session.flight.simulationTime) : createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const { cruiser } = world;
   const already = scene.materials.length;
@@ -757,10 +757,10 @@ async function start(): Promise<void> {
   const spawnTraffic = () => { for (const a of world.aircraft) if (!missing(losses()).has(a.id)) session.addAircraft(a.id, a.state); if (world.cruiser) session.addShip(CRUISER_ID, world.cruiser); };
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
-  /** An aircraft that was shot down is gone once it reaches the sea. Another Bear takes the place of that one, far away. */
-  const clearWrecks = () => { for (const { id, state } of trafficStates()) if (state.down && state.altitude <= 0) { if (id === BEAR_ID) Object.assign(state, { down: undefined }, replaceBear(state)); else session.removeAircraft(id); } };
+  /** An aircraft that was shot down is gone once it reaches the sea. Another Soviet one takes its place, far away. */
+  const clearWrecks = () => { for (const { id, state } of trafficStates()) if (state.down && state.altitude <= 0) { if (isSovietAircraft(id)) Object.assign(state, { down: undefined }, replaceAircraft(state)); else session.removeAircraft(id); } };
   /** The same for the saved world, which has no falling aircraft in it. */
-  const keptTraffic = () => trafficStates().map(a => a.id === BEAR_ID && a.state.down ? { ...a, state: replaceBear(a.state) } : a);
+  const keptTraffic = () => trafficStates().map(a => isSovietAircraft(a.id) && a.state.down ? { ...a, state: replaceAircraft(a.state) } : a);
   const arkUse = () => deckUse(session.registry.get(ARK_BUCCANEER_ID)?.state as AutonomousAircraft | undefined, session.flight.simulationTime);
   const marshal = createMarshal();
   let marshalling: Marshalling | undefined;
@@ -771,7 +771,7 @@ async function start(): Promise<void> {
     if (params.has("tension")) theatre.state.tension = Math.max(0, Math.min(100, Number(params.get("tension")) || 0));
     if (params.has("lost")) theatre.state.losses = lossesFromLink(params.get("lost"));
     if (params.has("skirmish")) theatre.startFight(world.time + 25);
-    if (params.has("bear") || params.has("cruiser")) theatre.interrupt();
+    if (params.has("bear") || params.has("badger") || params.has("cruiser")) theatre.interrupt();
     return theatre;
   };
   let radioTraffic = createRadio();
@@ -1138,7 +1138,7 @@ async function start(): Promise<void> {
     const { lock } = fighter?.radar ?? {};
     if (lock && !realCall.watched && session.flight.simulationTime - lockPlottedAt >= 1) {
       lockPlottedAt = session.flight.simulationTime;
-      map?.plot([{ id: lock.id, name: contactName(lock.id, id => radioTraffic?.recognised(id) === false ? "Unidentified" : "Soviet Bear"), friendly: lock.friendly, altitudeFt: Math.round(lock.altitude / 0.3048),
+      map?.plot([{ id: lock.id, name: contactName(lock.id, id => radioTraffic?.recognised(id) === false ? "Unidentified" : lock.id === BADGER_ID ? "Soviet Badger" : "Soviet Bear"), friendly: lock.friendly, altitudeFt: Math.round(lock.altitude / 0.3048),
         position: { bearing: Math.atan2(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) * 180 / Math.PI, rangeNm: Math.hypot(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) / 1852 } }]);
     }
     stores.mark = map?.fix();
@@ -1199,7 +1199,7 @@ async function start(): Promise<void> {
     }
     drawFlak(session.guns.flatMap(g => g.bursts), fire.rounds, session.flight, session.clock.seconds);
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
-    const wreck = fighter && trafficStates().find(a => a.id === BEAR_ID && a.state.down);
+    const wreck = fighter && trafficStates().find(a => isSovietAircraft(a.id) && a.state.down);
     if (fighter) drawMissiles?.(fighter.missiles, wreck && { ...wreck.state, id: wreck.id }, session.flight.simulationTime);
     scene.render();
     if (cameraMode === PILOT) {

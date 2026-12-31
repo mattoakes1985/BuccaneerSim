@@ -75,7 +75,10 @@ const CONSIDER_SECONDS = 12, FORGET_SECONDS = 120, LOST_SECONDS = 90;
 const FAR_NM = 65, LEAVING_NM = 45, CLOSING = 20;
 /** From the order to the crews starting to move. */
 const REACTION_SECONDS = 8, COURSE_GAIN = 0.1;
-const TURNROUND_SECONDS = 480, LONGEST_MISSION = 3000;
+/** A pair on its way home can be sent after something else for this long after it took off. Later it needs its fuel to land. */
+const TURNROUND_SECONDS = 480, LONGEST_MISSION = 3000, SENT_AGAIN_SECONDS = 1800;
+/** And only once it has turned well away from the first, so that it never cuts across it. */
+const BROKEN_OFF_METRES = 3000;
 /** Where the alert state changes. It steps down later than it steps up. What moves tension is in measures.ts. */
 const ALERT_AT = { raised: 20, high: 55 }, EASED = 0.7;
 /** What the alert state changes: the wait for a routine patrol, the turn-round, and how far off a contact is worth a scramble. */
@@ -152,12 +155,17 @@ export function stepTheatre(theatre: TheatreState, options: TheatreOptions, inpu
   // Send the pair if it is on the ground and ready, or already up with time to turn towards the contact.
   const available = theatre.readiness === "ready" || (theatre.readiness === "out" && !sortie.mission && sortie.goArounds === 0
     && (sortie.leg === "taxiOut" || (sortie.leg === "air" && sortie.along < sortie.plan.air.divert)));
-  if (!theatre.target && (available || input.offer)) {
-    const chosen = Object.entries(theatre.contacts).filter(([, c]) => {
+  // Another aircraft may come while the pair is seeing off the first.
+  const old = theatre.target ? input.aircraft(theatre.target) : undefined;
+  const clear = !old || [leader, wingman].every(a => Math.hypot(a.north - old.north, a.east - old.east) > BROKEN_OFF_METRES);
+  const diverted = clear && !!theatre.target && !!sortie.mission?.recall && !sortie.mission.inbound && sortie.leg === "away" && time - theatre.since < SENT_AGAIN_SECONDS;
+  if (diverted || (!theatre.target && (available || input.offer))) {
+    const chosen = Object.entries(theatre.contacts).filter(([id, c]) => {
+      if (id === theatre.target) return false;
       const { rangeNm, closing } = threat(c, options.base);
       return c.lastSeen === time && time - c.firstSeen >= CONSIDER_SECONDS && (rangeNm < posture.near ? closing > -CLOSING : rangeNm < FAR_NM && closing > CLOSING);
     }).sort(([, a], [, b]) => threat(a, options.base).rangeNm - threat(b, options.base).rangeNm)[0];
-    if (chosen && !input.offer?.(chosen[0]) && available) {
+    if (chosen && !input.offer?.(chosen[0]) && (available || diverted)) {
       const [id, c] = chosen;
       theatre.target = id;
       theatre.vectored = false;

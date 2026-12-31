@@ -57,7 +57,7 @@ from the navigator; a second within five seconds fires. All ranges, times and od
 
 Hold a station over the sea, between whoever you are covering and the north-east, where strangers come from. Choose **Combat air patrol** on
 the start menu to cover Ark Royal, or either patrol on the map in flight. The station moves with the ship; for Mariner One it is fixed, ahead
-of the middle of its patrol. Link: `?region=moray&start=runway&objective=patrol&aircraft=phantom`, with `&bear=0` for a Bear soon after the start.
+of the middle of its patrol. Link: `?region=moray&start=runway&objective=patrol&aircraft=phantom`, with `&bear=0` for a Bear or `&badger=0` for a Badger soon after the start.
 
 - Within 8 NM of the mark counts. After 15 minutes the controller relieves you.
 - Nothing is set up for it. Whatever the world sends is offered to you before Sabre, as in the scramble. An interception counts as time on

@@ -25,7 +25,7 @@ const decisions: readonly [phrase: RegExp, replies: readonly RadioReply[]][] = [
   [/^(unknown|look)$/, [{ label: "Investigating", clip: "investigating", answer: "roger" }, unable]],
 ];
 const readbacks: readonly [phrase: RegExp, clip: string][] = [
-  [/^playerLand$/, "clearToLand"], [/^join\d\d$/, "joining"], [/^playerContinue$/, "continuing"], [/^(bearSeen|bearStay|escort|reliefComing|cruiserReply|openOut|ceaseFire|coverArk|coverMariner|offStation)$/, "wilco"], [/^underFire$/, "breakingOff"],
+  [/^playerLand$/, "clearToLand"], [/^join\d\d$/, "joining"], [/^playerContinue$/, "continuing"], [/^(bearSeen|bearStay|escort|badgerSeen|badgerStay|escortBadger|reliefComing|cruiserReply|openOut|ceaseFire|coverArk|coverMariner|offStation)$/, "wilco"], [/^underFire$/, "breakingOff"],
 ];
 const find = <T>(table: readonly (readonly [RegExp, T])[], clips: readonly string[]) => table.find(([phrase]) => clips.some(clip => phrase.test(clip)))?.[1];
 

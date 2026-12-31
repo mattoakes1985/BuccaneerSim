@@ -5,6 +5,8 @@ Updated 2026-12-31. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+E16.2 Soviet Badger, in review on `claude/project-thread-cvji0z`: a second Soviet aircraft with plans of its own, `badger` beside `bear` on the Soviet state. `src/badgerPatrol.ts` holds how it flies and `isSovietAircraft`; `AircraftType` in `src/sovietForces.ts` is where another type would go. See [soviet-forces.md](../docs/soviet-forces.md#what-they-do). `?badger=0`, `?inspect=badger`. User flight pending. Next: Il-38, or a pair of Badgers.
+
 E15.1 combat air patrol, in review on `claude/project-thread-d43ahs`: `src/airPatrol.ts` holds the station and its clock, `patrol` on the stores says whom the player covers, and an interception met on the way is the same job as the scramble. See [phantom.md](../docs/phantom.md#the-combat-air-patrol). User flight pending. Next: escort, then practice interceptions.
 
 E15.1 radar, missiles and the scramble, in review on `claude/project-thread-y69far`, on top of the front cockpit: the Phantom flies as Falcon One (`flyAs` in `src/radioStations.ts`), is scrambled to the Bear before Sabre, and has a radar and missiles. `src/playerIntercept.ts` is the job, `src/fighter.ts` the weapons, `src/radarScope.ts` the screen on Codex's `radarMount`. See [phantom.md](../docs/phantom.md#the-scramble). User flight pending.

@@ -3,6 +3,7 @@
  * it counts, and when it is over. Steering for something nobody has named is a job too, whether or not the controller asked for it.
  * Works from what the crew and the controller know, except the range that decides whether the player is near enough to shadow.
  */
+import { BADGER_ID } from "./badgerPatrol.ts";
 import { followCall, SHADOW_NM, SHADOW_SECONDS, type Order } from "./orders.ts";
 import type { TaskStatus } from "./taskStatus.ts";
 import { timeText, type ContactCall } from "./navigation.ts";
@@ -79,15 +80,15 @@ export function createCallWatch() {
     }
     function result(): TaskStatus {
       const end = (state: "done" | "ended", todo: string, label: string): TaskStatus => ({ state, todo, next, mark: { id, label } });
-      const what = surface ? "SOVIET CRUISER" : "SOVIET BEAR";
+      const type = id === BADGER_ID ? "BADGER" : "BEAR", what = surface ? "SOVIET CRUISER" : `SOVIET ${type}`;
       if (order?.kind === "shadow" && order.accepted && order.held > 0 && order.held < SHADOW_SECONDS && theatre.leaving(id)) return end("done", "JOB DONE · THE CRUISER IS LEAVING", "LEAVING");
       if (order?.kind === "shadow" && order.accepted)
         return order.held >= SHADOW_SECONDS ? end("done", `JOB DONE · ${what} SHADOWED`, "SHADOWED") : order.idle > 0 ? end("ended", "JOB OVER · YOU LEFT THE SHIP", "LEFT") : end("ended", "JOB OVER · NO LONGER NEEDED", "CALLED OFF");
       const ending = surface ? undefined : theatre.ending?.(id);
-      if (ending === "shot") return end("ended", "JOB OVER · YOU SHOT DOWN THE BEAR", "SHOT DOWN");
-      if (ending === "left") return end("ended", "JOB OVER · YOU LEFT THE BEAR", "LEFT");
-      if (named(id) && mine && ending) return end("done", "JOB DONE · THE BEAR HAS GONE HOME", "SEEN OFF");
-      if (named(id)) return mine ? end("done", `JOB DONE · ${what} IDENTIFIED`, "IDENTIFIED") : end("done", `JOB DONE · SABRE HAS THE ${surface ? "SHIP" : "BEAR"}`, "IDENTIFIED");
+      if (ending === "shot") return end("ended", `JOB OVER · YOU SHOT DOWN THE ${type}`, "SHOT DOWN");
+      if (ending === "left") return end("ended", `JOB OVER · YOU LEFT THE ${type}`, "LEFT");
+      if (named(id) && mine && ending) return end("done", `JOB DONE · THE ${type} HAS GONE HOME`, "SEEN OFF");
+      if (named(id)) return mine ? end("done", `JOB DONE · ${what} IDENTIFIED`, "IDENTIFIED") : end("done", `JOB DONE · SABRE HAS THE ${surface ? "SHIP" : type}`, "IDENTIFIED");
       return order?.accepted && order.idle > 0 ? end("ended", "JOB OVER · YOU DID NOT REACH THE SHIP", "NOT FOUND") : end("ended", "JOB OVER · NO LONGER NEEDED", "CALLED OFF");
     }
   };
