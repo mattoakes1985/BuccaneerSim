@@ -1,6 +1,7 @@
 import { offset, runwayStart, type Airfield, type Point } from "./airfieldGeometry.ts";
 import { shortName } from "./landing.ts";
-import { createCarrierFlight, createFlightState, createFinalFlight, type FlightState } from "./simulation.ts";
+import { aircraftRegistry, approachKnots, DEFAULT_AIRCRAFT_ID, definitionOf, landingFlap } from "./aircraftRegistry.ts";
+import type { FlightState } from "./simulation.ts";
 import type { Start } from "./missions.ts";
 import type { Steer } from "./talkdown.ts";
 
@@ -15,7 +16,9 @@ export function startMoray(
   airborneAltitude = 304.8,
   simulationTime = 0,
   runway = field.runways[0],
+  aircraft = DEFAULT_AIRCRAFT_ID,
 ): FlightState {
+  const { createCarrierFlight, createFlightState, createFinalFlight, definition } = aircraftRegistry.model(aircraft);
   if (start === "deck" || start === "approach") return createCarrierFlight(start, simulationTime);
   let flight: FlightState;
   if (start === "lossie-final") {
@@ -31,7 +34,7 @@ export function startMoray(
         northMetres,
         headingRadians: runway.heading,
         altitudeMetres: field.elevation + height(range),
-        speedMps: 68,
+        speedMps: definition.approachKnots ? definition.approachKnots * 0.514444 : 68,
         descent: Math.atan(slope),
       },
       field.elevation,
@@ -63,8 +66,9 @@ export function runwayApproach(state: FlightState, field: Airfield, r = field.ru
   const line = Math.abs(right) <= 8 ? "centre" : right > 0 ? "left" : "right";
   const slopeCue = Math.abs(error) <= 5 ? "level" : error > 0 ? "high" : "low";
   const speed = state.indicatedAirspeedKnots;
-  const pace = speed > 140 ? "fast" : speed < 122 ? "slow" : "good";
-  const unsafe = !state.gearDown || state.gearPosition < 0.98 || speed > 175;
+  const knots = approachKnots(state);
+  const pace = speed > knots + 10 ? "fast" : speed < knots - 8 ? "slow" : "good";
+  const unsafe = !state.gearDown || state.gearPosition < 0.98 || speed > knots + 45;
   const goAround =
     !state.onGround &&
     ((final && range < 420 && (unsafe || Math.abs(right) > r.width / 2 + range * 0.05 || Math.abs(error) > 28)) ||
@@ -124,7 +128,7 @@ export function landingRun(state: FlightState, field: Airfield, r = field.runway
 }
 
 export function runwayReadout(state: FlightState, a: RunwayApproach, degrees: (angle: number) => string, talkdown?: Steer | null) {
-  const heading = degrees(a.course);
+  const heading = degrees(a.course), knots = approachKnots(state) + " KT", flap = landingFlap(state);
   if (a.onRunway) {
     const rolling = state.indicatedAirspeedKnots > 20 && state.throttle < 0.65;
     return {
@@ -153,7 +157,7 @@ export function runwayReadout(state: FlightState, a: RunwayApproach, degrees: (a
         " · " +
         a.nm.toFixed(1) +
         " NM" +
-        (a.leg === "downwind" ? "" : `\nJOIN ${a.number} · 1,000 FT · 130 KT`),
+        (a.leg === "downwind" ? "" : `\nJOIN ${a.number} · 1,000 FT · ${knots}`),
       cue: a.number + " " + turn,
     };
   }
@@ -167,9 +171,9 @@ export function runwayReadout(state: FlightState, a: RunwayApproach, degrees: (a
       ? "FAST"
       : a.pace === "slow"
         ? "SLOW"
-        : state.flapSetting < 4
-          ? "FLAP 4"
-          : !state.blow
+        : state.flapSetting < flap.setting
+          ? flap.text
+          : !state.blow && !definitionOf(state).automaticBlow
             ? "BLOW"
             : "";
   const range = a.range >= 1000 ? (a.range / 1000).toFixed(1) + " KM" : Math.round(a.range) + " M";
@@ -182,7 +186,7 @@ export function runwayReadout(state: FlightState, a: RunwayApproach, degrees: (a
       (a.turn === "steady" ? "" : a.turn === "left" ? "← " : "→ ") +
       heading +
       "° · " +
-      (action || "130 KT") +
+      (action || knots) +
       "\n" +
       line +
       " · " +

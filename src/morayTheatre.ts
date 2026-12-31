@@ -49,7 +49,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     return {
       ship: ship && { id: ship.id, held: radio.watched(ship.id), told: radio.told(ship.id), named: radio.recognised(ship.id),
         rangeNm: Math.hypot(ship.state.motion.north - flight.positionNed.x, ship.state.motion.east - flight.positionNed.y) / 1852 },
-      airborne: !flight.onGround, free: !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || exercising(task)), inTouch: radio.inTouch(), answer, shortHanded: isLost(state.losses, "nimrod"),
+      // The controller's jobs are for a Buccaneer. The Phantom has none yet.
+      airborne: !flight.onGround, free: !flight.aircraft && !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || exercising(task)), inTouch: radio.inTouch(), answer, shortHanded: isLost(state.losses, "nimrod"),
     };
   }
   /** The player may bomb her, or the bombs were already falling when that ended. */
@@ -68,7 +69,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   function standoff(flight: FlightState, aircraft: readonly { id: string; state: AutonomousAircraft }[], ship: SurfaceShip | undefined, doors: boolean, seconds: number): SkirmishEvent[] {
     if (!soviet) return [];
     const { x: north, y: east } = flight.positionNed, dice = soviet;
-    const nimrod = aircraft.find(a => a.id === "aircraft:nimrod-patrol-1")?.state, lost = !!flight.lost && !downed;
+    const nimrod = aircraft.find(a => a.id === "aircraft:nimrod-patrol-1")?.state, lost = !!flight.lost && !downed && !flight.aircraft;
     downed = !!flight.lost;
     const events = stepSkirmish(skirmish, { time: flight.simulationTime, seconds, age: soviet.age, ship, lost, inTouch: radio.inTouch(), confidence: measures.confidence, trust: measures.trust, heat: state,
       player: flight.onGround || flight.lost ? undefined : { north, east, altitude: flight.altitudeMeters, northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, doors },

@@ -96,6 +96,7 @@
 .starts { grid: auto-flow / repeat(3, minmax(0, 1fr)); }
 .area-select .tick { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-content: center; column-gap: 9px; border: 1px solid #23262b66; padding: 6px 6px 4px 9px; }
 .area-select .tick:hover { background: #fff6; }
+.area-select .tick:disabled { opacity: .38; }
 .tick i { grid-row: 1 / 3; align-self: center; width: 17px; height: 17px; border: 1.5px solid #23262bcc; }
 .tick small { grid-column: 2; font-size: .8em; opacity: .82; }
 .tick small::first-letter { text-transform: uppercase; }

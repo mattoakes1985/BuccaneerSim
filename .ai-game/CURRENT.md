@@ -5,6 +5,8 @@ Updated 2026-12-30. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+E15.1 first part, in review on `claude/project-thread-kghlby`: the player can choose a Phantom on the start menu or with `&aircraft=phantom`. `src/aircraftDefinitions/phantom.ts` is how it flies; `src/phantomAirframe.ts` and `src/phantomCockpit.ts` hold everything that depends on the model. No radar, weapons, exercises or orders yet. Sources, estimates and what is left: [phantom.md](../docs/phantom.md). User flight pending. Next: radar, missiles and the scramble to the Bear.
+
 E06.7 patrols report their own contacts, in review: the Shackleton has an air search radar (`airSearchSpec`), tracks carry `by`, and `holder` in `src/radioTraffic.ts` picks who speaks. See [navigation.md](../docs/navigation.md#who-reports-what). All lines are recorded. User flight pending.
 
 E12.6 lasting losses, in review: `src/losses.ts` keeps the Nimrod or a Buccaneer lost in a skirmish out of the saved world for several flights; a Shackleton or Ark Royal's Buccaneer covers. See [soviet-forces.md](../docs/soviet-forces.md#losses). `?lost=nimrod,buccaneer`. User flight pending.

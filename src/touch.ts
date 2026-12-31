@@ -4,7 +4,8 @@
  */
 import { STICK_RADIUS, stickDemand, throttleRate, trimSwitch } from "./touchMap";
 import { commandForCode, type CommandSink } from "./inputCommands";
-import { FUEL_CAPACITY_KG, type FlightState } from "./simulation";
+import { definitionOf, powerText } from "./aircraftRegistry";
+import type { FlightState } from "./simulation";
 import { showConfiguration } from "./phoneControls";
 import "./touch.css";
 
@@ -121,7 +122,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
     ring.addEventListener(end, (event) => { if (stick?.id === event.pointerId) releaseStick(); });
   }
 
-  const lever = get(".t-lever");
+  const lever = get(".t-lever"), blow = get("[data-tap=KeyB]");
   let target: number | null = null;
   const setLever = (event: PointerEvent): void => {
     const box = lever.getBoundingClientRect();
@@ -166,7 +167,8 @@ export function createTouchControls(command: CommandSink): TouchControls {
       text(readout("alt"), String(Math.round(state.heightAboveGroundMeters * 3.28084 / 10) * 10));
       text(readout("hdg"), String(Math.round(state.headingRadians * 180 / Math.PI + 360) % 360).padStart(3, "0"));
       text(readout("g"), state.loadFactor.toFixed(1));
-      const fuel = state.fuelKg / FUEL_CAPACITY_KG;
+      const { FUEL_CAPACITY_KG, automaticBlow } = definitionOf(state), fuel = state.fuelKg / FUEL_CAPACITY_KG;
+      blow.hidden = !!automaticBlow;
       readout("g").parentElement!.hidden = state.loadFactor < 4;
       readout("fuel").parentElement!.hidden = fuel > 0.3 && !state.onGround;
       text(readout("fuel"), String(Math.round(100 * state.fuelKg / FUEL_CAPACITY_KG)));
@@ -174,7 +176,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
       text(readout("trim"), `${trim > 0 ? "+" : ""}${trim.toFixed(1)}%`);
       const shown = target ?? state.throttle;
       lever.style.setProperty("--level", String(shown));
-      text(readout("thr"), `${Math.round(shown * 100)}%`);
+      text(readout("thr"), powerText({ ...state, throttle: shown }));
       text(readout("gear"), state.gearDown ? "GEAR DN" : "GEAR UP");
       readout("gear").classList.toggle("is-on", state.gearDown);
       text(readout("flap"), `FLAP ▼ ${state.flapSetting}`);

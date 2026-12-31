@@ -57,8 +57,20 @@ function aircraftSound(ctx: AudioContext, recording: AudioBuffer) {
   air.gain.value = 0;
   slipstream.connect(filter).connect(air).connect(ctx.destination);
   slipstream.start();
+  // Reheat: a low roar with a crackle on top, made from the same noise.
+  const burner = ctx.createBufferSource(), roar = ctx.createBiquadFilter(), crackle = ctx.createBiquadFilter(), roarGain = ctx.createGain();
+  burner.buffer = buffer;
+  burner.loop = true;
+  burner.playbackRate.value = 0.55;
+  roar.type = "lowpass";
+  crackle.type = "lowshelf";
+  crackle.frequency.value = 120;
+  crackle.gain.value = 9;
+  roarGain.gain.value = 0;
+  burner.connect(roar).connect(crackle).connect(roarGain).connect(ctx.destination);
+  burner.start(0, 1.3);
   const smooth = (param: AudioParam, value: number, lag = 0.095) => param.setTargetAtTime(value, ctx.currentTime, lag);
-  return (power: number, speed: number, mode: number, volume: number) => {
+  return (power: number, speed: number, mode: number, volume: number, reheat = 0) => {
     const pilot = mode === 1,
       front = mode === 4;
     const spool = Math.max(0, Math.min(1, power)),
@@ -73,6 +85,8 @@ function aircraftSound(ctx: AudioContext, recording: AudioBuffer) {
       smooth(canopy.frequency, pilot ? 720 + spool * 430 : front ? 9300 : 4600 + spool * 1650);
       smooth(pan.pan, side * (pilot ? 0.15 : front ? -0.53 : 0.53));
     }
+    smooth(roar.frequency, pilot ? 170 : 520);
+    smooth(roarGain.gain, volume * 0.3 * reheat * (pilot ? 0.45 : front ? 0.35 : 1), 0.18);
     smooth(filter.frequency, 380 + wind * 580);
     smooth(air.gain, volume * (pilot ? 0.067 : 0.012) * wind ** 2);
   };
@@ -351,6 +365,7 @@ export function createFlightAudio(crew: boolean, cover: HTMLElement) {
         state.airspeedKnots * 0.51444,
         mode,
         amount * ((players.size && !muted && level() > 0) || (radioPlayers.size && radioLevel() > 0) ? 0.48 : 1),
+        state.reheat,
       );
     },
   };

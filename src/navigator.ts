@@ -1,3 +1,4 @@
+import { approachKnots, definitionOf, landingFlap } from "./aircraftRegistry.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { runwayApproach } from "./sortie.ts";
 import { deckApproach } from "./carrierUi.ts";
@@ -33,6 +34,8 @@ type Message = {
 };
 
 // Timing and deadbands are game tuning. Re-evaluate the situation instead of queueing old calls.
+/** The speed the recorded reminder names. */
+const RECORDED_KNOTS = 130;
 export function createNavigator() {
   let lastTime = -Infinity,
     remaining: number | undefined,
@@ -162,7 +165,7 @@ export function createNavigator() {
     }
     const field = stores.landing?.field ?? base;
     if (objective === "lossiemouth" && field) {
-      const a = runwayApproach(state, field, stores.landing?.runway);
+      const a = runwayApproach(state, field, stores.landing?.runway), speed = approachKnots(state), knots = speed + " KT", flap = landingFlap(state), { automaticBlow } = definitionOf(state);
       if (state.onGround) {
         if (a.onRunway && landing) {
           landing = false;
@@ -184,10 +187,10 @@ export function createNavigator() {
           a.leg !== "downwind" &&
           a.nm < 3 &&
           said.has(a.leg) &&
-          state.indicatedAirspeedKnots > 155 &&
+          state.indicatedAirspeedKnots > speed + 25 &&
           now - (said.get("landingSpeed") ?? -Infinity) > 18
         ) {
-          return call("landingSpeed", 18);
+          return call(speed === RECORDED_KNOTS ? "landingSpeed" : "tooFast", 18);
         }
         const leg = vector(field.id as FieldId, a.bearing, a.nm, changed, a.leg, `${a.place} ${a.number}`);
         // The runway is named when it is chosen and when turning in for it.
@@ -207,13 +210,13 @@ export function createNavigator() {
       // Give one correction at a time. Keep less urgent items available while
       // an earlier warning is cooling down, without calling an unstable pass good.
       const corrections: [Call, string][] = [];
-      if (a.pace === "slow") corrections.push(["tooSlow", " · 130 KT"]);
+      if (a.pace === "slow") corrections.push(["tooSlow", " · " + knots]);
       if (a.slopeCue === "low") corrections.push(["belowPath", ""]);
       if (a.turn !== "steady") corrections.push([a.turn, ""]);
       if (a.slopeCue === "high") corrections.push(["abovePath", ""]);
-      if (a.pace === "fast") corrections.push(["tooFast", " · 130 KT"]);
-      else if (state.flapSetting < 4) corrections.push(["flaps", " · FLAP 4"]);
-      else if (!state.blow) corrections.push(["checkBlow", ""]);
+      if (a.pace === "fast") corrections.push(["tooFast", " · " + knots]);
+      else if (state.flapSetting < flap.setting) corrections.push(["flaps", " · " + flap.text]);
+      else if (!state.blow && !automaticBlow) corrections.push(["checkBlow", ""]);
       for (const [key, detail] of corrections) {
         const message = call(key, 8, false, detail);
         if (!message) continue;
@@ -240,7 +243,7 @@ export function createNavigator() {
         const final = call("onFinal", Infinity, false, "  RWY " + a.number);
         return final && { ...final, runway: a.number };
       }
-      if (a.range > 2100 && !said.has("landingSpeed")) return call("landingSpeed", Infinity);
+      if (speed === RECORDED_KNOTS && a.range > 2100 && !said.has("landingSpeed")) return call("landingSpeed", Infinity);
       // Keep stable reminders spaced even in talk-down mode.
       if (a.range < 1000 || now - (said.get("stable") ?? said.get("onFinal") ?? -Infinity) < 12) return null;
       return call("stable", 12, false, "  RWY " + a.number);

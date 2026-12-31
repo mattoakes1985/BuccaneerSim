@@ -4,7 +4,7 @@ import { stepSortie } from "./aiSortie.ts";
 import { SIMULATION_STEP_SECONDS } from "./simulation.ts";
 import { createSessionEntities } from "./sessionEntities.ts";
 import { createSimulationClock } from "./simulationClock.ts";
-import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry.ts";
+import { modelOf } from "./aircraftRegistry.ts";
 import { crashed } from "./crash.ts";
 import { stepAirframeDamage } from "./airframeDamage.ts";
 import { createShipGuns, type ShipGuns } from "./shipGuns.ts";
@@ -16,7 +16,7 @@ import type { FlightState, FlightControls, FlightEnvironment } from "./simulatio
 export function createSimulationSession(initialFlight: FlightState, stores: Stores, missionsEnabled: boolean, service?: DeckService) {
   const entities = createSessionEntities(initialFlight, missionsEnabled ? stores.ships : []);
   const clock = createSimulationClock(initialFlight.simulationTime);
-  const model = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
+  const model = modelOf(initialFlight);
   let remainder = 0;
   const autonomous = new Map<string, AutonomousAircraft>();
   const surface: SurfaceShip[] = [], guns: ShipGuns[] = [];

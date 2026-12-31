@@ -1,4 +1,5 @@
-import { levelTrim, type FlightControls, type FlightState } from "./simulation.ts";
+import { modelOf } from "./aircraftRegistry.ts";
+import type { FlightControls, FlightState } from "./simulation.ts";
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
 const radians = (degrees: number) => degrees * Math.PI / 180;
@@ -23,13 +24,14 @@ export function createCruisePilot(initial: FlightState): (state: FlightState) =>
   const heading = initial.headingRadians;
   const altitude = initial.altitudeMeters;
   const speed = initial.airspeedKnots;
+  const { levelTrim, dryLever } = modelOf(initial);
   const trim = levelTrim(speed * 1852 / 3600, altitude, initial.massKg, initial);
   return state => {
     const headingError = Math.atan2(Math.sin(heading - state.headingRadians), Math.cos(heading - state.headingRadians));
     const targetBank = clamp(headingError * 1.5, -radians(23), radians(23));
     const targetClimb = clamp((altitude - state.altitudeMeters) * 0.085, -10, 10);
     const targetPitch = trim.angleOfAttackRadians + clamp((targetClimb - state.verticalSpeedMps) * 0.018, -0.16, 0.16);
-    const targetThrottle = clamp(trim.throttle + (speed - state.airspeedKnots) * 0.008, 0, 1);
+    const targetThrottle = clamp(trim.throttle + (speed - state.airspeedKnots) * 0.008, 0, dryLever);
     return {
       pitch: clamp(3.4 * (targetPitch - state.pitchRadians) - 0.85 * state.angularVelocityBody.y, -0.48, 0.48),
       roll: clamp(2.1 * (targetBank - state.rollRadians) - 0.63 * state.angularVelocityBody.x, -0.4, 0.4),

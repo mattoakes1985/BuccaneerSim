@@ -5,7 +5,8 @@ import { buccaneerDefinition } from "./aircraftDefinitions/buccaneer.ts";
 import { createFlightState, stepFlight, neutralControls } from "./simulation.ts";
 
 test("default registry preserves existing Buccaneer flight behaviour", () => {
-  assert.equal(aircraftRegistry.list().length, 1);
+  assert.deepEqual(aircraftRegistry.list().map(a => a.definition.id), [DEFAULT_AIRCRAFT_ID, "phantom-fg1"]);
+  assert.equal(createFlightState().aircraft, undefined, "saves and links from before there was a choice mean the Buccaneer");
   const model = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
   assert.equal(model, aircraftRegistry.model(DEFAULT_AIRCRAFT_ID));
   const state = model.createFlightState();

@@ -20,8 +20,6 @@ import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import {
   flightPresentation,
-  FLAP_SETTINGS,
-  FUEL_CAPACITY_KG,
   type FlightControls,
   type FlightEnvironment,
   type FlightState,
@@ -41,7 +39,10 @@ import { createMarshal, withoutKeys, type Marshal, type Marshalling } from "./de
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
-import { aircraftRegistry, DEFAULT_AIRCRAFT_ID } from "./aircraftRegistry";
+import { aircraftRegistry, DEFAULT_AIRCRAFT_ID, powerText } from "./aircraftRegistry";
+import { phantomDefinition } from "./aircraftDefinitions/phantom";
+import { bindPhantom, loadPhantomAirframe, PHANTOM_EYE_IN_FLIGHT, PHANTOM_NOZZLES, PHANTOM_OUTLINE, PHANTOM_WING_TIPS } from "./phantomAirframe";
+import { createPhantomCockpit } from "./phantomCockpit";
 import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
 import { keyboardAxisTargets } from "./controlMap";
 import { byPlot, selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
@@ -104,9 +105,11 @@ import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 
-// Presentation and sortie systems still target the Buccaneer; do not expose arbitrary selection yet.
-const { createFlightState, selectConfiguration } = aircraftRegistry.model(DEFAULT_AIRCRAFT_ID);
 const params = new URLSearchParams(location.search);
+/** Chosen once for each page: another aircraft has its own model, cockpit and sounds, so changing it loads the page again. */
+const AIRCRAFT_ID = readPlan(params).aircraft && !params.has("bench") ? phantomDefinition.id : DEFAULT_AIRCRAFT_ID;
+const phantom = AIRCRAFT_ID === phantomDefinition.id;
+const { createFlightState, selectConfiguration, definition: aircraftDefinition } = aircraftRegistry.model(AIRCRAFT_ID);
 const missionsEnabled = !params.has("bench");
 const pilotView = pilotViewSettings(params);
 const lossie = region.airfields.find((field) => field.id === "lossiemouth");
@@ -287,7 +290,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; buccaneer: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -317,11 +320,14 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   createSky(scene, air);
   const environment = skyReflection(scene, air);
   const world = createWorld(scene, terrain, air, environment);
-  const aircraft = await loadBuccaneerAirframe(scene);
-  lightAirframe(aircraft.metadata.container.materials, environment);
+  // Parked aircraft and Ark Royal's own are Buccaneers, whatever the player flies.
+  const [buccaneer, flown] = await Promise.all([loadBuccaneerAirframe(scene), phantom ? loadPhantomAirframe(scene) : undefined]);
+  const aircraft = flown ?? buccaneer;
+  buccaneer.setEnabled(!flown);
+  for (const body of new Set([buccaneer, aircraft])) lightAirframe(body.metadata.container.materials, environment);
   let ship = carrierPose(0);
   const shadow = createAircraftShadow(scene, missionsEnabled ? (x,z) => overDeck(ship,z,x) ? DECK : terrain.groundHeight(x,z)
-    : terrain.groundHeight, sun.direction, missionsEnabled ? air : undefined);
+    : terrain.groundHeight, sun.direction, missionsEnabled ? air : undefined, phantom ? PHANTOM_OUTLINE : undefined);
   const carrier = missionsEnabled ? createCarrierView(scene, aircraft, air) : undefined;
   const updateShadow = (state: FlightState, marshal?: Marshal) => {
     if (carrier) {
@@ -331,7 +337,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
     shadow(aircraft);
   };
   for (const field of region.airfields) {
-    const parked = createParkedBuccaneers(scene, field, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight);
+    const parked = createParkedBuccaneers(scene, field, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight);
     for (const body of parked) createAircraftShadow(scene, terrain.groundHeight, sun.direction)(body);
   }
 
@@ -352,7 +358,7 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
 
-  return { scene, camera, aircraft, updateWorld: world.update, updateShadow, updateVisitors, air, environment };
+  return { scene, camera, aircraft, buccaneer, updateWorld: world.update, updateShadow, updateVisitors, air, environment };
 }
 
 function percentile(sorted: number[], percentileValue: number): number {
@@ -372,11 +378,12 @@ function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
 function updateFlightReadout(state: FlightState, landing?: LandingRunway): void {
   airspeedElement.textContent = `${Math.round(state.indicatedAirspeedKnots)} KIAS`;
   altitudeElement.textContent = `${Math.round(state.heightAboveGroundMeters * 3.28084)} FT`;
-  // Aircrew Manual limits, clean below 0.88M up to 44,000 lb: +6.0 / -3.1 G.
-  const overG = state.loadFactor > 6 || state.loadFactor < -3.1;
+  // The Buccaneer's are Aircrew Manual limits, clean below 0.88M up to 44,000 lb: +6.0 / -3.1 G.
+  const { FLAP_SETTINGS, FUEL_CAPACITY_KG, gLimits = { high: 6, low: -3.1 }, automaticBlow } = aircraftDefinition;
+  const overG = state.loadFactor > gLimits.high || state.loadFactor < gLimits.low;
   loadFactorElement.textContent = `${state.loadFactor.toFixed(1)} G${overG ? " OVER-G" : ""}`;
   loadFactorElement.classList.toggle("is-warning", overG);
-  throttleElement.textContent = `${Math.round(state.throttle * 100)}%`;
+  throttleElement.textContent = powerText(state);
   pitchElement.textContent = `${Math.round(state.pitchRadians * 180 / Math.PI)}°`;
   bankElement.textContent = `${Math.round(state.rollRadians * 180 / Math.PI)}°`;
   angleOfAttackElement.textContent = `${(state.angleOfAttackRadians * 180 / Math.PI).toFixed(1)}°`;
@@ -385,7 +392,7 @@ function updateFlightReadout(state: FlightState, landing?: LandingRunway): void 
   configurationElement.textContent = [
     `GEAR ${state.gearDown ? "DN" : "UP"}${moving(state.gearPosition, state.gearDown)}`,
     `FLAP ${FLAP_SETTINGS[state.flapSetting].name}${Math.abs(state.flapPosition - state.flapSetting) > 0.01 ? "…" : ""}`,
-    `BLOW ${state.blow ? "ON" : "OFF"}`,
+    ...(automaticBlow ? [] : [`BLOW ${state.blow ? "ON" : "OFF"}`]),
     `BRAKE ${state.airbrake ? "OUT" : "IN"}`,
   ].join(" · ");
   massElement.textContent = `${Math.round(state.massKg * 2.20462 / 100) * 100} LB`;
@@ -468,6 +475,7 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
   return onTarget || falling ? advice : "TGT " + (range / 1852).toFixed(1);
 }
 
+const PILOT_EYE = phantom ? { forward: PHANTOM_EYE_IN_FLIGHT.z, up: PHANTOM_EYE_IN_FLIGHT.y } : { forward: 5.1, up: 1.68 };
 const CHASE = 0, PILOT = 1, PROFILE = 2, BAY = 5;
 const standPositions = region.airfields.flatMap(field => field.stands.map(stand => stand.position));
 
@@ -537,7 +545,7 @@ function updateFlightPresentation(
   }, seconds);
 
   if (cameraMode === PILOT) {
-    const eye = aircraft.position.add(forward.scale(5.1)).add(up.scale(1.68));
+    const eye = aircraft.position.add(forward.scale(PILOT_EYE.forward)).add(up.scale(PILOT_EYE.up));
     // The cockpit stays with the airframe and the eye moves within it, in the cockpit's enlarged units.
     const h = head.state;
     // Eye = seat + head springs + tracked head offsets, scaled once into cockpit units. The tracked offsets are already bounded.
@@ -630,14 +638,14 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
-  const arkView = hasTraffic ? createArkBuccaneerView(scene, aircraft.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
+  const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
+  const arkView = hasTraffic ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
     return overDeck(carrierPose(session.flight.simulationTime), z, x) ? DECK : terrain.groundHeight(x, z);
   }) : undefined;
-  const updateAirframe = bindAirframe(aircraft.getChildTransformNodes());
-  const vapour = createWingVapour(camera, air);
-  const updateExhaust = createExhaust(camera, aircraft);
-  const pilotCockpit = createPilotCockpit(scene, environment);
+  const updateAirframe: (state: FlightState, bay?: number) => void = phantom ? bindPhantom(scene, aircraft) : bindAirframe(aircraft.getChildTransformNodes());
+  const vapour = createWingVapour(camera, air, phantom ? PHANTOM_WING_TIPS : undefined);
+  const updateExhaust = createExhaust(camera, aircraft, phantom ? PHANTOM_NOZZLES : undefined);
+  const pilotCockpit = (phantom ? createPhantomCockpit : createPilotCockpit)(scene, environment);
   const sight = createSight();
   const look = createLook(renderCanvas);
   let padLooking = false;
@@ -668,7 +676,7 @@ async function start(): Promise<void> {
       ? { ...region.strikeStart, headingRadians: Math.atan2(ship.east - region.strikeStart.eastMetres, ship.north - region.strikeStart.northMetres) }
       : AIR_START;
     // A damaged aircraft starts at about 6,000 ft, so there is time to feel what is wrong with her.
-    return startMoray(start, field, air, params.get("damage") ? 1_830 : air.altitudeMetres, time, final?.runway);
+    return startMoray(start, field, air, params.get("damage") ? 1_830 : air.altitudeMetres, time, final?.runway, AIRCRAFT_ID);
   };
   const startFlight = (start: Start): FlightState => {
     repairShips(world);
@@ -703,8 +711,8 @@ async function start(): Promise<void> {
     ? createFlightState("airborne", 0, { ...BENCH_START, altitudeMetres: benchGround + benchFeet * 0.3048, speedMps: 118 })
     : startFlight(plan.start);
   document.body.classList.toggle("strike", missionsEnabled);
-  const updateStores = missionsEnabled ? createStoreView(scene, aircraft) : undefined;
-  const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown") || (hasTraffic && plan.start === "approach"); placeShips(world, load); return load; };
+  const updateStores = missionsEnabled && !phantom ? createStoreView(scene, aircraft) : undefined;
+  const createLoad = () => { const load = createStores(plan.objective === "exercise" ? "free" : plan.objective, strikeTarget(world, plan.target), phantom ? 0 : plan.loadout); load.landing = briefedLanding(plan.start); load.talkdown = params.has("talkdown") || (hasTraffic && plan.start === "approach"); placeShips(world, load); return load; };
   const createSupplies = () => createDeckService(world.stocks.fuelKg, Math.floor(world.stocks.stores));
   let stores = createLoad();
   /** The exercise being flown, if the flight was briefed as one. */
@@ -764,6 +772,7 @@ async function start(): Promise<void> {
   const subtitle = document.querySelector(".hud__brand p")!;
   const hint = document.querySelector(".hud__hint")!;
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
+  if (phantom) hint.innerHTML = hint.innerHTML.replace("+/- POWER", "+/- POWER (HOLD + PAST 100% FOR REHEAT)").replace(" · B BLOW", "").replace(" · X AIRBRAKE · SPACE RELEASE", " · X AIRBRAKE · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
     hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
@@ -916,7 +925,7 @@ async function start(): Promise<void> {
     change.className = "sim-retry";
     change.onclick = () => {
       showAreaSelect((area,next) => {
-        if (area !== region.id) {
+        if (area !== region.id || next.aircraft !== plan.aircraft) {
           const url = new URL(location.origin + location.pathname);
           url.searchParams.set("region", area);
           setPlan(url, next);
@@ -963,7 +972,9 @@ async function start(): Promise<void> {
     }
     const holding = warming || paused;
     clearWrecks();
-    const requestedStart = input.consumeStart();
+    const asked = input.consumeStart();
+    // The Phantom has no business with the ship yet, so the keys for a deck start or an approach to her do nothing.
+    const requestedStart = phantom && (asked === "deck" || asked === "approach") ? undefined : asked;
     if (requestedStart) {
       setCruisePilot(false);
       if (session.flight.lost && paused) setPaused(false);
@@ -1002,6 +1013,7 @@ async function start(): Promise<void> {
     if (cruisePilot && selections.some(code => code !== "KeyZ")) setCruisePilot(false);
     for (const code of selections) {
       const phase = session.flight.carrier?.phase;
+      if (code === "KeyZ" && phantom) continue;
       if (code === "KeyZ") session.flight = toggleWingFold(session.flight);
       else if (!phase || phase === "flying" || phase === "bolter" || (phase === "taxi" && code !== "KeyG")) session.flight = applySelection(session.flight, code);
     }
@@ -1010,7 +1022,7 @@ async function start(): Promise<void> {
     else if (!lostAt) { lostAt = performance.now(); setCruisePilot(false); }
     else if (!paused && !bench && performance.now() - lostAt > 2500) setPaused(true);
     const release = input.consumeRelease() && !holding && !lost;
-    const hook = input.consumeHook() && !holding && !lost;
+    const hook = input.consumeHook() && !phantom && !holding && !lost;
     const carrierPhase = session.flight.carrier?.phase;
     const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
     const hookAction = hook && (carrierPhase === "stopped" || (!session.flight.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
