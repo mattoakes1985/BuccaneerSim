@@ -9,8 +9,8 @@ export type Losable = (typeof LOSABLE)[number];
 export interface Loss { who: Losable; at: number }
 
 const HOUR = 3600;
-/** One flight and the gap after it take about four hours, so roughly six flights for a Buccaneer and four for the Nimrod. */
-export const GONE_SECONDS: Record<Losable, number> = { buccaneer: 24 * HOUR, nimrod: 16 * HOUR };
+/** One flight and the gap after it take about four hours, so roughly three flights for a Buccaneer (Matt, 2026-12-31) and four for the Nimrod. */
+export const GONE_SECONDS: Record<Losable, number> = { buccaneer: 12 * HOUR, nimrod: 16 * HOUR };
 const NIMROD = "aircraft:nimrod-patrol-1", ARK_BUCCANEER = "aircraft:ark-buccaneer-1";
 
 const lasting = (age: number) => ({ who, at }: Loss) => age - at < GONE_SECONDS[who];
