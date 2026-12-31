@@ -55,7 +55,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
    * On an exercise the controller leaves the player to it and other crews deal with what turns up, until this many average waits have passed.
    * Drawn afresh for each exercise and after each real call. The chance is the same every minute, so there is no safe spell to learn. Zero or less: the player may be asked.
    */
-  let patience: number | undefined, askNow = false, waitingAt = 0, hadOrder = false;
+  let patience: number | undefined, askNow = false, waitingAt = 0, hadOrder = false, hadJob = false;
   const skirmish = createSkirmish();
   let reply: "engage" | "decline" | undefined, downed = false;
   /** The Phantom's own work: what its player is sent after, what they have said about it, and what their radar has locked. */
@@ -64,7 +64,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   /** An aircraft that has been shot down is off everybody's screens at once. */
   const gone = (a: { id: string; state: AutonomousAircraft }) => isSovietAircraft(a.id) && !!a.state.down;
   const canGo = (flight: FlightState, task: PlayerTask | undefined, id: string) => isFighter && !!task && !flight.lost && radio.inTouch() && flight.fuelKg > LEAST_FUEL * definitionOf(flight).FUEL_CAPACITY_KG
-    && (task.objective === "free" || onPatrol(task) || (task.objective === "contact" && task.contact === id));
+    && (task.objective === "free" || onPatrol(task) || (exercising(task) && !undisturbed(task)) || (task.objective === "contact" && task.contact === id));
   /** The player's part in an interception, once a second after the controller has thought. */
   function scramble(flight: FlightState, task: PlayerTask | undefined, seconds: number) {
     const target = intercept.job?.target;
@@ -91,11 +91,12 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   }
   /** Counts down to the next time an exercise may be interrupted. Time on the ground does not count. */
   function countDown(flight: FlightState, task: PlayerTask) {
-    const seconds = Math.max(0, Math.min(5, flight.simulationTime - waitingAt)), ordered = !!state.order;
+    const seconds = Math.max(0, Math.min(5, flight.simulationTime - waitingAt)), ordered = !!state.order, job = !!intercept.job;
     waitingAt = flight.simulationTime;
     // A call that has been dealt with, whatever the answer, is the end of it.
-    if (!exercising(task) || (hadOrder && !ordered)) patience = undefined;
+    if (!exercising(task) || (hadOrder && !ordered) || (hadJob && !job)) patience = undefined;
     hadOrder = ordered;
+    hadJob = job;
     if (!exercising(task) || !soviet) return;
     patience ??= askNow ? 0 : -Math.log(1 - chance(soviet.seed, soviet.choices++, 25));
     askNow = false;

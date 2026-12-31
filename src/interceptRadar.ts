@@ -70,7 +70,8 @@ export function createInterceptRadar(ground: (north: number, east: number) => nu
       if (lockId) follow();
       const held = sensor.tracks(now).filter(t => t.live);
       echoes = held.map(t => { const p = fromNose(state, t); return { id: t.id, azimuth: p.azimuth, elevation: p.elevation, rangeNm: p.range / NM, friendly: friendly(t.id) }; }).filter(e => Math.abs(e.azimuth) <= SCAN_AZIMUTH);
-      if (!lockId && wanted && wanted !== offered && echoes.some(e => e.id === wanted)) { offered = wanted; take(wanted); follow(); }
+      // One of ours is let go for it, such as an exercise target that has been dealt with.
+      if ((!lockId || friendly(lockId)) && wanted && wanted !== offered && echoes.some(e => e.id === wanted)) { offered = wanted; take(wanted); follow(); }
     },
     /** Locks the next echo, strangers first and then left to right, and after the last one lets go. */
     next(): void {

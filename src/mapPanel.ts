@@ -487,6 +487,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     plot(calls: readonly ContactCall[]): void { for (const call of calls) plotContact(nav, call, own, now); stale = true; },
     /** Rubs a contact out. */
     rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); results.delete(id); if (nav.selected === id) nav.selected = undefined; stale = true; },
+    rubAll(which: (id: string) => boolean): void { for (const { id } of nav.contacts.filter(c => which(c.id))) this.rub(id); },
     close(): void { if (open) setOpen(false); },
     /** How the job in hand stands. Its mark is ringed on the chart, and a finished one is ticked until there is something new to do there. */
     task(status: TaskStatus | undefined): void {

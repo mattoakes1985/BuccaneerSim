@@ -2,12 +2,10 @@ name: R2 asset sync
 on:
   push:
     branches: [infra/r2-asset-sync, main]
+    # The release is named after the whole public tree, so any change there needs an upload:
+    # Render builds wait for it (scripts/asset-release.ts).
     paths:
-      - 'public/cockpit/**'
-      - 'public/models/**'
-      - 'public/sound/**'
-      - 'public/terrain/**'
-      - 'public/terrain-glens/**'
+      - 'public/**'
       - '.github/workflows/r2-asset-sync.yml'
   workflow_dispatch:
 permissions:

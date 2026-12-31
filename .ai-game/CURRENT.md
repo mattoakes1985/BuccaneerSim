@@ -7,11 +7,13 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 E16.2 Soviet Badger, in review on `claude/project-thread-cvji0z`: a second Soviet aircraft with plans of its own, `badger` beside `bear` on the Soviet state. `src/badgerPatrol.ts` holds how it flies and `isSovietAircraft`; `AircraftType` in `src/sovietForces.ts` is where another type would go. See [soviet-forces.md](../docs/soviet-forces.md#what-they-do). `?badger=0`, `?inspect=badger`. User flight pending. Next: Il-38, or a pair of Badgers.
 
-E15.1 combat air patrol, in review on `claude/project-thread-d43ahs`: `src/airPatrol.ts` holds the station and its clock, `patrol` on the stores says whom the player covers, and an interception met on the way is the same job as the scramble. See [phantom.md](../docs/phantom.md#the-combat-air-patrol). User flight pending. Next: escort, then practice interceptions.
+E15.1 practice interceptions and the second part of E15.2, in review on `claude/project-thread-o7ubcb`: `src/raidExercise.ts` is the Phantom's exercise, and `simulated` on the fighter (`src/fighter.ts`) makes the trigger a practice one. See [phantom.md](../docs/phantom.md#practice-interceptions). User flight pending. Next: escort.
+
+E15.1 combat air patrol, merged in PR #123: `src/airPatrol.ts` holds the station and its clock, `patrol` on the stores says whom the player covers, and an interception met on the way is the same job as the scramble. See [phantom.md](../docs/phantom.md#the-combat-air-patrol). User flight pending.
 
 E15.1 radar, missiles and the scramble, in review on `claude/project-thread-y69far`, on top of the front cockpit: the Phantom flies as Falcon One (`flyAs` in `src/radioStations.ts`), is scrambled to the Bear before Sabre, and has a radar and missiles. `src/playerIntercept.ts` is the job, `src/fighter.ts` the weapons, `src/radarScope.ts` the screen on Codex's `radarMount`. See [phantom.md](../docs/phantom.md#the-scramble). User flight pending.
 
-E15.1 Phantom cockpit, draft PR #124: the earlier enclosure failed Matt’s windscreen, sight mount and panel density review. The revised closed station has a profiled three-pane windscreen, mounted sight and denser instrument banks verified against [six photo sectors](research/2026-12-31-phantom-cockpit-sectors.md). The pilot eye and radar mount retain their existing fit. User visual review and physical phone performance are open.
+E15.1 Phantom cockpit, merged in PR #124: the earlier enclosure failed Matt’s windscreen, sight mount and panel density review. The revised closed station has a profiled three-pane windscreen, mounted sight and denser instrument banks verified against [six photo sectors](research/2026-12-31-phantom-cockpit-sectors.md). The pilot eye and radar mount retain their existing fit. User visual review and physical phone performance are open.
 
 The player's Phantom now wears the computer-flown pair's Royal Navy exterior, with moving surfaces and gear doors, on `claude/project-thread-sz9y5g`. User flight pending.
 

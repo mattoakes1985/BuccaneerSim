@@ -57,8 +57,10 @@ export const createStores = (
   /** Where bombs went off in the latest step. */
   impacts: [] as Vec3[],
   objective,
-  /** Releases are only recorded and nothing leaves the aircraft. Set while attacking a friendly ship in an exercise. */
+  /** Releases are only recorded and nothing leaves the aircraft. Set while an exercise is about friendly ships or aircraft. */
   simulated: false,
+  /** An air raid exercise is being flown, or waits for the player to come back to it. */
+  raid: false,
   /** Where a simulated bomb would have fallen, in the order they were released. */
   drops: [] as { impact: Vec3 & { time: number }; at: number }[],
   /** The runway to land on. Lossiemouth 05 when nobody has chosen. */

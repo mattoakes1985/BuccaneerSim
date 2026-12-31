@@ -19,7 +19,7 @@ export interface LogLine { when: string; duty: string; result: string; remark: s
 export interface OpsRoom { alert: Alert; board: BoardRow[]; signals: Signal[]; /** Both newest first. */ exercises: LogLine[]; calls: LogLine[]; totals: string[] }
 
 const CRUISER = "sverdlov-1", FEW_BOMBS = 6, SIGNALS = 8;
-const exerciseNames: Record<ExerciseKind, string> = { ship: "Ship strike", range: "Bombing range", red: "Attack on Ark Royal" };
+const exerciseNames: Record<ExerciseKind, string> = { ship: "Ship strike", range: "Bombing range", red: "Attack on Ark Royal", raid: "Practice interception" };
 const handled: Record<Verdict, string> = {
   calm: "Handled calmly", unanswered: "Nobody went", abandoned: "Left before the job was done", aggressive: "Flew too close", warnedOff: "Turned away when warned",
   attacked: "Bombed without leave", provoked: "Pressed on after a warning, and was fired at", defended: "Returned fire, with leave",

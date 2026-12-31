@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { assetUrls, loadAsset } from "./assetUrls.ts";
-import { publishedReleaseUrl } from "../scripts/asset-release.ts";
+import { publishedReleaseUrl, releaseWaitMs, waitForRelease } from "../scripts/asset-release.ts";
 
 const version = "a".repeat(40);
 const base = "https://assets.example.test";
@@ -63,4 +63,36 @@ test("invalid version or endpoint never requests a readiness marker", async () =
   assert.equal(await publishedReleaseUrl("http://assets.example.test", version, inventory, request), "");
   assert.equal(await publishedReleaseUrl(base, "latest", inventory, request), "");
   assert.equal(calls, 0);
+});
+
+/** A clock that only moves when the build sleeps. */
+function fakeClock() {
+  let time = 0;
+  return { now: () => time, sleep: async (ms: number) => { time += ms; } };
+}
+
+test("a build waits for an upload that is still running", async () => {
+  const clock = fakeClock();
+  let calls = 0;
+  const request: typeof fetch = async () => ++calls < 4
+    ? new Response("", { status: 404 })
+    : Response.json({ version, ...inventory });
+  assert.equal(await waitForRelease(base, version, inventory, { waitMs: 480_000, request, ...clock }), release);
+  assert.equal(calls, 4);
+  assert.equal(clock.now(), 45_000);
+});
+
+test("a build gives up on a missing upload and uses local assets", async () => {
+  const clock = fakeClock();
+  const offline: typeof fetch = async () => { throw new Error("offline"); };
+  assert.equal(await waitForRelease(base, version, inventory, { waitMs: 40_000, request: offline, ...clock }), "");
+  assert.equal(clock.now(), 40_000);
+});
+
+test("only Render waits unless a wait is set", () => {
+  assert.equal(releaseWaitMs({}), 0);
+  assert.equal(releaseWaitMs({ RENDER: "true" }), 480_000);
+  assert.equal(releaseWaitMs({ RENDER: "true", ASSET_RELEASE_WAIT_SECONDS: "0" }), 0);
+  assert.equal(releaseWaitMs({ RENDER: "true", ASSET_RELEASE_WAIT_SECONDS: "soon" }), 480_000);
+  assert.equal(releaseWaitMs({ ASSET_RELEASE_WAIT_SECONDS: "30" }), 30_000);
 });

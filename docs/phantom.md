@@ -68,11 +68,31 @@ of the middle of its patrol. Link: `?region=moray&start=runway&objective=patrol&
 In simulated flights the controller called a patrol within 15 minutes on all 12 first flights in a new world, and on 20 of 40 later ones.
 `src/airPatrol.ts` holds the station and the clock. All distances and times are the agents' estimates.
 
+## Practice interceptions
+
+The Phantom's exercise: **Fly an exercise** on the start menu, or `?region=moray&start=runway&objective=exercise&aircraft=phantom`. Friendly
+Buccaneers play an air raid. Wait at your station, find each raider and stop it before it comes within 5 NM of what it is after.
+
+- They come one at a time from seaward, two or three of them. The target is Ark Royal, or Lossiemouth when things are tense. Command's trust
+  sets how many there are, how fast they fly and how often there is a surprise. The surprises are only explained in the debrief.
+- Some exercises are for Sidewinders alone, so each raider has to be approached from behind. They fly a little slower then.
+- **Every shot is simulated.** While the exercise is on the trigger is a practice one, with its own count (SIM on the missile button), and no
+  missile can leave the aircraft, whatever the radar is locked on. A missile nobody sees is flown to find out what would have happened.
+- The debrief scores the shots on range, position and, for Sparrows, a lock held until the end. Three in four has to be right for each. A shot
+  at an aircraft that is not a raider counts against the player.
+- Taking another task sets it aside: the raider goes home, the trigger is real again under the rules above, and raiders are then friendly
+  aircraft that cannot be fired on. Going back brings a new raider.
+- It is left alone like any other exercise. While it is, Sabre is sent after strangers. A real call opens with "No duff".
+
+`src/raidExercise.ts` holds the raid and the score, and `src/fighter.ts` the practice trigger. The raiders exist only in the exercise, so
+Moray Radar's own calls, the theatre and the save know nothing of them. `&inspect=exercise` follows the first raider. All figures are the
+agents' estimates, and the wording is captions only.
+
 ## Left out
 
-- Other fighter missions: escort is next, then practice interceptions. Until practice interceptions there is nothing
-  the player may properly shoot at, so firing on the Bear is the only way to see a missile hit, and it counts as an attack without leave.
-- The nose gun, exercises, Ark Royal's deck, the hook.
+- Other fighter missions: escort is next. A target drone for live firing comes later (E15.2). Until then the Bear is the only thing a real
+  missile can hit, and that counts as an attack without leave.
+- The nose gun, Ark Royal's deck, the hook.
 
 ## Front cockpit
 

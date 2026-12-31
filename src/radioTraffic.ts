@@ -392,7 +392,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       const { bearing, rangeNm, altitudeFt } = airContact({ ...from, heading: 0 }, t), miles = Math.max(1, Math.round(rangeNm)), degrees = Math.round(bearing) % 360;
       settled.delete(target);
       network.withdraw("contact");
-      call(station, "order", [{ ...line(station, me, "player", ...(listener.onGround ? ["scramble"] : []), ...(stranger(target) ? ["unknownAt"] : [options.strangers![target].identity, "bearing"]), ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles",
+      call(station, "order", [{ ...line(station, me, ...hail(), ...(listener.onGround ? ["scramble"] : []), ...(stranger(target) ? ["unknownAt"] : [options.strangers![target].identity, "bearing"]), ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles",
         ...(own ? [] : ["fromLossie"]), ...(altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(altitudeFt / 1000))]), "intercept"),
         contact: { id: target, name: contactName(target, strangerName), friendly: false, position: { bearing: degrees, rangeNm: miles, ...(own ? {} : { from: { north: site.north, east: site.east } }) } } }], 60, "prompt");
       reported.set(target, time);
