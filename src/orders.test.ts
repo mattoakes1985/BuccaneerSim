@@ -70,8 +70,9 @@ test("orders wait while the player is parked, busy, out of touch or unaware of h
 });
 
 /** The whole Moray area with the Nimrod finding the cruiser. The player answers each call as told, and flies to her once they have agreed to. */
-function sortie(answers: string[], { seconds = 700, task: start }: { seconds?: number; task?: Partial<PlayerTask> } = {}) {
-  const aircraft = createMorayAirTraffic(0, undefined, 1), cruiser = createCruiser(true), theatre = createMorayTheatre(field, () => 0, 1), base = createFlightState("airborne", 0);
+function sortie(answers: string[], { seconds = 700, task: start, seed = 1, interrupt = true }: { seconds?: number; task?: Partial<PlayerTask>; seed?: number; /** An exercise is interrupted as soon as there is something to ask. */ interrupt?: boolean } = {}) {
+  const aircraft = createMorayAirTraffic(0, undefined, seed), cruiser = createCruiser(true), theatre = createMorayTheatre(field, () => 0, seed), base = createFlightState("airborne", 0);
+  if (interrupt) theatre.interrupt();
   const find = (id: string) => aircraft.find(a => a.id === id)?.state;
   const calls: SentRadio[] = [], replies = [...answers];
   const task: PlayerTask = { objective: "free", contact: undefined, selected: "alpha", training: false, ...start }, resumed: number[] = [];
@@ -170,6 +171,23 @@ test("a call about the ship that goes no further than naming her gives the exerc
   assert.equal(shown.at(-1), "done: JOB DONE · SOVIET CRUISER IDENTIFIED");
   assert.equal(resumed.length, 1);
   assert.equal(theatre.order, undefined);
+});
+
+test("most exercises run on undisturbed with a cruiser close by, and which ones do not cannot be told beforehand", () => {
+  const flights = Array.from({ length: 24 }, (_, i) => sortie([], { seconds: 600, task: looking, seed: 100 + i * 7, interrupt: false }));
+  const first = flights.flatMap(({ calls }) => calls.find(c => c.clips?.includes("noDuff"))?.simulationTime ?? []);
+  assert.ok(first.length >= 1 && first.length <= 8, `${first.length} of 24 interrupted within ten minutes`);
+  assert.ok(first.filter(t => t < 120).length <= 2, "rarely early");
+  // The crew is not told about contacts it is not being asked to deal with.
+  const quiet = flights.filter(({ calls }) => !calls.some(c => c.clips?.includes("noDuff")));
+  assert.ok(quiet.every(({ calls, theatre }) => !theatre.order && !calls.some(c => c.recipientId === "aircraft:player" && c.contact && !c.contact.friendly)));
+});
+
+test("a crew that turns a call down is usually left alone for the rest of the exercise", () => {
+  // She is found again after 15 minutes, which used to bring the next call every time.
+  const asked = Array.from({ length: 12 }, (_, i) => sortie(["Unable"], { seconds: 1200, task: looking, seed: 200 + i * 7 }).calls.filter(c => c.clips?.includes("noDuff") && needsDecision(c)).length);
+  assert.ok(asked.every(n => n >= 1));
+  assert.ok(asked.filter(n => n > 1).length <= 5, `asked ${asked.join(" ")} times`);
 });
 
 test("nobody is sent to look at anything on the way home", () => {
