@@ -10,7 +10,7 @@ import type { SurfaceShip } from "./sovietCruiser.ts";
 import { createMeasures, judge, type Measures } from "./measures.ts";
 import { onExercise } from "./exercise.ts";
 import { isLost } from "./losses.ts";
-import { orderDue, type Order } from "./orders.ts";
+import { orderDue, UNDISTURBED_SECONDS, type Order } from "./orders.ts";
 import type { Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
 import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
@@ -41,8 +41,26 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   let doings: SovietEvent[] = [];
   const radio = createMorayRadio(lossiemouth, ground, saved?.radio, (id, time) => id === CRUISER_ID && time < (state.lostUntil ?? 0));
   let answer: "accept" | "decline" | undefined;
+  /**
+   * On an exercise the controller leaves the player to it and other crews deal with what turns up, until this many average waits have passed.
+   * Drawn afresh for each exercise and after each real call. The chance is the same every minute, so there is no safe spell to learn. Zero or less: the player may be asked.
+   */
+  let patience: number | undefined, askNow = false, waitingAt = 0, hadOrder = false;
   const skirmish = createSkirmish();
   let reply: "engage" | "decline" | undefined, downed = false;
+  /** Counts down to the next time an exercise may be interrupted. Time on the ground does not count. */
+  function countDown(flight: FlightState, task: PlayerTask) {
+    const seconds = Math.max(0, Math.min(5, flight.simulationTime - waitingAt)), ordered = !!state.order;
+    waitingAt = flight.simulationTime;
+    // A call that has been dealt with, whatever the answer, is the end of it.
+    if (!exercising(task) || (hadOrder && !ordered)) patience = undefined;
+    hadOrder = ordered;
+    if (!exercising(task) || !soviet) return;
+    patience ??= askNow ? 0 : -Math.log(1 - chance(soviet.seed, soviet.choices++, 25));
+    askNow = false;
+    if (!flight.onGround) patience -= seconds / UNDISTURBED_SECONDS[state.alert];
+  }
+  const undisturbed = (task: PlayerTask) => exercising(task) && (patience ?? 1) > 0;
   /** What the controller needs to know before giving the player an order. */
   function player(flight: FlightState, task: PlayerTask, ships: readonly { id: string; state: SurfaceShip }[]) {
     const { objective, contact, training } = task, ship = ships.find(s => s.id === CRUISER_ID && !isFinite(s.state.disabledAt) && soviet?.ship.aim !== "away");
@@ -50,7 +68,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
       ship: ship && { id: ship.id, held: radio.watched(ship.id), told: radio.told(ship.id), named: radio.recognised(ship.id),
         rangeNm: Math.hypot(ship.state.motion.north - flight.positionNed.x, ship.state.motion.east - flight.positionNed.y) / 1852 },
       // The controller's jobs are for a Buccaneer. The Phantom has none yet.
-      airborne: !flight.onGround, free: !flight.aircraft && !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || exercising(task)), inTouch: radio.inTouch(), answer, shortHanded: isLost(state.losses, "nimrod"),
+      airborne: !flight.onGround, free: !flight.aircraft && !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || (exercising(task) && !undisturbed(task))), inTouch: radio.inTouch(), answer, shortHanded: isLost(state.losses, "nimrod"),
     };
   }
   /** The player may bomb her, or the bombs were already falling when that ended. */
@@ -92,6 +110,14 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     get fighting(): boolean { return !!skirmish.fight || !!skirmish.over; },
     /** For links that show a fight: she opens fire on the Nimrod after this many seconds, if the player is flying. */
     startFight(at: number): void { skirmish.startAt = at; },
+    /** For links that put a contact close by: the first exercise may be interrupted at once. */
+    interrupt(): void { askNow = true; },
+    /** The next call for a radio. Once a crew on an exercise has been asked to look at an aircraft, they are not asked again for a while. */
+    next(...args: Parameters<typeof radio.next>) {
+      const sent = radio.next(...args);
+      if (sent?.clips?.includes("look")) patience = undefined;
+      return sent;
+    },
     /** What the Soviets are up to. The British side must not read it. Absent until the first step of a new world. */
     get soviet(): SovietState | undefined { return soviet; },
     /** Confidence, trust and the record of encounters. Read all three measures with `readMeasures`. */
@@ -123,7 +149,8 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     /** The air picture, with how nervous the theatre is. */
     picture: () => `Alert state: ${state.alert}.\n${radio.picture()}`,
     observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], runway?: LandingRunway, talkdown = false, task?: PlayerTask & { bay?: Stores["bay"] }) {
-      radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined), talkdown && task?.objective === "ark" && !!flight.carrier);
+      if (task) countDown(flight, task);
+      radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? undisturbed(task) ? "undisturbed" : "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined), talkdown && task?.objective === "ark" && !!flight.carrier);
       const before = soviet?.at;
       soviets(flight, aircraft(), ships?.() ?? []);
       const cleared = released(flight.simulationTime);

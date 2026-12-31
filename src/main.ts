@@ -753,6 +753,7 @@ async function start(): Promise<void> {
     if (params.has("tension")) theatre.state.tension = Math.max(0, Math.min(100, Number(params.get("tension")) || 0));
     if (params.has("lost")) theatre.state.losses = lossesFromLink(params.get("lost"));
     if (params.has("skirmish")) theatre.startFight(world.time + 25);
+    if (params.has("bear") || params.has("cruiser")) theatre.interrupt();
     return theatre;
   };
   let radioTraffic = createRadio();
