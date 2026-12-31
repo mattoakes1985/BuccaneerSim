@@ -10,6 +10,7 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import type { Scene } from "@babylonjs/core/scene";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { FUEL_CAPACITY_KG, type FlightState } from "./simulation";
+import { HORIZON_WINDOW, horizonView } from "./horizonView";
 
 /** Panel plane (model frame): dials face the pilot, towards +z. */
 const PANEL_Z = SHROUD.panelZ;
@@ -179,10 +180,11 @@ const turnIndicator = (x: number, y: number, radius: number): Dial => ({
   hands: [hand(ORANGE, 0.78, 22, 0.78, s => 90 + Math.max(-35, Math.min(35, s.angularVelocityBody.z * 57.3 / 3 * 20)))],
 });
 const horizon = (x: number, y: number, radius: number): Dial => ({
-  x, y, radius, hands: [], window: 0.4, face: horizonFace, overlay: aircraftSymbol,
+  x, y, radius, hands: [], window: HORIZON_WINDOW, face: horizonFace, overlay: aircraftSymbol,
   drive: (face, texture, s) => {
-    texture.vOffset = 0.5 + s.pitchRadians / Math.PI - 0.2;
-    face.rotation.z = -s.rollRadians;
+    const view = horizonView(s.pitchRadians, s.rollRadians);
+    texture.vScale = view.vScale; texture.vOffset = view.vOffset;
+    face.rotation.z = view.rotationZ;
   },
 });
 const compassCard = (x: number, y: number, radius: number): Dial => ({
@@ -302,7 +304,7 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
     texture.uScale = -1; texture.uOffset = 1;
     if (!dial.window) { texture.vScale = -1; texture.vOffset = 1; } // the face was upside down: 0 at the bottom, text reversed
     if (dial.window) texture.vScale = dial.window;
-    if (dial.drive) texture.hasAlpha = false;
+    if (dial.drive) { texture.hasAlpha = false; texture.wrapV = 0; } // clamp, so a steep dive stays ground and a steep climb sky
     const faceMat = new StandardMaterial(`dial-face-mat-${index}`, scene);
     // The sealed face is opaque. Perimeter shading in the print gives a glassed-in
     // look without a second disc intersecting the bezel or sitting above the hands.
@@ -318,6 +320,7 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       const lay = new DynamicTexture(`dial-overlay-${index}`, { width: 512, height: 512 }, scene, true);
       dial.overlay(lay.getContext() as unknown as CanvasRenderingContext2D); lay.hasAlpha = true; lay.update();
       lay.uScale = -1; lay.uOffset = 1;
+      lay.vScale = -1; lay.vOffset = 1; // as the faces: without this the marks sit upside down
       const lm = new StandardMaterial(`dial-overlay-mat-${index}`, scene);
       lm.diffuseTexture = lay;
       lm.disableLighting = true;
