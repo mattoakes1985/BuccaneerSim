@@ -2,6 +2,8 @@
 
 The start menu opens the lasting Moray theatre. **Carry on** flies at once with the task, start point, bombs and weather you used last. Choose **Fly an [exercise](navigation.md#exercises)** or **Free flight**. Start in the air, on runway 05 at Lossiemouth or on Ark Royal's catapult. **Start a new world** asks first, then replaces the saved one.
 
+The menu is the squadron's operations room. The state board shows the alert state, who is ready and who is lost. **Signals** tells what happened while you were away and what Command thinks. **Log book** lists your exercises and real calls. On a phone the board is on the Signals page. `?room=quiet` and `?room=incident` open it on two made-up worlds without touching yours. Soviet confidence, tension and trust are never shown as figures, and nothing says what an exercise holds.
+
 Links can still combine any region, start and objective. For a run at the practice ships, open `?region=moray&start=airborne&objective=target&target=alpha`. For the Highlands, open `?region=glens`.
 
 Other missions, and where to land, are chosen on the [map](navigation.md#missions). For practice, open the link above, fly the strike, then open **MAP** and choose **Land at Lossiemouth** or **Land on Ark Royal**. Your aircraft and remaining stores carry over. Free flight suppresses routine route advice. Use **NAV** for individual fixes. For a fresh start, use **Pause → New Flight**.

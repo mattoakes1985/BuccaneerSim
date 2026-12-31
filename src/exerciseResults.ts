@@ -19,7 +19,7 @@ const KEEP = 60;
 
 export const addResult = (results: readonly ExerciseResult[], result: ExerciseResult): ExerciseResult[] => [...results, result].slice(-KEEP);
 
-const figureText = ({ kind, figure }: ExerciseResult) => figure === undefined ? "" : kind === "range" ? `, average miss ${Math.round(figure)} m` : `, ${Math.round(figure)} seconds of warning`;
+export const figureText = ({ kind, figure }: ExerciseResult) => figure === undefined ? "" : kind === "range" ? `, average miss ${Math.round(figure)} m` : `, ${Math.round(figure)} seconds of warning`;
 
 /** What went before, for the debrief and the pause screen. Nothing on the first exercise. */
 export function record(before: readonly ExerciseResult[], kind: ExerciseKind): string[] {

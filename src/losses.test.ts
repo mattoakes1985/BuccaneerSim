@@ -11,7 +11,7 @@ import { liveBetweenFlights, newWorld, restoreWorld, saveWorld, type World } fro
 import type { SentRadio } from "./radioNetwork.ts";
 import { createFlightState } from "./simulation.ts";
 import { CRUISER_ID, createCruiser, stepSurfaceShip } from "./sovietCruiser.ts";
-import { sovietSignals } from "./sovietSignals.ts";
+import { readSignals } from "./sovietSignals.ts";
 import { createSkirmish, stepSkirmish } from "./skirmish.ts";
 import { createStores } from "./stores.ts";
 import { isSceneLink, worldSummary } from "./worldStore.ts";
@@ -76,7 +76,7 @@ test("losses last for whole flights in the saved world, the menu and the flight 
   const without: Record<string, number> = { [NIMROD]: 0, [ARK_BUCCANEER_ID]: 0 };
   let backs = 0;
   for (let flight = 0; flight < 14; flight++) {
-    const said = worldSummary(text)!.signals.join(" "), next = restoreWorld(text);
+    const said = worldSummary(text)!.room.signals.map(s => s.text).join(" "), next = restoreWorld(text);
     assert.ok(next, "the save is usable");
     liveBetweenFlights(next, 0.5);
     const gone = missing(next.saved!.theatre.losses);
@@ -95,7 +95,7 @@ test("a cruiser put out of action is gone by the next flight without anyone call
   const world = newWorld(3), ship = world.cruiser!;
   Object.assign(ship, { hits: 3, hitAt: 100, disabledAt: 110, way: 0 });
   const { text } = fly(world, 200), next = restoreWorld(text)!;
-  assert.match(worldSummary(text)!.signals.join(" "), /not replaced their cruiser/);
+  assert.match(worldSummary(text)!.room.signals.map(s => s.text).join(" "), /not replaced their cruiser/);
   assert.ok(!isFinite(next.cruiser!.sunkAt));
   liveBetweenFlights(next, 0.5);
   assert.ok(isFinite(next.cruiser!.sunkAt));
@@ -116,9 +116,9 @@ test("exercises stay close to home while the squadron is short, and the menu sti
   const terms = termsFor({ confidence: 0.5, tension: 0, trust: 0.5 }, true);
   assert.ok(terms.near && reason(terms).includes("an aircraft short"));
   const losses: Loss[] = [{ who: "nimrod", at: 0 }, { who: "buccaneer", at: 0 }];
-  const lines = sovietSignals({ age: 60, notes: [{ at: 1, note: "passed" }, { at: 2, note: "nimrodDowned" }] }, undefined, 3, losses, true);
+  const lines = readSignals({ age: 60, notes: [{ at: 1, note: "passed" }, { at: 2, note: "nimrodDowned" }] }, undefined, 3, losses, true);
   assert.equal(lines.length, 4);
-  assert.match(lines[3], /shot down our Nimrod/);
+  assert.match(lines[3].text, /shot down our Nimrod/);
   assert.deepEqual(lossSignals(losses, GONE_SECONDS.buccaneer).length, 2);
   assert.deepEqual(lossesFromLink("nimrod,tank").map(l => l.who), ["nimrod"]);
   assert.ok(isSceneLink(new URLSearchParams("lost=nimrod")));

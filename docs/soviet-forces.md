@@ -13,7 +13,7 @@ Each crew has its own nerve. With confidence and tension it sets the odds; nothi
 
 Between flights they live through two to six hours. The world clock, repairs, tension and the British side stand still. Contacts and unfinished orders are cleared, because by then nobody knows where they are. A flight of under three minutes counts as a false start and nothing moves on. The same state and seed always play out the same way; the time between flights is what brings in something new, so opening the same save twice gives two different scenes. Scene links such as `?bear=` and `?cruiser=` begin as they always did.
 
-The start menu says what they did and, where it is known, why (`src/sovietSignals.ts`).
+The start menu says what they did and, where it is known, why (`src/sovietSignals.ts`). The hours between two flights are lived when the menu opens, or at the start of the flight if the player is quicker.
 
 ## The three measures
 
