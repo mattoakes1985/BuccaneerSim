@@ -113,6 +113,7 @@ import { carrierCue, guidance } from "./carrierUi";
 import { defaultSea, defaultWeather, readPlan, objectives, type Objective, setPlan, type Start } from "./missions";
 import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
+import { createNavigatorSeat } from "./navigatorSeat";
 import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 
 const params = new URLSearchParams(location.search);
@@ -488,6 +489,10 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
 
 const PILOT_EYE = phantom ? { forward: PHANTOM_EYE_IN_FLIGHT.z, up: PHANTOM_EYE_IN_FLIGHT.y } : { forward: 5.1, up: 1.68 };
 const CHASE = 0, PILOT = 1, PROFILE = 2, BAY = 5;
+/** The navigator's eye, behind and a little above the pilot's. Not one of the views that VIEW steps through. */
+const BACK_SEAT = 6, BACK_EYE = { forward: 3.3, up: 1.95 };
+/** Turns the eyes down while the station covers the lower part of the screen, so that the horizon is in the window above it. */
+const OVER_STATION = -0.34;
 const standPositions = region.airfields.flatMap(field => field.stands.map(stand => stand.position));
 
 /** Mouse or trackpad drag to look around; double click to look ahead again. */
@@ -536,7 +541,7 @@ function updateFlightPresentation(
   const up = new Vector3(presentation.up.x, presentation.up.y, presentation.up.z).normalize();
   // The airframe's radome is local +Z; Babylon's helper faces local -Z at its argument.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
-  aircraft.setEnabled(cameraMode !== PILOT);
+  aircraft.setEnabled(cameraMode !== PILOT && cameraMode !== BACK_SEAT);
   cockpit.root.setEnabled(cameraMode === PILOT);
 
   const target: ChaseTarget = {
@@ -546,7 +551,7 @@ function updateFlightPresentation(
   // The chase camera is stepped in every mode so that returning to it is not a jump.
   const stepped = stepChaseCamera(chase.state ?? createChaseState(target), target, seconds, ground);
   chase.state = stepped.state;
-  camera.fov = cameraMode === PILOT ? 1.12 : cameraMode === CHASE ? 0.88 : 0.7;
+  camera.fov = cameraMode === PILOT || cameraMode === BACK_SEAT ? 1.12 : cameraMode === CHASE ? 0.88 : 0.7;
 
   // The head is stepped in every mode so that changing view is not a jump.
   head.state = stepHead(head.state, {
@@ -573,6 +578,11 @@ function updateFlightPresentation(
     const pitch = Math.max(-1.1, Math.min(1.1, look.pitch + h.pitch.value + tracked.pitch)) + pilotView.lookPitch;
     aim(camera, forward, tilted, yaw, pitch);
     aim(cockpit.eye, forward, tilted, yaw, pitch);
+    return;
+  }
+  if (cameraMode === BACK_SEAT) {
+    camera.position.copyFrom(aircraft.position.add(forward.scale(BACK_EYE.forward)).add(up.scale(BACK_EYE.up)));
+    aim(camera, forward, up, look.yaw, look.pitch);
     return;
   }
   const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
@@ -795,6 +805,7 @@ async function start(): Promise<void> {
   const hint = document.querySelector(".hud__hint")!;
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
   if (phantom) hint.innerHTML = hint.innerHTML.replace("+/- POWER", "+/- POWER (HOLD + PAST 100% FOR REHEAT)").replace(" · B BLOW", "").replace(" · X AIRBRAKE · SPACE RELEASE", " · X AIRBRAKE · SPACE FIRE · I RADAR LOCK · M SPARROW / SIDEWINDER · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
+  if (missionsEnabled && !phantom) hint.innerHTML = hint.innerHTML.replace("P PAUSE", "P PAUSE · / NAVIGATOR'S SEAT (THERE: ←/→ TURN · ↑/↓ HEIGHT · +/- SPEED · SPACE CLEAR TO DROP · C LOOK OUT)");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
     hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
@@ -915,7 +926,37 @@ async function start(): Promise<void> {
     takeControl.hidden = !cruisePilot;
     if (enabled) touch?.reset();
   };
-  takeControl.onclick = () => setCruisePilot(false);
+  /** The Buccaneer's back seat. `&seat=back` begins there. */
+  const seat = panel && !phantom ? createNavigatorSeat({ map: () => map, ground: groundHeight, coarse: (north, east) => terrain.coarseHeight(east, north), changed: inBack => {
+    panel.seat(inBack);
+    if (inBack) {
+      setCruisePilot(false);
+      session.flight = selectConfiguration(session.flight, { flapSetting: 0, airbrake: false });
+    }
+    look.reset();
+    touch?.reset();
+  } }) : undefined;
+  let seatWanted = params.get("seat") === "back";
+  const changeSeat = () => {
+    if (!seat || warming || session.flight.lost) return;
+    if (seat.active) seat.leave();
+    else if (!seat.take()) panel?.warn({ keys: [], caption: "Get her clean, level and above 350 feet before you change seats." }, session.flight.simulationTime);
+  };
+  takeControl.onclick = () => { setCruisePilot(false); seat?.takeHold(); };
+  const seatButton = document.createElement("button");
+  seatButton.className = "sim-retry";
+  seatButton.type = "button";
+  seatButton.onclick = () => { setPaused(false); changeSeat(); };
+  const seatTap = document.querySelector<HTMLButtonElement>("[data-seat]");
+  if (seatTap) {
+    seatTap.hidden = !seat;
+    seatTap.onclick = () => { seatTap.parentElement!.hidden = true; if (!paused) changeSeat(); };
+  }
+  window.addEventListener("keydown", event => {
+    if (event.code !== "Slash" || event.repeat || event.ctrlKey || event.metaKey || event.altKey || paused || event.target instanceof HTMLInputElement || document.querySelector(".area-select")) return;
+    event.preventDefault();
+    changeSeat();
+  });
   const engagePilot = document.createElement("button");
   engagePilot.className = "sim-retry";
   engagePilot.type = "button";
@@ -931,7 +972,9 @@ async function start(): Promise<void> {
     if (warming) return;
     paused = value;
     if (paused) { panel?.clear(); keepWorld(); }
-    engagePilot.hidden = !cruiseEligible() && !cruisePilot;
+    engagePilot.hidden = !!seat?.active || (!cruiseEligible() && !cruisePilot);
+    seatButton.hidden = !seat || (!seat.active && !seat.ready(session.flight));
+    seatButton.textContent = seat?.active ? "FRONT SEAT" : "NAVIGATOR'S SEAT";
     engagePilot.textContent = cruisePilot ? "TAKE CONTROL" : "ENGAGE AI PILOT";
     pauseButton.textContent = paused ? "▶" : "II";
     pauseButton.setAttribute("aria-label", paused ? "Resume" : "Pause");
@@ -984,7 +1027,7 @@ async function start(): Promise<void> {
       setCruisePilot(!cruisePilot);
       setPaused(false);
     };
-    actions.append(retry, change, engagePilot);
+    actions.append(retry, change, engagePilot, seatButton);
     cover.append(actions);
   }
   pauseButton.addEventListener("click", togglePaused);
@@ -1008,6 +1051,8 @@ async function start(): Promise<void> {
     const requestedStart = phantom && (asked === "deck" || asked === "approach") ? undefined : asked;
     if (requestedStart) {
       setCruisePilot(false);
+      seat?.reset();
+      seatWanted = params.get("seat") === "back";
       if (session.flight.lost && paused) setPaused(false);
       gunfire = createGunfire();
       if (takeForgotten()) world = openWorld(1 + Math.floor(Math.random() * 1e6));
@@ -1036,12 +1081,15 @@ async function start(): Promise<void> {
       touch?.reset();
     }
     if (input.consumeViewToggle()) {
-      cameraMode = (cameraMode + 1) % (updateStores ? 6 : 5);
+      if (seat?.active) seat.lookOut();
+      else cameraMode = (cameraMode + 1) % (updateStores ? 6 : 5);
       look.reset();
     }
-    document.body.classList.toggle("is-pilot-view", cameraMode === 1);
+    const view = seat?.active ? BACK_SEAT : cameraMode;
+    document.body.classList.toggle("is-pilot-view", view === PILOT);
     document.body.classList.toggle("is-on-deck", !!session.flight.carrier && ["stopped", "taxi", "ready"].includes(session.flight.carrier.phase));
-    const selections = input.consumeSelections();
+    // The levers and the hook are in the front.
+    const selections = seat?.active ? (input.consumeSelections(), []) : input.consumeSelections();
     if (cruisePilot && selections.some(code => code !== "KeyZ")) setCruisePilot(false);
     for (const code of selections) {
       const phase = session.flight.carrier?.phase;
@@ -1053,8 +1101,9 @@ async function start(): Promise<void> {
     if (!lost) lostAt = 0;
     else if (!lostAt) { lostAt = performance.now(); setCruisePilot(false); }
     else if (!paused && !bench && performance.now() - lostAt > 2500) setPaused(true);
-    const release = input.consumeRelease() && !holding && !lost;
-    const hook = input.consumeHook() && !phantom && !holding && !lost;
+    const pressed = input.consumeRelease() && !holding && !lost, release = pressed && !seat?.active;
+    if (pressed && seat?.active) seat.toggleDrop();
+    const hook = input.consumeHook() && !seat?.active && !phantom && !holding && !lost;
     const carrierPhase = session.flight.carrier?.phase;
     const deckAction = release && (carrierPhase === "ready" || carrierPhase === "taxi");
     const hookAction = hook && (carrierPhase === "stopped" || (!session.flight.onGround && carrierPhase !== "ready" && carrierPhase !== "taxi"));
@@ -1077,7 +1126,9 @@ async function start(): Promise<void> {
     const frameSeconds = engine.getDeltaTime() / 1000;
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
-    session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
+    if (!holding) seat?.felt(pilotControls);
+    takeControl.hidden = !cruisePilot && !seat?.handing;
+    session.advance(cruisePilot ?? seat?.pilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
       (state, seconds) => { vapour.step(state, seconds);
         if (fighter) {
           const others = trafficStates();
@@ -1126,15 +1177,15 @@ async function start(): Promise<void> {
     for (const { state } of surfaceShips()) cruiserView?.place(state.motion.north, state.motion.east, state.motion.heading, session.clock.seconds, state);
     if (exercise?.kind === "ship") { const { motion } = exercise.target; hulkView?.place(motion.north, motion.east, motion.heading, session.clock.seconds, exercise.target); }
     updateVisitors(camera.globalPosition);
-    updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, cameraMode, look, chase, head, cameraMode === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
+    updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, view, view === BACK_SEAT && !seat?.lookingOut ? { yaw: look.yaw, pitch: look.pitch + OVER_STATION } : look, chase, head, view === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
     updateAirframe(session.flight, stores.bay.ticks / travelTicks);
     marshalling = missionsEnabled ? marshal.update(session.flight, stores.remaining, service, arkUse()) : undefined;
     updateShadow(session.flight, marshal);
-    vapour.draw(cameraMode !== PILOT);
+    vapour.draw(view !== PILOT && view !== BACK_SEAT);
     updateExhaust(session.clock.seconds, session.flight.engineSpool);
-    if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds, alerts);
-    if (cameraMode === PILOT && fighter) scope?.(fighter.radar.view(), fighter.cue(session.flight), frameSeconds);
+    if (view === PILOT) pilotCockpit.update(session.flight, frameSeconds, alerts);
+    if (view === PILOT && fighter) scope?.(fighter.radar.view(), fighter.cue(session.flight), frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(session.flight, panel?.landing);
     touch?.update(session.flight);
@@ -1150,6 +1201,9 @@ async function start(): Promise<void> {
     }
     stores.mark = map?.fix();
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
+    // Once the aircraft is flying steadily, a link that asks for the back seat gets it.
+    seat?.update(session.flight, stores, guide, session.clock.seconds, holding ? 0 : frameSeconds, holding);
+    if (seatWanted && seat && !holding && seat.ready(session.flight)) { seatWanted = false; seat.take(); }
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
     const damage = session.flight.lost ? "AIRCRAFT LOST" : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
     const warning = session.flight.lost ? damage : [alerts.banner, damageReport(session.flight)].filter(Boolean).join("\n");
@@ -1174,13 +1228,13 @@ async function start(): Promise<void> {
     document.body.classList.toggle("has-result", isResult(job));
     map?.task(job);
     // In the cockpit the warning line says it, except on the deck, where there is none.
-    if (guide && damage && (cameraMode !== PILOT || document.body.classList.contains("is-on-deck"))) missionElement.textContent += "\n" + damage;
+    if (guide && damage && (view !== PILOT || document.body.classList.contains("is-on-deck"))) missionElement.textContent += "\n" + damage;
     // Phones have no room to say that nothing is asked of the player.
     document.body.classList.toggle("is-idle", missionElement.textContent === "FREE FLIGHT");
     const doing = exercise && exercise.phase !== "done" && !danger && onExercise(stores) ? "EXERCISE" : onPatrol(stores) ? "COMBAT AIR PATROL" : objectiveText(stores.objective, stores.training);
     if (guide && subtitle.textContent !== doing) subtitle.textContent = doing;
     if (session.flight.lost) aircraft.setEnabled(false);
-    sound?.update(session.flight, cameraMode, holding || !!session.flight.lost);
+    sound?.update(session.flight, view === BACK_SEAT ? PILOT : view, holding || !!session.flight.lost);
     if (alerts.call) panel?.warn(alerts.call, session.flight.simulationTime);
     panel?.update(session.flight, stores, guide, holding, warming, marshalling?.canPushBack);
     if (!holding && exerciseNews.length && !(exercise?.phase === "done" && servicing(service))) tellCrew();
@@ -1218,7 +1272,7 @@ async function start(): Promise<void> {
     const wreck = fighter && trafficStates().find(a => isSovietAircraft(a.id) && a.state.down);
     if (fighter) drawMissiles?.(fighter.missiles, wreck && { ...wreck.state, id: wreck.id }, session.flight.simulationTime);
     scene.render();
-    if (cameraMode === PILOT) {
+    if (view === PILOT) {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {
         impact: impact ? { x: impact.y, y: -impact.z, z: impact.x } : null,
