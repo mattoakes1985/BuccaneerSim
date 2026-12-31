@@ -29,7 +29,7 @@ const MODEL_MISSILES = ["sidewinders", "sparrows"];
 const hang = (x: number, y: number, z: number) => { const p = at(x, y, z); return { x: p.z, y: p.x, z: -p.y }; };
 /** Where each missile hangs, in the order they are fired: Sidewinders in pairs under the wings, Sparrows half sunk in the belly. */
 export const PHANTOM_RAILS: Rails = {
-  sidewinder: [hang(-2.44, 1.25, 3), hang(2.44, 1.25, 3), hang(-1.77, 1.25, 3), hang(1.77, 1.25, 3)],
+  sidewinder: [hang(-2.44, 1.25, 2), hang(2.44, 1.25, 2), hang(-1.77, 1.25, 2), hang(1.77, 1.25, 2)],
   sparrow: [hang(-0.5, 1.44, 3.1), hang(0.5, 1.44, 3.1), hang(-0.92, 1.43, -1.35), hang(0.92, 1.43, -1.35)],
 };
 const NOZZLES = [at(-0.66, 1.9, -4.62), at(0.66, 1.9, -4.62)], NOZZLE_RADIUS = 0.37;
