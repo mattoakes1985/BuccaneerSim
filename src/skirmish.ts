@@ -12,7 +12,8 @@ import { sinking } from "./shipDamage.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import type { TaskStatus } from "./taskStatus.ts";
 
-export type FightEnd = "ship" | "player" | "stopped" | "lost" | "order";
+/** `nimrod`: she shot the Nimrod down. */
+export type FightEnd = "ship" | "player" | "stopped" | "lost" | "order" | "nimrod";
 export type SkirmishEvent =
   /** She tells the player to keep clear. The last warning comes with shots into the sea ahead. */
   | { type: "warned"; target: string; last: boolean }
@@ -38,6 +39,8 @@ export interface Fight {
   joined: boolean; away: number;
   /** When she next thinks about giving up. */
   thinks: number;
+  /** When her next salvo may bring the Nimrod down. */
+  aims: number;
 }
 export interface Skirmish {
   /** Bombs already counted, so that a new one is noticed. */
@@ -57,6 +60,8 @@ export const createSkirmish = (): Skirmish => ({ minded: 0, leaveUntil: -Infinit
 interface Spot { north: number; east: number; altitude: number }
 export interface SkirmishInput {
   time: number; seconds: number;
+  /** The Soviets' clock, on which losses are dated. */
+  age: number;
   ship?: SurfaceShip;
   /** Left out on the ground. */
   player?: Spot & { northMps: number; eastMps: number; /** The bomb doors are open. */ doors: boolean };
@@ -89,12 +94,15 @@ const QUICK_SECONDS = 8, SLOW_SECONDS = 40, TRUSTED = 0.35;
 /** Out of her reach for this long is breaking off. */
 export const REACH_NM = 5;
 const AWAY_SECONDS = 20;
+/** With nobody else to shoot at, she may bring the Nimrod down: not before this long, then with these odds every so often. An aircraft within her reach draws her fire instead. */
+const NIMROD_SAFE_SECONDS = 90, NIMROD_SALVO_SECONDS = 20, NIMROD_ODDS = 0.06;
 /** She reconsiders after this long and then every so often. Nobody lets it run past the longest. Fights that start far from the player leave time to get there. */
 const FIRST_DOUBT = { player: 45, nimrod: 240 }, DOUBT_SECONDS = 20, LONGEST = { player: 300, nimrod: 600 };
 /** Bombs already falling when the fight stops are forgiven. */
 const FALLING_SECONDS = 20;
 const PEACE_SECONDS = 3600, NEWS_SECONDS = 5;
 
+const inRange = (nimrod: Spot | undefined, { motion }: SurfaceShip) => !!nimrod && Math.hypot(nimrod.north - motion.north, nimrod.east - motion.east) < RASH_METRES;
 const mix = (calm: number, tense: number, tension: number) => calm + (tense - calm) * Math.max(0, Math.min(1, tension));
 /** How close she lets an aircraft come, in metres. */
 export const nearRange = (tension: number) => mix(NEAR_CALM, NEAR_TENSE, tension);
@@ -112,7 +120,7 @@ export function stepSkirmish(s: Skirmish, input: SkirmishInput): SkirmishEvent[]
   const orders = (fire: NonNullable<SurfaceShip["guns"]>["order"]) => { if (ship.guns?.order !== fire) ship.guns = { order: fire, since: time }; };
   const open = (at: Fight["at"], asked: boolean, bombed = false) => {
     delete s.warning;
-    s.fight = { at, asked, bombed, seconds: 0, released: false, declined: false, joined: at === "player", away: 0, thinks: FIRST_DOUBT[at] };
+    s.fight = { at, asked, bombed, seconds: 0, released: false, declined: false, joined: at === "player", away: 0, thinks: FIRST_DOUBT[at], aims: NIMROD_SAFE_SECONDS };
     heat.floor = Math.max(heat.floor ?? 0, FIGHT_FLOOR);
     heat.tension = Math.max(heat.tension, FIGHT_TENSION);
     orders("free");
@@ -125,7 +133,8 @@ export function stepSkirmish(s: Skirmish, input: SkirmishInput): SkirmishEvent[]
     if (released) s.leaveUntil = time + FALLING_SECONDS;
     s.minded = MINDED_SECONDS;
     heat.peaceUntil = time + PEACE_SECONDS;
-    if (how === "lost") heat.lost = (heat.lost ?? 0) + 1;
+    if (how === "lost" || how === "nimrod") heat.losses = [...(heat.losses ?? []), { who: how === "lost" ? "buccaneer" : "nimrod", at: input.age }];
+    if (how === "nimrod") heat.tension = 100;
     orders("hold");
     events.push({ type: "fightOver", target, how });
   };
@@ -148,6 +157,7 @@ export function stepSkirmish(s: Skirmish, input: SkirmishInput): SkirmishEvent[]
     else if (out) close("stopped");
     else if (fight.joined && fight.away >= AWAY_SECONDS) close("player");
     else if (fight.seconds >= LONGEST[fight.at] || (fight.declined && !near && fight.seconds > SLOW_SECONDS)) close("order");
+    else if (fight.at === "nimrod" && !fight.joined && fight.seconds >= fight.aims && inRange(input.nimrod, ship) && (fight.aims += NIMROD_SALVO_SECONDS, luck() < NIMROD_ODDS)) close("nimrod");
     else if (fight.seconds >= fight.thinks || fresh) {
       fight.thinks = Math.max(fight.thinks, fight.seconds + DOUBT_SECONDS);
       // Hits, a timid captain and a doubtful mood at home all help her to see sense.
@@ -190,7 +200,7 @@ export function stepSkirmish(s: Skirmish, input: SkirmishInput): SkirmishEvent[]
     }
   }
   if (!s.fight && !s.warning) {
-    const forced = s.startAt !== undefined && time >= s.startAt, nimrod = input.nimrod && Math.hypot(input.nimrod.north - ship.motion.north, input.nimrod.east - ship.motion.east) < RASH_METRES;
+    const forced = s.startAt !== undefined && time >= s.startAt && !!input.nimrod, nimrod = inRange(input.nimrod, ship);
     if (forced || (nimrod && tension > RASH_FROM && time >= (heat.peaceUntil ?? 0) && luck() < RASH_EACH_SECOND * seconds * (tension - RASH_FROM) / (1 - RASH_FROM))) {
       delete s.startAt;
       open("nimrod", false);
@@ -203,12 +213,12 @@ export function stepSkirmish(s: Skirmish, input: SkirmishInput): SkirmishEvent[]
 export function skirmishStatus({ warning, fight, over }: Skirmish, tension: number, heard = true): TaskStatus | undefined {
   const id = "ship:sverdlov-1", mark = (label: string, rangeNm?: number) => ({ mark: { id, label, ...(rangeNm ? { rangeNm } : {}) } });
   if (over) {
-    const why = over.how === "ship" ? "THE CRUISER BROKE OFF" : over.how === "player" ? "YOU BROKE OFF" : over.how === "stopped" ? "THE CRUISER IS OUT OF IT" : over.how === "lost" ? "AIRCRAFT LOST" : "CEASE FIRE";
-    return { state: over.asked || over.how === "lost" ? "ended" : "done", todo: `FIGHT OVER · ${why}`, ...(over.asked ? { next: "COMMAND WILL ASK WHY IT STARTED" } : {}), ...mark("CEASE FIRE") };
+    const why = over.how === "ship" ? "THE CRUISER BROKE OFF" : over.how === "player" ? "YOU BROKE OFF" : over.how === "stopped" ? "THE CRUISER IS OUT OF IT" : over.how === "lost" ? "AIRCRAFT LOST" : over.how === "nimrod" ? "NIMROD SHOT DOWN" : "CEASE FIRE";
+    return { state: over.asked || over.how === "lost" || over.how === "nimrod" ? "ended" : "done", todo: `FIGHT OVER · ${why}`, ...(over.asked ? { next: "COMMAND WILL ASK WHY IT STARTED" } : {}), ...mark("CEASE FIRE") };
   }
-  if (fight) return fight.released && heard && !fight.declined ? { state: "open", todo: `CLEARED TO ATTACK · OR STAY ${REACH_NM} NM CLEAR`, ...mark("CLEARED TO ATTACK", REACH_NM) }
+  if (fight) return fight.released && heard && !fight.declined ? { state: "open", todo: `${fight.joined ? "CLEARED TO ATTACK" : "CLEARED TO ATTACK · DRAW HER FIRE"} · OR STAY ${REACH_NM} NM CLEAR`, ...mark("CLEARED TO ATTACK", REACH_NM) }
     : fight.joined ? { state: "open", todo: `UNDER FIRE · BREAK OFF · GET ${REACH_NM} NM CLEAR`, ...mark("BREAK OFF", REACH_NM) }
-    : { state: "open", todo: `CRUISER FIRING · STAY ${REACH_NM} NM CLEAR OF HER`, ...mark("FIRING", REACH_NM) };
+    : { state: "open", todo: `CRUISER FIRING ON THE NIMROD · STAY ${REACH_NM} NM CLEAR`, ...mark("FIRING", REACH_NM) };
   if (!warning) return undefined;
   const clear = Math.ceil((nearRange(tension / 100) + OPEN_WATER) / NM);
   return { state: "open", todo: `${warning.ignored ? "LAST WARNING" : "SHE WARNS YOU OFF"} · TURN AWAY · GET ${clear} NM CLEAR`, ...mark("KEEP CLEAR", clear) };

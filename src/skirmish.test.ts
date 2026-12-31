@@ -24,7 +24,7 @@ function play(seconds: number, at: (t: number, ship: ReturnType<typeof createCru
   const s = createSkirmish(), ship = createCruiser(), heat: SkirmishInput["heat"] = { tension }, events: (SkirmishEvent & { t: number })[] = [], fire: (string | undefined)[] = [];
   for (let t = 1; t <= seconds; t++) {
     const { metres = 30 * NM, altitude = 150, mps = 0, ...rest } = at(t, ship);
-    events.push(...stepSkirmish(s, { time: t, seconds: 1, ship, lost: false, inTouch: true, confidence: 0.5, trust: 0.5, heat, nerve: 0.5, luck: () => luck,
+    events.push(...stepSkirmish(s, { time: t, seconds: 1, age: t, ship, lost: false, inTouch: true, confidence: 0.5, trust: 0.5, heat, nerve: 0.5, luck: () => luck,
       player: { north: ship.motion.north + metres, east: ship.motion.east, altitude, northMps: ship.motion.northMps + mps, eastMps: ship.motion.eastMps, doors: false }, ...rest }).map(e => ({ ...e, t })));
     fire[t] = ship.guns?.order;
   }
@@ -92,14 +92,14 @@ test("a fight never runs on for ever, and losing the aircraft in one is remember
   assert.ok(long.events.some(e => e.type === "fightOver"));
   const lost = play(80, (t, ship) => { if (t === 5) ship.nearMisses++; return { metres: 2 * NM, ...(t === 30 ? { lost: true, player: undefined } : {}) }; });
   assert.ok(lost.events.some(e => e.type === "fightOver" && e.how === "lost"));
-  assert.equal(lost.heat.lost, 1);
-  assert.match(sovietSignals({ age: 5, notes: [] }, undefined, 3, 1).join(" "), /one Buccaneer down/);
+  assert.deepEqual(lost.heat.losses, [{ who: "buccaneer", at: 30 }]);
+  assert.match(sovietSignals({ age: 40, notes: [] }, undefined, 3, lost.heat.losses).join(" "), /one Buccaneer short/);
 });
 
 test("every line of advice fits on the screen", () => {
-  const base = createSkirmish(), fight = { at: "player", asked: true, bombed: false, seconds: 1, released: false, declined: false, joined: true, away: 0, thinks: 45 } as const;
-  for (const s of [{ ...base, fight }, { ...base, fight: { ...fight, released: true } }, { ...base, fight: { ...fight, joined: false } }, { ...base, warning: { pressed: 0, ignored: 0, clear: 0 } }, { ...base, warning: { pressed: 0, ignored: 1, clear: 0 } },
-    ...(["ship", "player", "stopped", "lost", "order"] as const).map(how => ({ ...base, over: { how, asked: true, at: 0 } }))]) {
+  const base = createSkirmish(), fight = { at: "player", asked: true, bombed: false, seconds: 1, released: false, declined: false, joined: true, away: 0, thinks: 45, aims: 90 } as const;
+  for (const s of [{ ...base, fight }, { ...base, fight: { ...fight, released: true } }, { ...base, fight: { ...fight, joined: false } }, { ...base, fight: { ...fight, released: true, joined: false } }, { ...base, warning: { pressed: 0, ignored: 0, clear: 0 } }, { ...base, warning: { pressed: 0, ignored: 1, clear: 0 } },
+    ...(["ship", "player", "stopped", "lost", "order", "nimrod"] as const).map(how => ({ ...base, over: { how, asked: true, at: 0 } }))]) {
     const status = skirmishStatus(s, 100)!;
     assert.ok(status.todo.length <= 58 && status.mark!.id === CRUISER_ID, status.todo);
   }
@@ -172,8 +172,8 @@ test("the ship speaks for herself, and what a fight leaves behind outlasts the f
   assert.equal(heard.find(h => h.clips?.includes("warnOff"))?.stationId, cruiserRadioStation.id);
   assert.ok(theatre.state.floor && theatre.state.peaceUntil, "she fired");
   assert.equal(theatre.measures.encounters.at(-1)?.verdict, "provoked");
-  const saved = saveWorld(world, { time, aircraft: createMorayAirTraffic().map(({ id, state }) => ({ id, state })), ships: stores.ships, cruiser: ship, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: { ...theatre.state, lost: 1 }, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() });
+  const saved = saveWorld(world, { time, aircraft: createMorayAirTraffic().map(({ id, state }) => ({ id, state })), ships: stores.ships, cruiser: ship, stocks: { fuelStockKg: 1000, storeStock: 4 }, theatre: { ...theatre.state, losses: [{ who: "buccaneer", at: 0 }] }, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() });
   const back = restoreWorld(saved)!;
-  assert.deepEqual([back.saved!.theatre.floor, back.saved!.theatre.lost, back.saved!.theatre.peaceUntil], [theatre.state.floor, 1, theatre.state.peaceUntil]);
+  assert.deepEqual([back.saved!.theatre.floor, back.saved!.theatre.losses, back.saved!.theatre.peaceUntil], [theatre.state.floor, [{ who: "buccaneer", at: 0 }], theatre.state.peaceUntil]);
   assert.ok(readMeasures(back.saved).tension >= 0.45);
 });

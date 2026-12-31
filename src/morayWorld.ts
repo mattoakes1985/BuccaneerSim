@@ -22,6 +22,7 @@ import type { RadioMemory } from "./radioTraffic.ts";
 import type { FlightState } from "./simulation.ts";
 import { CRUISER_ID, createCruiser, stepSurfaceShip, type SurfaceShip } from "./sovietCruiser.ts";
 import type { Stores } from "./stores.ts";
+import { madeGood, missing, readLosses } from "./losses.ts";
 import { createMeasures, VERDICTS, type Measures } from "./measures.ts";
 import { ALERTS, createTheatreState, type TheatreContact, type TheatreState } from "./theatre.ts";
 import { REPAIR_SECONDS, WORLD_VERSION } from "./worldStore.ts";
@@ -69,6 +70,14 @@ export function repairShips(world: World): void {
   if (world.cruiser && world.time - lastBlow(world.cruiser) >= RELIEF_SECONDS) Object.assign(world.cruiser, undamaged());
 }
 
+/** A cruiser put out of action is gone by the next flight, although she went under tow. For everyone here that is the same as sunk. */
+function towAway({ cruiser }: World, theatre: TheatreState): void {
+  if (!cruiser || !isFinite(cruiser.disabledAt) || isFinite(cruiser.sunkAt)) return;
+  // Backdated, so that nobody sees her go.
+  Object.assign(cruiser, { sunkAt: Math.max(0, cruiser.disabledAt - 120), flood: 1, way: 0, fire: 0 });
+  theatre.answered.sunk = Math.max(1, theatre.answered.sunk ?? 0);
+}
+
 /** A flight shorter than this is a false start, and the next one carries straight on from it. */
 const FALSE_START_SECONDS = 180, LEAST_HOURS = 2, MOST_HOURS = 6;
 /** Between two flights the Soviets get on with things for a few hours. `luck` is from 0 to 1 and makes each return different. */
@@ -77,7 +86,10 @@ export function liveBetweenFlights(world: World, luck: number): void {
   if (!bear) return;
   world.saved ??= { theatre: createTheatreState(), radio: { known: [], reported: {} }, soviet: createSovietState(world.seed, bear.route.map(w => ({ ...w })), bear.waypoint, 0, world.time), measures: createMeasures() };
   const { theatre, radio, soviet, measures } = world.saved;
+  // By the same clock as the start menu, so that both say the same.
+  if (theatre.losses) theatre.losses = madeGood(theatre.losses, soviet.age);
   if (soviet.caughtUp !== undefined && world.time - soviet.caughtUp < FALSE_START_SECONDS) return;
+  towAway(world, theatre);
   passTime(soviet, LEAST_HOURS + (MOST_HOURS - LEAST_HOURS) * luck, world.time, { measures, heat: theatre }, bear, world.cruiser, 1 + Math.floor(luck * 2 ** 31));
   // By now nobody knows where either of them is, or who the next contact will be, and the fighters after the last one are on their way home.
   theatre.contacts = {};
@@ -166,7 +178,7 @@ export function saveWorld(world: World, now: FlownWorld): string {
     stocks: { fuelKg: Math.min(FULL_FUEL_KG, now.stocks.fuelStockKg + flown * FUEL_PER_SECOND),
       stores: Math.min(FULL_STORES, world.stocks.stores - used + flown * STORES_PER_SECOND) },
     theatre, ...now.radio, navigation: now.navigation, exercises: world.exercises,
-    aircraft: Object.fromEntries(now.aircraft.map(({ id, state: { route: _route, sortie, ...state } }) => {
+    aircraft: Object.fromEntries(now.aircraft.filter(a => !missing(now.theatre.losses).has(a.id)).map(({ id, state: { route: _route, sortie, ...state } }) => {
       if (!sortie) return [id, state];
       const { plan: _plan, formation: _formation, partnerId: _partner, ...rest } = sortie;
       return [id, { ...state, sortie: rest }];
@@ -285,7 +297,7 @@ function readTheatre(t: Fields, time: number): TheatreState {
     answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : (a => ({ hits: whole(a, "hits"), nearMisses: whole(a, "nearMisses"), ...maybe(a, "sunk", () => whole(a, "sunk")) }))(fields(t.answered, "answered")),
     // An unfinished order is dropped, because the next flight may be another day: the controller asks again. Saves made before there were orders have no times.
     nextOrder: t.nextOrder === undefined ? 0 : num(t, "nextOrder", 0, time + 7200),
-    ...maybe(t, "floor", () => num(t, "floor", 0, 100)), ...maybe(t, "lost", () => whole(t, "lost")), ...maybe(t, "peaceUntil", () => num(t, "peaceUntil", 0, time + 7200)),
+    ...maybe(t, "floor", () => num(t, "floor", 0, 100)), ...maybe(t, "peaceUntil", () => num(t, "peaceUntil", 0, time + 7200)),
     ...maybe(t, "lostUntil", () => num(t, "lostUntil", 0, time + 7200)),
     contacts: held[BEAR_ID] === undefined ? {} : { [BEAR_ID]: contact(held[BEAR_ID]) },
   };
@@ -312,7 +324,7 @@ function read(text: string): World {
     cruiser.helm = { heading: num(helm, "heading", -10, 10), speed: num(helm, "speed", 0, 30) };
   }
   world.stocks = { fuelKg: num(stocks, "fuelKg", 0, FULL_FUEL_KG), stores: num(stocks, "stores", 0, FULL_STORES) };
-  const theatre = readTheatre(fields(save.theatre, "theatre"), time);
+  const saved = fields(save.theatre, "theatre"), theatre = readTheatre(saved, time);
   const bear = world.aircraft.find(a => a.id === BEAR_ID)!.state;
   let soviet: SovietState;
   if (save.soviet !== undefined) soviet = readSoviet(fields(save.soviet, "soviet"), time);
@@ -322,6 +334,9 @@ function read(text: string): World {
     soviet = createSovietState(seed, bearVisit(seed, t.visit === undefined ? 0 : whole(t, "visit"), sought && { north: num(sought, "north", -50_000, 100_000), east: num(sought, "east", -50_000, 100_000) }), t.waypoint === undefined ? 0 : whole(t, "waypoint", 5), cruiser.hits + cruiser.nearMisses, time);
   }
   bear.route = soviet.bear.route.map(w => ({ ...w }));
+  // Losses were only counted at first. Those are taken as just suffered.
+  const losses = saved.lost === undefined ? readLosses(saved.losses, soviet.age) : Array.from({ length: whole(saved, "lost", 20) }, () => ({ who: "buccaneer" as const, at: soviet.age }));
+  if (losses.length) theatre.losses = losses;
   if (!Array.isArray(save.known)) fail("known");
   // Saves made before contact reports were kept have neither list.
   const heard = (key: string, high: number) => {
@@ -333,8 +348,8 @@ function read(text: string): World {
   world.exercises = readResults(save.exercises, time);
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
-    // Worlds saved before Ark Royal had her own aircraft get one now.
-    if (entry.id === ARK_BUCCANEER_ID && aircraft[entry.id] === undefined) continue;
+    // One that was lost or lent is not in the save, and starts its work afresh once it is back. So does Ark Royal's in worlds from before she had one.
+    if ((entry.id === ARK_BUCCANEER_ID || missing(theatre.losses).has(entry.id)) && aircraft[entry.id] === undefined) continue;
     entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
   }
   return world;

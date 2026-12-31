@@ -15,6 +15,8 @@ export interface AutonomousAircraft {
   maxBank?: number;
   /** Undercarriage position: 0 stowed, 1 down. */
   gear?: number;
+  /** Shot down and gliding into the sea. */
+  down?: boolean;
   /** Present on aircraft that fly complete sorties; stepped by aiSortie.ts instead of the waypoint route. */
   sortie?: Sortie;
 }
@@ -31,8 +33,22 @@ function reached(state: AutonomousAircraft, target: AirWaypoint): boolean {
   return distance < 1.3 * radius && Math.abs(wrap(Math.atan2(e, n) - state.heading)) > 75 * Math.PI / 180;
 }
 
+/** Under some control to the last: a long, shallow glide with a slight turn. Provisional. */
+const DITCH_SINK = 14, DITCH_SPEED = 80, DITCH_BANK = 0.12;
+function ditch(state: AutonomousAircraft, dt: number): void {
+  state.speed += clamp(DITCH_SPEED - state.speed, dt);
+  state.altitude -= DITCH_SINK * dt;
+  state.bank = Math.min(DITCH_BANK, (state.bank ?? 0) + 0.02 * dt);
+  state.pitch = Math.max(-0.08, (state.pitch ?? 0) - PITCH_RATE * dt);
+  state.heading = wrap(state.heading + GRAVITY * Math.tan(state.bank) / state.speed * dt);
+  state.north += Math.cos(state.heading) * state.speed * dt;
+  state.east += Math.sin(state.heading) * state.speed * dt;
+}
+
 export function stepAutonomousAircraft(state: AutonomousAircraft, dt: number): void {
-  if (!Number.isFinite(dt) || dt <= 0 || !state.route.length) return;
+  if (!Number.isFinite(dt) || dt <= 0) return;
+  if (state.down) { ditch(state, dt); return; }
+  if (!state.route.length) return;
   let target = state.route[state.waypoint];
   if (reached(state, target)) {
     state.waypoint = (state.waypoint + 1) % state.route.length;

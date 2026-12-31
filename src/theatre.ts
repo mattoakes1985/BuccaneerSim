@@ -7,6 +7,7 @@ import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { HIT_TENSION, NEAR_MISS_TENSION, TENSION_HALF_LIFE } from "./measures.ts";
 import { stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
 import type { SkirmishEvent } from "./skirmish.ts";
+import type { Loss } from "./losses.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 
 /** How nervous everyone is. */
@@ -36,7 +37,7 @@ export interface TheatreState extends OrderBook {
   tension: number;
   alert: Alert;
   /** See `Heat`. */
-  floor?: number; lost?: number;
+  floor?: number; losses?: Loss[];
   /** No fight breaks out by itself before this time. */
   peaceUntil?: number;
   /** Attacks already reacted to. */

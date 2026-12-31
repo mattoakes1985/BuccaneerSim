@@ -10,6 +10,7 @@ import { contacts, type Contact } from "./fleet";
 import { regionFor } from "./regions";
 import { carrierPose } from "./carrier";
 import { briefingFrom, chartSheet, duties, flightFrom, readBriefing, worldStarts, type Duty, type WorldStart } from "./flightMenu";
+import { lossesFromLink, lossSignals } from "./losses";
 import { forgetWorld, isSceneLink, readWorld, worldAge, worldSummary } from "./worldStore";
 
 const LAST_FLIGHT = "buccaneer-briefing";
@@ -86,8 +87,9 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     get(".afresh").hidden = !world;
     get(".situation").textContent = world ? [world.time < 60 ? "Just begun" : worldAge(world.time) + " flown", alertNames[world.alert], ...world.stopped.map(id => `${contacts[id as Contact]?.name ?? "Cruiser"} stopped`)].join(" · ")
       : "A new world. It carries on from one flight to the next.";
-    get(".signals").hidden = !world?.signals.length;
-    get(".signals").replaceChildren(...(world?.signals ?? []).map(line => Object.assign(document.createElement("li"), { textContent: line })));
+    const signals = world?.signals ?? lossSignals(lossesFromLink(params.get("lost")), 0);
+    get(".signals").hidden = !signals.length;
+    get(".signals").replaceChildren(...signals.map(line => Object.assign(document.createElement("li"), { textContent: line })));
     get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
     get(".fit-line b").textContent = `${brief.loadout} bombs · ${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
 

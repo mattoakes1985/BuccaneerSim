@@ -9,6 +9,7 @@ import type { FlightState } from "./simulation.ts";
 import type { SurfaceShip } from "./sovietCruiser.ts";
 import { createMeasures, judge, type Measures } from "./measures.ts";
 import { onExercise } from "./exercise.ts";
+import { isLost } from "./losses.ts";
 import { orderDue, type Order } from "./orders.ts";
 import type { Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
@@ -48,7 +49,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     return {
       ship: ship && { id: ship.id, held: radio.watched(ship.id), told: radio.told(ship.id), named: radio.recognised(ship.id),
         rangeNm: Math.hypot(ship.state.motion.north - flight.positionNed.x, ship.state.motion.east - flight.positionNed.y) / 1852 },
-      airborne: !flight.onGround, free: !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || exercising(task)), inTouch: radio.inTouch(), answer,
+      airborne: !flight.onGround, free: !training && (objective === "free" || (objective === "contact" && contact === ship?.id) || exercising(task)), inTouch: radio.inTouch(), answer, shortHanded: isLost(state.losses, "nimrod"),
     };
   }
   /** The player may bomb her, or the bombs were already falling when that ended. */
@@ -67,13 +68,16 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   function standoff(flight: FlightState, aircraft: readonly { id: string; state: AutonomousAircraft }[], ship: SurfaceShip | undefined, doors: boolean, seconds: number): SkirmishEvent[] {
     if (!soviet) return [];
     const { x: north, y: east } = flight.positionNed, dice = soviet;
-    const lost = !!flight.lost && !downed;
+    const nimrod = aircraft.find(a => a.id === "aircraft:nimrod-patrol-1")?.state, lost = !!flight.lost && !downed;
     downed = !!flight.lost;
-    const events = stepSkirmish(skirmish, { time: flight.simulationTime, seconds, ship, lost, inTouch: radio.inTouch(), confidence: measures.confidence, trust: measures.trust, heat: state,
+    const events = stepSkirmish(skirmish, { time: flight.simulationTime, seconds, age: soviet.age, ship, lost, inTouch: radio.inTouch(), confidence: measures.confidence, trust: measures.trust, heat: state,
       player: flight.onGround || flight.lost ? undefined : { north, east, altitude: flight.altitudeMeters, northMps: flight.velocityNed.x, eastMps: flight.velocityNed.y, doors },
-      nimrod: aircraft.find(a => a.id === "aircraft:nimrod-patrol-1")?.state, nerve: soviet.ship.nerve, answer: reply, luck: () => chance(dice.seed, dice.choices++, 24) });
+      nimrod: nimrod?.down ? undefined : nimrod, nerve: soviet.ship.nerve, answer: reply, luck: () => chance(dice.seed, dice.choices++, 24) });
     reply = undefined;
-    for (const e of events) noteFight(soviet, e);
+    for (const e of events) {
+      noteFight(soviet, e);
+      if (e.type === "fightOver" && e.how === "nimrod" && nimrod) nimrod.down = true;
+    }
     // Nobody is asked to go and look at a ship that is shooting, or that has just been.
     if (skirmish.fight || skirmish.over) { delete state.order; state.nextOrder = Math.max(state.nextOrder, flight.simulationTime + 900); }
     return events;

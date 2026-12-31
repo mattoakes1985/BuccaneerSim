@@ -77,7 +77,7 @@ export interface RadioTrafficOptions {
   /** Aircraft that check in with radar as they patrol. */
   patrols: readonly { id: string; radar: string }[];
   /** Friendly aircraft the listener can call: how the listener asks, how the radar station names them, and how it calls them up. */
-  friends?: Readonly<Record<string, { ask?: string; name: string; call?: string }>>;
+  friends?: Readonly<Record<string, { ask?: string; name: string; call?: string; /** What the radar station says when somebody calls it and it is lost. */ gone?: string }>>;
   /** A ship that controls her own deck, and the aircraft she operates. The ship is also in `ships`. */
   carrier?: { ship: string; aircraft: string };
   radar: string;
@@ -297,7 +297,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     }
     const held = options.patrols.flatMap(({ id }) => {
       const track = tracks.find(t => t.id === id && t.live), name = friends[id]?.call;
-      return track && name && id !== listener.stationId ? [{ id, track, name }] : [];
+      return track && name && id !== listener.stationId && !state(id)?.down ? [{ id, track, name }] : [];
     });
     const near = (a: RadarTrack, b: RadarTrack) => Math.hypot(a.north - b.north, a.east - b.east) / NM;
     // A contact goes to the patrol nearest to it. The one that finds ships knows about those already.
@@ -387,6 +387,10 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     network.withdraw("released");
     network.withdraw("skirmish");
     if (event.how === "lost") return;
+    if (event.how === "nimrod") {
+      call(station, "skirmish", [...(search ? [line(search, station, "ditching")] : []), line(station, me, ...hail(), "marinerDown", "ceaseFire")], 40, "urgent");
+      return;
+    }
     call(station, "skirmish", [line(station, me, ...hail(), ...(event.how === "ship" ? ["sheBreaks"] : event.how === "player" ? ["clearOf"] : event.how === "stopped" ? ["sheStopped"] : []), "ceaseFire")], 40, "prompt");
   }
 
@@ -412,7 +416,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (event.type === "order") { shipOrder(event.kind, event.target); return; }
     if (event.type === "relieved" || event.type === "unwatched") {
       looking.delete(event.target);
-      call(station, "order", [line(station, listener, "player", event.type)], 60, "prompt");
+      call(station, "order", [line(station, listener, "player", event.type === "relieved" && options.surfaceSearch !== options.patrols[0]?.id ? "relievedByWatchman" : event.type)], 60, "prompt");
       return;
     }
     const { type, target } = event;
@@ -696,7 +700,12 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** A friendly aircraft says where it is, from the airfield everyone knows. */
   function position(id: string) {
     const { listener } = world, s = state(id), site = radioStation(options.radar)?.site, ask = options.friends?.[id]?.ask;
-    if (!s || !site || !ask) return;
+    if (!site || !ask) return;
+    if (!s || s.down) {
+      const { gone } = options.friends![id];
+      if (gone) call(options.radar, id + ":position", [line(listener.stationId, id, ask), line(options.radar, listener.stationId, "player", gone)], 20, "prompt");
+      return;
+    }
     const { bearing, rangeNm, altitudeFt } = airContact({ ...site, heading: 0 }, s), miles = Math.max(1, Math.round(rangeNm)), degrees = Math.round(bearing) % 360;
     call(id, id + ":position", [line(listener.stationId, id, ask), { ...line(id, listener.stationId, ...(!airborne(s) ? ["onGround"]
       : ["position", ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles", ...(altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(altitudeFt / 1000))])])),
@@ -745,7 +754,9 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     looking: (id: string) => looking.has(id),
     /** Asks on the listener's behalf. False when the station is out of range or does not exist, so nobody will answer. */
     request(request: RadioRequest, station: string, alert?: string): boolean {
-      if (!reaches(station)) return false;
+      // The radar station answers for one that is lost.
+      const answers = options.friends?.[station]?.gone && (!state(station) || state(station)!.down) ? options.radar : station;
+      if (!world || !reaches(answers)) return false;
       asked.push({ request, alert });
       return true;
     },
@@ -761,7 +772,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       for (const event of pending.splice(0)) orders(event);
       for (const { id, radar: controller } of options.patrols) {
         const s = state(id), before = seen.get(id);
-        if (s && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
+        if (s && !s.down && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
           call(controller, id + ":normal", [line(id, controller, "normal"), ...(options.friends?.[id]?.call ? [line(controller, id, options.friends[id].call!, "roger")] : [])], 40);
       }
       deck();

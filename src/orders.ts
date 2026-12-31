@@ -31,6 +31,8 @@ export interface OrderInput {
   inTouch: boolean;
   /** What the player has said about the order since the last step. */
   answer?: "accept" | "decline";
+  /** The Nimrod is lost, so there is nobody else to stay with her and the player is asked again sooner. */
+  shortHanded?: boolean;
   /** Someone has just attacked a ship. */
   attack: boolean;
 }
@@ -73,7 +75,7 @@ export function stepOrders(book: OrderBook, input: OrderInput): OrderEvent[] {
     order.held += seconds;
     order.idle = 0;
     if (order.held < SHADOW_SECONDS) return [];
-    close(RELIEVED_WAIT);
+    close(input.shortHanded ? RELIEVED_WAIT / 2 : RELIEVED_WAIT);
     book.tension *= RELIEVED_SHARE;
     return [{ type: "relieved", target: ship.id }];
   }

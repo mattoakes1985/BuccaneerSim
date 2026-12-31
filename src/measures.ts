@@ -7,6 +7,8 @@
  * everyone reacts to those as they fall. Exercises move only trust.
  * The model is agreed with Matt (2026-12-30). The amounts are first guesses.
  */
+import type { Loss } from "./losses.ts";
+
 export const VERDICTS = ["calm", "unanswered", "abandoned", "aggressive", "warnedOff", "attacked", "provoked", "defended"] as const;
 /**
  * `calm`: met without fuss. `unanswered`: nobody British came. `abandoned`: the player agreed to a job and then left it. `aggressive`: crowded or buzzed. `warnedOff`: warned, and turned away. `attacked`: bombed without leave. `provoked`: warned, pressed on, and was fired at. `defended`: bombed her with leave, after she fired first.
@@ -27,8 +29,8 @@ export interface Heat {
   tension: number;
   /** After a fight tension does not fall below this. It fades over many flights, and restraint helps. */
   floor?: number;
-  /** Buccaneers lost in fights. They are not replaced. */
-  lost?: number;
+  /** Aircraft lost in fights and not yet replaced. */
+  losses?: Loss[];
 }
 export interface Measures {
   /** Both from 0 to 1. */

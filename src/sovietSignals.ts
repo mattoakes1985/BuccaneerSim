@@ -1,4 +1,5 @@
 /** What the staff ashore make of the Soviets' doings afterwards, for the start menu. Kept apart so that the menu loads nothing else. */
+import { lossSignals, readLosses } from "./losses.ts";
 import type { Verdict } from "./measures.ts";
 import type { Note } from "./sovietForces.ts";
 
@@ -27,6 +28,7 @@ const text: Record<Note, string> = {
   shipBrokeOff: "The Soviet cruiser broke off the fight and withdrew.",
   shipStopped: "The Soviet cruiser was put out of action.",
   shipDowned: "The Soviet cruiser shot down one of our Buccaneers.",
+  nimrodDowned: "The Soviet cruiser shot down our Nimrod. Her crew were picked up.",
 };
 /** Why it may have gone that way: how the Bear before it fared. */
 const because: Partial<Record<Verdict, string>> = { calm: "The one before was met too.", unanswered: "Nobody had gone up to the one before either." };
@@ -45,13 +47,12 @@ const ago = (seconds: number) => seconds < 5400 ? `${Math.max(1, Math.round(seco
 /** Longer than any gap between flights. */
 const FRESH_SECONDS = 7 * 3600;
 /** The latest few, newest first. Takes the saved state as it was read, which may be damaged. */
-export function sovietSignals(soviet: unknown, measures?: unknown, most = 3, lost?: unknown): string[] {
+export function sovietSignals(soviet: unknown, measures?: unknown, most = 3, losses?: unknown, cruiserGone = false): string[] {
   const { age, notes } = (soviet ?? {}) as { age?: unknown; notes?: unknown };
   if (typeof age !== "number" || !Array.isArray(notes)) return [];
   const { encounters } = (measures ?? {}) as { encounters?: unknown }, last = Array.isArray(encounters) ? encounters.filter(e => e?.player === true).at(-1) : undefined;
   // Said once: it goes when the next flight has had its own gap.
   const command = last && Object.hasOwn(view, last.verdict) && age - last.at < FRESH_SECONDS ? [view[last.verdict as Verdict]!] : [];
-  // Losses are not made good, so this stays.
-  const down = Number.isInteger(lost) && (lost as number) > 0 ? [`The squadron is ${lost === 1 ? "one Buccaneer" : lost + " Buccaneers"} down.`] : [];
-  return [...command, ...down, ...notes.filter(n => n && Object.hasOwn(text, n.note) && Number.isFinite(n.at)).slice(command.length + down.length - most).reverse().map(n => `${text[n.note as Note]} ${ago(age - n.at)}.${Object.hasOwn(because, n.after) ? " " + because[n.after as Verdict] : ""}`)];
+  const down = lossSignals(readLosses(losses, age), age, cruiserGone), room = Math.max(1, most - command.length - down.length);
+  return [...command, ...down, ...notes.filter(n => n && Object.hasOwn(text, n.note) && Number.isFinite(n.at)).slice(-room).reverse().map(n => `${text[n.note as Note]} ${ago(age - n.at)}.${Object.hasOwn(because, n.after) ? " " + because[n.after as Verdict] : ""}`)];
 }
