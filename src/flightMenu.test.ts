@@ -7,6 +7,8 @@ import { isSceneLink, worldSummary } from "./worldStore.ts";
 test("every duty and start flies in the saved world, and the menu reopens on the same choices", () => {
   for (const objective of Object.keys(duties) as Duty[]) for (const start of Object.keys(worldStarts) as WorldStart[]) {
     const url = new URL("https://example.test/?region=moray&target=bravo&objective=target"), briefing = { ...newBriefing(), objective, start, loadout: 4 as const };
+    // Patrols are flown in the Phantom, from an airfield.
+    if (objective === "patrol") { if (start === "deck") continue; Object.assign(briefing, { aircraft: "phantom" }); }
     setPlan(url, flightFrom(briefing));
     assert.ok(!isSceneLink(url.searchParams));
     assert.deepEqual(readPlan(url.searchParams), briefing);

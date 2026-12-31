@@ -157,7 +157,9 @@
     "bear": "Moray Radar, Falcon One, tally. One Soviet Bear. Moving alongside.",
     "scrambling": "Falcon One, scrambling.",
     "intercepting": "Falcon One, vectoring to intercept.",
-    "ownRadar": "Moray Radar, Falcon One, contact on our own radar. Taking over the intercept."
+    "ownRadar": "Moray Radar, Falcon One, contact on our own radar. Taking over the intercept.",
+    "onStation": "Moray Radar, Falcon One, on station.",
+    "leavingStation": "Moray Radar, Falcon One, leaving station."
   },
   "ground-lossie": {
     "taxi": "Sabre, Lossie Ground, taxi, runway two eight."
@@ -288,7 +290,11 @@
     "escort": "Roger, Soviet Bear. Stay with it until it turns for home. Do not fire.",
     "overdue": "We cannot wait any longer. Leave the contact to Sabre.",
     "leftIt": "You left the contact before it went home. You are released.",
-    "reliefComing": "Sabre is on the way to relieve you. Stay with it until they arrive."
+    "reliefComing": "Sabre is on the way to relieve you. Stay with it until they arrive.",
+    "coverArk": "Roger. Cover Ark Royal. We will call you to anything unidentified.",
+    "coverMariner": "Roger. Cover Mariner One. We will call you to anything unidentified.",
+    "offStation": "You are off station. Go back to your patrol.",
+    "patrolOver": "You are relieved on station. Good work, come home when you are ready."
   },
   "pilot-lance": {
     "final": "Ark Royal, Lance One, finals, hook down.",

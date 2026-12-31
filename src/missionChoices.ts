@@ -2,6 +2,7 @@
  * What the player can be sent to do, in one list for the map, the radio menu and orders from the world.
  * Contacts come from the navigator's plot, so nothing here gives away where one really is. Pure functions over plain data.
  */
+import { CHARGES, onPatrol, PATROL_POINT, type Charge } from "./airPatrol.ts";
 import { ARK_DRILL, CRUISER_TARGET, HULK, RANGE_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import { fieldName, type LandingRunway } from "./landing.ts";
 import type { Order } from "./orders.ts";
@@ -10,7 +11,7 @@ import { strikeShips, type Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
 
 /** `contact` is anything on the plot: a ship to investigate, or an aircraft the navigator should give bearings to. */
-export type Task = { kind: "contact"; contact: string } | { kind: "strike"; ship: StrikeId } | { kind: "land"; runway: string } | { kind: "ark" } | { kind: "free" };
+export type Task = { kind: "contact"; contact: string } | { kind: "strike"; ship: StrikeId } | { kind: "land"; runway: string } | { kind: "ark" } | { kind: "patrol"; charge: Charge } | { kind: "free" };
 export interface Choice {
   key: string;
   label: string;
@@ -43,6 +44,8 @@ export interface Situation {
   contacts: readonly (PlottedContact & { rangeNm: number })[];
   runways: readonly LandingRunway[];
   carrier: boolean;
+  /** Those a fighter can be asked to cover. */
+  charges?: readonly Charge[];
   /** What the controller has told the player to do. */
   order?: Order;
 }
@@ -83,6 +86,10 @@ function strikeChoices({ stores, contacts }: Situation): Choice[] {
 
 const arkChoice = (stores: Stores): Choice => ({ key: "ark", label: "LAND ON ARK ROYAL", point: ARK_POINT, task: { kind: "ark" }, current: stores.objective === "ark" });
 
+/** Combat air patrols, which are the Phantom's work. */
+const patrolChoices = ({ stores, charges = [] }: Situation): Choice[] => stores.striker ? [] : charges.map(charge => ({ key: "patrol:" + charge, label: `${stores.patrol === charge && !onPatrol(stores) ? "BACK TO PATROL" : "PATROL"} · COVER ${CHARGES[charge].toUpperCase()}`,
+  point: PATROL_POINT, task: { kind: "patrol", charge }, current: stores.patrol === charge && onPatrol(stores) }));
+
 /** Everything on offer: ships to find first, then attacks, places to land, and aircraft last. */
 export function allChoices(now: Situation): Choice[] {
   const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
@@ -92,6 +99,7 @@ export function allChoices(now: Situation): Choice[] {
   return [
     ...strangers.filter(c => !!c.surface === stores.striker).map(c => contactChoice(now, c)),
     ...strikeChoices(now),
+    ...patrolChoices(now),
     ...(carrier ? [arkChoice(stores)] : []),
     ...fields.map(f => ({ key: "field:" + f.id, label: `LAND AT ${fieldName(f).toUpperCase()}`, point: f.id, current: stores.objective === "lossiemouth" && stores.landing?.field.id === f.id })),
     ...strangers.filter(c => !!c.surface !== stores.striker).map(c => contactChoice(now, c)),
@@ -105,6 +113,7 @@ export function pointChoices(now: Situation, point: string): Choice[] {
   return [
     ...contacts.filter(c => c.id === point).map(c => contactChoice(now, c)),
     ...strikeChoices(now).filter(c => c.point === point),
+    ...patrolChoices(now).filter(({ task }) => point === PATROL_POINT || (task?.kind === "patrol" && point === (task.charge === "ark" ? ARK_POINT : "aircraft:nimrod-patrol-1"))),
     ...(carrier && point === ARK_POINT ? [arkChoice(stores)] : []),
     ...runways.filter(r => r.field.id === point).map((r, i) => ({ key: "land:" + r.id, label: `LAND ${r.number}${i ? "" : " · INTO WIND"}`, point, task: { kind: "land", runway: r.id } as const,
       current: stores.objective === "lossiemouth" && stores.landing?.id === r.id })),
