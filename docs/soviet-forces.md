@@ -55,7 +55,7 @@ To try it: `?region=moray&start=airborne&objective=free&cruiser=close&skirmish` 
 | Lost | For about | What changes meanwhile |
 |---|---|---|
 | Nimrod | 4 flights (16 h of the Soviets' clock) | A Shackleton looks for ships, out to 25 NM instead of 40. Moray Radar says so if you call Mariner One. After you are relieved, the next order to shadow comes in half the time. |
-| Buccaneer, yours, in a fight | 6 flights (24 h) | Ark Royal's own Buccaneer is lent to your squadron, so it is not on her deck or in the air. Exercises stay close to home. You always have an aircraft. |
+| Buccaneer, yours, in a fight | 3 flights (12 h) | Ark Royal's own Buccaneer is lent to your squadron, so it is not on her deck or in the air. Exercises stay close to home. You always have an aircraft. |
 | Cruiser, stopped or sunk | 2 hours of flying | She is gone from the sea by your next flight, and the Soviets send another only later. |
 
 When she fires on the Nimrod she may bring her down: not in the first 90 seconds, then a 6% chance every 20 seconds while nobody else is within 5 NM of the cruiser. Left alone, that is roughly one fight in three. Getting within 5 NM draws her fire onto you instead. If the Nimrod is hit she glides into the sea in about a minute, tension goes to its highest and Command calls a cease fire.

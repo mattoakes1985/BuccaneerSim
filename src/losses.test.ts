@@ -87,7 +87,7 @@ test("losses last for whole flights in the saved world, the menu and the flight 
     text = fly(next, 200).text;
   }
   assert.equal(backs, 1, "said once");
-  assert.ok(without[NIMROD] >= 3 && without[NIMROD] <= 5 && without[ARK_BUCCANEER_ID] >= 5 && without[ARK_BUCCANEER_ID] <= 7, JSON.stringify(without));
+  assert.ok(without[NIMROD] >= 3 && without[NIMROD] <= 5 && without[ARK_BUCCANEER_ID] >= 2 && without[ARK_BUCCANEER_ID] <= 4, JSON.stringify(without));
   assert.ok(JSON.parse(text).aircraft[NIMROD] && JSON.parse(text).aircraft[ARK_BUCCANEER_ID]);
 });
 
