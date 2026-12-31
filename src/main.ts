@@ -658,7 +658,7 @@ async function start(): Promise<void> {
   /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the Bear is a large echo. */
   const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => id !== BEAR_ID, id => id === BEAR_ID) : undefined;
   let fighter = createArms();
-  const phantomCockpit = phantom ? createPhantomCockpit(scene, environment) : undefined, pilotCockpit = phantomCockpit ?? createPilotCockpit(scene, environment);
+  const phantomCockpit = phantom ? createPhantomCockpit(scene, environment, aircraft) : undefined, pilotCockpit = phantomCockpit ?? createPilotCockpit(scene, environment);
   const scope = fighter && phantomCockpit && createRadarScope(scene, phantomCockpit.radarMount);
   const drawMissiles = fighter && createMissileView(scene, aircraft, PHANTOM_RAILS);
   const sight = createSight();
