@@ -74,7 +74,7 @@ export function readPlan(params: URLSearchParams): Plan {
 /** The Phantom flies from airfields, and has work of its own. */
 export function phantomPlan<T extends Pick<Plan, "start" | "objective">>(plan: T): T & { aircraft: "phantom" } {
   const start = plan.start === "deck" || plan.start === "approach" ? "runway" : plan.start;
-  return { ...plan, aircraft: "phantom", start, objective: plan.objective === "lossiemouth" || plan.objective === "patrol" ? plan.objective : "free" };
+  return { ...plan, aircraft: "phantom", start, objective: plan.objective === "lossiemouth" || plan.objective === "patrol" || plan.objective === "exercise" ? plan.objective : "free" };
 }
 
 export function setWeather(url: URL, plan: Plan) {

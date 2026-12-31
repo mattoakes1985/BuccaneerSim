@@ -1072,3 +1072,9 @@ Checked by unit tests and by views of the model in six poses, in headless Chrome
 On a sideways phone the Phantom's guidance line sits beside the instruments and voices sit on the bottom edge, so neither covers the horizon or compass. Phones under 780 pixels wide move only the voices.
 
 2026-12-31, E15.1 combat air patrol: `src/airPatrol.ts`. A station 8 NM north-east of Ark Royal or of the Nimrod's patrol, 15 minutes, with interceptions offered to the player there. In simulated flights a call came within 15 minutes on 12 of 12 first flights in a new world and 20 of 40 later ones. Checked by unit tests, simulated patrols and one headless Chrome run of the link, the map choices and giving the patrol up. Not flown by the user.
+
+## E15.1 Practice interceptions, with E15.2 part two · 2026-12-31
+
+Pass condition: in the Phantom, an exercise sends friendly aircraft to be intercepted, a simulated shot is scored on range, lock and position in the debrief, nothing leaves the aircraft, and no real aircraft can be fired on by mistake for it.
+
+Checked with a simplified pilot flying whole raids through the real radar, trigger and exercise: Sparrows stopped three of three in about six minutes, Sidewinders three of three in about eight, and two of three when the raiders turned away. Limits: that pilot is a point that turns well, not the flight model, so how hard it feels is unknown. A head-on Sparrow is the easy way whenever it is allowed. User verdict pending.

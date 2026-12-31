@@ -26,6 +26,10 @@ export interface Choice {
 export const ARK_POINT = "ark-royal";
 /** Where an attack on Ark Royal begins. */
 export const START_POINT = "exercise-start";
+/** Where a fighter waits for the raiders in an exercise, and the raiders themselves on the plot. */
+export const RAID_STATION = "exercise-station";
+export const raiderId = (n: number) => `raider-${n}`;
+export const isRaider = (id: string | undefined): boolean => /^raider-\d+$/.test(id ?? "");
 
 /** The mark on the chart that the present task is about. */
 export function taskPoint(stores: Stores): string | undefined {
@@ -53,6 +57,8 @@ export interface Situation {
 function contactChoice({ stores, order }: Situation, c: Situation["contacts"][number]): Choice {
   // Ships are the Buccaneer's work and unknown aircraft the Phantom's. The other kind is only somewhere to steer to.
   if (c.id === HULK) return { key: "contact:" + c.id, label: `EXERCISE: FIND THE SHIP · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
+    current: stores.objective === "contact" && stores.contact === c.id };
+  if (isRaider(c.id)) return { key: "contact:" + c.id, label: `EXERCISE: STOP ${c.name.toUpperCase()} · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
     current: stores.objective === "contact" && stores.contact === c.id };
   const ordered = order?.target === c.id;
   const verb = ordered ? `ORDER: ${order.kind === "shadow" ? "SHADOW" : "INVESTIGATE"}` : !c.friendly && !!c.surface === stores.striker ? stores.striker ? "INVESTIGATE" : "INTERCEPT" : "STEER TO";
@@ -90,6 +96,9 @@ const arkChoice = (stores: Stores): Choice => ({ key: "ark", label: "LAND ON ARK
 const patrolChoices = ({ stores, charges = [] }: Situation): Choice[] => stores.striker ? [] : charges.map(charge => ({ key: "patrol:" + charge, label: `${stores.patrol === charge && !onPatrol(stores) ? "BACK TO PATROL" : "PATROL"} · COVER ${CHARGES[charge].toUpperCase()}`,
   point: PATROL_POINT, task: { kind: "patrol", charge }, current: stores.patrol === charge && onPatrol(stores) }));
 
+const raidChoice = (stores: Stores): Choice[] => stores.raid ? [{ key: "contact:" + RAID_STATION, label: "EXERCISE: GO TO YOUR STATION", point: RAID_STATION,
+  task: { kind: "contact", contact: RAID_STATION }, current: stores.objective === "contact" && stores.contact === RAID_STATION }] : [];
+
 /** Everything on offer: ships to find first, then attacks, places to land, and aircraft last. */
 export function allChoices(now: Situation): Choice[] {
   const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
@@ -99,6 +108,7 @@ export function allChoices(now: Situation): Choice[] {
   return [
     ...strangers.filter(c => !!c.surface === stores.striker).map(c => contactChoice(now, c)),
     ...strikeChoices(now),
+    ...raidChoice(stores),
     ...patrolChoices(now),
     ...(carrier ? [arkChoice(stores)] : []),
     ...fields.map(f => ({ key: "field:" + f.id, label: `LAND AT ${fieldName(f).toUpperCase()}`, point: f.id, current: stores.objective === "lossiemouth" && stores.landing?.field.id === f.id })),
@@ -114,6 +124,7 @@ export function pointChoices(now: Situation, point: string): Choice[] {
     ...contacts.filter(c => c.id === point).map(c => contactChoice(now, c)),
     ...strikeChoices(now).filter(c => c.point === point),
     ...patrolChoices(now).filter(({ task }) => point === PATROL_POINT || (task?.kind === "patrol" && point === (task.charge === "ark" ? ARK_POINT : "aircraft:nimrod-patrol-1"))),
+    ...raidChoice(stores).filter(c => c.point === point),
     ...(carrier && point === ARK_POINT ? [arkChoice(stores)] : []),
     ...runways.filter(r => r.field.id === point).map((r, i) => ({ key: "land:" + r.id, label: `LAND ${r.number}${i ? "" : " · INTO WIND"}`, point, task: { kind: "land", runway: r.id } as const,
       current: stores.objective === "lossiemouth" && stores.landing?.id === r.id })),

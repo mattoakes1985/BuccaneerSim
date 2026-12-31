@@ -125,8 +125,8 @@ test("the cruise pilot holds her without reheat", () => {
 
 test("the menu and links offer her only what she can do", () => {
   const chosen = chooseAircraft({ ...newBriefing(), start: "deck" }, "phantom");
-  assert.deepEqual([chosen.aircraft, chosen.start, chosen.objective], ["phantom", "runway", "free"]);
-  assert.ok(!offered(chosen, "exercise") && !offered(chosen, "deck") && offered(chosen, "kinloss") && offered(newBriefing(), "exercise"));
+  assert.deepEqual([chosen.aircraft, chosen.start, chosen.objective], ["phantom", "runway", "exercise"]);
+  assert.ok(offered(chosen, "exercise") && !offered(chosen, "deck") && offered(chosen, "kinloss") && offered(newBriefing(), "exercise"));
   assert.deepEqual(readBriefing(JSON.stringify(chosen)), chosen);
   const url = new URL("https://example.test/?region=moray");
   setPlan(url, flightFrom(chosen));

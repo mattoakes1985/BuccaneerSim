@@ -9,13 +9,13 @@ export const duties = {
 } satisfies Partial<Record<Objective, { label: string; note: string }>>;
 export type Duty = keyof typeof duties;
 
-/** What to fly. The Phantom has no exercises or deck landings yet, and the Buccaneer no patrols, so those boxes cannot be ticked with them. */
+/** What to fly. The Phantom has no deck landings yet, and the Buccaneer no patrols, so those boxes cannot be ticked with them. */
 export const aircraft = {
   buccaneer: { label: "Buccaneer", note: "Low-level strike" },
   phantom: { label: "Phantom", note: "Fighter, radar and missiles" },
 };
 export type AircraftChoice = keyof typeof aircraft;
-export const offered = ({ aircraft }: Pick<Briefing, "aircraft">, choice: string) => !aircraft ? choice !== "patrol" : (choice !== "exercise" && choice !== "deck");
+export const offered = ({ aircraft }: Pick<Briefing, "aircraft">, choice: string) => !aircraft ? choice !== "patrol" : choice !== "deck";
 
 /** What the printed chart covers, in kilometres from the mission origin. Must match `SHEET` in scripts/build-briefing-charts.py. */
 export const chartSheet = { west: -46, east: 50, south: -22, north: 46 };
