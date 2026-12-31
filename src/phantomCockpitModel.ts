@@ -40,8 +40,6 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   const metal = finish("hardware", [112, 116, 116]);
   const worn = finish("worn-edge", [145, 150, 147]);
   const glassSeat = finish("sight-shoe", [61, 66, 64]);
-  const greenLens = finish("indicator-green", [78, 121, 96]);
-  const amberLens = finish("indicator-amber", [140, 113, 61]);
   const seal = finish("canopy-seals", [37, 39, 36]);
   const liner = finish("wall-liners", [65, 68, 62]);
   const ivory = finish("indices", [199, 190, 160]);
@@ -49,7 +47,6 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   const yellow = finish("yellow-controls", [203, 160, 53]);
   const fabric = finish("seat-cushion", [87, 89, 64]);
   const webbing = finish("harness", [153, 146, 115]);
-  const shadow = finish("radar-recess", [23, 27, 28]);
 
   function part(mesh: Mesh, material: StandardMaterial, parent = body) {
     const palette = batches.get(parent) ?? new Map<StandardMaterial, Mesh[]>();
@@ -111,135 +108,7 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
     return node;
   }
 
-  // Bolted subpanels around the radar and the two stacked flight instruments.
-  const z = PHANTOM_PANEL_Z;
-  box([0, 2.389, z + .041], [.868, .369, .075], shell);
-  box([0, 2.224, z - .005], [.35, .054, .036], insert);
-  box([-.246, 2.52, z + .018], [.228, .274, .036], panel);
-  box([.229, 2.52, z + .018], [.175, .274, .036], panel);
-  box([.338, 2.522, z + .02], [.175, .215, .041], panel);
-  box([0, 2.388, z + .011], [.201, .244, .022], panel);
-  box([-.335, 2.345, z - .001], [.151, .105, .027], insert);
-  box([.286, 2.407, z + .010], [.171, .299, .022], panel);
-  box([-.193, 2.373, z + .010], [.167, .272, .024], insert);
-  // Distinct left status/selector strip and the switch row beneath the
-  // navigation display. Keep physical banks compact instead of scattering props.
-  box([-.365, 2.535, z - .003], [.096, .077, .032], trim);
-  for (const x of [-.393, -.365, -.337]) {
-    knob([x, 2.543, z - .022], .0085, .009, black);
-    knob([x, 2.543, z - .028], .0046, .004, greenLens);
-  }
-  box([-.299, 2.568, z - .005], [.110, .046, .031], insert);
-  for (const x of [-.337, -.314, -.291, -.268]) {
-    box([x, 2.571, z - .024], [.018, .027, .010], black);
-    box([x, 2.578, z - .030], [.013, .006, .002], liner);
-    box([x, 2.565, z - .031], [.013, .004, .003], ivory);
-  }
-  box([.187, 2.583, z - .010], [.101, .037, .028], trim);
-  for (const x of [.151, .178, .205, .231]) {
-    box([x, 2.586, z - .026], [.018, .014, .004], black);
-    box([x, 2.588, z - .029], [.011, .004, .002], x === .151 ? amberLens : liner);
-  }
-  knob([.369, 2.566, z - .017], .018, .019, black);
-  knob([.369, 2.566, z - .028], .010, .006, metal);
-  rail([[.350, 2.688, 6.702], [.326, 2.649, 6.688], [.281, 2.624, 6.686]], .0045, liner, body, true);
-  for (const x of [-.239, -.204, -.169, .182, .221]) {
-    box([x, 2.303, z - .009], [.025, .023, .019], black);
-    rail([[x, 2.300, z - .020], [x + .004, 2.314, z - .032]], .0035, worn);
-  }
-  for (const x of [-.078, -.040, 0, .04, .078]) {
-    box([x, 2.262, z - .017], [.031, .017, .014], metal);
-    box([x, 2.264, z - .025], [.025, .012, .002], ivory);
-  }
-  for (const x of [-.106, -.047, .047, .106]) {
-    knob([x, 2.220, z - .026], .015, .015, black);
-    box([x, 2.225, z - .035], [.004, .012, .003], ivory);
-  }
-  knob([-.251, 2.379, z - .022], .015, .018, metal);
-  knob([-.179, 2.355, z - .022], .014, .017, black);
-  box([-.238, 2.405, z - .013], [.067, .029, .021], trim);
-  for (let i = 0; i < 4; i++) {
-    box([-.260 + i * .014, 2.406, z - .025], [.011, .015, .005], i === 3 ? amberLens : liner);
-  }
-  // Recessed instrument carriers, independent of the dial meshes. Their
-  // mounting screws and edges stand below the working faces.
-  for (const [x, y, w, h] of [[0, 2.479, .118, .108], [0, 2.351, .115, .106],
-    [-.139, 2.504, .096, .092], [.139, 2.504, .092, .090], [-.233, 2.502, .080, .080],
-    [-.139, 2.416, .068, .071], [-.232, 2.322, .066, .066], [.139, 2.410, .079, .076], [.139, 2.324, .077, .072],
-    [.251, 2.522, .063, .063], [.326, 2.522, .063, .063], [.251, 2.444, .063, .063],
-    [.326, 2.444, .063, .063], [.251, 2.366, .063, .063], [.326, 2.366, .063, .063],
-    [.251, 2.289, .063, .063], [.326, 2.289, .063, .063]]) {
-    box([x, y, z + .001], [w, h, .011], trim);
-    for (const side of [-1, 1]) {
-      for (const end of [-1, 1]) {
-        knob([x + side * (w / 2 - .007), y + end * (h / 2 - .007), z - .006], .0036, .003, metal);
-      }
-    }
-  }
-  // The lower left panel carries a bank of status lenses and rotary
-  // selectors. They are recessed into the plate beside the working dials.
-  box([-.321, 2.457, z - .009], [.084, .139, .021], insert);
-  for (const x of [-.344, -.300]) {
-    for (let i = 0; i < 4; i++) {
-      const y = 2.490 - i * .020;
-      box([x, y, z - .022], [.025, .014, .006], black);
-      box([x, y + .002, z - .026], [.019, .005, .002], i === 3 ? red : i < 2 ? greenLens : liner);
-    }
-  }
-  knob([-.321, 2.429, z - .023], .013, .014, black);
-  box([-.321, 2.434, z - .032], [.003, .009, .002], ivory);
-  for (const side of [-1, 1]) {
-    const x = side * .398;
-    box([x, 2.441, z + .026], [.075, .195, .075], trim);
-    for (const y of [2.282, 2.401, 2.573]) knob([side * .419, y, z - .011], .007, .005, metal);
-    for (const y of [2.278, 2.489]) knob([side * .10, y, z - .008], .005, .005, metal);
-  }
-  for (const [x, y] of [[-.365, 2.323], [-.319, 2.323], [-.277, 2.323],
-    [.199, 2.323], [.251, 2.240], [.288, 2.240], [.326, 2.240]]) {
-    knob([x, y, z - .025], .012, .016, metal);
-    box([x, y + .009, z - .036], [.003, .008, .002], ivory);
-  }
-
-  // Chamfered recess with a continuous wall and a backing plate outside
-  // the reserved radar volume. There is no cover or texture on the mount.
-  const [radarX, radarY, radarZ] = PHANTOM_RADAR_BAY.center;
-  const radius = PHANTOM_RADAR_BAY.diameter / 2;
-  const circle = (r: number, pz: number): Point[] => Array.from({ length: 33 }, (_, i) => {
-    const a = i * Math.PI / 16;
-    return [radarX + r * Math.cos(a), radarY + r * Math.sin(a), pz];
-  });
-  const surround: Point[] = circle(1, z - .007).map(([x, y, pz]) => {
-    const vx = x - radarX, vy = y - radarY;
-    const t = Math.min(.143 / Math.abs(vx), .097 / Math.abs(vy));
-    return [radarX + t * vx, radarY + t * vy, pz];
-  });
-  surface([surround, circle(radius + .009, z - .007)], insert);
-  surface([circle(radius + .009, z - .007), circle(radius, z + .006)], worn);
-  box([.240, 2.677, z - .012], [.125, .097, .066], black);
-  box([.240, 2.675, z - .047], [.111, .078, .012], liner);
-  for (let row = 0; row < 4; row++) {
-    for (const x of [.210, .240, .270]) {
-      box([x, 2.701 - row * .016, z - .055], [.024, .012, .004], black);
-      box([x, 2.701 - row * .016, z - .058], [.017, .003, .002], row === 3 ? amberLens : worn);
-    }
-  }
-  box([-.242, 2.666, z - .005], [.095, .081, .041], insert);
-  knob([-.264, 2.665, z - .030], .017, .016, metal);
-  knob([-.221, 2.665, z - .032], .013, .018, black);
-  for (const y of [2.687, 2.644, 2.617]) {
-    knob([-.105, y, z - .012], .005, .008, worn);
-    box([.095, y, z - .013], [.009, .010, .004], liner);
-  }
-  surface([circle(radius, z + .006), circle(radius, radarZ + PHANTOM_RADAR_BAY.depth)], shadow);
-  box([radarX, radarY, radarZ + PHANTOM_RADAR_BAY.depth + .006], [.178, .174, .010], shadow);
   const radarMount = mount("phantom-radar-mount", PHANTOM_RADAR_BAY.center);
-  for (const side of [-1, 1]) {
-    for (const y of [2.598, 2.702]) {
-      knob([side * .117, y, z - .014], .012, .015, metal);
-      box([side * .117, y, z - .021], [.004, .012, .002], metal);
-    }
-    box([side * .127, 2.739, z - .009], [.022, .006, .010], ivory);
-  }
 
   // The real nose rises into the fixed windscreen. This is the padding
   // and instrument shelf inside that skin, ending at the windscreen feet.

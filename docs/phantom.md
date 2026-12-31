@@ -96,26 +96,32 @@ agents' estimates, and the wording is captions only.
 
 ## Front cockpit
 
-Choose the Phantom and press **C** to enter the pilot view. The panel, coaming, windscreen and
-canopy frames, side consoles, seat, stick and throttles are built in `src/phantomCockpitModel.ts`.
-The flight state drives the stick and paired throttle levers. `src/phantomCockpit.ts` fits the
-existing working dials and warnings to the new panel and uses the same pilot eye as the exterior.
+Choose the Phantom and press **C** to enter the pilot view. The main panel is an original Blender
+model based on the FG.1 front station. Its pressed backing, removable instrument plates, radar
+bezel, switches and fasteners use one 1024 × 1024 atlas with baked ambient occlusion and paint
+wear. The [editable Blender source](../assets/phantom-main-panel.blend) is in `assets`. The
+1.69 MB [runtime GLB](../public/cockpit/phantom-main-panel.glb) contains 30,418 triangles in one
+primitive and loads through the shared asset loader.
+
+The coaming, canopy frames, side consoles, seat, stick and throttles are in `src/phantomCockpitModel.ts`.
+The flight state drives the stick and paired throttle levers. `src/phantomCockpit.ts` places the
+existing working dials and warnings and uses the same pilot eye as the exterior.
 The reflector sight is a ring and dot on clear glass. The analogue instruments carry the flying
 readouts.
 
-The model is based on Matt's two front-view photographs and the
-[XV591 front cockpit walkaround at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
+The reference photographs are Matt's two front views and Gilles Galvao's photographs of the
+[XV591 front cockpit at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
 The mounting and dimensions are game proportions adapted from the references.
 The enclosed station shares the player airframe's canopy bubbles, radome, intake shoulders and wing
 surfaces. Its fixed windscreen has a riveted bow, an armoured centre pane and glazed quarters. The
 optical reflector sits in a two-sided cradle on its projector housing. The nose and sidewall liners meet the canopy sill, while the aft partition closes the
 space behind the seat. The cockpit cut removes the source model's baked cabin and separate dial
-lenses from the pilot view. The shell and controls use shared materials and two small in-memory
-textures; they require no additional cockpit download. [Enclosure research](../.ai-game/research/2026-12-31-phantom-cockpit-enclosure.md)
+lenses from the pilot view. The enclosure uses a shared finish texture and the panel legends use
+a small in-memory atlas. [Enclosure research](../.ai-game/research/2026-12-31-phantom-cockpit-enclosure.md)
 
 ### Radar mounting
 
-`createPhantomCockpit()` returns `radarMount`, also named `phantom-radar-mount` in the scene.
+`await createPhantomCockpit()` returns `radarMount`, also named `phantom-radar-mount` in the scene.
 Parent the radar display to it with the face toward local **−Z**. Its local origin is on the
 display plane, at **(0, 2.657, 6.769) m** in the unscaled player cockpit frame. The opening has
 **164 mm clear diameter** and **95 mm available depth** forward along +Z. It is centred directly

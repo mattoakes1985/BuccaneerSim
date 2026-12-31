@@ -7,6 +7,8 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { loadAsset } from "./assetUrls";
 import type { Scene } from "@babylonjs/core/scene";
 import { definitionOf } from "./aircraftRegistry";
 import { COCKPIT_GROUP, createCockpitEye, SCALE, type PilotCockpit } from "./cockpit";
@@ -47,7 +49,8 @@ export interface PhantomCockpit extends PilotCockpit {
   radarMount: TransformNode;
 }
 
-export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, exterior: TransformNode): PhantomCockpit {
+export async function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, exterior: TransformNode): Promise<PhantomCockpit> {
+  const panel = await loadAsset("/cockpit/phantom-main-panel.glb", url => LoadAssetContainerAsync(url, scene));
   const root = new TransformNode("cockpit-root", scene);
   const body = new TransformNode("phantom-cockpit", scene);
   body.parent = root;
@@ -55,6 +58,8 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, 
   body.position.copyFrom(PHANTOM_EYE).scaleInPlace(-SCALE);
 
   const model = buildPhantomCockpitModel(scene, body);
+  panel.addAllToScene();
+  for (const node of panel.rootNodes) node.parent = body;
   const nearbyAirframe = mountPhantomCockpitExterior(body, exterior, environment);
   const stencils = finishPhantomCockpit(scene, body, model.meshes);
   const glazing = (name: string, colour: Color3, alpha: number) => {
@@ -113,7 +118,7 @@ export function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, 
   alertsAt.position.set(.297, 2.142, 3.045);
   const warnings = buildCockpitWarnings(scene, alertsAt, 0);
 
-  const rendered = [...model.meshes, stencils, centreGlass, ...quarterGlass, glass, edge, ...dials.meshes, ...warnings.meshes];
+  const rendered = [...model.meshes, ...panel.meshes.filter(mesh => mesh instanceof Mesh), stencils, centreGlass, ...quarterGlass, glass, edge, ...dials.meshes, ...warnings.meshes];
   const lit = rendered.filter(mesh => mesh.material);
   const glow = scene.getGlowLayerByName("glow");
   for (const mesh of [...rendered, ...nearbyAirframe.meshes]) {
