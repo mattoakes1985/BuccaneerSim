@@ -6,6 +6,7 @@
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 import { HIT_TENSION, NEAR_MISS_TENSION, TENSION_HALF_LIFE } from "./measures.ts";
 import { stepOrders, type OrderBook, type OrderEvent, type OrderInput } from "./orders.ts";
+import type { FighterEvent } from "./playerIntercept.ts";
 import type { SkirmishEvent } from "./skirmish.ts";
 import type { Loss } from "./losses.ts";
 import type { RadarTrack } from "./radarSensor.ts";
@@ -43,7 +44,7 @@ export interface TheatreState extends OrderBook {
   /** Attacks already reacted to. */
   answered: Attacks;
 }
-export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack"; /** Weapons had been released. */ cleared?: boolean } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent | SkirmishEvent;
+export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack"; /** Weapons had been released. */ cleared?: boolean } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent | SkirmishEvent | FighterEvent;
 export interface TheatreInput {
   time: number;
   /** Everything the radar station holds. */
@@ -56,6 +57,8 @@ export interface TheatreInput {
   cleared?: boolean;
   /** What the player is doing, for orders. Left out when there is nobody to give them to. */
   player?: Omit<OrderInput, "time" | "seconds" | "attack">;
+  /** Whether the player will deal with this contact, so that the pair need not go. */
+  offer?: (id: string) => boolean;
 }
 export interface TheatreOptions {
   base: { north: number; east: number };
@@ -89,7 +92,7 @@ export function createTheatreState(): TheatreState {
 }
 
 /** Range from base and how fast it is shrinking, both from the track. */
-function threat(contact: TheatreContact, base: { north: number; east: number }) {
+export function threat(contact: TheatreContact, base: { north: number; east: number }) {
   const n = contact.north - base.north, e = contact.east - base.east, range = Math.hypot(n, e);
   return { rangeNm: range / NM, closing: -(n * contact.northMps + e * contact.eastMps) / Math.max(1, range) };
 }
@@ -148,12 +151,12 @@ export function stepTheatre(theatre: TheatreState, options: TheatreOptions, inpu
   // Send the pair if it is on the ground and ready, or already up with time to turn towards the contact.
   const available = theatre.readiness === "ready" || (theatre.readiness === "out" && !sortie.mission && sortie.goArounds === 0
     && (sortie.leg === "taxiOut" || (sortie.leg === "air" && sortie.along < sortie.plan.air.divert)));
-  if (!theatre.target && available) {
+  if (!theatre.target && (available || input.offer)) {
     const chosen = Object.entries(theatre.contacts).filter(([, c]) => {
       const { rangeNm, closing } = threat(c, options.base);
       return c.lastSeen === time && time - c.firstSeen >= CONSIDER_SECONDS && (rangeNm < posture.near ? closing > -CLOSING : rangeNm < FAR_NM && closing > CLOSING);
     }).sort(([, a], [, b]) => threat(a, options.base).rangeNm - threat(b, options.base).rangeNm)[0];
-    if (chosen) {
+    if (chosen && !input.offer?.(chosen[0]) && available) {
       const [id, c] = chosen;
       theatre.target = id;
       theatre.vectored = false;

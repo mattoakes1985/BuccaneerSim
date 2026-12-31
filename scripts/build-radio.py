@@ -26,6 +26,7 @@ cast = {
     "pilot-lance": "p256",       # Birmingham
     "maritime-ark": "p232",      # Southern England
     "pilot-jackal": "p226",      # Surrey
+    "pilot-falcon": "p227",      # Cumbria
     "maritime-soviet": "p360",   # United States: VCTK has no Russian speaker
     "ground-lossie": "p272",     # Edinburgh
     "tower-lossie": "p275",      # Midlothian
@@ -36,6 +37,14 @@ cast = {
 }
 rate = voice.config.sample_rate
 phrases = json.loads((root / "src/radioPhrases.json").read_text())
+# The Phantom's pilot says what the Buccaneer's does under another callsign, unless a line is written for them, and every station has
+# a second take of the lines that name the player. src/radioNetwork.ts follows the same rules.
+def as_falcon(line):
+    return line.replace("Jackal One", "Falcon One")
+phrases["pilot-falcon"] = {k: as_falcon(v) for k, v in phrases["pilot-jackal"].items()} | phrases["pilot-falcon"]
+for station in phrases:
+    if station not in ("pilot-jackal", "pilot-falcon"):
+        phrases[station] |= {"falcon:" + k: as_falcon(v) for k, v in phrases[station].items() if "Jackal One" in v}
 index, track, cursor = {}, [], 0
 bank, clips = root / "public/sound/radio.mp3", root / "src/radioClips.json"
 if "--missing" in sys.argv:
@@ -49,12 +58,13 @@ for station, lines in phrases.items():
     for key, line in lines.items():
         if key in takes:
             continue
-        urgent = key in {"playerAround", "traffic", "around", "goAround", "bolter", "breakOff", "breakFast"}
+        key_said = key.removeprefix("falcon:")
+        urgent = key_said in {"playerAround", "traffic", "around", "goAround", "bolter", "breakOff", "breakFast"}
         fragment = re.match(r"digit|clock|mile", key)
         spoken = line.replace("Lossie", "Lossy").replace("nine", "niner" if key == "digit9" else "nine")
         if key.startswith("digit"):
             spoken += "."
-        config = SynthesisConfig(speaker_id=speakers[cast[station]], length_scale=.84 if urgent or station == "talkdown-moray" or (station == "maritime-ark" and key in phrases["talkdown-moray"]) else .92,
+        config = SynthesisConfig(speaker_id=speakers[cast[station]], length_scale=.84 if urgent or station == "talkdown-moray" or (station == "maritime-ark" and key_said in phrases["talkdown-moray"]) else .92,
                                  noise_scale=.4 if fragment else .6, noise_w_scale=.3 if fragment else .5)
         audio = np.concatenate([c.audio_float_array for c in voice.synthesize(spoken, syn_config=config)])
         loud = np.flatnonzero(abs(audio) > .012)

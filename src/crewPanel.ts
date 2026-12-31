@@ -15,7 +15,8 @@ import type { Objective } from "./missions";
 import { morayRadioStations, playerRadioStation, radioStation, transmissionCaption, type RadioRole } from "./radioStations";
 import { radioClips, type Channel, type SentRadio } from "./radioNetwork";
 import { lineText } from "./navSpeech";
-import { needsDecision, radioReplies } from "./radioReplies";
+import type { Fighter } from "./fighter";
+import { agrees, needsDecision, radioReplies } from "./radioReplies";
 import type { RadioRequest } from "./radioTraffic";
 import { captionPages, pageAt } from "./captionPages";
 import { showHook, showWeapons } from "./phoneControls";
@@ -55,6 +56,8 @@ export function createCrewPanel(
   nextTransmission?: (now: number, channel: Channel) => SentRadio | undefined,
   /** Opens the map at one of its marks, or at everything there is to do. */
   openMap?: (point?: string) => void,
+  /** The Phantom's radar and missiles, which take the place of the bomb buttons. */
+  fighter?: () => Fighter | undefined,
 ) {
   let stores: Stores,
     flight: FlightState,
@@ -71,6 +74,7 @@ export function createCrewPanel(
   const bay = panel.querySelector<HTMLButtonElement>("[data-bay]")!;
   bay.onclick = () => {
     if (holding || bay.disabled) return;
+    if (fighter?.()) { fighter()!.radar.next(); return; }
     toggleBay(stores.bay);
   };
   const hook = panel.querySelector<HTMLButtonElement>("[data-hook]")!;
@@ -301,7 +305,7 @@ export function createCrewPanel(
       b.onclick = () => { if (!navAvailable) return; ask({ reply, to: call! }, call!.stationId); offer(); showMenu(false);
         // Agreeing to look at a contact, or to stay with it, makes it the navigator's target.
         if (reply.clip === "engaging") assign({ kind: "strike", ship: CRUISER_TARGET });
-        if (["investigating", "shadowing"].includes(reply.clip) && call!.contact) assign({ kind: "contact", contact: call!.contact.id }); };
+        if (agrees(reply.clip) && call!.contact) assign({ kind: "contact", contact: call!.contact.id }); };
       replyButtons.push(b);
       (replyButtons.at(-2) ?? header).after(b);
     }
@@ -421,7 +425,9 @@ export function createCrewPanel(
     if (navAvailable) showMenu(menu.hidden);
   };
   mode.onclick = () => {
-    if (!holding && !mode.disabled) stores.ripple = !stores.ripple;
+    if (holding || mode.disabled) return;
+    if (fighter?.()) fighter()!.missiles.select();
+    else stores.ripple = !stores.ripple;
   };
   panel.addEventListener("click", (event) => (event.target as HTMLElement).blur());
   document.addEventListener("pointerdown", (event) => {
@@ -484,12 +490,13 @@ export function createCrewPanel(
       if (stores.talkdown && (stores.objective === "ark" ? caught(state) : state.onGround || stores.objective !== "lossiemouth")) { stores.talkdown = false; refresh(); }
       if (changed) {
         refresh();
-        armed = stores.objective === "target";
+        armed = stores.objective === "target" || (!!fighter?.() && stores.objective === "contact");
       }
-      const label = (stores.ripple ? "RIPPLE" : "SINGLE") + " · " + stores.remaining;
+      const missiles = fighter?.();
+      const label = missiles ? missiles.label() : (stores.ripple ? "RIPPLE" : "SINGLE") + " · " + stores.remaining;
       if (mode.textContent !== label) mode.textContent = label;
       const busy = !!stores.next || stores.bay.queued;
-      mode.disabled = busy || !stores.remaining;
+      mode.disabled = missiles ? false : busy || !stores.remaining;
       const { ticks, opening } = stores.bay;
       const status =
         ticks === travelTicks
@@ -497,10 +504,10 @@ export function createCrewPanel(
           : !ticks
             ? "SHUT"
             : (opening ? "↗ " : "↘ ") + Math.round((100 * ticks) / travelTicks) + "%";
-      const bayLabel = stores.bay.queued ? "WAIT " + Math.round((100 * ticks) / travelTicks) + "%" : "BAY " + status;
+      const bayLabel = missiles ? missiles.radar.lock ? "NEXT LOCK" : "LOCK" : stores.bay.queued ? "WAIT " + Math.round((100 * ticks) / travelTicks) + "%" : "BAY " + status;
       if (bay.textContent !== bayLabel) bay.textContent = bayLabel;
-      bay.classList.toggle("lit", ticks > 0);
-      bay.disabled = busy || state.onGround || stores.seconds < stores.bay.clearAt;
+      bay.classList.toggle("lit", missiles ? !!missiles.radar.lock : ticks > 0);
+      bay.disabled = missiles ? state.onGround : busy || state.onGround || stores.seconds < stores.bay.clearAt;
       const phase = state.carrier?.phase;
       const ready = phase === "ready";
       const taxi = phase === "taxi";
@@ -515,19 +522,19 @@ export function createCrewPanel(
       wing.disabled = !canToggleWingFold(state);
       const wingAction = state.carrier?.wingFold?.selected ? "EXTEND WINGS" : "FOLD WINGS";
       if (wing.textContent !== wingAction) wing.textContent = wingAction;
-      const all = document.body.classList.contains("all-controls"), wanted = stores.striker && showWeapons(stores.objective, busy || ticks > 0);
+      const all = document.body.classList.contains("all-controls"), phantom = fighter?.(), armedAircraft = stores.striker || !!phantom, wanted = armedAircraft && showWeapons(stores.objective, phantom ? !!phantom.radar.lock : busy || ticks > 0);
       const ship = state.carrier && carrierPose(state.simulationTime);
       hookShown = showHook({ onGround: state.onGround, knots: state.indicatedAirspeedKnots, gearDown: state.gearDown, flapSetting: state.flapSetting, hookDown: !!state.carrier?.hook,
         landingOnCarrier: stores.objective === "ark", carrierMetres: ship && Math.hypot(ship.north - state.positionNed.x, ship.east - state.positionNed.y) }, hookShown);
       hook.hidden = !stores.striker || !(hookShown || all || ready || taxi || stopped);
       if (!release) mode.hidden = bay.hidden = state.onGround || !wanted;
       else {
-        release.disabled = !canRelease(stores, state);
-        const open = !state.onGround && stores.striker && ((armed && wanted) || all);
+        release.disabled = phantom ? !phantom.missiles.canFire(state) : !canRelease(stores, state);
+        const open = !state.onGround && armedAircraft && ((armed && wanted) || all);
         release.hidden = !open;
         document.getElementById("weapon-keys")!.hidden = !open;
-        weapons!.hidden = state.onGround || !stores.striker || !(wanted || all);
-        const text = `WEAPONS ${stores.remaining} ${open ? "▴" : "▾"}`;
+        weapons!.hidden = state.onGround || !armedAircraft || !(wanted || all);
+        const text = `WEAPONS ${phantom ? phantom.missiles.left[phantom.missiles.selected] : stores.remaining} ${open ? "▴" : "▾"}`;
         if (weapons!.textContent !== text) weapons!.textContent = text;
         weapons!.classList.toggle("lit", open);
         weapons!.setAttribute("aria-expanded", String(open));

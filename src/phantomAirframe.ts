@@ -13,6 +13,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
+import type { Rails } from "./fighter";
 import type { FlightState } from "./simulation";
 
 /** "F4" by manilov.ap, CC BY 4.0. See public/models/CREDITS.md. */
@@ -22,7 +23,15 @@ const MOUNT = new Vector3(0, -2.2, -0.85);
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z).addInPlace(MOUNT);
 /** Drop tanks are left off: the fuel figure is for the internal tanks. */
 const UNUSED = ["tanks"];
+/** Missiles that are part of the model, if it has any. The game hangs rounds of its own, which can be fired. */
+const MODEL_MISSILES = ["sidewinders", "sparrows"];
 /** Hinged parts, by node name. Axes are the model's own. */
+const hang = (x: number, y: number, z: number) => { const p = at(x, y, z); return { x: p.z, y: p.x, z: -p.y }; };
+/** Where each missile hangs, in the order they are fired: Sidewinders in pairs under the wings, Sparrows half sunk in the belly. */
+export const PHANTOM_RAILS: Rails = {
+  sidewinder: [hang(-2.89, 1.22, 2.4), hang(2.89, 1.22, 2.4), hang(-2.37, 1.22, 2.4), hang(2.37, 1.22, 2.4)],
+  sparrow: [hang(-1.12, 1.28, 4.35), hang(1.12, 1.28, 4.35), hang(-1.12, 1.28, -0.25), hang(1.12, 1.28, -0.25)],
+};
 const LEGS = { gear_left: { axis: Vector3.Forward(), turn: -1.5 }, gear_right: { axis: Vector3.Forward(), turn: 1.5 }, gear_nose: { axis: Vector3.Right(), turn: 1.5 } };
 const TAILPLANES = ["stabilator_left", "stabilator_right"];
 /** Trailing edge up at full back stick and down at full forward stick, in radians. Estimates. */
@@ -83,6 +92,7 @@ export function bindPhantom(scene: Scene, aircraft: TransformNode): (state: Flig
     return node;
   };
   for (const name of UNUSED) named(name).setEnabled(false);
+  for (const node of nodes) if (MODEL_MISSILES.includes(node.name)) node.setEnabled(false);
   const legs = Object.entries(LEGS).map(([name, hinge]) => ({ node: named(name), ...hinge }));
   const tail = TAILPLANES.map(named);
   const flames = NOZZLES.flatMap((nozzle, side) => [

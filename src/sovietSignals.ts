@@ -16,6 +16,7 @@ const text: Record<Note, string> = {
   passed: "A Bear went by far out, on its way somewhere else.",
   cruiserVisit: "A Bear flew out to the Soviet cruiser.",
   bearCrowded: "One of our aircraft flew much too close to a Bear.",
+  bearDowned: "A Phantom shot down a Soviet Bear. Nobody had given leave to fire.",
   shipWatch: "The Soviet cruiser is watching the approaches to the Firth.",
   shipTrail: "The Soviet cruiser is following Ark Royal.",
   shipCoast: "The Soviet cruiser has come inshore, probably to listen.",
@@ -50,7 +51,7 @@ const FRESH_SECONDS = 7 * 3600;
 export type Precedence = "routine" | "priority" | "immediate";
 export interface Signal { text: string; /** How long ago, where that is known. */ ago?: string; precedence: Precedence; /** Came in between the last flight and this one. */ fresh?: boolean }
 const PRECEDENCE: Partial<Record<Note, Precedence>> = {
-  shipFired: "immediate", shipFiredNimrod: "immediate", shipDowned: "immediate", nimrodDowned: "immediate", shipStopped: "immediate",
+  shipFired: "immediate", shipFiredNimrod: "immediate", shipDowned: "immediate", bearDowned: "immediate", nimrodDowned: "immediate", shipStopped: "immediate",
   arkStayed: "priority", probeUnmet: "priority", probeDeeper: "priority", bearCrowded: "priority", shipTrail: "priority", shipCoast: "priority", shipStubborn: "priority", shipBombed: "priority", shipBrokeOff: "priority",
 };
 /** What Command thinks, who is missing, then what the Soviets have been doing, newest first. Takes the saved state as it was read, which may be damaged. */
@@ -59,7 +60,7 @@ export function readSignals(soviet: unknown, measures?: unknown, most = 3, losse
   if (typeof age !== "number" || !Array.isArray(notes)) return [];
   const { encounters } = (measures ?? {}) as { encounters?: unknown }, last = Array.isArray(encounters) ? encounters.filter(e => e?.player === true).at(-1) : undefined;
   // Said once: it goes when the next flight has had its own gap.
-  const command: Signal[] = last && Object.hasOwn(view, last.verdict) && age - last.at < FRESH_SECONDS ? [{ text: view[last.verdict as Verdict]!, precedence: ["calm", "warnedOff", "defended"].includes(last.verdict) ? "routine" : "priority" }] : [];
+  const command: Signal[] = last && Object.hasOwn(view, last.verdict) && age - last.at < FRESH_SECONDS ? [{ text: last.verdict === "attacked" && last.who === "aircraft:bear-patrol-1" ? "Command wants to know who told you to shoot." : view[last.verdict as Verdict]!, precedence: ["calm", "warnedOff", "defended"].includes(last.verdict) ? "routine" : "priority" }] : [];
   const down = lossSignals(readLosses(losses, age), age, cruiserGone).map((line): Signal => ({ text: line, precedence: "priority" })), room = Math.max(1, most - command.length - down.length);
   return [...command, ...down, ...notes.filter(n => n && Object.hasOwn(text, n.note) && Number.isFinite(n.at)).slice(-room).reverse().map((n): Signal => ({
     text: text[n.note as Note] + (Object.hasOwn(because, n.after) ? " " + because[n.after as Verdict] : ""), ago: ago(age - n.at),

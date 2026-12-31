@@ -48,11 +48,11 @@ export interface Situation {
 }
 
 function contactChoice({ stores, order }: Situation, c: Situation["contacts"][number]): Choice {
-  // Unknown aircraft are the Phantoms' work, so only ships are offered as a job.
+  // Ships are the Buccaneer's work and unknown aircraft the Phantom's. The other kind is only somewhere to steer to.
   if (c.id === HULK) return { key: "contact:" + c.id, label: `EXERCISE: FIND THE SHIP · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
     current: stores.objective === "contact" && stores.contact === c.id };
   const ordered = order?.target === c.id;
-  const verb = ordered ? `ORDER: ${order.kind === "shadow" ? "SHADOW" : "INVESTIGATE"}` : c.surface && !c.friendly ? "INVESTIGATE" : "STEER TO";
+  const verb = ordered ? `ORDER: ${order.kind === "shadow" ? "SHADOW" : "INVESTIGATE"}` : !c.friendly && !!c.surface === stores.striker ? stores.striker ? "INVESTIGATE" : "INTERCEPT" : "STEER TO";
   return { key: "contact:" + c.id, label: `${verb} ${c.name.toUpperCase()} · ${Math.round(c.rangeNm)} NM`, point: c.id, task: { kind: "contact", contact: c.id },
     current: stores.objective === "contact" && stores.contact === c.id && (!ordered || order.accepted), ...(ordered ? { ordered } : {}) };
 }
@@ -90,11 +90,11 @@ export function allChoices(now: Situation): Choice[] {
   const strangers = [...contacts].filter(c => !c.friendly).sort((a, b) => a.id < b.id ? -1 : 1);
   const fields = [...new Map(runways.map(r => [r.field.id, r.field])).values()];
   return [
-    ...strangers.filter(c => c.surface).map(c => contactChoice(now, c)),
+    ...strangers.filter(c => !!c.surface === stores.striker).map(c => contactChoice(now, c)),
     ...strikeChoices(now),
     ...(carrier ? [arkChoice(stores)] : []),
     ...fields.map(f => ({ key: "field:" + f.id, label: `LAND AT ${fieldName(f).toUpperCase()}`, point: f.id, current: stores.objective === "lossiemouth" && stores.landing?.field.id === f.id })),
-    ...strangers.filter(c => !c.surface).map(c => contactChoice(now, c)),
+    ...strangers.filter(c => !!c.surface !== stores.striker).map(c => contactChoice(now, c)),
     ...(stores.objective === "free" ? [] : [{ key: "free", label: "FREE FLIGHT", task: { kind: "free" } as const, current: false }]),
   ];
 }

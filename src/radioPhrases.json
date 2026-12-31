@@ -153,6 +153,12 @@
     "engaging": "Jackal One, engaging.",
     "breakingOff": "Jackal One, breaking off."
   },
+  "pilot-falcon": {
+    "bear": "Moray Radar, Falcon One, tally. One Soviet Bear. Moving alongside.",
+    "scrambling": "Falcon One, scrambling.",
+    "intercepting": "Falcon One, vectoring to intercept.",
+    "ownRadar": "Moray Radar, Falcon One, contact on our own radar. Taking over the intercept."
+  },
   "ground-lossie": {
     "taxi": "Sabre, Lossie Ground, taxi, runway two eight."
   },
@@ -277,7 +283,12 @@
     "sheBreaks": "The cruiser is breaking off.",
     "clearOf": "You are clear of the cruiser.",
     "sheStopped": "The cruiser is out of the fight.",
-    "ceaseFire": "Cease fire, cease fire. Weapons tight."
+    "ceaseFire": "Cease fire, cease fire. Weapons tight.",
+    "intercept": "Unidentified. Intercept and identify.",
+    "escort": "Roger, Soviet Bear. Stay with it until it turns for home. Do not fire.",
+    "overdue": "We cannot wait any longer. Leave the contact to Sabre.",
+    "leftIt": "You left the contact before it went home. You are released.",
+    "reliefComing": "Sabre is on the way to relieve you. Stay with it until they arrive."
   },
   "pilot-lance": {
     "final": "Ark Royal, Lance One, finals, hook down.",

@@ -20,6 +20,7 @@ import { WebGPUEngine } from "@babylonjs/core/Engines/webgpuEngine";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import {
   flightPresentation,
+  SIMULATION_STEP_SECONDS,
   type FlightControls,
   type FlightEnvironment,
   type FlightState,
@@ -41,8 +42,14 @@ import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
 import { aircraftRegistry, DEFAULT_AIRCRAFT_ID, powerText } from "./aircraftRegistry";
 import { phantomDefinition } from "./aircraftDefinitions/phantom";
-import { bindPhantom, loadPhantomAirframe, PHANTOM_EYE_IN_FLIGHT, PHANTOM_NOZZLES, PHANTOM_OUTLINE, PHANTOM_WING_TIPS } from "./phantomAirframe";
+import { bindPhantom, loadPhantomAirframe, PHANTOM_EYE_IN_FLIGHT, PHANTOM_NOZZLES, PHANTOM_OUTLINE, PHANTOM_RAILS, PHANTOM_WING_TIPS } from "./phantomAirframe";
 import { createPhantomCockpit } from "./phantomCockpit";
+import { createFighter } from "./fighter";
+import { contactName } from "./radarPicture";
+import { createMissileView } from "./missileView";
+import { fighterRadioStation, flyAs } from "./radioStations";
+import { BEAR_ID } from "./bearPatrol";
+import { replaceBear } from "./sovietForces";
 import { commandCodes, commandForCode, combineControls, type CommandSink } from "./inputCommands";
 import { keyboardAxisTargets } from "./controlMap";
 import { byPlot, selectedShip, shipsHit, createStores, releaseStores, strikeGuide, type Stores, type StrikeGuide } from "./stores";
@@ -109,6 +116,7 @@ const params = new URLSearchParams(location.search);
 /** Chosen once for each page: another aircraft has its own model, cockpit and sounds, so changing it loads the page again. */
 const AIRCRAFT_ID = readPlan(params).aircraft && !params.has("bench") ? phantomDefinition.id : DEFAULT_AIRCRAFT_ID;
 const phantom = AIRCRAFT_ID === phantomDefinition.id;
+if (phantom) flyAs(fighterRadioStation);
 const { createFlightState, selectConfiguration, definition: aircraftDefinition } = aircraftRegistry.model(AIRCRAFT_ID);
 const missionsEnabled = !params.has("bench");
 const pilotView = pilotViewSettings(params);
@@ -645,7 +653,11 @@ async function start(): Promise<void> {
   const updateAirframe: (state: FlightState, bay?: number) => void = phantom ? bindPhantom(scene, aircraft) : bindAirframe(aircraft.getChildTransformNodes());
   const vapour = createWingVapour(camera, air, phantom ? PHANTOM_WING_TIPS : undefined);
   const updateExhaust = createExhaust(camera, aircraft, phantom ? PHANTOM_NOZZLES : undefined);
-  const pilotCockpit = (phantom ? createPhantomCockpit : createPilotCockpit)(scene, environment);
+  /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the Bear is a large echo. */
+  const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => id !== BEAR_ID, id => id === BEAR_ID) : undefined;
+  let fighter = createArms();
+  const pilotCockpit = phantom ? createPhantomCockpit(scene, environment, fighter && (() => fighter!.radar.view())) : createPilotCockpit(scene, environment);
+  const drawMissiles = fighter && createMissileView(scene, aircraft, PHANTOM_RAILS);
   const sight = createSight();
   const look = createLook(renderCanvas);
   let padLooking = false;
@@ -741,8 +753,10 @@ async function start(): Promise<void> {
   const spawnTraffic = () => { for (const a of world.aircraft) if (!missing(losses()).has(a.id)) session.addAircraft(a.id, a.state); if (world.cruiser) session.addShip(CRUISER_ID, world.cruiser); };
   spawnTraffic();
   const trafficStates = () => traffic.flatMap(a => { const state = session.registry.get(a.id)?.state as AutonomousAircraft | undefined; return state ? [{ id: a.id, state }] : []; });
-  /** An aircraft that was shot down is gone once it reaches the sea. */
-  const clearWrecks = () => { for (const { id, state } of trafficStates()) if (state.down && state.altitude <= 0) session.removeAircraft(id); };
+  /** An aircraft that was shot down is gone once it reaches the sea. Another Bear takes the place of that one, far away. */
+  const clearWrecks = () => { for (const { id, state } of trafficStates()) if (state.down && state.altitude <= 0) { if (id === BEAR_ID) Object.assign(state, { down: undefined }, replaceBear(state)); else session.removeAircraft(id); } };
+  /** The same for the saved world, which has no falling aircraft in it. */
+  const keptTraffic = () => trafficStates().map(a => a.id === BEAR_ID && a.state.down ? { ...a, state: replaceBear(a.state) } : a);
   const arkUse = () => deckUse(session.registry.get(ARK_BUCCANEER_ID)?.state as AutonomousAircraft | undefined, session.flight.simulationTime);
   const marshal = createMarshal();
   let marshalling: Marshalling | undefined;
@@ -760,20 +774,20 @@ async function start(): Promise<void> {
   let keptAt = world.time;
   /** The contact the player is on a real job about, and how it stands. */
   const watchCall = createCallWatch();
-  let fighting = false;
+  let fighting = false, lockPlottedAt = -Infinity;
   let realCall: CallWatch = { over: false }, plotted: CallWatch["watched"];
   const keepWorld = () => {
     const time = session.flight.simulationTime, cruiser = surfaceShips()[0]?.state;
     if (!remembers || !radioTraffic || !cruiser || (time === keptAt && !map?.edited)) return;
     keptAt = time;
-    writeWorld(saveWorld(world, { time, aircraft: trafficStates(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, soviet: radioTraffic.soviet, measures: radioTraffic.measures, radio: radioTraffic.memory(), navigation: map?.save() }));
+    writeWorld(saveWorld(world, { time, aircraft: keptTraffic(), ships: stores.ships, cruiser, stocks: service, theatre: radioTraffic.state, soviet: radioTraffic.soviet, measures: radioTraffic.measures, radio: radioTraffic.memory(), navigation: map?.save() }));
   };
   window.addEventListener("pagehide", keepWorld);
   const title = document.querySelector("h1")!;
   const subtitle = document.querySelector(".hud__brand p")!;
   const hint = document.querySelector(".hud__hint")!;
   if (updateStores) hint.innerHTML = hint.innerHTML.replace("PLAN / FRONT", "PLAN / FRONT / BAY · I BOMB BAY");
-  if (phantom) hint.innerHTML = hint.innerHTML.replace("+/- POWER", "+/- POWER (HOLD + PAST 100% FOR REHEAT)").replace(" · B BLOW", "").replace(" · X AIRBRAKE · SPACE RELEASE", " · X AIRBRAKE · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
+  if (phantom) hint.innerHTML = hint.innerHTML.replace("+/- POWER", "+/- POWER (HOLD + PAST 100% FOR REHEAT)").replace(" · B BLOW", "").replace(" · X AIRBRAKE · SPACE RELEASE", " · X AIRBRAKE · SPACE FIRE · I RADAR LOCK · M SPARROW / SIDEWINDER · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
   if (missionsEnabled) {
     title.textContent = region.id === "moray" ? "MORAY FIRTH" : region.label;
     hint.innerHTML = hint.innerHTML.replace("SPACE RELEASE", "SPACE LAUNCH / RELEASE · O HOOK / WIRE · Z WING FOLD · R DECK SERVICE · M SINGLE / RIPPLE · N MISSIONS · Q COMMS · T MAP · E NEXT POINT · 9 NEXT RUNWAY · 0 FIX POSITION · S STOPWATCH · Y VOICE");
@@ -802,7 +816,7 @@ async function start(): Promise<void> {
     const call = radioTraffic?.next(now, channel);
     if (call?.contact) map?.plot([call.contact]);
     return call;
-  }, point => map?.show(point)) : undefined;
+  }, point => map?.show(point), () => fighter) : undefined;
   // Practice ships tell the crew where they are, so the chart and the navigator agree.
   const practice = () => stores.training ? stores.ships.map(({ id, motion: { north, east } }) => ({ id, name: contacts[id].name + " (practice)", kind: "target" as const, north, east })) : [];
   /** A flight sent against the cruiser is told where she was at the start. */
@@ -990,6 +1004,7 @@ async function start(): Promise<void> {
       }
       stores = createLoad();
       service = createSupplies();
+      fighter = createArms();
       session = createSimulationSession(restartedFlight, stores, missionsEnabled, service);
       alertsFor = createCockpitAlerts(session.flight);
       spawnTraffic();
@@ -1038,12 +1053,29 @@ async function start(): Promise<void> {
     else if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
-    if (release && !deckAction && missionsEnabled) releaseStores(stores, session.flight, groundHeight);
+    if (release && fighter) {
+      const shot = fighter.fire(session.flight, id => radioTraffic?.cleared(id) ?? false);
+      if (shot === "warned") panel?.warn({ keys: ["notCleared"], caption: lineText("notCleared") }, session.flight.simulationTime);
+      if (shot === "fired") sound?.thump(0.7, 0);
+    } else if (release && !deckAction && missionsEnabled) releaseStores(stores, session.flight, groundHeight);
     const frameSeconds = engine.getDeltaTime() / 1000;
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
     if (cruisePilot && (!cruiseEligible() || (!holding && hasPilotInput(pilotControls)))) setCruisePilot(false);
     session.advance(cruisePilot ?? pilotControls, holding ? 0 : frameSeconds, terrainEnvironment, groundHeight,
-      (state, seconds) => { vapour.step(state, seconds); radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); if (exercise) exerciseNews.push(...stepExercise(exercise, state, stores, region.airfields)); });
+      (state, seconds) => { vapour.step(state, seconds);
+        if (fighter) {
+          const others = trafficStates();
+          for (const id of fighter.step(state, SIMULATION_STEP_SECONDS, others.map(a => ({ ...a.state, id: a.id })), stores.objective === "contact" ? stores.contact : undefined)) {
+            const { state } = others.find(a => a.id === id)!;
+            state.down = true;
+            radioTraffic?.shotDown(id, state);
+          }
+          radioTraffic?.lockedOn(fighter.radar.lock?.id);
+        }
+        radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); if (exercise) exerciseNews.push(...stepExercise(exercise, state, stores, region.airfields)); });
+    // Agreeing to go, by radio or by setting off, makes the contact the navigator's target.
+    const agreed = radioTraffic?.takeTask();
+    if (agreed && stores.contact !== agreed) panel?.assign({ kind: "contact", contact: agreed });
     // Once a real job is over, the crew takes the exercise up again, or is free.
     const danger = radioTraffic?.danger, wasFighting = fighting;
     fighting = !!radioTraffic?.fighting;
@@ -1087,6 +1119,13 @@ async function start(): Promise<void> {
     touch?.update(session.flight);
     // The mark is kept up to date while the crew stays with a contact, so the distance shown agrees with the job.
     if (realCall.watched && realCall.watched !== plotted) map?.plot([plotted = realCall.watched]);
+    // The navigator plots what the radar has locked, so that the way to it is right in every view.
+    const { lock } = fighter?.radar ?? {};
+    if (lock && !realCall.watched && session.flight.simulationTime - lockPlottedAt >= 1) {
+      lockPlottedAt = session.flight.simulationTime;
+      map?.plot([{ id: lock.id, name: contactName(lock.id, id => radioTraffic?.recognised(id) === false ? "Unidentified" : "Soviet Bear"), friendly: lock.friendly, altitudeFt: Math.round(lock.altitude / 0.3048),
+        position: { bearing: Math.atan2(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) * 180 / Math.PI, rangeNm: Math.hypot(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) / 1852 } }]);
+    }
     stores.mark = map?.fix();
     const guide = missionsEnabled ? strikeGuide(stores, session.flight, groundHeight) : null;
     const cue = guide ? updateMissionReadout(session.flight, stores, guide, arkUse(), marshalling, radioTraffic?.steer()) : "";
@@ -1145,12 +1184,15 @@ async function start(): Promise<void> {
     }
     drawFlak(session.guns.flatMap(g => g.bursts), fire.rounds, session.flight, session.clock.seconds);
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
+    const wreck = fighter && trafficStates().find(a => a.id === BEAR_ID && a.state.down);
+    if (fighter) drawMissiles?.(fighter.missiles, wreck && { ...wreck.state, id: wreck.id }, session.flight.simulationTime);
     scene.render();
     if (cameraMode === PILOT) {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {
         impact: impact ? { x: impact.y, y: -impact.z, z: impact.x } : null,
-        cue,
+        cue: fighter?.cue(session.flight) || cue,
+        target: lock && { x: lock.east, y: lock.altitude, z: lock.north },
       });
     } else sight.hide();
     updateFrameReadout(engine, performance.now() - startedAt);

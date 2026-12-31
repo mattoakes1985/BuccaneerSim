@@ -7,6 +7,7 @@
  "trap2": "Second wire. We're down.",
  "trap3": "Third wire. That was lovely.",
  "trap4": "Fourth wire. That was close.",
+ "notCleared": "We're not cleared to fire on that. Hold your fire!",
  "gear": "You haven't got the gear down.",
  "hook": "The hook's still up.",
  "both": "No gear and no hook. Get them both down.",
