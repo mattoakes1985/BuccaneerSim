@@ -1043,4 +1043,4 @@ Checked by unit tests and in headless Chrome at 1440x900, 390x763, 844x390 and 3
 
 Pass condition: on an ordinary flight the patrols give at least 70% of contact reports to the player, and the radio is no busier than before.
 
-Checked by unit tests and by four simulated 30-minute flights. Calls from Moray Radar, Watchman and Mariner went from about 51, 10 and 14 to about 26, 27 and 22. Airtime fell from about 35% to 28%, estimated from caption length before the new lines were recorded. Limits: Watchman's radar range is a guess and ignores sea clutter. User verdict pending.
+Checked by unit tests and by four simulated 30-minute flights. Calls from Moray Radar, Watchman and Mariner went from about 51, 10 and 14 to about 26, 27 and 22. Airtime stayed about the same with the recorded lines: 33 to 35% before and after. Limits: Watchman's radar range is a guess and ignores sea clutter. User verdict pending.
