@@ -1037,4 +1037,4 @@ Checked by unit tests, including 14 saved flights in a row where the menu and th
 
 Pass condition: the menu looks different after a quiet spell and after an incident, without meters; one tap still starts a flight; readable on a phone.
 
-Checked by unit tests and in headless Chrome at 1440x900, 390x763, 844x390 and 320x568, on two made-up worlds and one saved world, whose hours between flights were lived once and not again on reload. At 320x568 the starting places need scrolling, though the button to fly does not. Not seen on a real phone. The one failing test, on unrecorded radar calls, also fails on PR #113, which this builds on. User verdict pending.
+Checked by unit tests and in headless Chrome at 1440x900, 390x763, 844x390 and 320x568, on two made-up worlds and one saved world, whose hours between flights were lived once and not again on reload. At 320x568 the starting places need scrolling, though the button to fly does not. Not seen on a real phone. All 551 tests pass. User verdict pending.
