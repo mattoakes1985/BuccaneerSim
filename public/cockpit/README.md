@@ -42,8 +42,9 @@ python3 scripts/build-cockpit-windscreen.py
 ## Port console and sill detail
 
 `buccaneer-port-details.glb` is original Blender art for the detailed pilot station. It adds
-separate console plates, controls, wear at the windscreen retaining strip, and a sill closure
-fitted to the existing cabin and throttle sweep. One baked 1024 × 1024 atlas carries paint,
+separate port console plates, controls, wear at the windscreen retaining strip, and sill fittings
+including guards, windscreen mounting saddles and opaque lap joints. These fit the existing
+cabin and throttle sweep. One baked 1024 × 1024 atlas carries paint,
 exposed metal, edge scuffs and contact shading. The editable source is
 [buccaneer-port-details.blend](../../assets/buccaneer-port-details.blend).
 

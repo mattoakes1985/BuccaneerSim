@@ -84,6 +84,17 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode, authored
       ctx.fillStyle = rand() > .52 ? "rgba(228,219,183,.11)" : "rgba(0,0,0,.19)";
       ctx.fillRect(rand() * 512, rand() * 256, 1 + rand() * 5, 1 + rand() * 2);
     }
+    if (black) {
+      // Concentrate rubbed paint on panel edges and around fastener seats.
+      for (let i = 0; i < 58; i++) {
+        const x = 14 + rand() * 484, y = i % 2 ? 12 + rand() * 13 : 231 + rand() * 13;
+        ctx.strokeStyle = i % 3 ? "rgba(151,144,125,.40)" : "rgba(225,217,187,.44)";
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rand() - .5) * 12, y + (rand() - .5) * 6);
+        ctx.stroke();
+      }
+    }
     ctx.strokeStyle = black ? "#9a8c70" : "#a8a69a";
     ctx.lineWidth = 3;
     ctx.strokeRect(7, 7, 498, 242);
@@ -178,20 +189,24 @@ export function buildCockpitLayout(scene: Scene, parent: TransformNode, authored
     for (let row = 0; row < bank.rows; row++) for (let col = 0; col < 4; col++) {
       const guarded = i < 2 && row === 0 && col === 3;
       const rotary = (i === 2 && (col === 0 || col === 3)) || (i === 3 && row === 0);
+      const indicator = (i === 0 && row === 1 && col === 0) || (i === 1 && row === 1 && col === 3);
       const base = MeshBuilder.CreateCylinder("layout-console-control-base", { height: .007, diameter: .015, tessellation: 10 }, scene);
-      const along = .30 + row * (.44 / Math.max(1, bank.rows - 1)), across = .22 + col * .18;
+      const along = .30 + row * (.44 / Math.max(1, bank.rows - 1)) + (col === 3 ? .032 : 0);
+      const across = .22 + col * .18 + (i === 2 && col > 1 ? .025 : 0);
       base.position.copyFrom(point(along, across, .014));
       base.rotation.z = slope;
       batchControl(base, metal);
       const control = guarded
         ? MeshBuilder.CreateBox("layout-console-guard", { width: .014, height: .016, depth: .029 }, scene)
         : MeshBuilder.CreateCylinder("layout-console-control", {
-          height: rotary ? .014 : .018, diameterTop: rotary ? .018 : .005, diameterBottom: rotary ? .022 : .008, tessellation: 8,
+          height: indicator ? .006 : rotary ? .014 : .018,
+          diameterTop: indicator ? .008 : rotary ? .018 : .005,
+          diameterBottom: indicator ? .010 : rotary ? .022 : .008, tessellation: 8,
         }, scene);
-      control.position.copyFrom(point(along, across, .020));
+      control.position.copyFrom(point(along, across, indicator ? .017 : .020));
       control.rotation.z = slope;
-      if (!rotary && !guarded) control.rotation.x = row % 2 ? .27 : -.32;
-      batchControl(control, guarded ? red : rotary ? dark : face);
+      if (!rotary && !guarded && !indicator) control.rotation.x = row % 2 ? .27 : -.32;
+      batchControl(control, guarded ? red : indicator ? amber : rotary ? dark : face);
     }
   }
 
