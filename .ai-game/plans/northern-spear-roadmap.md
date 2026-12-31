@@ -17,7 +17,7 @@ Take work from **Now** before **Next**, and **Next** before **Later**. Bugs Matt
 
 ### Next
 
-1. **E15.1 Flyable Phantom.** Interceptions become the player's work. Acceptance: take off, find and identify a Bear under fighter control, see her off, and land, in an aircraft that does not feel like the Buccaneer. First part, in review (2026-12-31): take-off, handling, reheat and landing, chosen on the menu. Remaining: radar, missiles, fighter control and the scramble, then British paint and a proper cockpit.
+1. **E15.1 Flyable Phantom.** Interceptions become the player's work. Acceptance: take off, find and identify a Bear under fighter control, see her off, and land, in an aircraft that does not feel like the Buccaneer. First part, in review (2026-12-31): take-off, handling, reheat and landing, chosen on the menu. The front cockpit and its optical sight are in review. Remaining: radar, missiles, fighter control, the scramble, and British paint for the player airframe.
 2. **E14.1 Buccaneer navigator's seat.** Acceptance: fly an exercise from the rear seat with radar, stopwatch, chart and moving map while an AI pilot follows instructions.
 
 ### Later, in this order

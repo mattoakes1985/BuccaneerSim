@@ -1151,6 +1151,7 @@ async function start(): Promise<void> {
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {
         impact: impact ? { x: impact.y, y: -impact.z, z: impact.x } : null,
         cue,
+        format: phantom ? "phantom-optical" : undefined,
       });
     } else sight.hide();
     updateFrameReadout(engine, performance.now() - startedAt);
