@@ -35,8 +35,6 @@ the wrong way, so it is flown on the rudder there. The Buccaneer has none of thi
 
 - Radar, missiles (they hang on the aircraft but cannot be fired), fighter control and scrambling to the Bear. These are the next part.
 - Exercises, orders from the controller, Ark Royal's deck, the hook.
-- British paint and nose. The model is in US colours and probably an F-4E.
-- Moving flaps, ailerons, rudder, airbrakes and wheel doors. The wheels fold and vanish, and the tailplanes move.
 
 ## Front cockpit
 
@@ -63,7 +61,13 @@ display mesh.
 
 ## Changing the model
 
-`scripts/build-phantom-player.py` turns the source file into `public/models/phantom-player.glb` with named parts. Everything else that
-depends on the file is in the constants at the top of `src/phantomAirframe.ts` and `src/phantomCockpit.ts`: part names, hinge axes,
+The player and the computer-flown pair share `public/models/phantom-patrol.glb`, XT869 of 892 Naval Air Squadron in 1973, made by
+`scripts/build-phantom-patrol.py`. `src/phantomRig.ts` moves its parts: `phantomPose` reads the player's controls, and `bindPhantomRig`
+works them out from a computer-flown aircraft's phase of flight. Hanging things are nodes of their own: `tanks`, `pylons`, `sidewinders`
+and `sparrows`. The inboard pylons stand 1.15 m forward of the source's, clear of the wheel wells. The wheelbase is about 1.1 m short.
+
+`public/models/phantom-player.glb`, the first exterior in US paint, is no longer loaded. It is kept until Matt has accepted this one.
+
+Everything else that depends on the file is in the constants at the top of `src/phantomAirframe.ts` and `src/phantomCockpit.ts`: part names,
 nozzles, wing tips, the pilot's eye and the outline for the shadow. The wheel positions in
 `src/aircraftDefinitions/phantom.ts` follow the model too. Handling does not.

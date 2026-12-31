@@ -5,17 +5,20 @@ numbers identify welded islands in this particular source GLB. Welding is
 only for identification: the original normals, UV seams and paint survive.
 """
 from collections import defaultdict
+from io import BytesIO
 import json
 from pathlib import Path
 import struct
 
 import numpy as np
+from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import ConvexHull, cKDTree
 
 from phantom_livery import chip_uv, paint_texture, side_uv, tank_uv, wing_uv
 
+PYLON_SHIFT = 1.15  # metres
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "assets/phantom-andertan-aligned.glb").read_bytes()
 length = struct.unpack_from("<I", source, 12)[0]
@@ -25,7 +28,7 @@ doc = {key: original[key] for key in ("asset", "extensionsUsed", "images", "mate
 doc["asset"]["generator"] = "BuccaneerSim / build-phantom-patrol.py"
 doc["asset"]["extras"]["modifications"] += (
     " Split and articulated the flight surfaces, folded wing tips and tailhook. "
-    "Built the landing gear, bays, doors and speed brakes. Removed obstructing inboard wing stores. "
+    "Built the landing gear, bays, doors and speed brakes. Removed the bombs and moved the inboard pylons forward of the wheel wells. "
     "Repainted in the 1973 Royal Navy 892 NAS scheme of Phantom FG.1 XT869 / R-002."
 )
 doc.update(nodes=[], meshes=[], bufferViews=[], accessors=[], scenes=[dict(nodes=[0])], scene=0)
@@ -43,10 +46,11 @@ def buffer_view(data):
     return len(doc["bufferViews"]) - 1
 
 
+pictures = []
 for image in doc["images"]:
     entry = original["bufferViews"][image["bufferView"]]
     start = entry["byteOffset"]
-    image["bufferView"] = buffer_view(binary[start:start + entry["byteLength"]])
+    pictures.append((binary[start:start + entry["byteLength"]], image["mimeType"]))
 
 
 def read(index):
@@ -129,8 +133,8 @@ def apply_livery():
     doc["materials"].append(dict(name="XT869 / R-002 · 892 NAS · 1973", doubleSided=True,
                                  pbrMetallicRoughness=dict(baseColorTexture=dict(index=texture),
                                                            metallicFactor=.05, roughnessFactor=.43)))
-    doc["textures"].append(dict(sampler=0, source=len(doc["images"])))
-    doc["images"].append(dict(bufferView=buffer_view(paint_texture()), mimeType="image/png"))
+    doc["textures"].append(dict(sampler=0, source=len(pictures)))
+    pictures.append((paint_texture(), "image/png"))
 
     sides = {(0, island) for island in (0, 1, 6, 12, 19, 38, 39, 40, 41, 63, 65, 101)}
     sides |= {(3, 1), (4, 0), (4, 2), (4, 5)}
@@ -272,15 +276,29 @@ def wheel(name, x, y, z, radius, width):
                  (radius * .18, radius * .16))
 
 
-def accessory(index):
-    # The two inboard stations share material primitives with centreline and
-    # outer stores. Drop just their welded pieces to clear the new main wells.
-    mesh, _ = index
-    if mesh not in (0, 2, 5, 15, 16, 17, 18, 19, 20):
-        return False
-    xyz = parts[index][1][:, :, :3].reshape(-1, 3)
-    x = abs(xyz[:, 0])
-    return x.min() > 1.73 and x.max() < 3.20 and xyz[:, 1].max() < 1.525
+def store(key):
+    """The node that a hanging part belongs to: None for the aircraft itself, "" for a bomb or its rack.
+
+    Judged by where the part is, in the finished model's metres.
+    """
+    mesh, _ = key
+    if mesh in (21,):
+        return "tanks"
+    if mesh not in (0, 2, 4, 5, 15, 16, 17, 18, 19, 20):
+        return None
+    xyz = parts[key][1][:, :, :3].reshape(-1, 3) * scale + rest
+    low, high = xyz.min(axis=0), xyz.max(axis=0)
+    inner, outer = np.abs(xyz[:, 0]).min(), np.abs(xyz[:, 0]).max()
+    if high[1] < 1.7 and (inner > 3 and outer < 3.8 or mesh in (5, 16, 20) and outer < .1):
+        return "tanks"
+    if inner > 1.47 and outer < 2.73 and high[1] < 1.67:
+        if high[1] < 1.1 or low[1] < .97:
+            return ""
+        return "sidewinders" if mesh in (2, 17, 18, 19) or mesh == 0 and high[1] < 1.4 else "pylons"
+    for x, start, end in [(.50, 1.63, 4.62), (.92, -2.85, .14)]:
+        if inner > x - .37 and outer < x + .37 and high[1] < 1.8 and low[2] > start and high[2] < end:
+            return "sparrows"
+    return None
 
 
 def trailing(s, inner, outer, slope, chord):
@@ -294,9 +312,18 @@ joint("phantom", (0, 0, 0), "")
 # axle is at z=-.55 in the cutting frame and its tyre reaches y=-.43.
 scale = 11.77 / 13.82992649
 doc["nodes"][0].update(scale=[scale] * 3, translation=[0, .43 * scale, .55 * scale])
+rest = np.array(doc["nodes"][0]["translation"])
+for name in ("tanks", "pylons", "sidewinders", "sparrows"):
+    joint(name, (0, 0, 0))
 for key in list(parts):
-    if accessory(key):
+    name = store(key)
+    if name == "":
         del parts[key]
+    elif name:
+        # The source's inboard pylons stand where the wheel wells are cut.
+        if name in ("pylons", "sidewinders"):
+            parts[key][1][:, :, 2] += PYLON_SHIFT / scale
+        attach(name, key)
 
 joint("rudder", (0, 3.57, -8.91))
 extract("rudder", [(0, 0), (4, 2), (2, 15)], [(0, 1, 0, -3.57), (0, -.18, -1, -8.267)])
@@ -433,6 +460,30 @@ for (name, material), pieces in batches.items():
     doc["nodes"][joints[name]]["children"].append(len(doc["nodes"]))
     doc["nodes"].append(dict(name=f"{name}-skin-{material}", mesh=len(doc["meshes"])))
     doc["meshes"].append(dict(primitives=[primitive]))
+
+# Only pictures that something wears are packed. The missiles' share of one 4096-pixel sheet is a few small bands.
+worn = {material for _, material in batches}
+textures = []
+doc["images"] = []
+for index, material in enumerate(doc["materials"]):
+    slot = material.get("pbrMetallicRoughness", {})
+    if "baseColorTexture" not in slot:
+        continue
+    if index not in worn:
+        del slot["baseColorTexture"]
+        continue
+    texture = slot["baseColorTexture"]["index"]
+    if texture not in textures:
+        textures.append(texture)
+        data, mime = pictures[doc["textures"][texture]["source"]]
+        picture = Image.open(BytesIO(data))
+        if picture.width > 2048:
+            packed = BytesIO()
+            picture.convert("RGB").resize((1024, 1024 * picture.height // picture.width), Image.Resampling.LANCZOS).save(packed, "JPEG", quality=88)
+            data = packed.getvalue()
+        doc["images"].append(dict(bufferView=buffer_view(data), mimeType=mime))
+    slot["baseColorTexture"]["index"] = textures.index(texture)
+doc["textures"] = [dict(doc["textures"][texture], source=i) for i, texture in enumerate(textures)]
 
 blob.extend(bytes(-len(blob) % 4))
 doc["buffers"] = [dict(byteLength=len(blob))]

@@ -1056,3 +1056,9 @@ Checked by unit tests, by a fixed Buccaneer flight whose state hashes the same b
 The player Phantom has a front station model with a raised radar surround, a nested round recess, two side consoles, a framed windscreen and canopy, seat and animated flight controls. Matt's front-view photographs and the XV591 walkaround guided the shape. The working instruments and warnings use their existing data and dial code; the eye is still the point set by the player exterior. The Phantom sight draws a ring and dot instead of the Buccaneer strike format. The empty radar mount has a documented 164 mm opening and 95 mm usable depth.
 
 [Desktop and touch-layout views](evidence/E15.1-phantom-front-cockpit.jpg) show the sightline in Chrome at 1280 × 800, 844 × 390 and 390 × 844. The station geometry uses 9,340 triangles in 21 batches and no texture downloads. Typecheck, production build and 573 tests passed, including the radar-volume check. Physical phone frame rate and the user's visual verdict are open.
+
+## E15.1 · Royal Navy exterior on the player's Phantom · 2026-12-31
+
+The player's Phantom loads the same XT869 model as the computer-flown pair. The stick, pedals, flaps, airbrakes and gear move its surfaces and doors through `phantomPose`. Wheel positions, shadow, nozzles, wing tips and outside eye point follow the new model. Tanks, pylons and missiles are separate nodes. Unused textures are gone and the missiles' 4096-pixel sheet is reduced, so the file went from 7.8 MB to 4.2 MB. The computer-flown pair's tailplane moved the wrong way in a climb and now follows the pitch. The cockpit's screws and rails no longer glare.
+
+Checked by unit tests and by views of the model in six poses, in headless Chrome. Not flown by the user, and not run on a physical phone. The nose leg stands about 1.1 m too close to the main legs.
