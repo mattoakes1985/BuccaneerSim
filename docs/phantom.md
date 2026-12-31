@@ -100,7 +100,7 @@ Choose the Phantom and press **C** to enter the pilot view. The main panel is an
 model based on the FG.1 front station. Its pressed backing, removable instrument plates, radar
 bezel, switches and fasteners use one 1024 × 1024 atlas with baked ambient occlusion and paint
 wear. The [editable Blender source](../assets/phantom-main-panel.blend) is in `assets`. The
-1.69 MB [runtime GLB](../public/cockpit/phantom-main-panel.glb) contains 30,418 triangles in one
+1.97 MB [runtime GLB](../public/cockpit/phantom-main-panel.glb) contains 36,230 triangles in one
 primitive and loads through the shared asset loader.
 
 The coaming, canopy frames, side consoles, seat, stick and throttles are in `src/phantomCockpitModel.ts`.

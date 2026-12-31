@@ -1096,3 +1096,5 @@ Matt's second review found the windscreen silhouette, the unsupported reflector 
 ## E15.1 · Blender main panel · 2026-12-31
 
 The panel review uses an original Blender mesh with bevelled carriers, separate switch and annunciator banks, screws, worn paint and baked contact shading. The GLB fits the established instrument locations and leaves the 164 mm radar bore clear. [Pilot-eye and phone-size captures](evidence/E15.1-phantom-blender-panel.jpg) and [asset notes and photo credit](../docs/phantom.md#front-cockpit). Main panel approval and a physical iPhone check are pending.
+
+The section-by-section photo review led to a wider scope chassis, a darker and tighter centre carrier, more closely grouped port controls and an exposed radio bracket and loom. The pale finish is concentrated on the engine carrier. The exported panel still uses one primitive and one baked atlas.

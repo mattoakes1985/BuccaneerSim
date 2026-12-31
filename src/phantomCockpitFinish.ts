@@ -36,7 +36,7 @@ export function finishPhantomCockpit(scene: Scene, parent: TransformNode, parts:
   labels.hasAlpha = true;
   const print = labels.getContext() as unknown as CanvasRenderingContext2D;
   print.fillStyle = "#d9d1b8";
-  print.font = "bold 19px monospace";
+  print.font = "bold 23px monospace";
   print.textBaseline = "middle";
   print.textAlign = "center";
   const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
@@ -44,18 +44,22 @@ export function finishPhantomCockpit(scene: Scene, parent: TransformNode, parts:
   // Metering and equipment labels as on the reference panel. Keep each strip
   // on its own plate and leave the existing readings on the live instruments.
   const legends = [
-    ["SCOPE", 0, 2.748, .034, .0095],
-    ["RANGE", -.257, 2.650, .031, .0105],
-    ["GAIN", -.205, 2.650, .028, .0105],
-    ["BRT", -.113, 2.675, .022, .0095],
-    ["MODE", .112, 2.674, .025, .0095],
-    ["STATUS", -.346, 2.520, .035, .0135],
-    ["SELECT", -.334, 2.424, .029, .0135],
+    ["RANGE", -.138, 2.723, .031, .0095],
+    ["BRT", -.142, 2.681, .020, .0095],
+    ["GAIN", -.133, 2.625, .025, .0095],
+    ["MODE", .140, 2.723, .028, .0095],
+    ["DISPLAY", .138, 2.660, .033, .0095],
+    ["TEST", .133, 2.582, .021, .0095],
+    ["STATUS", -.340, 2.515, .036, .0135],
+    ["SELECT", -.337, 2.477, .030, .0135],
+    ["TEST", -.354, 2.370, .022, .0145],
+    ["DIM", -.306, 2.371, .018, .0145],
     ["L ENG", .251, 2.563, .027, -.0025],
     ["R ENG", .326, 2.563, .027, -.0025],
-    ["PANEL", -.072, 2.237, .034, .0165],
-    ["CONSOLE", 0, 2.236, .038, .0165],
-    ["FLOOD", .072, 2.237, .034, .0165],
+    ["PANEL", -.095, 2.236, .033, .0165],
+    ["CONSOLE", -.027, 2.236, .037, .0165],
+    ["FLOOD", .046, 2.235, .034, .0165],
+    ["PULL", .105, 2.249, .022, .0165],
   ] as const;
   for (const [i, [text, x, y, width, inset]] of legends.entries()) {
     const col = i % columns, row = Math.floor(i / columns);
