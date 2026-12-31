@@ -1,0 +1,58 @@
+/* The back seat takes the place of the flying controls, so nothing here is added to the front seat's screen. */
+#nav-seat { --chart: 44vw; --orders: 292px; position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; top: 36vh; padding: 12px max(16px, 2.2vw) 16px calc(max(16px, 2.2vw) + var(--chart) + 12px);
+  box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) var(--orders); gap: 12px; background: linear-gradient(#2a2f31, #171a1c); border-top: 6px solid #0c0e0f; color: #f1f6f5;
+  font: 650 13px/1.2 system-ui, sans-serif; }
+#nav-seat[hidden] { display: none; }
+#nav-seat button { min-width: 0; min-height: 0; padding: 0 4px; border: 1px solid #ffffff38; border-radius: 6px; background: #3a4144; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; }
+#nav-seat button:is(:focus-visible, :active) { border-color: #d5ee55; }
+#nav-seat button:disabled { opacity: .4; cursor: default; }
+#nav-seat button[aria-pressed=true] { background: #d5ee55; color: #17212a; }
+#nav-seat [data-drop][aria-pressed=true] { background: #ff9d6b; }
+.ns-radar { position: relative; min-width: 0; min-height: 0; }
+.ns-radar canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; border: 2px solid #0c0e0f; box-sizing: border-box; cursor: crosshair; touch-action: manipulation; }
+#nav-seat [data-range] { position: absolute; right: 8px; top: 8px; min-width: 62px; min-height: 36px; }
+.ns-orders { display: grid; grid-template-rows: auto; grid-auto-rows: minmax(0, 52px); align-content: center; gap: 6px; min-height: 0; }
+.ns-orders > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.ns-orders > .ns-step { grid-auto-flow: row; grid-template-columns: 1fr 1.6fr 1fr; }
+.ns-step output { display: grid; place-items: center; border-radius: 6px; background: #0c0e0f; font-variant-numeric: tabular-nums; }
+.ns-pilot { margin: 0; padding: 6px 8px; min-height: 2.4em; border-left: 3px solid #e9ac59; background: #0c0e0f; white-space: pre-line; font-variant-numeric: tabular-nums; }
+
+/* What belongs to the front seat. */
+.is-navigator :is(.t-lever, .t-config, .t-trim, .t-ring, .t-brake, .t-release, #weapon-keys, .crew-now, .crew-panel [data-map], .readout) { display: none !important; }
+.is-looking-out #nav-map, .is-navigator:has(.sim-cover:not(.is-hidden)) :is(#nav-map, #nav-seat) { display: none !important; }
+.is-navigator .cockpit-warning:not(:empty) { display: block; }
+/* The chart is always open, on the left. */
+.is-navigator #nav-map { top: calc(36vh + 18px); bottom: 16px; width: 44vw; box-shadow: none; }
+.is-navigator #nav-map [data-do=close] { display: none; }
+.is-navigator:not(.is-looking-out) :is(.radio-caption, .nav-caption) { z-index: 9; }
+body.is-navigator:not(.is-touch, .is-looking-out) .nav-caption { left: 50%; top: calc(36vh - 58px); bottom: auto; max-width: 60vw; }
+body.is-navigator:not(.is-touch, .is-looking-out) .radio-caption { left: 50%; top: calc(36vh - 58px); bottom: auto; max-width: 60vw; }
+body.is-navigator:not(.is-touch, .is-looking-out):has(.nav-caption:not([hidden])) .radio-caption { top: calc(36vh - 112px); }
+
+/* A phone has no room for the window as well. VIEW looks out. */
+.is-touch #nav-seat { font-size: 11px; }
+/* The top row stays in reach, and words take the place of the instruments, which the pilot reads out. */
+.is-touch.is-navigator :is(.touch, .crew-panel) { z-index: 8; }
+.is-navigator:not(.is-looking-out) .t-strip { display: none; }
+.is-touch.is-navigator #nav-map .map-tools button { font-size: 9px; }
+@media (orientation: landscape) {
+  .is-touch #nav-seat, .is-touch.is-navigator { --orders: clamp(172px, 25vw, 212px); --radar: clamp(150px, 27vw, 250px); --edge-l: calc(env(safe-area-inset-left) + 8px); --edge-r: calc(env(safe-area-inset-right) + 8px); --top-row: calc(env(safe-area-inset-top) + 52px); }
+  .is-touch #nav-seat { top: 0; border: 0; gap: 8px; padding: var(--top-row) var(--edge-r) calc(env(safe-area-inset-bottom) + 6px); grid-template-columns: var(--radar) var(--orders); justify-content: end; }
+  .is-touch.is-navigator #nav-map { left: var(--edge-l); right: calc(var(--edge-r) + var(--orders) + var(--radar) + 16px); top: var(--top-row); bottom: calc(env(safe-area-inset-bottom) + 6px); width: auto; }
+  .is-touch .ns-orders { gap: 4px; grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
+  .is-touch .ns-pilot { padding: 3px 6px; font-size: 10px; }
+  body.is-touch.is-navigator:not(.is-looking-out) :is(.radio-caption, .nav-caption, .cockpit-warning) { left: var(--edge-l); right: auto; top: calc(env(safe-area-inset-top) + 7px); transform: none; bottom: auto;
+    max-width: calc(100vw - var(--edge-l) - var(--edge-r) - 224px); background: #09131ae0; }
+  body.is-touch.is-navigator:not(.is-looking-out):has(.nav-caption:not([hidden])) .radio-caption { top: auto; bottom: calc(env(safe-area-inset-bottom) + 56px); max-width: calc(100vw - var(--edge-l) - var(--edge-r) - var(--orders) - var(--radar) - 28px); }
+  body.is-touch.is-navigator:not(.is-looking-out) .cockpit-warning { left: auto; top: auto; right: calc(var(--edge-r) + var(--orders) + 14px); bottom: calc(env(safe-area-inset-bottom) + 12px); max-width: calc(var(--radar) - 12px); }
+}
+@media (orientation: portrait) {
+  .is-touch #nav-seat { top: 0; border: 0; gap: 8px; padding: calc(env(safe-area-inset-top) + 52dvh) 8px calc(env(safe-area-inset-bottom) + 8px); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .is-touch.is-navigator #nav-map { left: 8px; right: 8px; width: auto; top: calc(env(safe-area-inset-top) + 92px); bottom: calc(48dvh - env(safe-area-inset-top) + 8px); }
+  .is-touch .ns-orders { grid-auto-rows: minmax(0, 1fr); align-content: stretch; }
+  body.is-touch.is-navigator:not(.is-looking-out) :is(.radio-caption, .nav-caption, .cockpit-warning) { left: 50%; top: calc(env(safe-area-inset-top) + 51px); bottom: auto; max-width: 94vw; background: #09131ae0; }
+  body.is-touch.is-navigator:not(.is-looking-out):has(.nav-caption:not([hidden])) .radio-caption { top: auto; bottom: calc(48dvh + 64px); }
+  body.is-touch.is-navigator:not(.is-looking-out) .cockpit-warning { top: auto; bottom: calc(env(safe-area-inset-bottom) + 14px); }
+  .is-navigator .t-turn { display: none; }
+}

@@ -98,7 +98,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   /** The chart keeps the aircraft and the job in view until the player moves it. */
   let fitting = true;
   /** `full` is the whole chart with its tools. Otherwise an open map is a small one to glance at. */
-  let zoom = START_ZOOM, centre: Place | undefined, open = false, full = false, drawnAt = 0, stale = true, warming = true;
+  let zoom = START_ZOOM, centre: Place | undefined, open = false, full = false, pinned = false, drawnAt = 0, stale = true, warming = true;
 
   const button = document.createElement("button");
   button.dataset.map = "";
@@ -187,6 +187,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   };
 
   function setOpen(value: boolean, whole = false): void {
+    if (pinned) value = whole = true;
     if (value && warming) return;
     open = value;
     full = open && whole;
@@ -299,7 +300,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     }
     else if (event.code === "Digit0" || event.code === "KeyS") { if (!event.repeat && !warming) { actions[event.code === "KeyS" ? "watch" : "onTop"](); stale = true; } }
     else if (full && step) pan(...step);
-    else if (open && (full || /^(Page|Escape)/.test(event.code)) && keys[event.code] && !(event.code === "Enter" && target.tagName === "BUTTON")) { if (!event.repeat || event.code.startsWith("Page")) actions[keys[event.code]](); stale = true; }
+    else if (open && (full || /^(Page|Escape)/.test(event.code)) && keys[event.code] && !(pinned && event.code === "Escape") && !(event.code === "Enter" && target.tagName === "BUTTON")) { if (!event.repeat || event.code.startsWith("Page")) actions[keys[event.code]](); stale = true; }
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -489,6 +490,17 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); results.delete(id); if (nav.selected === id) nav.selected = undefined; stale = true; },
     rubAll(which: (id: string) => boolean): void { for (const { id } of nav.contacts.filter(c => which(c.id))) this.rub(id); },
     close(): void { if (open) setOpen(false); },
+    /** In the navigator's seat the whole chart stays open. */
+    pin(value: boolean): void { if (value === pinned) return; pinned = value; setOpen(value, value); },
+    /** Marks what the aircraft's own radar shows, laid off from where the navigator thinks we are, and steers for it. A mark already there is moved. Returns its letter. */
+    lay(bearing: number, rangeNm: number): string | undefined {
+      const at = layOff(own, bearing, rangeNm), near = nav.waypoints.find(w => Math.hypot(w.north - at.north, w.east - at.east) < 1.5 * NM);
+      const point = near ? Object.assign(near, at) : addWaypoint(nav, at);
+      if (point) { nav.selected = point.id; edits++; listing = false; stale = true; }
+      return point?.id;
+    },
+    /** The way to the point being steered for, from where the navigator thinks we are. */
+    steering(): { name: string; bearing: number } | undefined { const s = steering(); return s && { name: s.point.name, bearing: s.bearing }; },
     /** How the job in hand stands. Its mark is ringed on the chart, and a finished one is ticked until there is something new to do there. */
     task(status: TaskStatus | undefined): void {
       if (status === task) return;
@@ -541,6 +553,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     reset(saved?: NavigationState, time = 0): void { now = time; doing = task = undefined; results.clear(); listing = false; fitting = true; if (saved) nav = saved; else nav.contacts = []; savedEdits = edits; centre = undefined; truth = undefined; watch = {}; stale = true; },
     update(state: FlightState, loading: boolean): void {
       warming = loading;
+      if (pinned && !open) setOpen(true);
       const at = { north: state.positionNed.x, east: state.positionNed.y }, time = state.simulationTime;
       parked = state.onGround && Math.hypot(state.velocityNed.x, state.velocityNed.y) < 25;
       if (!truth) own = createReckoning(at, time, seed + time);

@@ -29,6 +29,7 @@ export function createTouchControls(command: CommandSink): TouchControls {
     <div class="t-top"><button data-tap="KeyC">VIEW</button><button data-menu>•••</button></div>
     <div class="t-menu" hidden>
       <button data-tap="KeyB">BLOW</button>
+      <button data-seat>NAV SEAT</button>
       <button data-all aria-pressed="false">ALL CONTROLS</button>
     </div>
     <div class="t-lever" aria-label="Throttle"><div class="t-fill"></div><div class="t-handle"></div><span data-r="thr">0%</span></div>

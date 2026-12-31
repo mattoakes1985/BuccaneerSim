@@ -4,6 +4,8 @@ Press **T** for the map, **N** for the map with every mission listed, and **E** 
 
 The map opens small, in a corner, showing the aircraft and the job. Tap it, or press **N**, for the whole chart with its tools. Choosing a mission shrinks it again.
 
+From the [navigator's seat](navigators-seat.md) the whole chart stays open beside the radar.
+
 | Action | Keyboard | Mouse or touch | Controller |
 |---|---|---|---|
 | Choose a mission | N, then 1 to 9 | the row above the chart | – |
