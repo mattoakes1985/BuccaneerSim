@@ -45,6 +45,7 @@ import { phantomDefinition } from "./aircraftDefinitions/phantom";
 import { bindPhantom, loadPhantomAirframe, PHANTOM_EYE_IN_FLIGHT, PHANTOM_NOZZLES, PHANTOM_OUTLINE, PHANTOM_RAILS, PHANTOM_WING_TIPS } from "./phantomAirframe";
 import { createPhantomCockpit } from "./phantomCockpit";
 import { createFighter } from "./fighter";
+import { createRadarScope } from "./radarScope";
 import { contactName } from "./radarPicture";
 import { createMissileView } from "./missileView";
 import { fighterRadioStation, flyAs } from "./radioStations";
@@ -656,7 +657,8 @@ async function start(): Promise<void> {
   /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the Bear is a large echo. */
   const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => id !== BEAR_ID, id => id === BEAR_ID) : undefined;
   let fighter = createArms();
-  const pilotCockpit = phantom ? createPhantomCockpit(scene, environment, fighter && (() => fighter!.radar.view())) : createPilotCockpit(scene, environment);
+  const phantomCockpit = phantom ? createPhantomCockpit(scene, environment) : undefined, pilotCockpit = phantomCockpit ?? createPilotCockpit(scene, environment);
+  const scope = fighter && phantomCockpit && createRadarScope(scene, phantomCockpit.radarMount);
   const drawMissiles = fighter && createMissileView(scene, aircraft, PHANTOM_RAILS);
   const sight = createSight();
   const look = createLook(renderCanvas);
@@ -1114,6 +1116,7 @@ async function start(): Promise<void> {
     vapour.draw(cameraMode !== PILOT);
     updateExhaust(session.clock.seconds, session.flight.engineSpool);
     if (cameraMode === PILOT) pilotCockpit.update(session.flight, frameSeconds, alerts);
+    if (cameraMode === PILOT && fighter) scope?.(fighter.radar.view(), fighter.cue(session.flight), frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(session.flight, panel?.landing);
     touch?.update(session.flight);
@@ -1191,8 +1194,9 @@ async function start(): Promise<void> {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {
         impact: impact ? { x: impact.y, y: -impact.z, z: impact.x } : null,
-        cue: fighter?.cue(session.flight) || cue,
+        cue,
         target: lock && { x: lock.east, y: lock.altitude, z: lock.north },
+        format: phantom ? "phantom-optical" : undefined,
       });
     } else sight.hide();
     updateFrameReadout(engine, performance.now() - startedAt);

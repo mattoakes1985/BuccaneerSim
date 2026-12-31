@@ -32,11 +32,11 @@ export function createFighter(ground: (north: number, east: number) => number, r
       missiles.launch(flight, id, rails[missiles.selected][EACH - missiles.left[missiles.selected]]);
       return "fired";
     },
-    /** One short word for the sight, about the locked target and the chosen missile. */
+    /** A few letters for the radar screen, about the locked target and the chosen missile. */
     cue(flight: FlightState): string {
       const { lock } = radar, { state } = aim(flight);
       if (!missiles.left[missiles.selected]) return lock ? `NO ${missiles.selected.toUpperCase()}` : "";
-      if (state === "angle") return missiles.selected === "sidewinder" ? "GET BEHIND IT" : "TURN TOWARDS IT";
+      if (state === "angle") return missiles.selected === "sidewinder" ? "GET BEHIND" : "TURN TO IT";
       if (state === "none") return lock ? "" : missiles.selected === "sparrow" && radar.view().echoes.length ? "NO LOCK" : "";
       return ADVICE[state];
     },

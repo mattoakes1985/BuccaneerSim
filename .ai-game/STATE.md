@@ -1050,3 +1050,15 @@ Checked by unit tests and by four simulated 30-minute flights. Calls from Moray 
 Pass condition: chosen from the menu, the Phantom takes off, handles, lights reheat and lands; it does not fly like the Buccaneer; the Buccaneer's flight does not change.
 
 Checked by unit tests, by a fixed Buccaneer flight whose state hashes the same before and after, and in headless Chrome on the runway, in flight, on final approach and in the cockpit. The simulated Phantom leaves the ground in 563 m with reheat and 1,158 m without, reaches Mach 1.91 at 40,000 ft (published: 1.9) and approaches at 140 kt. Thrust lapse, drag, inertias and control figures are estimates tuned towards the published speeds, so agreeing with them is not independent evidence. Limits: no radar, weapons, exercises, orders or carrier work; US paint; flaps, ailerons, rudder and airbrakes do not move. User verdict pending.
+
+## E15.1 · Phantom front cockpit · 2026-12-31
+
+The player Phantom has a front station model with a raised radar surround, a nested round recess, two side consoles, a framed windscreen and canopy, seat and animated flight controls. Matt's front-view photographs and the XV591 walkaround guided the shape. The working instruments and warnings use their existing data and dial code; the eye is still the point set by the player exterior. The Phantom sight draws a ring and dot instead of the Buccaneer strike format. The empty radar mount has a documented 164 mm opening and 95 mm usable depth.
+
+[Desktop and touch-layout views](evidence/E15.1-phantom-front-cockpit.jpg) show the sightline in Chrome at 1280 × 800, 844 × 390 and 390 × 844. The station geometry uses 9,340 triangles in 21 batches and no texture downloads. Typecheck, production build and 573 tests passed, including the radar-volume check. Physical phone frame rate and the user's visual verdict are open.
+
+## E15.1 · Phantom radar, missiles and scramble · 2026-12-31
+
+Pass condition: called by Moray Radar as Falcon One, the player takes off, finds and identifies the Bear on their own radar, sees it off and is released; the Buccaneer's calls and missions do not change.
+
+Checked by unit tests, by simulated interceptions run through the theatre, and in headless Chrome: the scope in the front cockpit, a lock on the Bear, the navigator's warning, a Sparrow launch, the hit and the controller's rebuke. The browser fight used a temporary start beside the Bear, not a whole flight from the runway. All ranges, times and odds are the agents' estimates. Limits: nothing may properly be shot at yet; only the Bear is intercepted; the US-painted model stays until Codex's is fitted. User verdict pending.

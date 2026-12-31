@@ -1,3 +1,5 @@
+import { configurationForPhase } from "./aiAircraftConfiguration";
+import { bindPhantomRig } from "./phantomRig";
 import { loadAsset } from "./assetUrls";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -59,6 +61,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
   let drawShadow: ((aircraft: TransformNode) => void) | undefined;
   let started = false;
   const legs: { node: TransformNode; axis: Vector3; turn: number }[] = [];
+  let rig: ReturnType<typeof bindPhantomRig> | undefined;
   let turnPropellers: ((seconds: number) => void) | undefined;
   const status = inspect ? document.createElement("div") : undefined;
   if (status) {
@@ -80,11 +83,12 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
           const leg = LEGS[node.name.split(".").pop()!];
           if (leg) legs.push({ node, ...leg });
         }
+        if (model === "/models/phantom-patrol.glb") rig = bindPhantomRig(body.getChildTransformNodes());
         turnPropellers = createPropellers(body, scene, () => blurMaterial(scene, air));
         // The shared outline is a close stand-in for a Phantom's soft shadow; its origin is the airframe centre.
         shade = new TransformNode(label + "-shadow-origin", scene);
         shade.parent = body;
-        shade.position.set(0, 1.9, 2);
+        shade.position.set(0, 1.9, rig ? .47 : 2);
         body.setEnabled(false);
       }).catch(error => {
         if (status) status.textContent = `${label}: load failed — ${String(error)}`;
@@ -102,6 +106,12 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
     body.position.copyFromFloats(state.east, state.altitude, state.north);
     body.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, -(state.pitch ?? 0), -(state.bank ?? 0));
     turnPropellers?.(performance.now() / 1000);
+    const phase = state.phase ?? "patrol";
+    const unit = (value: number) => Math.max(-1, Math.min(1, value));
+    rig?.(configurationForPhase(phase), {
+      roll: unit((state.bank ?? 0) / .42), pitch: unit(-(state.pitch ?? 0) / .16), yaw: 0,
+      hookDown: false, speedBrake: false, wingsFolded: false,
+    }, Math.min(.1, scene.getEngine().getDeltaTime() / 1000), state.gear);
     for (const { node, axis, turn } of legs) {
       const gear = state.gear ?? 1;
       node.setEnabled(gear > 0);

@@ -31,15 +31,62 @@ What the simulation gives: off the ground in 563 m with reheat and 1,158 m witho
 40,000 ft; 1,000 to 35,000 ft in about two minutes; approach at 140 kt and 10.7°. At high angles the ailerons fade and pull the nose
 the wrong way, so it is flown on the rudder there. The Buccaneer has none of this.
 
+## The scramble
+
+The Phantom flies as **Falcon One**, with a pilot's voice of its own, and is offered none of the Buccaneer's missions. When Moray Radar wants a
+stranger looked at she calls Falcon One before Sabre: answer *Scrambling* on the ground or *Intercepting* in the air, or just take off. She
+then gives steers until the radar has the contact. Within 1 NM the Bear is identified by eye; stay with it until it turns for home, and
+the job ends. Saying *Unable*, not answering for 90 seconds, taking too long, or leaving sends Sabre instead.
+Link: `?region=moray&start=runway&objective=free&aircraft=phantom&bear=200`.
+
+| Key | Does | Phone |
+|---|---|---|
+| I | locks the next echo, strangers first, then lets go | LOCK |
+| M | Sparrow or Sidewinder | the missile button |
+| Space | fires | RELEASE |
+
+`src/playerIntercept.ts` holds the job and its times, `src/interceptRadar.ts` the radar, `src/missiles.ts` the missiles, and `src/fighter.ts` joins
+the last two. None of them knows anything about a model. The screen (`src/radarScope.ts`) shows bearing across and range up; one of ours is
+hollow. The word at the top is about the chosen missile: IN RANGE, TOO CLOSE, GET BEHIND.
+
+The radar sees a large aircraft at 60 NM and a small one at 30 NM, 60° to each side, unless land is in the way. Four Sparrows need the lock kept until they arrive.
+Four Sidewinders need a view of the target's tail. The first press on an aircraft Command has not released brings a warning
+from the navigator; a second within five seconds fires. All ranges, times and odds are the agents' estimates, not from a source.
+
 ## Left out
 
-- Radar, missiles (they hang on the aircraft but cannot be fired), fighter control and scrambling to the Bear. These are the next part.
-- Exercises, orders from the controller, Ark Royal's deck, the hook.
+- Other fighter missions: combat air patrol is next, then escort and practice interceptions. Until practice interceptions there is nothing
+  the player may properly shoot at, so firing on the Bear is the only way to see a missile hit, and it counts as an attack without leave.
+- The nose gun, exercises, Ark Royal's deck, the hook.
 - British paint and nose. The model is in US colours and probably an F-4E.
 - Moving flaps, ailerons, rudder, airbrakes and wheel doors. The wheels fold and vanish, and the tailplanes move.
-- A proper cockpit. The dials work, but they sit in the exterior model's own cabin.
+
+## Front cockpit
+
+Choose the Phantom and press **C** to enter the pilot view. The panel, coaming, windscreen and
+canopy frames, side consoles, seat, stick and throttles are built in `src/phantomCockpitModel.ts`.
+The flight state drives the stick and paired throttle levers. `src/phantomCockpit.ts` fits the
+existing working dials and warnings to the new panel and uses the same pilot eye as the exterior.
+The reflector sight is a ring and dot on clear glass. The analogue instruments carry the flying
+readouts.
+
+The model is based on Matt's two front-view photographs and the
+[XV591 front cockpit walkaround at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
+The mounting and dimensions are game proportions adapted from the references.
+The shell and controls share batched materials and require no cockpit model or texture download.
+
+### Radar mounting
+
+`createPhantomCockpit()` returns `radarMount`, also named `phantom-radar-mount` in the scene.
+Parent the radar display to it with the face toward local **−Z**. Its local origin is on the
+display plane, at **(0, 2.657, 6.769) m** in the unscaled player cockpit frame. The opening has
+**164 mm clear diameter** and **95 mm available depth** forward along +Z. It is centred directly
+below the optical sight. Use the existing cockpit rendering group (`COCKPIT_GROUP`) for the
+display mesh.
 
 ## Changing the model
+
+The missiles hang at `PHANTOM_RAILS` in `src/phantomAirframe.ts` and are drawn by `src/missileView.ts`; a model's own fixed missiles are hidden.
 
 `scripts/build-phantom-player.py` turns the source file into `public/models/phantom-player.glb` with named parts. Everything else that
 depends on the file is in the constants at the top of `src/phantomAirframe.ts` and `src/phantomCockpit.ts`: part names, hinge axes,

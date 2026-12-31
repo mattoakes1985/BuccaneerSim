@@ -17,6 +17,7 @@ export interface SightData {
   cue: string;
   /** The aircraft the radar has locked, in render coordinates. */
   target?: { x: number; y: number; z: number };
+  format?: "phantom-optical";
 }
 
 export function createSight(): { draw: (camera: Camera, cockpitEye: Camera, glass: Mesh, state: FlightState, data: SightData) => void; hide: () => void } {
@@ -56,6 +57,31 @@ export function createSight(): { draw: (camera: Camera, cockpitEye: Camera, glas
       const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
       const unit = (right - left) / 100;
 
+      const t = data.target, box = t && ahead(t.x - camera.globalPosition.x, t.y - camera.globalPosition.y, t.z - camera.globalPosition.z);
+      if (box) {
+        ctx.strokeStyle = GREEN;
+        ctx.lineWidth = Math.max(1.5, unit * 0.7);
+        ctx.strokeRect(box.x - unit * 4, box.y - unit * 4, unit * 8, unit * 8);
+      }
+
+      if (data.format === "phantom-optical") {
+        const heading = state.headingRadians, pitch = state.pitchRadians;
+        const aim = ahead(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch));
+        if (aim) {
+          const radius = Math.max(3, unit * 8);
+          ctx.strokeStyle = ctx.fillStyle = "#b5dd96";
+          ctx.lineWidth = Math.max(1, unit * .62);
+          ctx.beginPath();
+          ctx.arc(aim.x, aim.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(aim.x, aim.y, Math.max(.8, unit), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+
       ctx.strokeStyle = ctx.fillStyle = GREEN;
       ctx.lineWidth = Math.max(1.5, unit * 0.7);
       ctx.font = `bold ${Math.max(11, Math.round(unit * 7))}px monospace`;
@@ -94,8 +120,6 @@ export function createSight(): { draw: (camera: Camera, cockpitEye: Camera, glas
         ctx.fillRect(impact.x - unit, impact.y - unit, unit * 2, unit * 2);
         if (vector) line(vector, impact);
       }
-      const t = data.target, box = t && ahead(t.x - camera.globalPosition.x, t.y - camera.globalPosition.y, t.z - camera.globalPosition.z);
-      if (box) ctx.strokeRect(box.x - unit * 4, box.y - unit * 4, unit * 8, unit * 8);
       ctx.textAlign = "left";
       ctx.fillText(String(Math.round(state.indicatedAirspeedKnots)), left + unit * 7, (top + bottom) / 2);
       ctx.textAlign = "right";

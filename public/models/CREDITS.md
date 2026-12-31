@@ -98,9 +98,11 @@ Adapted from [McDonnell Douglas F-4 Phantom II](https://sketchfab.com/3d-models/
 by [andertan](https://sketchfab.com/andertan), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Licence and author are as embedded in the file. `assets/phantom-andertan-aligned.glb` keeps the aligned source.
 
-`scripts/build-phantom-patrol.py` scales the airframe to an 11.77 m span (the source was about 17.5% oversize), removes the
-bomb clusters, sets the ground origin under the main wheels and adds simple original landing gear, since the source has none.
-The paint is still a US Air Force scheme and the shape is not an FGR.2. It is a stand-in for the British aircraft.
+The current patrol asset carries 892 NAS's XT869/R-002 Ark Royal markings from 1973.
+The updated conversion splits the skin and adds working flight surfaces, landing gear and doors,
+hook, and wing-fold pivots while keeping the published span and the sortie's ground origin.
+The artwork uses [1973 photos and contemporary 892 NAS references](https://falkeeinsmodel.blogspot.com/2017/05/rn-phantoms-of-892-sqn-airfix-new-tool.html).
+Regenerate with `python3 -B scripts/build-phantom-patrol.py` using NumPy, SciPy and Pillow.
 
 ## `phantom-player.glb`
 

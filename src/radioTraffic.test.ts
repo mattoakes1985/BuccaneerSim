@@ -7,7 +7,7 @@ import { stepAutonomousAircraft, type AutonomousAircraft } from "./autonomousAir
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createRadioNetwork, type SentRadio } from "./radioNetwork.ts";
 import type { QueuedRadio } from "./radioQueue.ts";
-import { cruiserRadioStation, morayRadioStations, playerRadioStation, radioStation, transmissionCaption } from "./radioStations.ts";
+import { cruiserRadioStation, morayRadioStations, fighterRadioStation, playerRadioStation, radioStation, transmissionCaption } from "./radioStations.ts";
 import { morayRadarSpec } from "./morayRadio.ts";
 import { createRadarSensor } from "./radarSensor.ts";
 import { createRadioTraffic, trafficConflict, type RadioListener, type RadioTrafficOptions } from "./radioTraffic.ts";
@@ -151,7 +151,7 @@ test("a prompt call waits for the exchange in progress, then goes ahead of routi
 });
 
 test("every phrase belongs to a station voice, and runway calls match the sortie plan", () => {
-  const voices = new Set([...morayRadioStations, playerRadioStation, cruiserRadioStation].map(s => s.voiceId));
+  const voices = new Set([...morayRadioStations, playerRadioStation, fighterRadioStation, cruiserRadioStation].map(s => s.voiceId));
   for (const voice of Object.keys(phrases)) assert.ok(voices.has(voice), voice);
   assert.ok(createMorayAirTraffic()[0].state.sortie!.plan.runway.numbers.includes("28"));
   const player = radioStation("aircraft:player")!.callsign;

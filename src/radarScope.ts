@@ -1,32 +1,26 @@
 /**
  * The Phantom's radar screen: bearing across, range up, as the navigator sees it. A piece of its own, so that any cockpit can hold it:
- * give it a node to hang on and a `ScopePlace`, and call `update` each frame. The screen faces the node's -Z side.
+ * hang it on a node facing -Z, and call it each frame.
  */
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
+import { COCKPIT_GROUP } from "./cockpit";
 import { RADAR_NM, SCAN_AZIMUTH, type RadarView } from "./interceptRadar";
 
-/** Centre and half width in the parent's metres, and how far it leans back, in radians. */
-export interface ScopePlace { x: number; y: number; z: number; radius: number; lean?: number }
-const SIZE = 256, FRAME_SECONDS = 0.1, GREEN = "#6dff9a", DIM = "#1f5c34";
+/** A little inside the opening, which is 164 mm across. */
+const RADIUS = 0.08, SIZE = 256, FRAME_SECONDS = 0.1, GREEN = "#6dff9a", DIM = "#1f5c34";
 
-export function createRadarScope(scene: Scene, parent: TransformNode, place: ScopePlace): { meshes: Mesh[]; update: (view: RadarView, seconds: number) => void } {
-  const bezel = MeshBuilder.CreateTorus("radar-bezel", { diameter: 2 * place.radius * 1.06, thickness: place.radius * 0.16, tessellation: 40 }, scene);
-  const metal = new StandardMaterial("radar-bezel", scene);
-  metal.diffuseColor = new Color3(0.05, 0.055, 0.05);
-  metal.specularColor = new Color3(0.12, 0.12, 0.12);
-  bezel.material = metal;
-  const screen = MeshBuilder.CreateDisc("radar-screen", { radius: place.radius, tessellation: 40 }, scene);
-  for (const mesh of [bezel, screen]) {
-    mesh.parent = parent;
-    mesh.position.set(place.x, place.y, place.z);
-    mesh.rotation.x = (place.lean ?? 0) + (mesh === bezel ? Math.PI / 2 : 0);
-  }
+export function createRadarScope(scene: Scene, mount: TransformNode): (view: RadarView, cue: string, seconds: number) => void {
+  const screen = MeshBuilder.CreateDisc("radar-screen", { radius: RADIUS, tessellation: 40 }, scene);
+  screen.parent = mount;
+  screen.renderingGroupId = COCKPIT_GROUP;
+  screen.alwaysSelectAsActiveMesh = true;
+  screen.isPickable = false;
+  scene.getGlowLayerByName("glow")?.addExcludedMesh(screen);
   const texture = new DynamicTexture("radar-screen", SIZE, scene, true), glow = new StandardMaterial("radar-screen", scene);
   glow.disableLighting = true;
   glow.diffuseColor = Color3.Black();
@@ -36,7 +30,7 @@ export function createRadarScope(scene: Scene, parent: TransformNode, place: Sco
   screen.material = glow;
   const g = texture.getContext() as CanvasRenderingContext2D;
   let drawnAt = -Infinity, clock = 0;
-  const draw = ({ echoes, lock, sweep }: RadarView) => {
+  const draw = ({ echoes, lock, sweep }: RadarView, cue: string) => {
     // The scale follows the locked target in, so that the last miles can be read.
     const full = !lock || lock.rangeNm > 25 ? RADAR_NM : lock.rangeNm > 9 ? 30 : 10;
     const across = (azimuth: number) => SIZE / 2 + azimuth / SCAN_AZIMUTH * 88, along = (nm: number) => 206 - nm / full * 160;
@@ -59,6 +53,8 @@ export function createRadarScope(scene: Scene, parent: TransformNode, place: Sco
       else g.fillRect(across(e.azimuth) - 8, along(e.rangeNm) - 4, 16, 8);
     }
     g.textAlign = "center";
+    g.font = "bold 22px monospace";
+    g.fillText(cue, SIZE / 2, 38);
     g.font = "bold 28px monospace";
     if (lock) {
       const x = across(lock.azimuth), y = along(lock.rangeNm);
@@ -68,13 +64,10 @@ export function createRadarScope(scene: Scene, parent: TransformNode, place: Sco
     } else g.fillText(String(full), SIZE / 2, 236);
     texture.update(false);
   };
-  return {
-    meshes: [bezel, screen],
-    update(view, seconds) {
-      clock += seconds;
-      if (clock - drawnAt < FRAME_SECONDS) return;
-      drawnAt = clock;
-      draw(view);
-    },
+  return (view, cue, seconds) => {
+    clock += seconds;
+    if (clock - drawnAt < FRAME_SECONDS) return;
+    drawnAt = clock;
+    draw(view, cue);
   };
 }
