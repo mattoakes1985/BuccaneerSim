@@ -38,7 +38,7 @@ function run(seconds: number, seed: number, observe: (tick: Tick) => void = () =
 test("a radar contact scrambles the pair, which identifies it, sees it off, lands and is turned round, without the player", () => {
   const story: string[] = [];
   let nearest = Infinity, jump = 0, turn = 0, alongside = 0, pair = Infinity, last: AutonomousAircraft[] | undefined;
-  const { theatre, lines } = run(2900, 1, ({ leader, wingman, bear, theatre: { state } }) => {
+  const { theatre, lines } = run(3700, 1, ({ leader, wingman, bear, theatre: { state } }) => {
     if (story.at(-1) !== state.readiness) story.push(state.readiness);
     pair = Math.min(pair, apart(leader, wingman));
     if (leader.sortie!.leg === "away") {
@@ -67,7 +67,7 @@ test("a radar contact scrambles the pair, which identifies it, sees it off, land
 
 test("the pair is sent out only from readiness, one mission at a time, over many visits", () => {
   for (const seed of [3, 4]) {
-    let was = "ready", landed = -Infinity, visits = 0;
+    let was = "ready", landed = -Infinity, visits = 0, after: string | undefined, missions = 0;
     const { theatre } = run(6500, seed, ({ t, leader, wingman, theatre: { state, soviet } }) => {
       if (state.readiness === "turnround" && was === "out") landed = t;
       if (state.readiness === "scrambling" && was !== "scrambling") {
@@ -75,9 +75,11 @@ test("the pair is sent out only from readiness, one mission at a time, over many
         assert.ok(t - landed >= 480 && leader.sortie!.leg === "parked" && wingman.sortie!.leg === "parked");
       }
       was = state.readiness;
+      if (state.target && state.target !== after) missions++;
+      after = state.target;
       visits = soviet!.age;
     });
-    assert.ok(visits > 6000 && theatre.state.scrambles >= 2, `${visits} s, ${theatre.state.scrambles} scrambles`);
+    assert.ok(visits > 6000 && theatre.state.scrambles >= 1 && missions >= 2, `${visits} s, ${theatre.state.scrambles} scrambles, ${missions} missions`);
   }
 });
 

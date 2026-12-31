@@ -6,7 +6,8 @@ import { CHARGES, onPatrol, PATROL_POINT, type Charge } from "./airPatrol.ts";
 import { ARK_DRILL, CRUISER_TARGET, HULK, RANGE_TARGET, strikeName, type StrikeId } from "./fleet.ts";
 import { fieldName, type LandingRunway } from "./landing.ts";
 import type { Order } from "./orders.ts";
-import type { PlottedContact } from "./navigation.ts";
+import { CARRIED_SECONDS, NM, type PlottedContact } from "./navigation.ts";
+import { outOfReach } from "./playerIntercept.ts";
 import { strikeShips, type Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
 
@@ -45,7 +46,7 @@ export function taskPoint(stores: Stores): string | undefined {
 export interface Situation {
   stores: Stores;
   /** Reports still fresh enough to act on, with the distance from where the navigator thinks we are. */
-  contacts: readonly (PlottedContact & { rangeNm: number })[];
+  contacts: readonly (PlottedContact & { rangeNm: number; /** Seconds since the last report. */ age?: number })[];
   runways: readonly LandingRunway[];
   carrier: boolean;
   /** Those a fighter can be asked to cover. */
@@ -68,6 +69,15 @@ function contactChoice({ stores, order }: Situation, c: Situation["contacts"][nu
 
 /** The exercise target has been recognised, so she is no longer something to look for. */
 const sighted = (stores: Stores) => stores.others.some(ship => ship.id === HULK && ship.named);
+
+/** A fighter is not sent after an aircraft that nobody has seen lately, or that is already well on its way home. Lossiemouth is the chart's origin. */
+function worthChasing({ north, east, track, age = 0 }: Situation["contacts"][number]): boolean {
+  const range = Math.hypot(north, east), closing = track ? -(north * track.northMps + east * track.eastMps) / Math.max(1, range) : 0;
+  return age <= CARRIED_SECONDS && !outOfReach({ rangeNm: range / NM, closing });
+}
+/** What is on the plot, without what there is no longer any point in going to. The present task is always kept. */
+const offeredContacts = ({ stores, contacts }: Situation) => contacts.filter(c => (c.id !== HULK || !sighted(stores))
+  && (stores.striker || c.friendly || c.surface || isRaider(c.id) || (stores.objective === "contact" && stores.contact === c.id) || worthChasing(c)));
 
 /** Ships that may be attacked: the cruiser once someone has said what she is, and practice ships only on a training flight. */
 function strikeChoices({ stores, contacts }: Situation): Choice[] {
@@ -101,7 +111,7 @@ const raidChoice = (stores: Stores): Choice[] => stores.raid ? [{ key: "contact:
 
 /** Everything on offer: ships to find first, then attacks, places to land, and aircraft last. */
 export function allChoices(now: Situation): Choice[] {
-  const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
+  const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = offeredContacts(now);
   // In a fixed order, so that a button never moves from under a finger as distances change.
   const strangers = [...contacts].filter(c => !c.friendly).sort((a, b) => a.id < b.id ? -1 : 1);
   const fields = [...new Map(runways.map(r => [r.field.id, r.field])).values()];
@@ -119,7 +129,7 @@ export function allChoices(now: Situation): Choice[] {
 
 /** What can be done about one mark on the chart. */
 export function pointChoices(now: Situation, point: string): Choice[] {
-  const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
+  const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = offeredContacts(now);
   return [
     ...contacts.filter(c => c.id === point).map(c => contactChoice(now, c)),
     ...strikeChoices(now).filter(c => c.point === point),

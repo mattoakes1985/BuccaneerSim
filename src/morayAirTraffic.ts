@@ -1,13 +1,14 @@
 import { createPhantomPair, PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { BEAR_ID, bearLeadIn, createBearPatrol } from "./bearPatrol.ts";
+import { BADGER_ID, createBadgerPatrol } from "./badgerPatrol.ts";
 import { ARK_BUCCANEER_ID, createArkBuccaneer } from "./arkBuccaneer.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
 export interface AirTrafficEntry { id: string; label: string; model: string; state: AutonomousAircraft;
   /** Not shown as a known contact until someone has identified it. */
   unidentified?: boolean }
 const PHANTOM_MODEL = "/models/phantom-patrol.glb";
-/** Without `bearSeconds` the first visit begins after a delay set by the seed. */
-export function createMorayAirTraffic(phantomSeconds = 0, bearSeconds?: number, seed = 0, arkSeconds = 0): AirTrafficEntry[] {
+/** Without `bearSeconds` the first visit begins after a delay set by the seed. Without `badgerSeconds` the Badger comes when its crew decides to. */
+export function createMorayAirTraffic(phantomSeconds = 0, bearSeconds?: number, seed = 0, arkSeconds = 0, badgerSeconds?: number): AirTrafficEntry[] {
   const [leader, wingman] = createPhantomPair(phantomSeconds);
   return [
     { id: PHANTOM_PATROL_ID, label: "Phantom leader", model: PHANTOM_MODEL, state: leader },
@@ -20,5 +21,6 @@ export function createMorayAirTraffic(phantomSeconds = 0, bearSeconds?: number, 
         route: [{north:27000,east:24000,altitude:1200,speed:105},{north:27000,east:41000,altitude:1200,speed:105},{north:9000,east:41000,altitude:1200,speed:105},{north:9000,east:24000,altitude:1200,speed:105}] } },
     { id: BEAR_ID, label: "Soviet Bear", model: "/models/bear-d.glb", state: createBearPatrol(bearSeconds ?? -bearLeadIn(seed), seed), unidentified: true },
     { id: ARK_BUCCANEER_ID, label: "Ark Royal Buccaneer", model: "/models/buccaneer-rigged.glb", state: createArkBuccaneer(arkSeconds) },
+    { id: BADGER_ID, label: "Soviet Badger", model: "/models/badger.glb", state: createBadgerPatrol(badgerSeconds, seed), unidentified: true },
   ];
 }

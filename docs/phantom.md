@@ -37,6 +37,10 @@ The Phantom flies as **Falcon One**, with a pilot's voice of its own, and is off
 stranger looked at she calls Falcon One before Sabre: answer *Scrambling* on the ground or *Intercepting* in the air, or just take off. She
 then gives steers until the radar has the contact. Within 1 NM the Bear is identified by eye; stay with it until it turns for home, and
 the job ends. Saying *Unable*, not answering for 90 seconds, taking too long, or leaving sends Sabre instead.
+Picking a stranger on the map is a job of the same kind, except that giving it up costs no trust. The controller calls either job off once
+the contact is more than 45 NM out and going home, unless you are within 5 NM of it, or once nobody has it on radar. The map only offers
+aircraft worth going after: seen in the last five minutes, and not already well on their way home. Between reports the navigator moves a
+mark along the way it was going, for five minutes at most.
 Link: `?region=moray&start=runway&objective=free&aircraft=phantom&bear=200`.
 
 | Key | Does | Phone |
@@ -57,7 +61,7 @@ from the navigator; a second within five seconds fires. All ranges, times and od
 
 Hold a station over the sea, between whoever you are covering and the north-east, where strangers come from. Choose **Combat air patrol** on
 the start menu to cover Ark Royal, or either patrol on the map in flight. The station moves with the ship; for Mariner One it is fixed, ahead
-of the middle of its patrol. Link: `?region=moray&start=runway&objective=patrol&aircraft=phantom`, with `&bear=0` for a Bear soon after the start.
+of the middle of its patrol. Link: `?region=moray&start=runway&objective=patrol&aircraft=phantom`, with `&bear=0` for a Bear or `&badger=0` for a Badger soon after the start.
 
 - Within 8 NM of the mark counts. After 15 minutes the controller relieves you.
 - Nothing is set up for it. Whatever the world sends is offered to you before Sabre, as in the scramble. An interception counts as time on

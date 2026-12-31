@@ -60,9 +60,9 @@ export function readSignals(soviet: unknown, measures?: unknown, most = 3, losse
   if (typeof age !== "number" || !Array.isArray(notes)) return [];
   const { encounters } = (measures ?? {}) as { encounters?: unknown }, last = Array.isArray(encounters) ? encounters.filter(e => e?.player === true).at(-1) : undefined;
   // Said once: it goes when the next flight has had its own gap.
-  const command: Signal[] = last && Object.hasOwn(view, last.verdict) && age - last.at < FRESH_SECONDS ? [{ text: last.verdict === "attacked" && last.who === "aircraft:bear-patrol-1" ? "Command wants to know who told you to shoot." : view[last.verdict as Verdict]!, precedence: ["calm", "warnedOff", "defended"].includes(last.verdict) ? "routine" : "priority" }] : [];
+  const command: Signal[] = last && Object.hasOwn(view, last.verdict) && age - last.at < FRESH_SECONDS ? [{ text: last.verdict === "attacked" && String(last.who).startsWith("aircraft:") ? "Command wants to know who told you to shoot." : view[last.verdict as Verdict]!, precedence: ["calm", "warnedOff", "defended"].includes(last.verdict) ? "routine" : "priority" }] : [];
   const down = lossSignals(readLosses(losses, age), age, cruiserGone).map((line): Signal => ({ text: line, precedence: "priority" })), room = Math.max(1, most - command.length - down.length);
   return [...command, ...down, ...notes.filter(n => n && Object.hasOwn(text, n.note) && Number.isFinite(n.at)).slice(-room).reverse().map((n): Signal => ({
-    text: text[n.note as Note] + (Object.hasOwn(because, n.after) ? " " + because[n.after as Verdict] : ""), ago: ago(age - n.at),
+    text: (n.by === "badger" ? text[n.note as Note].replaceAll("Bear", "Badger") : text[n.note as Note]) + (Object.hasOwn(because, n.after) ? " " + because[n.after as Verdict] : ""), ago: ago(age - n.at),
     precedence: PRECEDENCE[n.note as Note] ?? "routine", ...(typeof leftAt === "number" && n.at > leftAt ? { fresh: true } : {}) }))];
 }
