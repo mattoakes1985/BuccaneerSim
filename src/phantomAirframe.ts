@@ -38,7 +38,8 @@ export const PHANTOM_WING_TIPS = [at(-5.88, 2.05, -3.55), at(5.88, 2.05, -3.55)]
 /** The pilot's eye in the cockpit's own metres. The cockpit is a model of its own, drawn about this point. */
 export const PHANTOM_EYE = new Vector3(0, 2.96, 6.06);
 /** The same eye in the exterior, above its front seat. */
-export const PHANTOM_EYE_IN_FLIGHT = at(0, 2.96, 5.5);
+export const PHANTOM_EXTERIOR_EYE = new Vector3(0, 2.96, 5.5);
+export const PHANTOM_EYE_IN_FLIGHT = PHANTOM_EXTERIOR_EYE.add(MOUNT);
 /** Half of the outline from above, tail to nose: distance along and half width. Traced from the model. */
 const HALF_OUTLINE = [[-8.4, 0.06], [-8.2, 2.5], [-7.6, 2.56], [-5.4, 0.55], [-4.7, 0.6], [-4.6, 1.08], [-3.4, 1.15], [-3.2, 4.1], [-3.6, 5.88], [-2.1, 5.88], [-0.3, 4.1], [2.4, 1.85], [2.9, 1.36], [4.7, 1.3], [4.8, 0.78], [6, 0.6], [7.8, 0.5], [8.6, 0.32], [9.3, 0.03]];
 const flank = HALF_OUTLINE.map(([z, x]) => [x, z + MOUNT.z] as const);
