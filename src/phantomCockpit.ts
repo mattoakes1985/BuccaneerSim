@@ -30,7 +30,7 @@ const percent = (v: number) => String(v / 10);
 const small = { radius: 0.03, max: 100, step: 20, minorPerStep: 2, from: 20, to: 340 };
 const DIALS: readonly Dial[] = [
   gaugeDial({ x: -0.155, y: 2.555, radius: 0.04, title: "KNOTS", max: 800, step: 100, minorPerStep: 5, from: 15, to: 345, label: v => String(v / 100), value: s => s.indicatedAirspeedKnots }),
-  horizon(0, 2.545, 0.05, true),
+  horizon(0, 2.545, 0.05),
   gaugeDial({ x: 0.155, y: 2.555, radius: 0.04, title: "ALT", max: 10, step: 1, minorPerStep: 5, from: 0, to: 360, label: v => String(v % 10), value: s => s.altitudeMeters * 3.28084 / 100, turn: true }),
   // Angle of attack in degrees. The real gauge reads in its own units.
   gaugeDial({ x: -0.155, y: 2.44, radius: 0.036, title: "ALPHA", max: 30, step: 5, minorPerStep: 5, from: 20, to: 340, label: String, value: s => s.angleOfAttackRadians * DEG }),

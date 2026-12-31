@@ -45,8 +45,3 @@ the wrong way, so it is flown on the rudder there. The Buccaneer has none of thi
 depends on the file is in the constants at the top of `src/phantomAirframe.ts` and `src/phantomCockpit.ts`: part names, hinge axes,
 nozzles, wing tips, the pilot's eye and the outline for the shadow. The wheel positions in
 `src/aircraftDefinitions/phantom.ts` follow the model too. Handling does not.
-
-## Found on the way
-
-The Buccaneer's artificial horizon draws the sky at the bottom. The Phantom's uses `upright` in `src/dials.ts`. The Buccaneer was left as it is,
-because this work was not to change it.
