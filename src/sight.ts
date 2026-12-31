@@ -15,6 +15,7 @@ export interface SightData {
   /** Predicted impact point in render coordinates, if any. */
   impact: { x: number; y: number; z: number } | null;
   cue: string;
+  format?: "phantom-optical";
 }
 
 export function createSight(): { draw: (camera: Camera, cockpitEye: Camera, glass: Mesh, state: FlightState, data: SightData) => void; hide: () => void } {
@@ -53,6 +54,24 @@ export function createSight(): { draw: (camera: Camera, cockpitEye: Camera, glas
       const xs = corners.map(c => c!.x), ys = corners.map(c => c!.y);
       const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
       const unit = (right - left) / 100;
+
+      if (data.format === "phantom-optical") {
+        const heading = state.headingRadians, pitch = state.pitchRadians;
+        const aim = ahead(Math.sin(heading) * Math.cos(pitch), Math.sin(pitch), Math.cos(heading) * Math.cos(pitch));
+        if (aim) {
+          const radius = Math.max(3, unit * 8);
+          ctx.strokeStyle = ctx.fillStyle = "#b5dd96";
+          ctx.lineWidth = Math.max(1, unit * .62);
+          ctx.beginPath();
+          ctx.arc(aim.x, aim.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(aim.x, aim.y, Math.max(.8, unit), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
 
       ctx.strokeStyle = ctx.fillStyle = GREEN;
       ctx.lineWidth = Math.max(1.5, unit * 0.7);

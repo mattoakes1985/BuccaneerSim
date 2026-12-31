@@ -37,7 +37,29 @@ the wrong way, so it is flown on the rudder there. The Buccaneer has none of thi
 - Exercises, orders from the controller, Ark Royal's deck, the hook.
 - British paint and nose. The model is in US colours and probably an F-4E.
 - Moving flaps, ailerons, rudder, airbrakes and wheel doors. The wheels fold and vanish, and the tailplanes move.
-- A proper cockpit. The dials work, but they sit in the exterior model's own cabin.
+
+## Front cockpit
+
+Choose the Phantom and press **C** to enter the pilot view. The panel, coaming, windscreen and
+canopy frames, side consoles, seat, stick and throttles are built in `src/phantomCockpitModel.ts`.
+The flight state drives the stick and paired throttle levers. `src/phantomCockpit.ts` fits the
+existing working dials and warnings to the new panel and uses the same pilot eye as the exterior.
+The reflector sight is a ring and dot on clear glass. The analogue instruments carry the flying
+readouts.
+
+The model is based on Matt's two front-view photographs and the
+[XV591 front cockpit walkaround at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
+The mounting and dimensions are game proportions adapted from the references.
+The shell and controls share batched materials and require no cockpit model or texture download.
+
+### Radar mounting
+
+`createPhantomCockpit()` returns `radarMount`, also named `phantom-radar-mount` in the scene.
+Parent the radar display to it with the face toward local **−Z**. Its local origin is on the
+display plane, at **(0, 2.657, 6.769) m** in the unscaled player cockpit frame. The opening has
+**164 mm clear diameter** and **95 mm available depth** forward along +Z. It is centred directly
+below the optical sight. Use the existing cockpit rendering group (`COCKPIT_GROUP`) for the
+display mesh.
 
 ## Changing the model
 
