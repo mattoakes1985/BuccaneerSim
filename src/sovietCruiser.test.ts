@@ -64,7 +64,7 @@ function search(seconds: number, close: boolean, listener: (t: number, ship: { n
     const call = radio.next(time, { busy: false, routine: true });
     if (call) {
       lines.push(transmissionCaption(call));
-      if (!truth && call.text.includes("on the surface")) truth = Math.hypot(ship.motion.north - north, ship.motion.east - east) / NM;
+      if (!truth && call.text.includes("surface contact")) truth = Math.hypot(ship.motion.north - north, ship.motion.east - east) / NM;
     }
     if (i % 300 === 0) pictures.push(radio.picture());
   }
@@ -72,12 +72,12 @@ function search(seconds: number, close: boolean, listener: (t: number, ship: { n
 }
 const offshore = () => ({ north: 4500, east: 6000, altitude: 600 });
 
-test("the Nimrod reports an unknown ship and Moray Radar gives the player its bearing and range", () => {
+test("the Nimrod reports an unknown ship and gives the player its bearing and range itself", () => {
   const { lines, pictures, truth } = search(300, false, offshore);
-  const found = lines.indexOf("Mariner One: Moray Radar, Mariner One, unidentified surface contact.");
+  const found = lines.findIndex(l => l.includes("surface contact"));
   assert.ok(found >= 0, lines.join("\n"));
-  const report = /^Moray Radar: Jackal One, Moray Radar\. New contact, bearing 0[34]\d range (\d+) miles, on the surface\. Unidentified\. Investigate\.(?: Steer \d{3}\.)?$/.exec(lines[found + 1]);
-  assert.ok(report && Math.abs(Number(report[1]) - truth) <= 1, `${lines[found + 1]} (${truth})`);
+  const report = /^Mariner One: Jackal One, Mariner One\. New surface contact, bearing 0[34]\d range (\d+) miles\. Unidentified\. Investigate\.(?: Steer \d{3}\.)?$/.exec(lines[found]);
+  assert.ok(report && Math.abs(Number(report[1]) - truth) <= 1, `${lines[found]} (${truth})`);
   assert.equal(lines.filter(l => l.includes("surface contact")).length, 1);
   assert.match(pictures.at(-1)!, /Unidentified: 0[34]\d° true, \d+ NM, on the surface/);
   assert.ok(![...lines, ...pictures].join().includes("cruiser"));
@@ -95,7 +95,7 @@ for (const close of [false, true]) test(`flying out to it identifies it, and rep
     return at = { north: at.north + n * step, east: at.east + e * step, altitude: 1200 };
   });
   const seen = lines.indexOf("Jackal One: Moray Radar, Jackal One, visual with your surface contact. One Soviet cruiser, Sverdlov class.");
-  assert.ok(seen > lines.findIndex(l => l.includes("on the surface. Unidentified")) && lines.some(l => l.includes("on the surface. Unidentified")), lines.join("\n"));
+  assert.ok(seen > lines.findIndex(l => l.includes("New surface contact")) && lines.some(l => l.includes("New surface contact")), lines.join("\n"));
   assert.equal(lines[seen + 1], "Moray Radar: Jackal One, Moray Radar. Roger, Soviet cruiser. Keep your distance.");
   assert.ok(!lines.slice(seen + 2).some(l => /Unidentified|urgent|Traffic/.test(l)), lines.join("\n"));
   assert.match(pictures.at(-1)!, /Soviet cruiser: \d{3}° true, (less than )?1 NM, on the surface/);
@@ -150,7 +150,7 @@ test("the cruiser and the Phantom scramble run together, and the Phantoms are se
     assert.ok(!(CRUISER_ID in theatre.state.contacts));
   }
   assert.deepEqual([...targets], [BEAR_ID]);
-  for (const text of ["Scramble, scramble", "unidentified surface contact", "on the surface. Unidentified. Investigate", "One Soviet cruiser", "Roger, Soviet cruiser"])
+  for (const text of ["Scramble, scramble", "Mariner One. New surface contact", "Unidentified. Investigate", "One Soviet cruiser", "Roger, Soviet cruiser"])
     assert.ok(lines.some(l => l.includes(text)), `"${text}" missing in:\n${lines.join("\n")}`);
   if (process.env.SHOW) console.log(lines.join("\n"));
 });

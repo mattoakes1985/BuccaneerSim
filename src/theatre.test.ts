@@ -114,7 +114,7 @@ test("nothing happens until radar has a lasting track, and a contact on its way 
 test("a pair already on patrol is turned towards the contact", () => {
   const { lines, leader } = run(150, 0, undefined, { sortie: 180, bear: 200 });
   assert.equal(leader.sortie!.leg, "away");
-  assert.ok(!lines.some(l => l.includes("Scramble")) && lines.some(l => l.includes("Sabre, Moray Radar. Unidentified contact, bearing")), lines.join("\n"));
+  assert.ok(!lines.some(l => l.includes("Scramble")) && lines.some(l => l.includes("Sabre, Watchman One. Unidentified contact, bearing")), lines.join("\n"));
 });
 
 test("the player can identify it first; the pair still comes, does not repeat the report and takes the other side", () => {

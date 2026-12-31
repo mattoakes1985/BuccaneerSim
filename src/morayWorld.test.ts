@@ -83,7 +83,7 @@ test("contacts already reported are not announced again in the next flight, even
       theatre.observe({ ...base, simulationTime: time, onGround: !up, altitudeMeters, heightAboveGroundMeters: altitudeMeters,
         positionNed: { x: up ? 12_000 : 0, y: up ? 6000 : 0, z: -altitudeMeters }, velocityNed: { x: up ? 150 : 0, y: 0, z: 0 } }, () => aircraft, () => [{ id: CRUISER_ID, state: flight.cruiser() }]);
       const call = theatre.next(time, { busy: false, routine: true });
-      for (const line of call ? [transmissionCaption(call)] : []) if (line.includes("New contact")) called.push(line);
+      for (const line of call ? [transmissionCaption(call)] : []) if (/New (surface )?contact/.test(line)) called.push(line);
     }
     return { called, text: saveWorld(world, { time: from + seconds, aircraft, ships: flight.stores.ships, cruiser: flight.cruiser(), stocks: flight.service, theatre: theatre.state, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() }) };
   };

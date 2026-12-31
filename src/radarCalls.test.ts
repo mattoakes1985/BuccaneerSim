@@ -3,8 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { stepSortie } from "./aiSortie.ts";
+import { BEAR_ID } from "./bearPatrol.ts";
 import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
+import { createMorayRadio } from "./morayRadio.ts";
 import { createMorayTheatre } from "./morayTheatre.ts";
 import type { RadarTrack } from "./radarSensor.ts";
 import { radioClips, type SentRadio } from "./radioNetwork.ts";
@@ -91,11 +93,59 @@ test("ordinary flights hear about threats within the first two minutes, high or 
   }
 });
 
+const WATCH = "aircraft:shackleton-patrol-1", MARINER = "aircraft:nimrod-patrol-1";
+/** The first report of a contact held by a patrol, and what the player hears back when they answer it. */
+function patrolReport(held: RadarTrack, patrols: readonly string[], { down = false, answer }: { down?: boolean; answer?: string } = {}) {
+  const radio = createRadioTraffic({ flights: [], patrols: [], radar: "moray-radar", strangers, friends: { [WATCH]: { name: "watchman" }, [MARINER]: { name: "mariner" } } });
+  const aircraft = patrols.map(id => ({ id, state: { aircraftId: "x", north: 10 * NM, east: 0, altitude: 1000, heading: 0, speed: 0, route: [], waypoint: 0, down: false } })), after: string[] = [];
+  let report: SentRadio | undefined;
+  for (let time = 0; time < 90; time += 0.25) {
+    if (time === 45) {
+      if (down) for (const { state } of aircraft) state.down = true;
+      if (answer) assert.ok(radio.request({ reply: radioReplies(report!).find(r => r.label === answer)!, to: report! }, report!.stationId));
+    }
+    radio.observe(time, () => ({ time, listener: own, aircraft, tracks: [track(ME, 0, 0, { altitude: 600 }), held] }));
+    const call = radio.next(time, { busy: false, routine: true });
+    if (call?.contact) report ??= call;
+    if (call && time >= 45) after.push(call.text);
+  }
+  return { report: report!, after };
+}
+
+test("the patrol that holds a contact reports it: Watchman an aircraft, Mariner a ship, and Moray Radar what is left", () => {
+  const plane = track(RAIDER, 0, 40 * NM, { by: WATCH }), ship = track(SHIP, 30 * NM, 0, { surface: true, by: MARINER });
+  assert.match(patrolReport(plane, [WATCH]).report.text, /^Jackal One, Watchman One\. New contact, bearing 090 range 40 miles, angels 28 /);
+  assert.equal(patrolReport(ship, [MARINER]).report.text, "Jackal One, Mariner One. New surface contact, bearing 000 range 30 miles. Unidentified. Investigate.");
+  assert.match(patrolReport({ ...plane, by: undefined }, [WATCH]).report.text, /^Jackal One, Moray Radar\. New contact/);
+  // A patrol that is not there to speak is covered for.
+  assert.match(patrolReport(ship, []).report.text, /^Jackal One, Moray Radar\. New contact, bearing 000 range 30 miles, on the surface\./);
+});
+
+test("a patrol answers the player about its contact, and Moray Radar does once the patrol is lost", () => {
+  const ship = track(SHIP, 30 * NM, 0, { surface: true, by: MARINER });
+  assert.deepEqual(patrolReport(ship, [MARINER], { answer: "Investigating" }).after.slice(0, 2), ["Jackal One, investigating.", "Jackal One, Mariner One. Roger. The contact is yours."]);
+  assert.deepEqual(patrolReport(ship, [MARINER], { answer: "Investigating", down: true }).after.slice(0, 2), ["Jackal One, investigating.", "Jackal One, Moray Radar. Roger. The contact is yours."]);
+});
+
+test("Watchman sees a stranger too low for Moray Radar, and without Watchman nobody does", () => {
+  const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8")), base = createFlightState("airborne", 0);
+  for (const lost of [false, true]) {
+    const radio = createMorayRadio(field, () => 0), aircraft = createMorayAirTraffic(0, 0, 2).filter(a => a.id === BEAR_ID || (a.id === WATCH && !lost)), bear = aircraft.find(a => a.id === BEAR_ID)!.state, heard: SentRadio[] = [];
+    for (let time = 0; time < 60; time += 0.25) {
+      Object.assign(bear, { north: 60_000, east: 60_000, altitude: 100 });
+      radio.observe({ ...base, simulationTime: time, onGround: false, altitudeMeters: 900, positionNed: { x: 5000, y: 5000, z: -900 } }, () => aircraft);
+      const call = radio.next(time, { busy: false, routine: true });
+      if (call?.contact) heard.push(call);
+    }
+    assert.deepEqual([heard[0]?.stationId, radio.tracks().some(t => t.id === BEAR_ID)], lost ? [undefined, false] : [WATCH, true]);
+  }
+});
+
 test("everything the radar controller can say has been recorded, since one missing take silences the whole call", () => {
   assert.deepEqual(Object.entries(phrases).flatMap(([voice, lines]) => Object.keys(lines).filter(key => !radioClips(voice, [key])).map(key => voice + " " + key)), []);
 });
 
-test("radar works the other aircraft too: most of its calls are to them, each is answered, and none asks anything of the player", () => {
+test("the patrols report most contacts, radar works mainly with other aircraft, each is answered, and none asks anything of the player", () => {
   const field: Airfield = JSON.parse(readFileSync(new URL("./airfields/lossiemouth.json", import.meta.url), "utf8")), base = createFlightState("airborne", 0);
   // With a Bear on its way from the start, and on an ordinary flight.
   for (const [seed, bear] of [[2, 0], [7, undefined]] as const) {
@@ -110,8 +160,10 @@ test("radar works the other aircraft too: most of its calls are to them, each is
       const call = theatre.next(time, { busy: false, routine: true });
       if (call) calls.push(call);
     }
+    const reports = calls.filter(c => c.recipientId === ME && /(contact|Bear\.|cruiser\.) ?,? bearing/i.test(c.text)), patrolled = reports.filter(c => c.stationId !== "moray-radar");
     const radar = calls.filter(c => c.stationId === "moray-radar"), others = radar.filter(c => c.recipientId !== ME), all = calls.map(c => c.text).join("\n");
     assert.ok(others.length > radar.length / 2, `${others.length} of ${radar.length}:\n${all}`);
+    assert.ok(patrolled.length > reports.length * 0.7 && [WATCH, MARINER].every(id => patrolled.some(c => c.stationId === id)), `${patrolled.length} of ${reports.length}:\n${all}`);
     assert.ok(others.every(c => !c.text.includes("Jackal") && !c.contact && !radioReplies(c).length));
     for (const id of ["aircraft:nimrod-patrol-1", "aircraft:shackleton-patrol-1"]) assert.ok(others.some(c => c.recipientId === id) && calls.some(c => c.stationId === id && c.text.startsWith("Roger")), all);
     // The fighters are kept up to date, and a player told to keep clear hears no more about it until they go home.
