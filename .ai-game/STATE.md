@@ -1038,3 +1038,9 @@ Checked by unit tests, including 14 saved flights in a row where the menu and th
 Pass condition: the menu looks different after a quiet spell and after an incident, without meters; one tap still starts a flight; readable on a phone.
 
 Checked by unit tests and in headless Chrome at 1440x900, 390x763, 844x390 and 320x568, on two made-up worlds and one saved world, whose hours between flights were lived once and not again on reload. At 320x568 the starting places need scrolling, though the button to fly does not. Not seen on a real phone. All 551 tests pass. User verdict pending.
+
+## E06.7 Patrols report their own contacts · 2026-12-31
+
+Pass condition: on an ordinary flight the patrols give at least 70% of contact reports to the player, and the radio is no busier than before.
+
+Checked by unit tests and by four simulated 30-minute flights. Calls from Moray Radar, Watchman and Mariner went from about 51, 10 and 14 to about 26, 27 and 22. Airtime fell from about 35% to 28%, estimated from caption length before the new lines were recorded. Limits: Watchman's radar range is a guess and ignores sea clutter. User verdict pending.
