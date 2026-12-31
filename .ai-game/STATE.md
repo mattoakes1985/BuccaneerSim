@@ -1082,3 +1082,9 @@ Matt found the first front station's layout acceptable and its construction unco
 ## E15.1 · Phantom windscreen, reflector and panel · 2026-12-31
 
 Matt's second review found the windscreen silhouette, the unsupported reflector and the sparse panel still missed the photos. Replaced the fixed windscreen with a gasketed bow and three fitted panes, built a cradle for the shorter reflector, and regrouped the flight, engine and switch faces against both photographs. [Six-sector audit](research/2026-12-31-phantom-cockpit-sectors.md) and [matched game views](evidence/E15.1-phantom-windscreen-and-panel.jpg). The production build and all 593 tests passed on the current main baseline, including physical reflector support, clear forward view and the radar mount's keep-out volume. User visual review and phone hardware performance are open.
+
+## E16.2 · Soviet Badger · 2026-12-31
+
+A Tu-16 now visits as well as the Bear, with its own crew, aims and rests in `src/sovietForces.ts`. Radar reports it as unidentified, and the calls, job line, signals, log book and save all know which type it is. Tracing whole simulated flights showed a Badger reaching 22 NM from Lossiemouth while the only Phantom pair flew home from the Bear, so a pair can now be sent on to a second contact once it is clear of the first. The [model](../public/models/CREDITS.md) is CC0, checked against the author's listing, with the undercarriage removed.
+
+Tests cover its route, its timing over 30 simulated hours, sea clearance, naming, the second mission, old and new saves, and being shot down. The model loaded in the full game with software WebGL2. Heights, speeds and timing are game values. User flight pending.
