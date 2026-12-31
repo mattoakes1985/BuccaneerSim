@@ -5,7 +5,7 @@ Updated 2026-12-31. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
-E15.1 Phantom main panel, in visual review on `codex/phantom-main-panel`. The revised Blender panel has a wider scope housing, denser port controls and darker carriers. It uses the existing eye, live gauges and radar mount. Remaining cockpit sections follow Matt’s panel review. See [front cockpit](../docs/phantom.md#front-cockpit).
+E15.1 Phantom cockpit finish, in review on `codex/phantom-main-panel`. Matt approved the revised main panel and called out the see-through footwell. The Blender cabin adds the remaining fittings and a continuous liner. The pilot-specific airframe cut clears the footwell. See [front cockpit](../docs/phantom.md#front-cockpit).
 
 E14.1 navigator's seat, first version, in review on `claude/project-thread-irckr5`: `src/navigatorSeat.ts` is the station, `src/orderedPilot.ts` the pilot who flies its orders, `src/surfaceRadar.ts` the radar. `&seat=back`, or `/` in flight. See [navigators-seat.md](../docs/navigators-seat.md). User flight pending. Next: his voice, radar fixes and the rear cockpit.
 

@@ -1098,3 +1098,7 @@ Matt's second review found the windscreen silhouette, the unsupported reflector 
 The panel review uses an original Blender mesh with bevelled carriers, separate switch and annunciator banks, screws, worn paint and baked contact shading. The GLB fits the established instrument locations and leaves the 164 mm radar bore clear. [Pilot-eye and phone-size captures](evidence/E15.1-phantom-blender-panel.jpg) and [asset notes and photo credit](../docs/phantom.md#front-cockpit). Main panel approval and a physical iPhone check are pending.
 
 The section-by-section photo review led to a wider scope chassis, a darker and tighter centre carrier, more closely grouped port controls and an exposed radio bracket and loom. The pale finish is concentrated on the engine carrier. The exported panel still uses one primitive and one baked atlas.
+
+## E15.1 · Blender front cabin · 2026-12-31
+
+Matt approved the revised main panel and reported a see-through footwell. The new cabin GLB adds the coaming, both canopy hoops and sills, consoles, seat and three separate control meshes. The floor, sidewalls and bulkheads form an opaque liner. The pilot-view airframe copy drops exterior triangles crossing the liner in cockpit coordinates. [Camera sweep](evidence/E15.1-phantom-blender-cabin.jpg) shows the footwell, seat and sidewalls from the established eye. Chrome also drew landscape and portrait phone-size viewports through WebGL2. Physical iPhone timing is pending.

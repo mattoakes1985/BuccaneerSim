@@ -1,6 +1,6 @@
 import { VertexBuffer } from "@babylonjs/core/Buffers/buffer";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Matrix, Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { Matrix, Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -17,7 +17,17 @@ function selectTriangles(source: Mesh, copy: Mesh, keep: (positions: ArrayLike<n
 
 /** The source includes its own instrument panel, seats and opaque canopy
  * bands. Remove skin triangles that touch the new liner in source metres. */
-function skinOutsideCabin(positions: ArrayLike<number>, indices: ArrayLike<number>): number[] {
+function skinOutsideCabin(
+  positions: ArrayLike<number>, indices: ArrayLike<number>, sourceToCockpit: Matrix, eyeOffset: Vector3,
+): number[] {
+  // Imported nodes can carry their own transform. Check the low liner in
+  // cockpit metres, even for long triangles that span the footwell.
+  const local = new Float32Array(positions.length);
+  const vertex = Vector3.Zero();
+  for (let i = 0; i < positions.length; i += 3) {
+    Vector3.TransformCoordinatesFromFloatsToRef(positions[i], positions[i + 1], positions[i + 2], sourceToCockpit, vertex);
+    vertex.addInPlace(eyeOffset).toArray(local, i);
+  }
   const kept: number[] = [];
   const inside = (vertex: number): boolean => {
     const i = vertex * 3;
@@ -26,7 +36,16 @@ function skinOutsideCabin(positions: ArrayLike<number>, indices: ArrayLike<numbe
   };
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i], b = indices[i + 1], c = indices[i + 2];
-    if (!inside(a) && !inside(b) && !inside(c)) kept.push(a, b, c);
+    if (inside(a) || inside(b) || inside(c)) continue;
+    const iA = a * 3, iB = b * 3, iC = c * 3;
+    const crossesFootwell =
+      Math.min(local[iA], local[iB], local[iC]) < .42 &&
+      Math.max(local[iA], local[iB], local[iC]) > -.42 &&
+      Math.max(local[iA + 1], local[iB + 1], local[iC + 1]) > 1.955 &&
+      Math.min(local[iA + 1], local[iB + 1], local[iC + 1]) < 2.29 &&
+      Math.min(local[iA + 2], local[iB + 2], local[iC + 2]) < 6.95 &&
+      Math.max(local[iA + 2], local[iB + 2], local[iC + 2]) > 5.14;
+    if (!crossesFootwell) kept.push(a, b, c);
   }
   return kept;
 }
@@ -111,7 +130,7 @@ export function mountPhantomCockpitExterior(
     if (!mesh) continue;
     mesh.rotationQuaternion = Quaternion.Identity();
     place(source, mesh);
-    if (skin) selectTriangles(source, mesh, skinOutsideCabin);
+    if (skin) selectTriangles(source, mesh, (positions, indices) => skinOutsideCabin(positions, indices, pose, offset));
     if (glass) {
       selectTriangles(source, mesh, windowPanes);
       mesh.material = glazing;

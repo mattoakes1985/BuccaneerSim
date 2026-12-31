@@ -103,21 +103,26 @@ wear. The [editable Blender source](../assets/phantom-main-panel.blend) is in `a
 1.97 MB [runtime GLB](../public/cockpit/phantom-main-panel.glb) contains 36,230 triangles in one
 primitive and loads through the shared asset loader.
 
-The coaming, canopy frames, side consoles, seat, stick and throttles are in `src/phantomCockpitModel.ts`.
-The flight state drives the stick and paired throttle levers. `src/phantomCockpit.ts` places the
-existing working dials and warnings and uses the same pilot eye as the exterior.
+The [editable front cabin](../assets/phantom-front-cabin.blend) has a padded coaming, rolled canopy
+frames, asymmetrical console trays, an upholstered Martin-Baker-style seat and a continuous
+opaque liner. The [cabin GLB](../public/cockpit/phantom-front-cabin.glb) uses one 2048 × 2048 baked
+atlas shared by the static cabin, control stick and two throttle levers. The game drives the
+three controls about their existing pivots. The main panel and cabin load in parallel through
+the shared asset loader. The existing live instruments and pilot eye retain their fit.
 The reflector sight is a ring and dot on clear glass. The analogue instruments carry the flying
 readouts.
 
 The reference photographs are Matt's two front views and Gilles Galvao's photographs of the
 [XV591 front cockpit at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
-The mounting and dimensions are game proportions adapted from the references.
+Gilles Galvao's [Mk.7A seat photo study](https://master194.com/2026/08/08/martin-baker-mk-7a-le-siege-ejectable-des-phantom-britanniques/)
+supplied the seat shape and harness reference. The mounting and dimensions are game proportions
+adapted from the references.
 The enclosed station shares the player airframe's canopy bubbles, radome, intake shoulders and wing
 surfaces. Its fixed windscreen has a riveted bow, an armoured centre pane and glazed quarters. The
-optical reflector sits in a two-sided cradle on its projector housing. The nose and sidewall liners meet the canopy sill, while the aft partition closes the
-space behind the seat. The cockpit cut removes the source model's baked cabin and separate dial
-lenses from the pilot view. The enclosure uses a shared finish texture and the panel legends use
-a small in-memory atlas. [Enclosure research](../.ai-game/research/2026-12-31-phantom-cockpit-enclosure.md)
+optical reflector sits in a two-sided cradle on its projector housing. The lined footwell joins both sills and the
+forward and aft partitions. The pilot-view copy of the airframe excludes the source cabin,
+dial lenses and skin triangles that cross the footwell. A ray sweep checks the opaque cabin
+from the pilot eye. Panel and console legends use a shared 512 × 512 in-memory atlas. [Enclosure research](../.ai-game/research/2026-12-31-phantom-cockpit-enclosure.md)
 
 ### Radar mounting
 

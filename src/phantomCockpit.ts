@@ -17,7 +17,7 @@ import { buildDials, compassCard, gaugeDial, horizon, type Dial } from "./dials"
 import { mountPhantomCockpitExterior } from "./phantomCockpitExterior";
 import { finishPhantomCockpit } from "./phantomCockpitFinish";
 import { PHANTOM_EYE } from "./phantomAirframe";
-import { buildPhantomCockpitModel, PHANTOM_PANEL_Z } from "./phantomCockpitModel";
+import { mountPhantomCockpitModel, PHANTOM_PANEL_Z } from "./phantomCockpitModel";
 import { centrePaneEdge, quarterPaneEdge, reflectorOutline } from "./phantomWindscreen";
 import type { FlightState } from "./simulation";
 
@@ -50,18 +50,21 @@ export interface PhantomCockpit extends PilotCockpit {
 }
 
 export async function createPhantomCockpit(scene: Scene, environment: RawCubeTexture, exterior: TransformNode): Promise<PhantomCockpit> {
-  const panel = await loadAsset("/cockpit/phantom-main-panel.glb", url => LoadAssetContainerAsync(url, scene));
+  const [panel, cabin] = await Promise.all([
+    loadAsset("/cockpit/phantom-main-panel.glb", url => LoadAssetContainerAsync(url, scene)),
+    loadAsset("/cockpit/phantom-front-cabin.glb", url => LoadAssetContainerAsync(url, scene)),
+  ]);
   const root = new TransformNode("cockpit-root", scene);
   const body = new TransformNode("phantom-cockpit", scene);
   body.parent = root;
+  const model = mountPhantomCockpitModel(body, cabin);
   body.scaling.setAll(SCALE);
   body.position.copyFrom(PHANTOM_EYE).scaleInPlace(-SCALE);
 
-  const model = buildPhantomCockpitModel(scene, body);
   panel.addAllToScene();
   for (const node of panel.rootNodes) node.parent = body;
   const nearbyAirframe = mountPhantomCockpitExterior(body, exterior, environment);
-  const stencils = finishPhantomCockpit(scene, body, model.meshes);
+  const stencils = finishPhantomCockpit(scene, body);
   const glazing = (name: string, colour: Color3, alpha: number) => {
     const material = new PBRMaterial(name, scene);
     material.albedoColor = colour;
