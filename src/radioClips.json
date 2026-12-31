@@ -107,6 +107,18 @@
   "looking": {
    "at": 493.7639,
    "seconds": 0.93338
+  },
+  "falcon:position": {
+   "at": 744.3356,
+   "seconds": 2.54975
+  },
+  "falcon:onGround": {
+   "at": 746.9942,
+   "seconds": 2.46132
+  },
+  "falcon:takeOver": {
+   "at": 749.56435,
+   "seconds": 3.34367
   }
  },
  "pilot-sabre-two": {
@@ -275,6 +287,18 @@
   "watchmanCall": {
    "at": 696.22676,
    "seconds": 1.64862
+  },
+  "falcon:position": {
+   "at": 753.01687,
+   "seconds": 2.92571
+  },
+  "falcon:onGround": {
+   "at": 756.05143,
+   "seconds": 2.63546
+  },
+  "falcon:player": {
+   "at": 758.79574,
+   "seconds": 1.54431
   }
  },
  "pilot-watchman": {
@@ -461,6 +485,18 @@
   "marinerCall": {
    "at": 742.70585,
    "seconds": 1.52091
+  },
+  "falcon:position": {
+   "at": 760.44889,
+   "seconds": 3.22757
+  },
+  "falcon:onGround": {
+   "at": 763.78531,
+   "seconds": 2.84444
+  },
+  "falcon:player": {
+   "at": 766.73859,
+   "seconds": 1.35837
   }
  },
  "ground-lossie": {
@@ -521,6 +557,34 @@
   "callFinals": {
    "at": 290.14984,
    "seconds": 1.10295
+  },
+  "falcon:join05": {
+   "at": 847.92082,
+   "seconds": 3.55265
+  },
+  "falcon:join23": {
+   "at": 851.58231,
+   "seconds": 3.41655
+  },
+  "falcon:join10": {
+   "at": 855.10771,
+   "seconds": 3.10902
+  },
+  "falcon:join28": {
+   "at": 858.32558,
+   "seconds": 3.27401
+  },
+  "falcon:playerContinue": {
+   "at": 861.70844,
+   "seconds": 3.48299
+  },
+  "falcon:playerLand": {
+   "at": 865.30027,
+   "seconds": 2.22027
+  },
+  "falcon:playerAround": {
+   "at": 867.62939,
+   "seconds": 3.59206
   }
  },
  "radar-moray": {
@@ -883,6 +947,30 @@
   "marinerGone": {
    "at": 671.94227,
    "seconds": 3.21973
+  },
+  "intercept": {
+   "at": 910.29401,
+   "seconds": 2.95651
+  },
+  "escort": {
+   "at": 913.35937,
+   "seconds": 4.94023
+  },
+  "overdue": {
+   "at": 918.40844,
+   "seconds": 3.29315
+  },
+  "leftIt": {
+   "at": 921.81043,
+   "seconds": 3.01764
+  },
+  "reliefComing": {
+   "at": 924.93692,
+   "seconds": 3.44667
+  },
+  "falcon:player": {
+   "at": 928.49243,
+   "seconds": 1.72245
   }
  },
  "pilot-jackal": {
@@ -1281,6 +1369,18 @@
   "aboard": {
    "at": 610.02254,
    "seconds": 3.26499
+  },
+  "falcon:waveOff": {
+   "at": 930.32372,
+   "seconds": 3.21596
+  },
+  "falcon:identified": {
+   "at": 933.64853,
+   "seconds": 3.29723
+  },
+  "falcon:aboard": {
+   "at": 937.0546,
+   "seconds": 3.28413
   }
  },
  "tower-kinloss": {
@@ -1307,6 +1407,26 @@
   "callFinals": {
    "at": 311.57315,
    "seconds": 1.25388
+  },
+  "falcon:join08": {
+   "at": 871.33029,
+   "seconds": 4.51628
+  },
+  "falcon:join26": {
+   "at": 875.95542,
+   "seconds": 3.959
+  },
+  "falcon:playerContinue": {
+   "at": 880.02327,
+   "seconds": 4.35374
+  },
+  "falcon:playerLand": {
+   "at": 884.48585,
+   "seconds": 3.00698
+  },
+  "falcon:playerAround": {
+   "at": 887.60168,
+   "seconds": 4.36535
   }
  },
  "talkdown-moray": {
@@ -1573,6 +1693,10 @@
   "runway24": {
    "at": 472.61293,
    "seconds": 2.06757
+  },
+  "falcon:identified": {
+   "at": 940.44757,
+   "seconds": 3.54717
   }
  },
  "tower-inverness": {
@@ -1599,6 +1723,26 @@
   "callFinals": {
    "at": 492.5405,
    "seconds": 1.11456
+  },
+  "falcon:join06": {
+   "at": 892.07587,
+   "seconds": 3.52195
+  },
+  "falcon:join24": {
+   "at": 895.70667,
+   "seconds": 3.34122
+  },
+  "falcon:playerContinue": {
+   "at": 899.15673,
+   "seconds": 3.87488
+  },
+  "falcon:playerLand": {
+   "at": 903.14045,
+   "seconds": 2.59374
+  },
+  "falcon:playerAround": {
+   "at": 905.84304,
+   "seconds": 4.34213
   }
  },
  "maritime-soviet": {
@@ -1609,6 +1753,140 @@
   "lastWarning": {
    "at": 650.91764,
    "seconds": 2.76499
+  }
+ },
+ "pilot-falcon": {
+  "bear": {
+   "at": 768.2058,
+   "seconds": 5.27093
+  },
+  "inboundLossiemouth": {
+   "at": 773.58558,
+   "seconds": 2.75161
+  },
+  "inboundKinloss": {
+   "at": 776.44603,
+   "seconds": 2.55311
+  },
+  "inboundInverness": {
+   "at": 779.10798,
+   "seconds": 2.45179
+  },
+  "finals": {
+   "at": 781.66862,
+   "seconds": 1.42231
+  },
+  "talkdown": {
+   "at": 783.19977,
+   "seconds": 3.18558
+  },
+  "cruiser": {
+   "at": 786.4942,
+   "seconds": 6.05116
+  },
+  "askPicture": {
+   "at": 792.6542,
+   "seconds": 2.77256
+  },
+  "askLossiemouth": {
+   "at": 795.5356,
+   "seconds": 2.81542
+  },
+  "askKinloss": {
+   "at": 798.45986,
+   "seconds": 3.24186
+  },
+  "askInverness": {
+   "at": 801.81057,
+   "seconds": 3.16925
+  },
+  "askSabre": {
+   "at": 805.08866,
+   "seconds": 2.10562
+  },
+  "askMariner": {
+   "at": 807.30313,
+   "seconds": 2.3771
+  },
+  "askWatchman": {
+   "at": 809.78907,
+   "seconds": 2.68136
+  },
+  "roger": {
+   "at": 812.57927,
+   "seconds": 1.37383
+  },
+  "unable": {
+   "at": 814.06195,
+   "seconds": 1.38785
+  },
+  "visual": {
+   "at": 815.55864,
+   "seconds": 1.69692
+  },
+  "looking": {
+   "at": 817.3644,
+   "seconds": 0.98825
+  },
+  "investigating": {
+   "at": 818.4615,
+   "seconds": 1.559
+  },
+  "ceasing": {
+   "at": 820.12934,
+   "seconds": 1.82766
+  },
+  "goingAround": {
+   "at": 822.06585,
+   "seconds": 1.57474
+  },
+  "sayAgain": {
+   "at": 823.74943,
+   "seconds": 1.37819
+  },
+  "wilco": {
+   "at": 825.23646,
+   "seconds": 1.2678
+  },
+  "clearToLand": {
+   "at": 826.61311,
+   "seconds": 1.53673
+  },
+  "joining": {
+   "at": 828.25868,
+   "seconds": 1.55415
+  },
+  "continuing": {
+   "at": 829.92168,
+   "seconds": 1.67896
+  },
+  "shadowing": {
+   "at": 831.70948,
+   "seconds": 1.40789
+  },
+  "inboundArk": {
+   "at": 833.22621,
+   "seconds": 2.65283
+  },
+  "engaging": {
+   "at": 835.98789,
+   "seconds": 1.37469
+  },
+  "breakingOff": {
+   "at": 837.47143,
+   "seconds": 1.48558
+  },
+  "scrambling": {
+   "at": 839.06585,
+   "seconds": 1.34
+  },
+  "intercepting": {
+   "at": 840.51469,
+   "seconds": 2.04866
+  },
+  "ownRadar": {
+   "at": 842.6722,
+   "seconds": 5.13977
   }
  }
 }
