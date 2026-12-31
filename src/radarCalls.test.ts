@@ -181,3 +181,28 @@ test("an update leaves out a height and heading that have not changed", () => {
   const { lines } = listen(180, t => [track(RAIDER, 0, 45 * NM - 150 * t, { eastMps: -150 })]);
   assert.match(lines[1], /^Unidentified contact, bearing 090 range \d+ miles\.$/);
 });
+
+test("what is seen beyond the reach of the radio still counts", () => {
+  const radio = createRadioTraffic({ flights: [], patrols: [], radar: "moray-radar", strangers }), far = 90 * NM;
+  const state = { aircraftId: "tu-95rts", north: far + 500, east: 0, altitude: 600, heading: 0, speed: 150, waypoint: 0, route: [] };
+  for (let time = 0; time < 10; time += 0.25) {
+    radio.observe(time, () => ({ time, listener: { ...own, north: far }, aircraft: [{ id: RAIDER, state }], tracks: [] }));
+    assert.equal(radio.next(time, { busy: false, routine: true }), undefined);
+  }
+  assert.equal(radio.strangerName(RAIDER), "Soviet Bear");
+});
+
+test("a fighter hears about a ship once, and again on the way only when making for her", () => {
+  const calls = (heading?: string) => {
+    const radio = createRadioTraffic({ flights: [], patrols: [], radar: "moray-radar", strangers });
+    let heard = 0;
+    for (let time = 0; time < 600; time += 0.25) {
+      const north = 60 * time, listener = { ...own, north };
+      radio.observe(time, () => ({ time, listener, aircraft: [], fighter: { heading }, tracks: [track(ME, north, 0, { altitude: 600 }), track(SHIP, 50 * NM, 0, { surface: true })] }));
+      if (radio.next(time, { busy: false, routine: true })?.contact?.id === SHIP) heard++;
+    }
+    return heard;
+  };
+  assert.equal(calls(), 1);
+  assert.ok(calls(SHIP) >= 3);
+});

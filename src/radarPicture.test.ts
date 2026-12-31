@@ -23,7 +23,7 @@ test("old tracks say so, unidentified ones stay unknown, and an empty picture is
 test("the figures for the plot match the words, and say where they are measured from", () => {
   const nimrod = track("aircraft:nimrod-patrol-1", 0, 14.2 * NM, { live: false });
   assert.deepEqual(radarReports("aircraft:player", site, [nimrod], 116).contacts, [{ id: nimrod.id, name: "Mariner One", friendly: true,
-    position: { bearing: 90, rangeNm: 14, from: { north: 0, east: 0 } }, altitudeFt: 3000, age: 16 }]);
+    position: { bearing: 90, rangeNm: 14, from: { north: 0, east: 0 } }, altitudeFt: 3000, track: { northMps: 0, eastMps: 0 }, age: 16 }]);
   assert.equal(radarReports("aircraft:player", site, [track("aircraft:player", 0, 0), nimrod], 116).contacts[0].position!.from, undefined);
   assert.deepEqual(radarReports("aircraft:player", site, [track("aircraft:player", 0, 9.3 * NM)], 116).own, { bearing: 90, rangeNm: 9.5, from: { north: 0, east: 0 } });
 });

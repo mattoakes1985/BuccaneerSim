@@ -60,7 +60,7 @@ export interface RadioWorld {
    * "undisturbed" is an exercise that the controller is leaving alone. */
   busy?: "exercise" | "undisturbed" | "engaged";
   /** The listener flies a fighter: aircraft are their work, and ships are not. The contact they have been sent to, and the one their own radar holds. */
-  fighter?: { target?: string; ownRadar?: string };
+  fighter?: { target?: string; ownRadar?: string; /** What they have chosen to steer for, sent or not. */ heading?: string };
   /** The listener is about to land on a deck that is in use. */
   foulDeck?: boolean;
 }
@@ -394,7 +394,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       network.withdraw("contact");
       call(station, "order", [{ ...line(station, me, ...hail(), ...(listener.onGround ? ["scramble"] : []), ...(stranger(target) ? ["unknownAt"] : [options.strangers![target].identity, "bearing"]), ...digits(degrees, 3), "range", ...digits(miles), miles === 1 ? "mile" : "miles",
         ...(own ? [] : ["fromLossie"]), ...(altitudeFt < 1000 ? ["low"] : ["angels", ...digits(Math.round(altitudeFt / 1000))]), "intercept"),
-        contact: { id: target, name: contactName(target, strangerName), friendly: false, position: { bearing: degrees, rangeNm: miles, ...(own ? {} : { from: { north: site.north, east: site.east } }) } } }], 60, "prompt");
+        contact: { id: target, name: contactName(target, strangerName), friendly: false, position: { bearing: degrees, rangeNm: miles, ...(own ? {} : { from: { north: site.north, east: site.east } }) }, track: { northMps: t.northMps, eastMps: t.eastMps } } }], 60, "prompt");
       reported.set(target, time);
       called.set(target, { at: time, bearing, rangeNm, own: !!own, heading: compass(Math.atan2(t.eastMps, t.northMps)), altitudeFt });
       return;
@@ -535,6 +535,10 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         // Fighters already on their way are told what they will find.
         const [fighters] = options.flights;
         if (stay) call(station, fighters.leader + ":mission", [line(station, fighters.leader, "sabreCall", identity)], 60, "prompt");
+      } else if (!inService(station)) {
+        // Too far out for the radio. The crew has still seen what it is, and the controller is told in time.
+        known.add(id);
+        reported.set(id, time);
       }
     }
   }
@@ -611,7 +615,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         ...(t.surface ? aloft ? [] : ["surface"] : [...(!height ? [] : t.altitudeFt < 1000 ? [aloft ? "lowLevel" : "low"] : ["angels", ...digits(Math.round(t.altitudeFt / 1000))]), ...(turned ? ["heading", ...heading(course)] : [])]),
         ...(look || !fresh ? [] : [!stranger(t.id) ? identity : t.surface && !ships && world.busy !== "engaged" ? "unknown" : news ? "keepClear" : "standBy"]),
         ...(steer !== undefined && turn(compass(listener.heading), steer) > ON_COURSE_DEGREES && (world.fighter || turn(t.bearing, steer) >= SAME_STEER) ? ["steer", ...heading(steer)] : []), ...(look ? ["look"] : [])),
-        contact: { id: t.id, name: contactName(t.id, strangerName), friendly: false, surface: !!t.surface, position: { bearing, rangeNm: miles, ...(own ? {} : { from: { north: origin.north, east: origin.east } }) } } }], 30, fresh || news ? "prompt" : "routine");
+        contact: { id: t.id, name: contactName(t.id, strangerName), friendly: false, surface: !!t.surface, position: { bearing, rangeNm: miles, ...(own ? {} : { from: { north: origin.north, east: origin.east } }) }, ...(t.surface ? {} : { track: { northMps: t.northMps, eastMps: t.eastMps } }) } }], 30, fresh || news ? "prompt" : "routine");
       if (!accepted) return;
       if (fresh && t.surface && stranger(t.id) && world.busy !== "engaged") foundAt.set(t.id, time);
       if (news) { requested.add(t.id); if (!look) left.add(t.id); }
@@ -624,7 +628,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       // A named ship is on the chart and hardly moves, unless the listener has been told to go back to her. Anything alongside needs no directions.
       if (!stranger(t.id) && t.surface && !looking.has(t.id)) return false;
       if (own && t.rangeNm <= UPDATE_NEAREST_NM) return false;
-      if (world.fighter && (t.surface || (left.has(t.id) && !!last) || (ownHeld.has(t.id) && world.fighter.ownRadar === t.id))) return false;
+      if (world.fighter && ((t.surface && t.id !== world.fighter.heading) || (left.has(t.id) && !!last) || (ownHeld.has(t.id) && world.fighter.ownRadar === t.id))) return false;
       if (covered(t)) return true;
       // The fighters are told where it is now, not a listener who is not going there.
       if (!t.surface && last && fightersAfter(t.id) && !looking.has(t.id) && (!own || left.has(t.id) || settled.has(t.id) || mission()!.seen >= TAKEN_OVER_SECONDS)) return false;
