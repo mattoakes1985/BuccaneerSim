@@ -95,7 +95,7 @@ Provisional game values: all navigation errors and fix accuracies, twelve waypoi
 
 ## Exercises
 
-Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. There are three kinds, and the same kind never comes twice running. Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
+Choose **Fly an exercise** in the start menu, or open `?region=moray&start=airborne&objective=exercise`. There are three kinds for the Buccaneer, and the same kind never comes twice running. The Phantom has [one of its own](phantom.md#practice-interceptions). Each ends in a debrief that compares it with the last one and the best one. Results are kept in the saved world, up to 60 of them. Add `&kind=ship`, `&kind=range` or `&kind=red` to a link to choose.
 
 The state of the world shapes the next exercise. It shifts the odds and never settles them, and the crew are told why in words, never numbers:
 

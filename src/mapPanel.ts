@@ -488,6 +488,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     plot(calls: readonly ContactCall[]): void { for (const call of calls) plotContact(nav, call, own, now); stale = true; },
     /** Rubs a contact out. */
     rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); results.delete(id); if (nav.selected === id) nav.selected = undefined; stale = true; },
+    rubAll(which: (id: string) => boolean): void { for (const { id } of nav.contacts.filter(c => which(c.id))) this.rub(id); },
     close(): void { if (open) setOpen(false); },
     /** In the navigator's seat the whole chart stays open. */
     pin(value: boolean): void { if (value === pinned) return; pinned = value; setOpen(value, value); },

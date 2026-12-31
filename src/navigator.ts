@@ -1,4 +1,5 @@
 import { onPatrol, STATION_NM } from "./airPatrol.ts";
+import { RAID_STATION } from "./missionChoices.ts";
 import { approachKnots, definitionOf, landingFlap } from "./aircraftRegistry.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { runwayApproach } from "./sortie.ts";
@@ -252,7 +253,7 @@ export function createNavigator() {
     if (state.onGround) return null;
     if (objective === "contact" || (guide && !guide.falling && !guide.complete && byPlot(stores, state)))
       // Close to the mark there is more to be seen out of the window than on the plot. Anywhere on a patrol station will do.
-      return stores.mark && stores.mark.nm > (onPatrol(stores) ? STATION_NM : SIGHT_NM) ? vector("target", stores.mark.bearing, stores.mark.nm, changed) : null;
+      return stores.mark && stores.mark.nm > (onPatrol(stores) || stores.contact === RAID_STATION ? STATION_NM : SIGHT_NM) ? vector("target", stores.mark.bearing, stores.mark.nm, changed) : null;
     if (!guide || objective !== "target" || guide.falling || guide.complete) return null;
     if (guide.onTarget) return call("release", 5, true);
     const { range, along, across } = guide;

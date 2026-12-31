@@ -59,7 +59,8 @@ import { createCrewPanel } from "./crewPanel";
 import { TALKDOWN_REACH, type Steer } from "./talkdown";
 import { findLanding, landingRunway, landingRunways, type LandingRunway } from "./landing";
 import { createMapPanel, type MapPanel } from "./mapPanel";
-import { ARK_POINT } from "./missionChoices";
+import { ARK_POINT, isRaider } from "./missionChoices";
+import { hostileRaider } from "./raidExercise";
 import { morayTowns } from "./navChart";
 import { arkReadout } from "./shipTalkdown";
 import { taxiReadout } from "./parking";
@@ -95,7 +96,7 @@ import { judgeExercise, readMeasures } from "./measures";
 import { createNews, createTaskHold, isResult, TAG, taskText, type TaskStatus } from "./taskStatus";
 import { onPatrol, PATROL_POINT, type Charge } from "./airPatrol";
 import { createExercise, debriefText, exerciseMarks, exerciseStatus, exerciseTask, onExercise, randomFrom, stepExercise, tasking, type Exercise, type ExerciseEvent } from "./exercise";
-import { addResult, EXERCISE_KINDS, nextKind, record, termsFor, USUAL, type ExerciseResult } from "./exerciseResults";
+import { addResult, kindsFor, nextKind, record, termsFor, USUAL, type ExerciseResult } from "./exerciseResults";
 import { createRangeMarks } from "./rangeView";
 import { damagedFrom, damageReport } from "./airframeDamage";
 import { lostText } from "./crash";
@@ -662,11 +663,13 @@ async function start(): Promise<void> {
   const arkView = hasTraffic ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
     return overDeck(carrierPose(session.flight.simulationTime), z, x) ? DECK : terrain.groundHeight(x, z);
   }) : undefined;
+  /** The Buccaneers that play the raiders in the Phantom's exercise. Only the nearest is ever close enough to see. */
+  const raiderView = hasTraffic && phantom ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, terrain.groundHeight) : undefined;
   const updateAirframe: (state: FlightState, bay?: number) => void = phantom ? bindPhantom(scene, aircraft) : bindAirframe(aircraft.getChildTransformNodes());
   const vapour = createWingVapour(camera, air, phantom ? PHANTOM_WING_TIPS : undefined);
   const updateExhaust = createExhaust(camera, aircraft, phantom ? PHANTOM_NOZZLES : undefined);
-  /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the Bear is a large echo. */
-  const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => id !== BEAR_ID, id => id === BEAR_ID) : undefined;
+  /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the Bear is a large echo. Raiders are strangers only while the trigger is a practice one. */
+  const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => id !== BEAR_ID && !(stores.simulated && hostileRaider(exercise?.raid, id)), id => id === BEAR_ID, () => stores.simulated) : undefined;
   let fighter = createArms();
   const phantomCockpit = phantom ? createPhantomCockpit(scene, environment, aircraft) : undefined, pilotCockpit = phantomCockpit ?? createPilotCockpit(scene, environment);
   const scope = fighter && phantomCockpit && createRadarScope(scene, phantomCockpit.radarMount);
@@ -855,6 +858,7 @@ async function start(): Promise<void> {
   /** Sets up the exercise the flight was briefed for. Called once the map has the world's chart. */
   const beginExercise = () => {
     map?.rub(HULK);
+    map?.rubAll(isRaider);
     exercise = undefined;
     exerciseNews = [];
     hulkView?.root.setEnabled(false);
@@ -864,9 +868,10 @@ async function start(): Promise<void> {
     flownBefore = world.exercises;
     // `?kind=` asks for one kind. Otherwise it is never the same kind twice running.
     const mood = readMeasures(world.saved);
-    const kind = EXERCISE_KINDS.find(k => k === params.get("kind")) ?? (params.has("exercise") ? "ship" : nextKind(randomFrom(seed), flownBefore, mood));
+    const kinds = kindsFor(phantom), kind = kinds.find(k => k === params.get("kind")) ?? (phantom ? "raid" : params.has("exercise") ? "ship" : nextKind(randomFrom(seed), flownBefore, mood));
     exercise = createExercise(seed, world.time, region.airfields, plan.start === "deck" || plan.start === "approach" ? "ship" : "shore", stores, kind, params.has("exercise") ? USUAL : termsFor(mood, isLost(losses(), "buccaneer")));
-    stores.others.push(exercise.target);
+    if (exercise.raid) fighter?.practiseWith(!exercise.raid.sidewinders);
+    else stores.others.push(exercise.target);
     const first = exerciseTask(exercise);
     Object.assign(stores, first.kind === "contact" ? { objective: "contact", contact: first.contact } : { objective: "target", selected: exercise.target.id });
     exerciseNews = [tasking(exercise)];
@@ -890,13 +895,14 @@ async function start(): Promise<void> {
   const taskStatus = (): TaskStatus | undefined => radioTraffic?.danger ?? realCall.status ?? (exercise && !awaitingOrders() ? exerciseStatus(exercise, stores) : stores.objective === "contact" && !onPatrol(stores) && !radioTraffic?.patrol.end ? undefined : radioTraffic?.patrol.status());
   /** The crew hears the news once the panel is ready for it. */
   const tellCrew = () => {
-    for (const { plot, assign, say, debrief, result } of exerciseNews.splice(0)) {
+    for (const { plot, rub, assign, say, debrief, result } of exerciseNews.splice(0)) {
+      if (rub) map?.rub(rub);
       if (plot) map?.plot([plot]);
       if (assign) panel?.assign(assign);
       if (say) panel?.warn({ keys: [], caption: say }, session.flight.simulationTime);
       // The world may have been kept already at this very moment, without the result.
       if (result) { world.exercises = addResult(world.exercises, result); if (radioTraffic) judgeExercise(radioTraffic.measures, { met: result.met, judged: result.of, lost: !!result.lost }); keptAt = -1; keepWorld(); }
-      if (debrief) { map?.rub(HULK); map?.close(); if (!session.flight.lost) setPaused(true); }
+      if (debrief) { map?.rub(HULK); map?.rubAll(isRaider); map?.close(); if (!session.flight.lost) setPaused(true); }
     }
   };
   const servicePanel = panel && createDeckServicePanel();
@@ -1115,7 +1121,7 @@ async function start(): Promise<void> {
     if (release && fighter) {
       const shot = fighter.fire(session.flight, id => radioTraffic?.cleared(id) ?? false);
       if (shot === "warned") panel?.warn({ keys: ["notCleared"], caption: lineText("notCleared") }, session.flight.simulationTime);
-      if (shot === "fired") sound?.thump(0.7, 0);
+      if (shot === "fired" && !stores.simulated) sound?.thump(0.7, 0);
     } else if (release && !deckAction && missionsEnabled) releaseStores(stores, session.flight, groundHeight);
     const frameSeconds = engine.getDeltaTime() / 1000;
     const pilotControls = combineControls(input.controls(), touch?.read(session.flight.throttle, frameSeconds), padControls);
@@ -1126,14 +1132,14 @@ async function start(): Promise<void> {
       (state, seconds) => { vapour.step(state, seconds);
         if (fighter) {
           const others = trafficStates();
-          for (const id of fighter.step(state, SIMULATION_STEP_SECONDS, others.map(a => ({ ...a.state, id: a.id })), stores.objective === "contact" ? stores.contact : undefined)) {
+          for (const id of fighter.step(state, SIMULATION_STEP_SECONDS, [...others, ...exercise?.raid?.raiders ?? []].map(a => ({ ...a.state, id: a.id })), stores.objective === "contact" ? stores.contact : undefined)) {
             const { state } = others.find(a => a.id === id)!;
             state.down = true;
             radioTraffic?.shotDown(id, state);
           }
           radioTraffic?.lockedOn(fighter.radar.lock?.id);
         }
-        radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); if (exercise) exerciseNews.push(...stepExercise(exercise, state, stores, region.airfields)); });
+        radioTraffic?.observe(state, trafficStates, surfaceShips, panel?.landing, stores.talkdown, stores); if (exercise) exerciseNews.push(...stepExercise(exercise, state, stores, region.airfields, SIMULATION_STEP_SECONDS, fighter)); });
     // Agreeing to go, by radio or by setting off, makes the contact the navigator's target.
     const agreed = radioTraffic?.takeTask();
     if (agreed && stores.contact !== agreed) panel?.assign({ kind: "contact", contact: agreed });
@@ -1187,9 +1193,10 @@ async function start(): Promise<void> {
     if (realCall.watched && realCall.watched !== plotted) map?.plot([plotted = realCall.watched]);
     // The navigator plots what the radar has locked, so that the way to it is right in every view.
     const { lock } = fighter?.radar ?? {};
-    if (lock && !realCall.watched && session.flight.simulationTime - lockPlottedAt >= 1) {
+    // The exercise keeps its own raiders plotted until one is dealt with.
+    if (lock && !realCall.watched && !(isRaider(lock.id) && lock.friendly) && session.flight.simulationTime - lockPlottedAt >= 1) {
       lockPlottedAt = session.flight.simulationTime;
-      map?.plot([{ id: lock.id, name: contactName(lock.id, id => radioTraffic?.recognised(id) === false ? "Unidentified" : "Soviet Bear"), friendly: lock.friendly, altitudeFt: Math.round(lock.altitude / 0.3048),
+      map?.plot([{ id: lock.id, name: contactName(lock.id, id => exercise?.raid?.raiders.find(r => r.id === id)?.name ?? (radioTraffic?.recognised(id) === false ? "Unidentified" : "Soviet Bear")), friendly: lock.friendly, altitudeFt: Math.round(lock.altitude / 0.3048),
         position: { bearing: Math.atan2(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) * 180 / Math.PI, rangeNm: Math.hypot(lock.east - session.flight.positionNed.y, lock.north - session.flight.positionNed.x) / 1852 } }]);
     }
     stores.mark = map?.fix();
@@ -1242,10 +1249,15 @@ async function start(): Promise<void> {
       }
     }
     if (params.get("inspect") === "exercise" && exercise) {
-      const { motion } = exercise.target;
+      const { motion } = exercise.target, raider = exercise.raid?.raiders[0]?.state;
       const height = Math.max(0, terrain.groundHeight(motion.east, motion.north));
-      camera.position.copyFromFloats(motion.east + 150, height + 40, motion.north - 90);
-      camera.setTarget(new Vector3(motion.east, height + 8, motion.north));
+      if (raider) {
+        camera.position.copyFromFloats(raider.east + 30, raider.altitude + 8, raider.north + 30);
+        camera.setTarget(new Vector3(raider.east, raider.altitude + 2, raider.north));
+      } else {
+        camera.position.copyFromFloats(motion.east + 150, height + 40, motion.north - 90);
+        camera.setTarget(new Vector3(motion.east, height + 8, motion.north));
+      }
     }
     if (params.get("inspect") === "cruiser") for (const { state: { motion } } of surfaceShips()) {
       camera.position.copyFromFloats(motion.east + 260, 60, motion.north - 160);
@@ -1253,6 +1265,10 @@ async function start(): Promise<void> {
     }
     drawFlak(session.guns.flatMap(g => g.bursts), fire.rounds, session.flight, session.clock.seconds);
     for (let i=0;i<traffic.length;i++) patrolViews[i](session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined, camera.position);
+    if (raiderView) {
+      const { x, y, z } = camera.position, away = ({ state: s }: { state: AutonomousAircraft }) => Math.hypot(s.east - x, s.altitude - y, s.north - z);
+      raiderView([...exercise?.raid?.raiders ?? []].sort((a, b) => away(a) - away(b))[0]?.state, camera.position, session.flight.simulationTime);
+    }
     const wreck = fighter && trafficStates().find(a => a.id === BEAR_ID && a.state.down);
     if (fighter) drawMissiles?.(fighter.missiles, wreck && { ...wreck.state, id: wreck.id }, session.flight.simulationTime);
     scene.render();

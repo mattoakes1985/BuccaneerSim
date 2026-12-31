@@ -432,7 +432,7 @@ export function createCrewPanel(
   };
   mode.onclick = () => {
     if (holding || mode.disabled) return;
-    if (fighter?.()) fighter()!.missiles.select();
+    if (fighter?.()) fighter()!.select();
     else stores.ripple = !stores.ripple;
   };
   panel.addEventListener("click", (event) => (event.target as HTMLElement).blur());
@@ -537,12 +537,12 @@ export function createCrewPanel(
       hook.hidden = !stores.striker || !(hookShown || all || ready || taxi || stopped);
       if (!release) mode.hidden = bay.hidden = state.onGround || !wanted;
       else {
-        release.disabled = phantom ? !phantom.missiles.canFire(state) : !canRelease(stores, state);
+        release.disabled = phantom ? !phantom.rounds.canFire(state) : !canRelease(stores, state);
         const open = !state.onGround && armedAircraft && ((armed && wanted) || all);
         release.hidden = !open;
         document.getElementById("weapon-keys")!.hidden = !open;
         weapons!.hidden = state.onGround || !armedAircraft || !(wanted || all);
-        const text = `WEAPONS ${phantom ? phantom.missiles.left[phantom.missiles.selected] : stores.remaining} ${open ? "▴" : "▾"}`;
+        const text = `WEAPONS ${phantom ? phantom.rounds.left[phantom.rounds.selected] : stores.remaining} ${open ? "▴" : "▾"}`;
         if (weapons!.textContent !== text) weapons!.textContent = text;
         weapons!.classList.toggle("lit", open);
         weapons!.setAttribute("aria-expanded", String(open));
