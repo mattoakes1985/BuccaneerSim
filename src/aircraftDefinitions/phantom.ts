@@ -15,8 +15,8 @@ const ZERO_FUEL_MASS_KG = 15_500;
 const FUEL_CAPACITY_KG = 5_900;
 const TAKEOFF_MASS_KG = ZERO_FUEL_MASS_KG + FUEL_CAPACITY_KG;
 const gearStaticDeflection = 0.12, gearHeight = 2.2 + gearStaticDeflection;
-// Wheel positions follow the exterior model, whose wheelbase and track are near the real ones.
-const mainGearX = -0.85, noseGearX = mainGearX + 7.01, halfTrack = 2.565;
+// Wheel positions follow the exterior model. The real wheelbase is 7.07 m.
+const mainGearX = -0.85, noseGearX = mainGearX + 7.02, halfTrack = 2.87;
 const mainShare = noseGearX / (noseGearX - mainGearX) / 2;
 const gearContacts = [
   { x: noseGearX, y: 0, z: gearHeight, share: 1 - 2 * mainShare },

@@ -36,7 +36,7 @@ export function buildPhantomCockpitModel(scene: Scene, body: TransformNode) {
   const trim = finish("trim", [58, 65, 69]);
   const black = finish("coaming", [39, 44, 47]);
   const insert = finish("switch-panels", [58, 65, 66]);
-  const metal = finish("hardware", [140, 143, 133]);
+  const metal = finish("hardware", [92, 95, 90]);
   const ivory = finish("indices", [199, 190, 160]);
   const red = finish("red-controls", [156, 47, 37]);
   const yellow = finish("yellow-controls", [203, 160, 53]);

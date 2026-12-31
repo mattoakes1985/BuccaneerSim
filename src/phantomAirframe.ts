@@ -5,7 +5,7 @@
 import { loadAsset } from "./assetUrls";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
-import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Constants } from "@babylonjs/core/Engines/constants";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -13,28 +13,25 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
+import { bindPhantomPose, phantomPose } from "./phantomRig";
 import type { FlightState } from "./simulation";
 
-/** "F4" by manilov.ap, CC BY 4.0. See public/models/CREDITS.md. */
-const MODEL_URL = "/models/phantom-player.glb";
-/** From the model's origin, on the ground under the main wheels, to the aircraft's centre of gravity with the legs loaded. */
-const MOUNT = new Vector3(0, -2.2, -0.85);
+/** The computer-flown pair's model: andertan's Phantom, CC BY 4.0, as an FG.1 of 892 NAS. See public/models/CREDITS.md. */
+const MODEL_URL = "/models/phantom-patrol.glb";
+/** From the model's origin, on the ground 0.75 m ahead of the main wheels, to the aircraft's centre of gravity with the legs loaded. */
+const MOUNT = new Vector3(0, -2.2, -0.1);
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z).addInPlace(MOUNT);
 /** Drop tanks are left off: the fuel figure is for the internal tanks. */
 const UNUSED = ["tanks"];
-/** Hinged parts, by node name. Axes are the model's own. */
-const LEGS = { gear_left: { axis: Vector3.Forward(), turn: -1.5 }, gear_right: { axis: Vector3.Forward(), turn: 1.5 }, gear_nose: { axis: Vector3.Right(), turn: 1.5 } };
-const TAILPLANES = ["stabilator_left", "stabilator_right"];
-/** Trailing edge up at full back stick and down at full forward stick, in radians. Estimates. */
-const TAIL_UP = 0.37, TAIL_DOWN = 0.16;
-const NOZZLES = [at(-0.57, 1.79, -3.85), at(0.57, 1.79, -3.85)], NOZZLE_RADIUS = 0.42;
+const NOZZLES = [at(-0.66, 1.9, -4.62), at(0.66, 1.9, -4.62)], NOZZLE_RADIUS = 0.37;
 export const PHANTOM_NOZZLES = { port: NOZZLES[0], starboard: NOZZLES[1], aft: new Vector3(0, 0, -1) };
-export const PHANTOM_WING_TIPS = [at(-5.86, 1.95, -2.9), at(5.86, 1.95, -2.9)];
-/** The front seat's eye, in the model's metres. */
+export const PHANTOM_WING_TIPS = [at(-5.88, 2.05, -3.55), at(5.88, 2.05, -3.55)];
+/** The pilot's eye in the cockpit's own metres. The cockpit is a model of its own, drawn about this point. */
 export const PHANTOM_EYE = new Vector3(0, 2.96, 6.06);
-export const PHANTOM_EYE_IN_FLIGHT = PHANTOM_EYE.add(MOUNT);
+/** The same eye in the exterior, above its front seat. */
+export const PHANTOM_EYE_IN_FLIGHT = at(0, 2.96, 5.5);
 /** Half of the outline from above, tail to nose: distance along and half width. Traced from the model. */
-const HALF_OUTLINE = [[-7.5, 0.13], [-7.4, 2.46], [-6.8, 2.47], [-4.8, 0.5], [-4, 0.62], [-3.9, 1.04], [-3, 1.12], [-2.9, 5.85], [-1.7, 5.85], [0, 4.17], [2.5, 2.38], [3.5, 2.3], [3.8, 1.35], [5.2, 1.33], [5.3, 0.82], [7.5, 0.56], [9.2, 0.46], [10.5, 0.06]];
+const HALF_OUTLINE = [[-8.4, 0.06], [-8.2, 2.5], [-7.6, 2.56], [-5.4, 0.55], [-4.7, 0.6], [-4.6, 1.08], [-3.4, 1.15], [-3.2, 4.1], [-3.6, 5.88], [-2.1, 5.88], [-0.3, 4.1], [2.4, 1.85], [2.9, 1.36], [4.7, 1.3], [4.8, 0.78], [6, 0.6], [7.8, 0.5], [8.6, 0.32], [9.3, 0.03]];
 const flank = HALF_OUTLINE.map(([z, x]) => [x, z + MOUNT.z] as const);
 export const PHANTOM_OUTLINE: readonly (readonly [number, number])[] = [...flank, ...flank.map(([x, z]) => [-x, z] as const).reverse()];
 
@@ -74,7 +71,7 @@ function flame(scene: Scene, name: string, colour: Color3, strength: number): Me
   return mesh;
 }
 
-/** Moves the parts the model has: legs, tailplanes and reheat. Its flaps, ailerons, spoilers, rudder and airbrakes are part of the skin. */
+/** Moves the legs and their doors, flaps, ailerons, spoilers, tailplane, rudder and airbrakes, and lights the reheat. */
 export function bindPhantom(scene: Scene, aircraft: TransformNode): (state: FlightState) => void {
   const nodes = aircraft.getChildTransformNodes();
   const named = (name: string) => {
@@ -83,8 +80,7 @@ export function bindPhantom(scene: Scene, aircraft: TransformNode): (state: Flig
     return node;
   };
   for (const name of UNUSED) named(name).setEnabled(false);
-  const legs = Object.entries(LEGS).map(([name, hinge]) => ({ node: named(name), ...hinge }));
-  const tail = TAILPLANES.map(named);
+  const pose = bindPhantomPose(nodes);
   const flames = NOZZLES.flatMap((nozzle, side) => [
     { mesh: flame(scene, "reheat-outer", new Color3(1, 0.42, 0.13), 0.5), width: 1, length: 6 },
     { mesh: flame(scene, "reheat-core", new Color3(0.75, 0.72, 1), 0.7), width: 0.6, length: 3.6 },
@@ -94,12 +90,7 @@ export function bindPhantom(scene: Scene, aircraft: TransformNode): (state: Flig
     return { ...part, side };
   }));
   return state => {
-    for (const { node, axis, turn } of legs) {
-      node.setEnabled(state.gearPosition > 0.02);
-      node.rotationQuaternion = Quaternion.RotationAxis(axis, turn * (1 - state.gearPosition));
-    }
-    const turn = state.elevator * (state.elevator > 0 ? TAIL_UP : TAIL_DOWN);
-    for (const node of tail) node.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), Math.min(TAIL_UP, turn));
+    pose(phantomPose(state));
     const burning = state.reheat ?? 0, time = state.simulationTime;
     for (const { mesh, width, length, side } of flames) {
       mesh.setEnabled(burning > 0.01);

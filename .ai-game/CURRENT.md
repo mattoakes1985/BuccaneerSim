@@ -7,6 +7,8 @@ Northern Spear (working title): evolve the existing browser Buccaneer simulator 
 ## Current milestone
 E15.1 front cockpit is in review on `codex/phantom-front-cockpit`. The Phantom uses its existing eye and live dials with a new front station and optical sight. The empty centre radar mount is documented in [phantom.md](../docs/phantom.md#radar-mounting). User flight and physical phone performance remain open.
 
+The player's Phantom now wears the computer-flown pair's Royal Navy exterior, with moving surfaces and gear doors, on `claude/project-thread-sz9y5g`. User flight pending.
+
 E15.1 first part, in review on `claude/project-thread-kghlby`: the player can choose a Phantom on the start menu or with `&aircraft=phantom`. `src/aircraftDefinitions/phantom.ts` is how it flies; `src/phantomAirframe.ts` and `src/phantomCockpit.ts` hold everything that depends on the model. No radar, weapons, exercises or orders yet. Sources, estimates and what is left: [phantom.md](../docs/phantom.md). User flight pending. Next: radar, missiles and the scramble to the Bear.
 
 E17.2 fewer interruptions, in review: exercises were interrupted within a minute or so on most flights, because every contact is new on every flight. `patience` in `src/morayTheatre.ts` now leaves an exercise alone for a random time that depends on the alert state (`UNDISTURBED_SECONDS`), and the radio keeps unasked-for contact reports from the crew meanwhile. User flight pending.

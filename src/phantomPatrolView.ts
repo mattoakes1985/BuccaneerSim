@@ -109,7 +109,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
     const phase = state.phase ?? "patrol";
     const unit = (value: number) => Math.max(-1, Math.min(1, value));
     rig?.(configurationForPhase(phase), {
-      roll: unit((state.bank ?? 0) / .42), pitch: unit(-(state.pitch ?? 0) / .16), yaw: 0,
+      roll: unit((state.bank ?? 0) / .42), pitch: unit((state.pitch ?? 0) / .16), yaw: 0,
       hookDown: false, speedBrake: false, wingsFolded: false,
     }, Math.min(.1, scene.getEngine().getDeltaTime() / 1000), state.gear);
     for (const { node, axis, turn } of legs) {

@@ -145,6 +145,6 @@ test("she is not sent to bomb ships or land on Ark Royal", () => {
 });
 
 test("the model has every part that the game moves or hides", () => {
-  const file = readFileSync("public/models/phantom-player.glb"), names = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))).nodes.map((n: { name: string }) => n.name);
-  for (const part of ["airframe", "canopy", "gear_left", "gear_right", "gear_nose", "stabilator_left", "stabilator_right", "tanks"]) assert.ok(names.includes(part), part);
+  const file = readFileSync("public/models/phantom-patrol.glb"), names = JSON.parse(file.toString("utf8", 20, 20 + file.readUInt32LE(12))).nodes.map((n: { name: string }) => n.name);
+  for (const part of ["tanks", "pylons", "sidewinders", "sparrows", "mainGearL", "mainGearR", "noseGear", "stabilator", "rudder"]) assert.ok(names.includes(part), part);
 });
