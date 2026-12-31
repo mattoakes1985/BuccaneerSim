@@ -223,6 +223,58 @@
   "ditching": {
    "at": 653.79147,
    "seconds": 3.88222
+  },
+  "player": {
+   "at": 675.27084,
+   "seconds": 1.45696
+  },
+  "noDuff": {
+   "at": 676.83664,
+   "seconds": 1.30032
+  },
+  "surfaceContact": {
+   "at": 678.2458,
+   "seconds": 1.67184
+  },
+  "surfaceUnknownAt": {
+   "at": 680.02649,
+   "seconds": 2.18268
+  },
+  "bearing": {
+   "at": 682.318,
+   "seconds": 0.73143
+  },
+  "fromLossie": {
+   "at": 683.15828,
+   "seconds": 0.96363
+  },
+  "cruiser": {
+   "at": 684.23075,
+   "seconds": 1.21905
+  },
+  "unknown": {
+   "at": 685.55864,
+   "seconds": 2.25234
+  },
+  "standBy": {
+   "at": 687.91982,
+   "seconds": 2.34522
+  },
+  "steer": {
+   "at": 690.37388,
+   "seconds": 0.74304
+  },
+  "yours": {
+   "at": 691.22576,
+   "seconds": 2.22912
+  },
+  "goesUnwatched": {
+   "at": 693.56372,
+   "seconds": 2.5542
+  },
+  "watchmanCall": {
+   "at": 696.22676,
+   "seconds": 1.64862
   }
  },
  "pilot-watchman": {
@@ -309,6 +361,106 @@
   "sunk": {
    "at": 661.47887,
    "seconds": 3.88934
+  },
+  "player": {
+   "at": 697.98422,
+   "seconds": 1.64862
+  },
+  "noDuff": {
+   "at": 699.74168,
+   "seconds": 1.38159
+  },
+  "surfaceContact": {
+   "at": 701.23211,
+   "seconds": 1.71828
+  },
+  "surfaceUnknownAt": {
+   "at": 703.05923,
+   "seconds": 2.49615
+  },
+  "bearing": {
+   "at": 705.66422,
+   "seconds": 0.84753
+  },
+  "fromLossie": {
+   "at": 706.62059,
+   "seconds": 1.09134
+  },
+  "cruiser": {
+   "at": 707.82077,
+   "seconds": 1.26549
+  },
+  "unknown": {
+   "at": 709.1951,
+   "seconds": 2.54259
+  },
+  "standBy": {
+   "at": 711.84653,
+   "seconds": 2.48454
+  },
+  "steer": {
+   "at": 714.43991,
+   "seconds": 0.6966
+  },
+  "yours": {
+   "at": 715.24535,
+   "seconds": 2.36844
+  },
+  "goesUnwatched": {
+   "at": 717.72263,
+   "seconds": 2.71673
+  },
+  "contact": {
+   "at": 720.54821,
+   "seconds": 1.64862
+  },
+  "unknownAt": {
+   "at": 722.30567,
+   "seconds": 1.93887
+  },
+  "bear": {
+   "at": 724.35338,
+   "seconds": 1.14939
+  },
+  "lowLevel": {
+   "at": 725.61161,
+   "seconds": 0.94041
+  },
+  "heading": {
+   "at": 726.66086,
+   "seconds": 0.76626
+  },
+  "above": {
+   "at": 727.53596,
+   "seconds": 0.84753
+  },
+  "below": {
+   "at": 728.49234,
+   "seconds": 0.98685
+  },
+  "level": {
+   "at": 729.58803,
+   "seconds": 0.90558
+  },
+  "keepClear": {
+   "at": 730.60245,
+   "seconds": 3.4946
+  },
+  "look": {
+   "at": 734.2059,
+   "seconds": 4.31891
+  },
+  "leaveIt": {
+   "at": 738.63365,
+   "seconds": 2.28717
+  },
+  "sabreCall": {
+   "at": 741.02966,
+   "seconds": 1.56735
+  },
+  "marinerCall": {
+   "at": 742.70585,
+   "seconds": 1.52091
   }
  },
  "ground-lossie": {
