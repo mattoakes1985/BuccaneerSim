@@ -1,6 +1,7 @@
 /**
  * An exercise: the player is sent on a task as if it were real, and told only what a crew would be told.
- * There are three kinds. This file has what they share and the search for a hulk; the others are in rangeExercise.ts and redExercise.ts.
+ * There are three kinds for the Buccaneer and one for the Phantom. This file has what they share and the search for a hulk; the others are in
+ * rangeExercise.ts, redExercise.ts and raidExercise.ts.
  * The hulk has orange bands, so nobody has to guess whether a bomb is for real once she has been seen.
  * It is flown in the lasting world, but nothing in it touches tension: its targets are never among the ships the theatre watches.
  * Taking up any other task sets the exercise aside with its clock stopped, and choosing it again carries on. Landing ends it, and parking opens the debrief.
@@ -10,10 +11,12 @@ import { reason, USUAL, type ExerciseKind, type ExerciseResult, type Terms } fro
 import { HULK, isExerciseTarget, RANGE_TARGET, shipMotion } from "./fleet.ts";
 import { fieldName, landingRunways, nearestFields } from "./landing.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
-import { ARK_POINT, START_POINT, type Task } from "./missionChoices.ts";
+import { ARK_POINT, isRaider, RAID_STATION, START_POINT, type Task } from "./missionChoices.ts";
 import { parked } from "./parking.ts";
 import { timeText, type ChartPoint, type ContactCall, type Place } from "./navigation.ts";
 import { createRange, rangeLines, rangeMark, rangeTasking, rangeTodo, stepRange, type RangeWork } from "./rangeExercise.ts";
+import { createRaid, flyRaiders, raidLines, raidMark, raidStatus, raidTasking, stepRaid, type RaidWork } from "./raidExercise.ts";
+import type { Fighter } from "./fighter.ts";
 import { AT_START_NM, createRed, redLines, redMark, redTasking, stepRed, type RedWork } from "./redExercise.ts";
 import { undamaged } from "./shipDamage.ts";
 import { SIMULATION_STEP_SECONDS, type FlightState } from "./simulation.ts";
@@ -29,7 +32,7 @@ export const AREAS: readonly Place[] = [
   { north: 24_000, east: 46_000 }, { north: 33_000, east: -11_000 },
 ];
 /** What goes differently from the tasking. The player is not told that anything will. */
-const TWISTS = { ship: ["none", "moved", "diverted"], range: ["none", "foul", "second", "diverted"], red: ["none", "picket", "diverted"] } as const satisfies Record<ExerciseKind, readonly string[]>;
+const TWISTS = { ship: ["none", "moved", "diverted"], range: ["none", "foul", "second", "diverted"], red: ["none", "picket", "diverted"], raid: ["none", "evades", "low", "diverted"] } as const satisfies Record<ExerciseKind, readonly string[]>;
 export type Twist = (typeof TWISTS)[ExerciseKind][number];
 export const ATTACK_WITHIN = 900, LOW_FT = 500, LOW_SHARE = 0.8;
 /** Slow enough to turn off the runway, metres per second, and how long to stand still before the debrief opens. */
@@ -80,6 +83,7 @@ export interface Exercise {
   /** What only this kind of exercise needs. */
   range?: RangeWork;
   red?: RedWork;
+  raid?: RaidWork;
   debrief?: Debrief;
   /** Seconds parked since landing, and whether the debrief has been opened. */
   parkedFor?: number;
@@ -89,7 +93,7 @@ export interface Exercise {
 }
 export interface Debrief { title: string; lines: { met?: boolean; text: string }[] }
 /** Things for the crew panel and the map to do, in this order. */
-export interface ExerciseEvent { plot?: ContactCall; assign?: Task; say?: string; debrief?: Debrief; result?: ExerciseResult }
+export interface ExerciseEvent { plot?: ContactCall; /** A mark to take off the plot. */ rub?: string; assign?: Task; say?: string; debrief?: Debrief; result?: ExerciseResult }
 export type Lines = Debrief["lines"];
 
 /** The two areas nearest to Lossiemouth. */
@@ -135,7 +139,7 @@ export function createExercise(seed: number, time: number, fields: readonly Airf
     flown: false, elapsed: 0, away: 0, aside: false, breaks: 0, insight: 0, searched: 0, runIn: 0, low: 0, bombs: 0, nearest: Infinity,
     onGround: true, passed: [], othersBefore: hitsOnOthers(stores), wrongHits: 0,
   };
-  return kind === "range" ? createRange(base, random, stores) : kind === "red" ? createRed(base, random, time, stores) : base;
+  return kind === "range" ? createRange(base, random, stores) : kind === "red" ? createRed(base, random, time, stores) : kind === "raid" ? createRaid(base, random, time, stores) : base;
 }
 
 const hitsOnOthers = (stores: Stores) => [...stores.ships, ...stores.others.filter(s => !isExerciseTarget(s.id))].reduce((sum, s) => sum + s.hits, 0);
@@ -143,18 +147,18 @@ export const goHome = (exercise: Exercise): Recovery => exercise.twist === "dive
 
 /** What the player should be doing for the exercise now. Give it to `assign` to take the exercise up again. */
 export function exerciseTask(exercise: Exercise): Task {
-  return exercise.phase === "find" ? { kind: "contact", contact: exercise.kind === "red" ? START_POINT : HULK }
+  return exercise.phase === "find" ? { kind: "contact", contact: exercise.raid ? exercise.raid.active ?? RAID_STATION : exercise.kind === "red" ? START_POINT : HULK }
     : exercise.phase === "attack" ? { kind: "strike", ship: exercise.target.id } : goHome(exercise).task;
 }
 /** The player is on the exercise. Heading for somewhere to land counts, because every exercise ends that way. */
 export const onExercise = ({ objective, contact, selected }: Pick<Stores, "objective" | "contact" | "selected">): boolean =>
-  objective === "lossiemouth" || objective === "ark" || (objective === "contact" && (contact === HULK || contact === START_POINT)) || (objective === "target" && isExerciseTarget(selected));
+  objective === "lossiemouth" || objective === "ark" || (objective === "contact" && (contact === HULK || contact === START_POINT || contact === RAID_STATION || isRaider(contact))) || (objective === "target" && isExerciseTarget(selected));
 
 const report = (datum: Place, age = 0): ContactCall =>
   ({ id: HULK, name: "Hostile ship", friendly: false, surface: true, age, position: { bearing: 0, rangeNm: 0, from: datum } });
 
 /** Fixed places the exercise puts on the chart. */
-export const exerciseMarks = (exercise: Exercise): ChartPoint[] => exercise.phase === "done" ? [] : [...rangeMark(exercise), ...redMark(exercise)];
+export const exerciseMarks = (exercise: Exercise): ChartPoint[] => exercise.phase === "done" ? [] : [...rangeMark(exercise), ...redMark(exercise), ...raidMark(exercise)];
 
 /** A finished stage is reported for this long, so that a slow frame cannot miss it. The display keeps it up for longer. */
 const FINISHED_SECONDS = 5;
@@ -176,6 +180,7 @@ export function exerciseStatus(exercise: Exercise, stores: Stores): TaskStatus |
       return { state: "open", todo: exercise.onGround ? "SLOW DOWN TO FINISH THE EXERCISE" : `LAND AT ${home.name.toUpperCase()} TO FINISH`,
         mark: { id: home.id, label: "LAND HERE" } };
     }
+    if (exercise.raid) return raidStatus(exercise.raid);
     if (range) return { state: "open", todo: rangeTodo(exercise, range), next: "THEN LAND", mark: { id: RANGE_TARGET, label: "BOMB HERE" } };
     if (red) return phase === "find" ? { state: "open", todo: "FLY TO THE ATTACK START", next: "THEN ATTACK ARK ROYAL", mark: { id: START_POINT, label: "ATTACK START", rangeNm: AT_START_NM } }
       : { state: "open", todo: "RELEASE ON ARK ROYAL · SIMULATED", next: "THEN LAND", mark: { id: ARK_POINT, label: "ATTACK HER" } };
@@ -190,7 +195,7 @@ export function exerciseStatus(exercise: Exercise, stores: Stores): TaskStatus |
 const opening = ({ terms }: Exercise) => ["Exercise.", reason(terms), ""].filter((words, i) => words || i === 2).join(" ");
 
 /** The first tasking, for the start of the flight. */
-export const tasking = (exercise: Exercise): ExerciseEvent => exercise.kind === "range" ? { say: opening(exercise) + rangeTasking(exercise) } : exercise.kind === "red" ? { say: opening(exercise) + redTasking() } : ({ plot: report(exercise.datum, 300),
+export const tasking = (exercise: Exercise): ExerciseEvent => exercise.kind === "range" ? { say: opening(exercise) + rangeTasking(exercise) } : exercise.kind === "red" ? { say: opening(exercise) + redTasking() } : exercise.raid ? { say: opening(exercise) + raidTasking(exercise.raid) } : ({ plot: report(exercise.datum, 300),
   say: `${opening(exercise)}Hostile ship reported ${fromBase(exercise.datum)}. Find her and sink her within ${ATTACK_WITHIN / 60} minutes. Stay below ${LOW_FT} feet near her.` });
 
 function freshReport(exercise: Exercise, time: number, errorNm: number, words: string): ExerciseEvent {
@@ -202,8 +207,10 @@ function freshReport(exercise: Exercise, time: number, errorNm: number, words: s
   return { plot: report(exercise.datum), say: `Exercise. ${words} She is now ${fromBase(exercise.datum)}.` };
 }
 
-/** Call after every flight step. */
-export function stepExercise(exercise: Exercise, flight: FlightState, stores: Stores, fields: readonly Airfield[], seconds = SIMULATION_STEP_SECONDS): ExerciseEvent[] {
+/** Call after every flight step. `arms` is the fighter's radar and its practice shots. */
+export function stepExercise(exercise: Exercise, flight: FlightState, stores: Stores, fields: readonly Airfield[], seconds = SIMULATION_STEP_SECONDS, arms?: Fighter): ExerciseEvent[] {
+  // The raiders are other crews, and fly home whatever the player is doing.
+  if (exercise.raid) flyRaiders(exercise.raid, flight, seconds);
   if (exercise.phase === "done") {
     // The crew taxi in first. Until then the debrief can be had by pausing.
     if (exercise.debriefed) return [];
@@ -237,11 +244,13 @@ export function stepExercise(exercise: Exercise, flight: FlightState, stores: St
   if (aside && !exercise.aside) exercise.breaks++;
   exercise.aside = aside;
   // A real task needs real bombs. While the exercise is on, none can leave the aircraft near a friendly ship.
-  stores.simulated = kind === "red" && !aside;
+  stores.simulated = (kind === "red" || kind === "raid") && !aside;
   // What is hit while away from the exercise belongs to whatever the player is doing then.
   if (!aside) exercise.wrongHits += others - exercise.othersBefore;
   exercise.othersBefore = others;
   if (exercise.range) events.push(...stepRange(exercise, exercise.range, flight, stores, inAir && !aside ? seconds : 0));
+  if (exercise.raid) events.push(...stepRaid(exercise, exercise.raid, flight, arms, inAir && !aside && stores.objective === "contact" ? seconds : 0));
+  stores.raid = !!exercise.raid && exercise.phase === "find";
   if (!inAir) return events;
   if (aside) { exercise.away += seconds; return events; }
   exercise.elapsed += seconds;
@@ -277,11 +286,11 @@ export function stepExercise(exercise: Exercise, flight: FlightState, stores: St
   return events;
 }
 
-const stageOver = (exercise: Exercise, text: string, well = true, mark?: string) => { exercise.finished = { at: exercise.elapsed, text: text.toUpperCase(), well, mark }; };
+export const stageOver = (exercise: Exercise, text: string, well = true, mark?: string) => { exercise.finished = { at: exercise.elapsed, text: text.toUpperCase(), well, mark }; };
 /** The work is over and it is time to land. */
 export function headHome(exercise: Exercise, result: string, well: boolean): ExerciseEvent {
   exercise.phase = "recover";
-  stageOver(exercise, result.replace(/\.$/, ""), well, exercise.red ? ARK_POINT : exercise.target.id);
+  stageOver(exercise, result.replace(/\.$/, ""), well, exercise.red ? ARK_POINT : exercise.raid ? undefined : exercise.target.id);
   const { task, name } = goHome(exercise);
   return { assign: task, say: `${result} ${exercise.twist === "diverted" ? `${exercise.home.name} is closed. Divert to ${name}, and land there to finish.` : `Return to ${name}, and land there to finish.`}` };
 }
@@ -306,10 +315,10 @@ function shipLines({ target: hulk, bombs, runIn, low, firstBomb, nearest }: Exer
 function finish(exercise: Exercise, flight: FlightState, stores: Stores, fields: readonly Airfield[]): ExerciseEvent {
   const { wrongHits, elapsed } = exercise, recovering = exercise.phase === "recover", lines: Lines = [];
   exercise.phase = "done";
-  stores.simulated = false;
+  stores.simulated = stores.raid = false;
   stageOver(exercise, "Exercise over", !flight.lost);
   if (wrongHits) lines.push({ met: false, text: "You bombed a ship that was not the target." });
-  const work = exercise.range ? rangeLines(exercise, exercise.range) : exercise.red ? redLines(exercise, exercise.red) : { lines: shipLines(exercise), figure: undefined };
+  const work = exercise.range ? rangeLines(exercise, exercise.range) : exercise.red ? redLines(exercise, exercise.red) : exercise.raid ? raidLines(exercise.raid) : { lines: shipLines(exercise), figure: undefined };
   lines.push(...work.lines);
   if (flight.lost) lines.push({ met: false, text: "The aircraft was lost." });
   else {

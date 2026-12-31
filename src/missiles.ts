@@ -23,7 +23,9 @@ const MODEL = {
   sidewinder: { thrust: 210, burn: 2.6, drag: 5.5e-5, turn: 20 * 9.81, life: 22 },
   sparrow: { thrust: 190, burn: 3.4, drag: 4.5e-5, turn: 24 * 9.81, life: 34 },
 };
-const NAVIGATION = 4, FUSE = 12, ARM_SECONDS = 0.6, BLIND_SECONDS = 1.5, FULL_TURN_SPEED = 600;
+const NAVIGATION = 4, FUSE = 12, ARM_SECONDS = 0.6, FULL_TURN_SPEED = 600;
+/** A Sparrow coasts on for this long without the radar before it stops steering. */
+export const BLIND_SECONDS = 1.5;
 /** What the Sidewinder's seeker can see: near the nose, and only from behind the target. */
 const SEEKER = 20 * DEG, REAR = 50 * DEG, SPARROW_CONE = 45 * DEG;
 
@@ -40,15 +42,17 @@ export function reachNm(kind: MissileKind, altitude: number, angle: number): { l
 }
 
 export type Aim = "none" | "friendly" | "far" | "close" | "angle" | "ready";
-export function createMissiles(ground: (north: number, east: number) => number, friendly: (id: string) => boolean) {
-  const left: Record<MissileKind, number> = { sidewinder: EACH, sparrow: EACH };
+/** `placed` is a good position to fire from, whatever the range. */
+export interface Sighting { state: Aim; id?: string; rangeNm?: number; placed?: boolean }
+export function createMissiles(ground: (north: number, east: number) => number, friendly: (id: string) => boolean, load: Readonly<Record<MissileKind, number>> = { sidewinder: EACH, sparrow: EACH }) {
+  const left: Record<MissileKind, number> = { ...load };
   let selected: MissileKind = "sparrow", flying: Missile[] = [], bursts: Burst[] = [], firedAt = -Infinity;
   /** What the chosen missile would go for now. */
-  function aim(flight: FlightState, targets: readonly AirTarget[], lock?: Lock): { state: Aim; id?: string } {
+  function aim(flight: FlightState, targets: readonly AirTarget[], lock?: Lock): Sighting {
     if (selected === "sparrow") {
       const t = targets.find(other => other.id === lock?.id);
       if (!lock || !t) return { state: "none" };
-      if (lock.friendly) return { state: "friendly", id: t.id };
+      if (friendly(t.id)) return { state: "friendly", id: t.id };
       return within("sparrow", flight, t, SPARROW_CONE);
     }
     // The seeker takes the locked aircraft, or else whatever is nearest the nose. One of ours blocks it.
@@ -57,9 +61,10 @@ export function createMissiles(ground: (north: number, east: number) => number, 
     if (!t) return { state: "none" };
     return friendly(t.id) ? { state: "friendly", id: t.id } : within("sidewinder", flight, t, SEEKER);
   }
-  function within(kind: MissileKind, flight: FlightState, t: AirTarget, cone: number): { state: Aim; id: string } {
+  function within(kind: MissileKind, flight: FlightState, t: AirTarget, cone: number): Sighting {
     const { range, offNose } = fromNose(flight, t), angle = aspect(flight, t), { least, most } = reachNm(kind, flight.altitudeMeters, angle);
-    return { id: t.id, state: range > most * NM ? "far" : range < least * NM ? "close" : offNose > cone || (kind === "sidewinder" && angle > REAR) ? "angle" : "ready" };
+    const placed = offNose <= cone && (kind !== "sidewinder" || angle <= REAR);
+    return { id: t.id, rangeNm: range / NM, placed, state: range > most * NM ? "far" : range < least * NM ? "close" : placed ? "ready" : "angle" };
   }
   function launch(flight: FlightState, target: string | undefined, offset: { x: number; y: number; z: number }) {
     const index = EACH - left[selected]--, d = rotate(flight.orientation, offset), nose = rotate(flight.orientation, { x: 1, y: 0, z: 0 }), v = flight.velocityNed;

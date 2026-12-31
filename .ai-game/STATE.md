@@ -1074,6 +1074,13 @@ On a sideways phone the Phantom's guidance line sits beside the instruments and 
 2026-12-31, E15.1 combat air patrol: `src/airPatrol.ts`. A station 8 NM north-east of Ark Royal or of the Nimrod's patrol, 15 minutes, with interceptions offered to the player there. In simulated flights a call came within 15 minutes on 12 of 12 first flights in a new world and 20 of 40 later ones. Checked by unit tests, simulated patrols and one headless Chrome run of the link, the map choices and giving the patrol up. Not flown by the user.
 
 2026-12-31, F11.4 deploy order: Render built before the R2 upload finished, so deploys that changed assets fell back to local copies. A Render build now waits up to 8 minutes for its release marker (`scripts/asset-release.ts`), and the sync runs on any `public/` change. Build checked with a stubbed marker (arrives late, never arrives); not yet observed on Render.
+
+## E15.1 Practice interceptions, with E15.2 part two · 2026-12-31
+
+Pass condition: in the Phantom, an exercise sends friendly aircraft to be intercepted, a simulated shot is scored on range, lock and position in the debrief, nothing leaves the aircraft, and no real aircraft can be fired on by mistake for it.
+
+Checked with a simplified pilot flying whole raids through the real radar, trigger and exercise: Sparrows stopped three of three in about six minutes, Sidewinders three of three in about eight, and two of three when the raiders turned away. Limits: that pilot is a point that turns well, not the flight model, so how hard it feels is unknown. A head-on Sparrow is the easy way whenever it is allowed. User verdict pending.
+
 ## E15.1 · Closed Phantom front station · 2026-12-31
 
 Matt found the first front station's layout acceptable and its construction unconvincing. The revised station follows the FG.1 references and the player's current canopy and forward skin. The old exterior cockpit fittings are cut from the pilot copy. The new inner windshield frame, sill seals, angled liners, latches, aft bulkhead and stepped instrument carriers make a continuous enclosure. Claude's active radar is still mounted to the original 164 mm by 95 mm recess, and both eye transforms keep their prior values.
