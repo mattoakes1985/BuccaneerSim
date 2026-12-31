@@ -13,10 +13,13 @@ import { isLost } from "./losses.ts";
 import { orderDue, UNDISTURBED_SECONDS, type Order } from "./orders.ts";
 import type { Stores } from "./stores.ts";
 import { CRUISER_ID } from "./sovietCruiser.ts";
-import { createTheatreState, stepTheatre, type TheatreOptions, type TheatreState } from "./theatre.ts";
+import { createPlayerIntercept } from "./playerIntercept.ts";
+import { definitionOf } from "./aircraftRegistry.ts";
+import { agrees } from "./radioReplies.ts";
+import { createTheatreState, stepTheatre, threat, type TheatreOptions, type TheatreState } from "./theatre.ts";
 import { createSkirmish, skirmishStatus, stepSkirmish, type SkirmishEvent } from "./skirmish.ts";
 import { chance } from "./bearPatrol.ts";
-import { createSovietState, noteFight, stepSoviets, type SovietEvent, type SovietState } from "./sovietForces.ts";
+import { createSovietState, loseBear, noteFight, stepSoviets, type SovietEvent, type SovietState } from "./sovietForces.ts";
 
 const options: TheatreOptions = {
   base: morayRadarSpec.site, leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID,
@@ -30,6 +33,9 @@ export type PlayerTask = Pick<Stores, "objective" | "contact" | "selected" | "tr
 const landing = ({ objective }: PlayerTask) => objective === "lossiemouth" || objective === "ark";
 /** Busy with the exercise itself. A real call may interrupt that, but not the way home. */
 const exercising = (task: PlayerTask) => onExercise(task) && !landing(task);
+
+/** A fighter with less fuel than this is not sent anywhere. Provisional. */
+const LEAST_FUEL = 0.35;
 
 /** The Moray area: its radar and radio, and the controller who sends the Phantoms after contacts. */
 export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number, east: number) => number, seed = 0,
@@ -48,6 +54,29 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
   let patience: number | undefined, askNow = false, waitingAt = 0, hadOrder = false;
   const skirmish = createSkirmish();
   let reply: "engage" | "decline" | undefined, downed = false;
+  /** The Phantom's own work: what its player is sent after, what they have said about it, and what their radar has locked. */
+  const intercept = createPlayerIntercept();
+  let word: "accept" | "decline" | undefined, ownRadar: string | undefined, isFighter = false, ending: { id: string; how: "seenOff" | "left" | "shot" } | undefined, shotDown = 0, takenUp: string | undefined, tasked: string | undefined;
+  /** An aircraft that has been shot down is off everybody's screens at once. */
+  const gone = (a: { id: string; state: AutonomousAircraft }) => a.id === BEAR_ID && !!a.state.down;
+  const canGo = (flight: FlightState, task: PlayerTask | undefined, id: string) => isFighter && !!task && !flight.lost && radio.inTouch() && flight.fuelKg > LEAST_FUEL * definitionOf(flight).FUEL_CAPACITY_KG
+    && (task.objective === "free" || (task.objective === "contact" && task.contact === id));
+  /** The player's part in an interception, once a second after the controller has thought. */
+  function scramble(flight: FlightState, task: PlayerTask | undefined, seconds: number) {
+    const target = intercept.job?.target;
+    if (!target) return [];
+    const held = state.contacts[target], events = intercept.step({ time: flight.simulationTime, seconds, onGround: flight.onGround, moving: flight.airspeedKnots > 25, heading: task?.objective === "contact" ? task.contact : undefined, answer: word,
+      contact: held && threat(held, options.base), recognised: radio.recognised(target), playerNm: radio.whereabouts(target)?.position?.rangeNm, looking: radio.looking(target) });
+    word = undefined;
+    const { job } = intercept;
+    if (job?.acceptedAt !== undefined && takenUp !== target) { takenUp = tasked = target; radio.pursue(target); }
+    if (!job) takenUp = undefined;
+    for (const e of events) {
+      if (e.say === "over" || e.say === "left") ending = { id: target, how: e.say === "over" ? "seenOff" : "left" };
+      if (e.broken) judge(measures, state, { who: target, verdict: "abandoned", player: true, at: soviet?.age ?? 0 });
+    }
+    return events;
+  }
   /** Counts down to the next time an exercise may be interrupted. Time on the ground does not count. */
   function countDown(flight: FlightState, task: PlayerTask) {
     const seconds = Math.max(0, Math.min(5, flight.simulationTime - waitingAt)), ordered = !!state.order;
@@ -105,7 +134,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     ...radio,
     state,
     /** A warning or a fight, and what the player should do about it. */
-    get danger() { return skirmishStatus(skirmish, state.tension, !radio.unsaid()); },
+    get danger() { return skirmishStatus(skirmish, state.tension, !radio.unsaid() && !isFighter); },
     /** Shots are being exchanged, or have only just stopped. */
     get fighting(): boolean { return !!skirmish.fight || !!skirmish.over; },
     /** For links that show a fight: she opens fire on the Nimrod after this many seconds, if the player is flying. */
@@ -127,6 +156,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     /** Asks a station something for the player. False when nobody will answer. */
     ask(request: RadioRequest, station: string): boolean {
       if (!radio.request(request, station, state.alert)) return false;
+      if (typeof request === "object" && "reply" in request && request.to.contact?.id === intercept.job?.target && request.to.contact) word = request.reply.clip === "unable" ? "decline" : agrees(request.reply.clip) ? "accept" : word;
       if (typeof request === "object" && "reply" in request && request.to.contact && (skirmish.fight || request.to.contact.id === state.order?.target)) {
         const { clip } = request.reply;
         if (clip === "engaging") reply = "engage";
@@ -143,23 +173,53 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     /** The controller is not finished with the player about this contact. The order to shadow a ship follows shortly after she is named. */
     engaged: (id: string): boolean => id === CRUISER_ID ? state.order?.target === id || (radio.recognised(id) && orderDue(state, state.steppedAt)) : radio.looking(id),
     /** The ship has turned for home, which anyone watching her can see. */
+    /** The player is to stay with this aircraft until it goes home, and not only until Sabre comes. */
+    escorting: (id: string): boolean => (intercept.job?.target === id && !intercept.job.relief) || ending?.id === id,
+    /** How the player's last interception ended: it went away, they left it, or they shot it down. */
+    ending: (id: string): "seenOff" | "left" | "shot" | undefined => ending?.id === id ? ending.how : undefined,
+    /** Once: a contact the player has just agreed to go after. */
+    takeTask(): string | undefined { const id = tasked; tasked = undefined; return id; },
+    /** What the player's own radar has locked, for the controller to be told of. */
+    lockedOn(id: string | undefined): void { ownRadar = id; },
+    /** Command has given leave to shoot at this aircraft. Nobody has it yet. */
+    cleared: (_id: string): boolean => false,
+    /** The player has brought down a Soviet aircraft. */
+    shotDown(id: string, bear: AutonomousAircraft): void {
+      if (id !== BEAR_ID || !soviet) return;
+      shotDown++;
+      ending = { id, how: "shot" };
+      loseBear(soviet, { measures, heat: state }, bear);
+      intercept.drop(id);
+      radio.drop(id);
+      delete state.contacts[id];
+    },
     leaving: (id: string): boolean => id === CRUISER_ID && soviet?.ship.aim === "away",
     /** The player has taken the order up without using the radio. */
     accept(): void { if (state.order) answer = "accept"; },
     /** The air picture, with how nervous the theatre is. */
     picture: () => `Alert state: ${state.alert}.\n${radio.picture()}`,
     observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], ships?: () => readonly { id: string; state: SurfaceShip }[], runway?: LandingRunway, talkdown = false, task?: PlayerTask & { bay?: Stores["bay"] }) {
+      isFighter = !!flight.aircraft;
+      const everyone = aircraft;
+      aircraft = () => everyone().filter(a => !gone(a));
       if (task) countDown(flight, task);
-      radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? undisturbed(task) ? "undisturbed" : "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined), talkdown && task?.objective === "ark" && !!flight.carrier);
+      radio.observe(flight, aircraft, ships, runway, talkdown, task && (exercising(task) ? undisturbed(task) ? "undisturbed" : "exercise" : landing(task) || state.order?.accepted ? "engaged" : undefined), talkdown && task?.objective === "ark" && !!flight.carrier,
+        isFighter ? { target: intercept.job?.target, ownRadar } : undefined);
       const before = soviet?.at;
       soviets(flight, aircraft(), ships?.() ?? []);
       const cleared = released(flight.simulationTime);
       const shots = soviet && soviet.at !== before ? standoff(flight, aircraft(), ships?.().find(s => s.id === CRUISER_ID)?.state, (task?.bay?.ticks ?? 0) > 0, before === undefined ? 0 : Math.min(5, soviet.at - before)) : [];
       const steppedAt = state.steppedAt;
-      const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks(), player: task && player(flight, task, ships?.() ?? []),
+      const events = stepTheatre(state, options, { time: flight.simulationTime, tracks: radio.tracks().filter(t => !everyone().some(a => a.id === t.id && gone(a))), player: task && player(flight, task, ships?.() ?? []),
         aircraft: id => aircraft().find(a => a.id === id)?.state, identified: radio.recognised, cleared,
-        attacks: ships?.().reduce((sum, { state: s }) => ({ hits: sum.hits + s.hits, nearMisses: sum.nearMisses + s.nearMisses, sunk: sum.sunk + Number(isFinite(s.sunkAt)) }), { hits: 0, nearMisses: 0, sunk: 0 }) });
-      if (state.steppedAt !== steppedAt) answer = undefined;
+        offer: isFighter ? id => intercept.offer(id, flight.simulationTime, canGo(flight, task, id)) : undefined,
+        attacks: ships?.().reduce((sum, { state: s }) => ({ hits: sum.hits + s.hits, nearMisses: sum.nearMisses + s.nearMisses, sunk: sum.sunk + Number(isFinite(s.sunkAt)) }), { hits: shotDown, nearMisses: 0, sunk: 0 }) });
+      if (state.steppedAt !== steppedAt) {
+        answer = undefined;
+        events.push(...scramble(flight, task, isFinite(steppedAt) ? Math.min(5, state.steppedAt - steppedAt) : 0));
+        intercept.forget(id => !!state.contacts[id]);
+        if (intercept.job) ending = undefined;
+      }
       // Turning a call down is free. Leaving a job once agreed to is not.
       for (const e of events) if (e.type === "unwatched") judge(measures, state, { who: e.target, verdict: "abandoned", player: true, at: soviet?.age ?? 0 });
       if (shots.length || events.length) radio.report([...shots, ...events]);

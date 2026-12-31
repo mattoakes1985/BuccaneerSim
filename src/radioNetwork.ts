@@ -1,5 +1,5 @@
 import { createRadioQueue, type QueuedRadio } from "./radioQueue.ts";
-import type { RadioTransmission } from "./radioStations.ts";
+import { fighterRadioStation, playerCallsign, playerRadioStation, type RadioTransmission } from "./radioStations.ts";
 import phrases from "./radioPhrases.json" with { type: "json" };
 import clips from "./radioClips.json" with { type: "json" };
 
@@ -8,12 +8,21 @@ const texts = phrases as Record<string, Record<string, string>>;
 const bank = clips as Record<string, Record<string, RadioClip>>;
 export const radioBankAvailable = Object.keys(bank).length > 0;
 
+/**
+ * The phrases are written for the Buccaneer's callsign. The Phantom's pilot says the same with their own, and has some lines that no
+ * Buccaneer needs; a station's line that names the player has a second take under "falcon:". scripts/build-radio.py follows the same rules.
+ */
+const JACKAL = playerRadioStation.callsign, FALCON = fighterRadioStation.voiceId, OTHER_TAKE = "falcon:";
+const written = (voiceId: string, key: string): string => texts[voiceId][key] ?? (voiceId === FALCON ? texts[playerRadioStation.voiceId][key].replaceAll(JACKAL, fighterRadioStation.callsign) : undefined!);
+const wording = (voiceId: string, key: string) => written(voiceId, key).replaceAll(JACKAL, playerCallsign());
+const take = (voiceId: string, key: string): string => voiceId !== FALCON && playerCallsign() !== JACKAL && texts[voiceId]?.[key]?.includes(JACKAL) ? OTHER_TAKE + key : key;
+
 /** Caption for a spoken sequence. Digits run together, so "zero four five" reads 045, and a number can end a sentence. */
 export function phraseText(voiceId: string, keys: readonly string[]): string {
   let text = "", digits = false;
   for (const key of keys) {
     const digit = /^digit(\d)$/.exec(key)?.[1];
-    const word = digit ?? texts[voiceId][key];
+    const word = digit ?? wording(voiceId, key);
     if (/^[A-Z]/.test(word)) text = text.replace(/,$/, ".");
     text += (digits && /^[A-Z]/.test(word) ? "." : "") + (text && !(digits && digit) ? " " : "") + word;
     digits = !!digit;
@@ -22,7 +31,7 @@ export function phraseText(voiceId: string, keys: readonly string[]): string {
 }
 /** Every take needed, or undefined when this call is caption only. */
 export function radioClips(voiceId: string, keys: readonly string[] = []): RadioClip[] | undefined {
-  const found = keys.map(key => bank[voiceId]?.[key]);
+  const found = keys.map(key => bank[voiceId]?.[take(voiceId, key)]);
   return found.length && found.every(Boolean) ? found : undefined;
 }
 export function transmissionSeconds(message: RadioTransmission, voiceId: string): number {

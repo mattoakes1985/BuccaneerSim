@@ -55,7 +55,7 @@ export function opsRoom(save: any, clock: (seconds: number) => string): OpsRoom 
     ],
     signals: readSignals(soviet, measures, SIGNALS, theatre?.losses, Number.isFinite(damage?.[CRUISER]?.disabledAt)),
     exercises: results.map((r): LogLine => ({ when: clock(r.time), duty: exerciseNames[r.kind], result: `${r.met} of ${r.of}`, remark: r.lost ? "Aircraft lost" : figureText(r).slice(2).replace(/^a/, "A"), ...(r.lost ? { lost: true } : {}) })).reverse(),
-    calls: met.map((e: any): LogLine => ({ when: ago(Math.max(0, age - e.at)), duty: e.who === "cruiser" || /sverdlov/.test(e.who) ? "Soviet cruiser" : "Bear", result: "", remark: handled[e.verdict as Verdict] })).reverse(),
+    calls: met.map((e: any): LogLine => ({ when: ago(Math.max(0, age - e.at)), duty: e.who === "cruiser" || /sverdlov/.test(e.who) ? "Soviet cruiser" : "Bear", result: "", remark: e.verdict === "attacked" && !/cruiser|sverdlov/.test(e.who) ? "Shot down without leave" : handled[e.verdict as Verdict] })).reverse(),
     totals: results.length ? [plural(results.length, "exercise"), ...(best.length ? [`best bombing ${Math.round(Math.min(...best))} m`] : []), ...(down ? [`${plural(down, "aircraft").replace(/s$/, "")} lost`] : [])] : [],
   };
 }

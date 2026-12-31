@@ -68,7 +68,7 @@ export interface ShipVenture extends Venture {
   /** She was stopped or sunk, so the next to come is another ship. */
   lost: boolean;
 }
-export const NOTES = ["arkSeen", "arkStayed", "arkTurned", "probeUnmet", "probeDeeper", "probeMet", "probeTurned", "deeperMet", "deeperTurned", "passed", "cruiserVisit", "bearCrowded",
+export const NOTES = ["arkSeen", "arkStayed", "arkTurned", "probeUnmet", "probeDeeper", "probeMet", "probeTurned", "deeperMet", "deeperTurned", "passed", "cruiserVisit", "bearCrowded", "bearDowned",
   "shipWatch", "shipTrail", "shipCoast", "shipLeft", "shipShadowed", "shipStubborn", "shipBombed", "shipFired", "shipFiredNimrod", "shipBrokeOff", "shipStopped", "shipDowned", "nimrodDowned"] as const;
 export type Note = (typeof NOTES)[number];
 export interface SovietState {
@@ -310,6 +310,21 @@ function finishBear(soviet: SovietState, input: SovietInput, bear: AutonomousAir
   // The surer they are, and the tenser things are, the sooner they are back.
   plan.until = soviet.age + roll(soviet, 5, 25) * MINUTE * (1 - 0.6 * Math.max(input.measures.confidence, input.heat.tension / 100));
   fly(soviet, bear, RESTING, 0);
+}
+
+/** The time before another crew comes after one has been shot down. */
+const SHOT_DOWN_HOURS = 3;
+/** Someone British has shot it down without leave. The next to come is another aircraft, much later. */
+export function loseBear(soviet: SovietState, minds: { measures: Measures; heat: Heat }, bear: AutonomousAircraft): void {
+  note(soviet, "bearDowned");
+  conclude(soviet, { ...minds, time: soviet.at, seconds: 0, fighters: [] }, BEAR_ID, "attacked", true);
+  Object.assign(soviet.bear, { aim: "rest", judged: true, until: soviet.age + SHOT_DOWN_HOURS * 60 * MINUTE });
+  fly(soviet, bear, RESTING, 0);
+}
+/** Another Bear, far out of everyone's sight, takes the place of the one that was lost. */
+export function replaceBear(lost: AutonomousAircraft): AutonomousAircraft {
+  const { down: _, ...bear } = lost, [from, to] = RESTING;
+  return { ...bear, ...from, heading: Math.atan2(to.east - from.east, to.north - from.north), bank: 0, pitch: 0, waypoint: 0, route: lost.route };
 }
 
 // ---- The cruiser ----

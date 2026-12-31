@@ -15,6 +15,8 @@ export interface SightData {
   /** Predicted impact point in render coordinates, if any. */
   impact: { x: number; y: number; z: number } | null;
   cue: string;
+  /** The aircraft the radar has locked, in render coordinates. */
+  target?: { x: number; y: number; z: number };
   format?: "phantom-optical";
 }
 
@@ -54,6 +56,13 @@ export function createSight(): { draw: (camera: Camera, cockpitEye: Camera, glas
       const xs = corners.map(c => c!.x), ys = corners.map(c => c!.y);
       const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
       const unit = (right - left) / 100;
+
+      const t = data.target, box = t && ahead(t.x - camera.globalPosition.x, t.y - camera.globalPosition.y, t.z - camera.globalPosition.z);
+      if (box) {
+        ctx.strokeStyle = GREEN;
+        ctx.lineWidth = Math.max(1.5, unit * 0.7);
+        ctx.strokeRect(box.x - unit * 4, box.y - unit * 4, unit * 8, unit * 8);
+      }
 
       if (data.format === "phantom-optical") {
         const heading = state.headingRadians, pitch = state.pitchRadians;

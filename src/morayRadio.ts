@@ -88,7 +88,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     };
   };
   return {
-    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => [], landing?: LandingRunway, talkdown = false, busy?: RadioWorld["busy"], deck = false) {
+    observe(flight: FlightState, aircraft: () => readonly { id: string; state: AutonomousAircraft }[], all: () => readonly { id: string; state: SurfaceShip }[] = () => [], landing?: LandingRunway, talkdown = false, busy?: RadioWorld["busy"], deck = false, fighter?: RadioWorld["fighter"]) {
       const ships = () => all().filter(({ state }) => !isFinite(state.sunkAt));
       const time = now = flight.simulationTime;
       // The player is listed first, so an aircraft flying alongside merges into the player's contact.
@@ -108,7 +108,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         return searcher ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
       });
       const use = () => deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time);
-      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown, deck ? { use: use() } : undefined), busy, aircraft: aircraft(), tracks: tracks(time),
+      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown, deck ? { use: use() } : undefined), busy, fighter, aircraft: aircraft(), tracks: tracks(time),
         foulDeck: foulDeck(flight, use()),
         ships: [{ id: "ark-royal", ...carrierPose(time), altitude: DECK + 30 },
           ...ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east }))] }));
@@ -131,6 +131,8 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
     told: traffic.told,
     /** The player has agreed to look at this contact and has not been released. */
     looking: traffic.looking,
+    pursue: traffic.pursue,
+    drop: traffic.drop,
     inSight: traffic.inSight,
     whereabouts: traffic.whereabouts,
     releasing: traffic.releasing,

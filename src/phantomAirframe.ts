@@ -13,6 +13,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import type { Scene } from "@babylonjs/core/scene";
+import type { Rails } from "./fighter";
 import { bindPhantomPose, phantomPose } from "./phantomRig";
 import type { FlightState } from "./simulation";
 
@@ -23,6 +24,14 @@ const MOUNT = new Vector3(0, -2.2, -0.1);
 const at = (x: number, y: number, z: number) => new Vector3(x, y, z).addInPlace(MOUNT);
 /** Drop tanks are left off: the fuel figure is for the internal tanks. */
 const UNUSED = ["tanks"];
+/** Missiles that are part of the model, if it has any. The game hangs rounds of its own, which can be fired. */
+const MODEL_MISSILES = ["sidewinders", "sparrows"];
+const hang = (x: number, y: number, z: number) => { const p = at(x, y, z); return { x: p.z, y: p.x, z: -p.y }; };
+/** Where each missile hangs, in the order they are fired: Sidewinders in pairs under the wings, Sparrows half sunk in the belly. */
+export const PHANTOM_RAILS: Rails = {
+  sidewinder: [hang(-2.44, 1.25, 2), hang(2.44, 1.25, 2), hang(-1.77, 1.25, 2), hang(1.77, 1.25, 2)],
+  sparrow: [hang(-0.5, 1.44, 3.1), hang(0.5, 1.44, 3.1), hang(-0.92, 1.43, -1.35), hang(0.92, 1.43, -1.35)],
+};
 const NOZZLES = [at(-0.66, 1.9, -4.62), at(0.66, 1.9, -4.62)], NOZZLE_RADIUS = 0.37;
 export const PHANTOM_NOZZLES = { port: NOZZLES[0], starboard: NOZZLES[1], aft: new Vector3(0, 0, -1) };
 export const PHANTOM_WING_TIPS = [at(-5.88, 2.05, -3.55), at(5.88, 2.05, -3.55)];
@@ -80,6 +89,7 @@ export function bindPhantom(scene: Scene, aircraft: TransformNode): (state: Flig
     return node;
   };
   for (const name of UNUSED) named(name).setEnabled(false);
+  for (const node of nodes) if (MODEL_MISSILES.includes(node.name)) node.setEnabled(false);
   const pose = bindPhantomPose(nodes);
   const flames = NOZZLES.flatMap((nozzle, side) => [
     { mesh: flame(scene, "reheat-outer", new Color3(1, 0.42, 0.13), 0.5), width: 1, length: 6 },

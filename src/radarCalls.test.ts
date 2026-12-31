@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import clips from "./radioClips.json" with { type: "json" };
 import type { Airfield } from "./airfieldGeometry.ts";
 import { stepSortie } from "./aiSortie.ts";
 import { BEAR_ID } from "./bearPatrol.ts";
@@ -143,6 +144,9 @@ test("Watchman sees a stranger too low for Moray Radar, and without Watchman nob
 
 test("everything the radar controller can say has been recorded, since one missing take silences the whole call", () => {
   assert.deepEqual(Object.entries(phrases).flatMap(([voice, lines]) => Object.keys(lines).filter(key => !radioClips(voice, [key])).map(key => voice + " " + key)), []);
+  // The Phantom's pilot needs all of the Buccaneer's lines, and every line that names the player needs a second take.
+  const second = Object.entries(phrases).flatMap(([voice, lines]) => Object.entries(lines).filter(([, text]) => voice === "pilot-jackal" || (voice !== "pilot-falcon" && text.includes("Jackal One"))).map(([key]) => voice === "pilot-jackal" ? ["pilot-falcon", key] : [voice, "falcon:" + key]));
+  assert.deepEqual(second.filter(([voice, key]) => !(key in ((clips as Record<string, object>)[voice] ?? {}))).map(s => s.join(" ")), []);
 });
 
 test("the patrols report most contacts, radar works mainly with other aircraft, each is answered, and none asks anything of the player", () => {
