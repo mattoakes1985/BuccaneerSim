@@ -1078,3 +1078,13 @@ On a sideways phone the Phantom's guidance line sits beside the instruments and 
 Pass condition: in the Phantom, an exercise sends friendly aircraft to be intercepted, a simulated shot is scored on range, lock and position in the debrief, nothing leaves the aircraft, and no real aircraft can be fired on by mistake for it.
 
 Checked with a simplified pilot flying whole raids through the real radar, trigger and exercise: Sparrows stopped three of three in about six minutes, Sidewinders three of three in about eight, and two of three when the raiders turned away. Limits: that pilot is a point that turns well, not the flight model, so how hard it feels is unknown. A head-on Sparrow is the easy way whenever it is allowed. User verdict pending.
+
+## E15.1 · Closed Phantom front station · 2026-12-31
+
+Matt found the first front station's layout acceptable and its construction unconvincing. The revised station follows the FG.1 references and the player's current canopy and forward skin. The old exterior cockpit fittings are cut from the pilot copy. The new inner windshield frame, sill seals, angled liners, latches, aft bulkhead and stepped instrument carriers make a continuous enclosure. Claude's active radar is still mounted to the original 164 mm by 95 mm recess, and both eye transforms keep their prior values.
+
+[Research and sources](research/2026-12-31-phantom-cockpit-enclosure.md) record the areas fitted against the licensed model and the XV591 photographs. [Comparison](evidence/E15.1-phantom-enclosure.jpg) includes pilot-eye, side and touch views with the live scope. Typecheck, production build and 586 tests passed. The enclosure test checks forward, side, aft and radar rays. Physical phone frame rate and Matt's visual review are open.
+
+## E15.1 · Phantom windscreen, reflector and panel · 2026-12-31
+
+Matt's second review found the windscreen silhouette, the unsupported reflector and the sparse panel still missed the photos. Replaced the fixed windscreen with a gasketed bow and three fitted panes, built a cradle for the shorter reflector, and regrouped the flight, engine and switch faces against both photographs. [Six-sector audit](research/2026-12-31-phantom-cockpit-sectors.md) and [matched game views](evidence/E15.1-phantom-windscreen-and-panel.jpg). The production build and all 593 tests passed on the current main baseline, including physical reflector support, clear forward view and the radar mount's keep-out volume. User visual review and phone hardware performance are open.
