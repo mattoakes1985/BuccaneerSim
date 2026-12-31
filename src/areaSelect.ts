@@ -10,11 +10,19 @@ import { contacts, type Contact } from "./fleet";
 import { regionFor } from "./regions";
 import { carrierPose } from "./carrier";
 import { briefingFrom, chartSheet, duties, flightFrom, readBriefing, worldStarts, type Duty, type WorldStart } from "./flightMenu";
-import { lossesFromLink, lossSignals } from "./losses";
-import { forgetWorld, isSceneLink, readWorld, worldAge, worldSummary } from "./worldStore";
+import { lossesFromLink } from "./losses";
+import { boardWords, opsRoom, type BoardWord, type LogLine } from "./opsRoom";
+import { roomSample } from "./roomSamples";
+import type { Signal } from "./sovietSignals";
+import { forgetWorld, isSceneLink, readWorld, worldAge, worldSummary, writeWorld } from "./worldStore";
 
 const LAST_FLIGHT = "buccaneer-briefing";
 const seaNames: Record<SeaState, string> = { calm: "Calm", breeze: "Breezy", rough: "Rough" };
+/** Written in wax pencil. Two that say the same are never the same picture. */
+const written = import.meta.glob<string>("./briefing/word-*.webp", { eager: true, import: "default" });
+const wordPicture = (word: BoardWord, row: number) => written[`./briefing/word-${word}${word === "ready" && row % 3 ? `-${row % 3 + 1}` : ""}.webp`];
+const pages = { today: "Flying", signals: "Signals", log: "Log book" };
+type Page = keyof typeof pages;
 const alertNames = { normal: "Theatre calm", raised: "Alert raised", high: "High alert" };
 
 export const needsAreaChoice = () => {
@@ -28,6 +36,9 @@ const plot = (east: number, north: number): [number, number] => [(east / 1000 - 
 
 const box = (attribute: string, id: string | number, label: string, note: string) =>
   `<button class="tick" data-${attribute}="${id}"><i></i><b>${label}</b><small>${note}</small></button>`;
+const el = (tag: string, className: string, ...inside: (string | Node)[]) => { const e = document.createElement(tag); e.className = className; e.append(...inside); return e; };
+const signalLine = ({ text, ago, precedence }: Signal) => el("li", precedence, ...(precedence === "routine" ? [] : [el("strong", "", precedence)]), text, ...(ago ? [el("small", "", ago)] : []));
+const logRow = ({ when, duty, result, remark, lost }: LogLine) => el("tr", lost ? "lost" : "", el("td", "", when), el("td", "", duty), ...(result ? [el("td", "", result)] : []), el("td", "", remark));
 const options = (names: Record<string, string>) => Object.entries(names).map(([id, label]) => `<option value="${id}">${label}</option>`).join("");
 
 /** The start menu. `current` is the flight in progress, when there is one to go back to. */
@@ -37,13 +48,14 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
   try { kept = localStorage.getItem(LAST_FLIGHT); } catch {}
   const last = readBriefing(kept), asked = readPlan(params);
   const brief = current ? briefingFrom(current, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
-  const saved = isSceneLink(params) ? undefined : worldSummary(readWorld());
+  const sample = worldSummary(roomSample(params.get("room")));
+  let saved = isSceneLink(params) ? sample : worldSummary(readWorld()), page: Page = "today";
   const overlay = document.createElement("dialog");
   overlay.className = "area-select";
   overlay.setAttribute("aria-label", "Start menu");
   overlay.innerHTML = `
     <div class="folder">
-    <div class="tab" aria-hidden="true">Flight briefing</div>
+    <nav class="tabs" role="tablist">${Object.entries(pages).map(([id, name]) => `<button class="tab" role="tab" id="tab-${id}" aria-controls="page-${id}" data-open="${id}"><b>${name}</b></button>`).join("")}</nav>
     <header><h2>Northern Spear</h2><i class="stamp" aria-hidden="true">Restricted</i></header>
     <div class="chart">
       <img src="${morayChart}" alt="">
@@ -55,12 +67,13 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
       </svg>
       <span>Contains OS data © Crown copyright and database right 2026</span>
     </div>
+    <dl class="board" aria-label="State board"></dl>
     <div class="sheet"><i class="clip" aria-hidden="true"></i>
     <div class="choices">
-      <div class="page">
+      <div class="page" id="page-today" role="tabpanel" aria-labelledby="tab-today">
         <div class="top-line"><p class="situation"></p><button class="afresh">Start a new world</button></div>
         <ul class="signals"></ul>
-        <section><h3>Today</h3><div class="ticks">${Object.entries(duties).map(([id, d]) => box("objective", id, d.label, d.note)).join("")}</div></section>
+        <section><h3>Flying programme</h3><div class="ticks">${Object.entries(duties).map(([id, d]) => box("objective", id, d.label, d.note)).join("")}</div></section>
         <section><h3>Start from</h3><div class="ticks starts">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
       </div>
       <section class="fit"><button class="fit-line" aria-expanded="false" aria-controls="fit-form"><b></b><small>Change</small></button>
@@ -69,6 +82,8 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
           <label>Sky <select data-set="weather">${options(skies)}</select></label>
           <label>Sea <select data-set="sea">${options(Object.fromEntries(seaStates.map(s => [s, seaNames[s]])))}</select></label>
         </div></section>
+      <div class="page" id="page-signals" role="tabpanel" aria-labelledby="tab-signals"></div>
+      <div class="page" id="page-log" role="tabpanel" aria-labelledby="tab-log"></div>
     </div>
     <footer>${current ? "<button data-back>Back to flight</button>" : ""}<button data-fly><b></b></button></footer>
     </div><i class="pencil" aria-hidden="true"></i></div>
@@ -84,12 +99,33 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     const world = saved;
     for (const key of ["objective", "start", "loadout"] as const)
       for (const b of all(`button[data-${key}]`)) b.setAttribute("aria-pressed", String(b.dataset[key] === String(brief[key])));
-    get(".afresh").hidden = !world;
-    get(".situation").textContent = world ? [world.time < 60 ? "Just begun" : worldAge(world.time) + " flown", alertNames[world.alert], ...world.stopped.map(id => `${contacts[id as Contact]?.name ?? "Cruiser"} stopped`)].join(" · ")
+    const room = world?.room ?? opsRoom({ theatre: { losses: lossesFromLink(params.get("lost")) }, soviet: { age: 0, notes: [] } }, worldAge);
+    overlay.dataset.alert = room.alert;
+    overlay.dataset.page = page;
+    get(".stamp").textContent = room.alert === "normal" ? "Restricted" : "Secret";
+    for (const tab of all("[data-open]")) {
+      const open = tab.dataset.open === page;
+      tab.setAttribute("aria-selected", String(open));
+      tab.tabIndex = open ? 0 : -1;
+      get(`#page-${tab.dataset.open}`).hidden = !open;
+    }
+    get(".fit").hidden = page !== "today";
+    get(".afresh").hidden = !world || !!sample;
+    get(".situation").textContent = world ? [world.time < 60 ? "Just begun" : worldAge(world.time) + " flown", alertNames[room.alert], ...world.stopped.map(id => `${contacts[id as Contact]?.name ?? "Cruiser"} stopped`)].join(" · ")
       : "A new world. It carries on from one flight to the next.";
-    const signals = world?.signals ?? lossSignals(lossesFromLink(params.get("lost")), 0);
-    get(".signals").hidden = !signals.length;
-    get(".signals").replaceChildren(...signals.map(line => Object.assign(document.createElement("li"), { textContent: line })));
+    get(".board").replaceChildren(...room.board.map(({ name, word }, row) => {
+      const picture = Object.assign(new Image(), { src: wordPicture(word, row), alt: boardWords[word] });
+      return el("div", "", el("dt", "", name), el("dd", "", picture));
+    }));
+    // The most pressing of the news comes first here. The signals page has it all, in order.
+    const news = [...room.signals].sort((a, b) => Number(b.precedence === "immediate") - Number(a.precedence === "immediate"));
+    get(".signals").hidden = !news.length;
+    get(".signals").replaceChildren(...news.slice(0, 3).map(signalLine));
+    const groups: [string, Signal[]][] = [["From Command", room.signals.filter(s => !s.ago)], ["While you were away", room.signals.filter(s => s.fresh)], ["Earlier", room.signals.filter(s => s.ago && !s.fresh)]];
+    get("#page-signals").replaceChildren(...(room.signals.length ? groups.filter(([, list]) => list.length).map(([title, list]) => el("section", "", el("h3", "", title), el("ul", "signals", ...list.map(signalLine)))) : [el("p", "nothing", "Nothing to report. All quiet.")]));
+    const table = (title: string, rows: LogLine[], heads: string[], none: string) => el("section", "", el("h3", "", title), rows.length ? el("table", "", el("thead", "", el("tr", "", ...heads.map(h => el("th", "", h)))), el("tbody", "", ...rows.map(logRow))) : el("p", "nothing", none));
+    get("#page-log").replaceChildren(table("Exercises", room.exercises, ["Hours", "Exercise", "Result", "Remarks"], "None flown yet."),
+      ...(room.totals.length ? [el("p", "totals", room.totals.join(" · "))] : []), table("Real calls", room.calls, ["When", "Contact", "Remarks"], "None yet."));
     get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
     get(".fit-line b").textContent = `${brief.loadout} bombs · ${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
 
@@ -107,6 +143,16 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     mark("jet", jet);
   }
 
+  const turnTo = (to: Page) => { page = to; paint(); get(".choices").scrollTop = 0; };
+  for (const tab of all("[data-open]")) {
+    tab.onclick = () => turnTo(tab.dataset.open as Page);
+    tab.onkeydown = e => {
+      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0, names = Object.keys(pages) as Page[];
+      if (!step) return;
+      turnTo(names[(names.indexOf(page) + step + names.length) % names.length]);
+      get(`[data-open=${page}]`).focus();
+    };
+  }
   const pick = (selector: string, set: (b: HTMLElement) => void) => { for (const b of all(selector)) b.onclick = () => { set(b); paint(); }; };
   pick("button[data-objective]", b => { brief.objective = b.dataset.objective as Duty; });
   pick("button[data-start]", b => { brief.start = b.dataset.start as WorldStart; });
@@ -149,4 +195,12 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
   overlay.showModal();
   new ResizeObserver(paint).observe(chart);
   get("[data-fly]").focus();
+  // The hours since the last flight are lived now, so that the room can tell of them. If the player is quicker, the flight does it.
+  if (saved && !current && !sample) void import("./morayWorld").then(({ liveOn }) => {
+    const next = overlay.isConnected ? liveOn(readWorld(), Math.random()) : undefined;
+    if (!next) return;
+    writeWorld(next);
+    saved = worldSummary(next);
+    paint();
+  }).catch(error => console.warn("The world could not be moved on.", error));
 }

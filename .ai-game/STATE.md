@@ -1032,3 +1032,9 @@ Checked by unit tests, by the running theatre in tests, and in headless Chrome, 
 Pass condition: what either side loses in a skirmish is missing from the saved world for several flights; the menu, the radio and what Command asks for all show it; the player always has an aircraft; old saves still open.
 
 Checked by unit tests, including 14 saved flights in a row where the menu and the flight had to agree each time. In 300 simulated fights with nobody helping, she shot the Nimrod down in roughly a third; with a player within 5 NM, never. All amounts are the agents' guesses. Limits: only the Nimrod and the player's Buccaneer can be lost, and no shells are drawn around the Nimrod. User verdict pending.
+
+## E27.1 Operations room · 2026-12-30
+
+Pass condition: the menu looks different after a quiet spell and after an incident, without meters; one tap still starts a flight; readable on a phone.
+
+Checked by unit tests and in headless Chrome at 1440x900, 390x763, 844x390 and 320x568, on two made-up worlds and one saved world, whose hours between flights were lived once and not again on reload. At 320x568 the starting places need scrolling, though the button to fly does not. Not seen on a real phone. All 551 tests pass. User verdict pending.

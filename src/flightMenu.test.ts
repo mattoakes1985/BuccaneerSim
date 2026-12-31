@@ -23,7 +23,7 @@ test("the last flight is remembered, and damaged notes fall back", () => {
 });
 test("the menu reports the alert state, and calm for older saves", () => {
   const save = { version: 1, time: 90, ships: {} };
-  assert.equal(worldSummary(JSON.stringify(save))!.alert, "normal");
-  assert.equal(worldSummary(JSON.stringify({ ...save, theatre: { alert: "raised" } }))!.alert, "raised");
-  assert.equal(worldSummary(JSON.stringify({ ...save, theatre: { alert: "odd" } }))!.alert, "normal");
+  assert.equal(worldSummary(JSON.stringify(save))!.room.alert, "normal");
+  assert.equal(worldSummary(JSON.stringify({ ...save, theatre: { alert: "raised" } }))!.room.alert, "raised");
+  assert.equal(worldSummary(JSON.stringify({ ...save, theatre: { alert: "odd" } }))!.room.alert, "normal");
 });

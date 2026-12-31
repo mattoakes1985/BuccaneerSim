@@ -153,7 +153,7 @@ export function clearTheStart(world: World, start: (time: number) => FlightState
 export interface FlownWorld {
   time: number;
   aircraft: readonly { id: string; state: AutonomousAircraft }[];
-  ships: readonly PatrolShip[];
+  ships: readonly (Pick<PatrolShip, "id" | "trackTime"> & ShipDamage)[];
   cruiser: SurfaceShip;
   stocks: { fuelStockKg: number; storeStock: number };
   theatre: TheatreState;
@@ -270,7 +270,7 @@ function readSoviet(s: Fields, time: number): SovietState {
         ...maybe(v, "heeded", () => flag(v, "heeded")), ...maybe(v, "provoked", () => flag(v, "provoked")), ...maybe(v, "uncleared", () => flag(v, "uncleared")) }; }),
       ...maybe(c, "station", () => { const at = fields(c.station, "station"); return { north: num(at, "north", -200_000, 200_000), east: num(at, "east", -200_000, 200_000) }; }) },
     notes: s.notes.map(item => { const n = fields(item, "note"); return { at: num(n, "at", 0, AGE), note: oneOf(n, "note", NOTES), ...maybe(n, "after", () => oneOf(n, "after", VERDICTS)) }; }),
-    ...maybe(s, "caughtUp", () => num(s, "caughtUp", 0, time)),
+    ...maybe(s, "caughtUp", () => num(s, "caughtUp", 0, time)), ...maybe(s, "leftAt", () => num(s, "leftAt", 0, age)),
   };
 }
 
@@ -353,6 +353,19 @@ function read(text: string): World {
     entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
   }
   return world;
+}
+
+/** The same between-flights hours that a new flight would live through, lived as the start menu opens so that it can tell of them. Nothing if they have been. */
+export function liveOn(text: string | undefined, luck: number): string | undefined {
+  const world = restoreWorld(text);
+  if (!world?.saved || !world.cruiser) return undefined;
+  const before = world.saved.soviet.caughtUp;
+  repairShips(world);
+  liveBetweenFlights(world, luck);
+  const { time, aircraft, cruiser, navigation, stocks, saved: { theatre, soviet, measures, radio } } = world;
+  if (soviet.leftAt === undefined || soviet.caughtUp === before) return undefined;
+  return saveWorld(world, { time, aircraft: aircraft.filter(a => !missing(theatre.losses).has(a.id)), cruiser, theatre, soviet, measures, radio, navigation,
+    ships: contactIds.map(id => ({ id, trackTime: world.ships[id], ...world.damage[id] })), stocks: { fuelStockKg: stocks.fuelKg, storeStock: Math.floor(stocks.stores) } });
 }
 
 /** The saved world, or nothing if there is none or any part of it cannot be used. */

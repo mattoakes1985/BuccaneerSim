@@ -85,6 +85,8 @@ export interface SovietState {
   notes: { at: number; note: Note; /** How the last Bear had fared, where that made this likelier. */ after?: Verdict }[];
   /** World time up to which the time between flights has been lived. */
   caughtUp?: number;
+  /** Their clock when the last flight ended. */
+  leftAt?: number;
 }
 /** `player` on `left`: the player's shadowing is why she went. */
 export type SovietEvent = { type: "met" | "turnedBack" | "unanswered" | "pressed"; who: string } | { type: "left"; who: string; player: boolean };
@@ -520,6 +522,7 @@ export function passTime(soviet: SovietState, hours: number, time: number, minds
     setAim(soviet, "watch");
   }
   if (ship && !soviet.ship.station) soviet.ship.station = newStation(soviet, "watch");
+  soviet.leftAt = soviet.age;
   const seconds = hours * 3600, dt = 0.25;
   // Her saved track counts only time the world has seen.
   const trackTime = ship?.trackTime;
