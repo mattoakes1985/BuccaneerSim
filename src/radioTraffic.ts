@@ -54,8 +54,9 @@ export interface RadioWorld {
   tracks: readonly RadarTrack[];
   /** Ships the listener might recognise by eye. */
   ships?: readonly { id: string; north: number; east: number; altitude?: number }[];
-  /** What the listener is doing. On an exercise, real calls open with "no duff". One on the way to land, or already on a call, is not sent to look at anything else. */
-  busy?: "exercise" | "engaged";
+  /** What the listener is doing. On an exercise, real calls open with "no duff". One on the way to land, or already on a call, is not sent to look at anything else.
+   * "undisturbed" is an exercise that the controller is leaving alone. */
+  busy?: "exercise" | "undisturbed" | "engaged";
   /** The listener is about to land on a deck that is in use. */
   foulDeck?: boolean;
 }
@@ -185,6 +186,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   /** When radar last had something to say to other aircraft, and who has taken off without checking in yet. */
   let chatterAt = -Infinity;
   const departed = new Set<string>();
+  /** Contacts that the patrols have passed on among themselves without troubling the listener, who was on an exercise. */
+  const unmentioned = new Set<string>();
   /** When the listener was last asked to find each ship. */
   const foundAt = new Map<string, number>();
   const asked: { request: RadioRequest; alert?: string }[] = [];
@@ -339,7 +342,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   }
 
   /** Who is being called, and that the call is real when they are on an exercise. */
-  const hail = () => ["player", ...(world.busy === "exercise" ? ["noDuff"] : [])];
+  const exercising = () => world.busy === "exercise" || world.busy === "undisturbed";
+  const hail = () => ["player", ...(exercising() ? ["noDuff"] : [])];
 
   /** The controller asks the listener to find a ship, or to stay with her. The position is the last the station holds. */
   function shipOrder(kind: OrderKind, id: string) {
@@ -529,6 +533,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       if (!fightersAfter(id)) for (const set of [settled, looking, requested, left]) set.delete(id);
       reported.delete(id);
       called.delete(id);
+      unmentioned.delete(id);
       courses.delete(id);
     }
 
@@ -548,7 +553,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
         if (call(from, "contact", [line(from, listener.stationId, "player", "keepClear")], 30, "prompt")) { requested.add(t.id); left.add(t.id); }
         return;
       }
-      const { identity } = options.strangers![t.id], fresh = !reported.has(t.id), miles = Math.max(1, Math.round(t.rangeNm)), bearing = Math.round(t.bearing) % 360;
+      const { identity } = options.strangers![t.id], fresh = !reported.has(t.id) || unmentioned.has(t.id), miles = Math.max(1, Math.round(t.rangeNm)), bearing = Math.round(t.bearing) % 360;
       const steer = own && stranger(t.id) && (t.surface || look || looking.has(t.id)) ? interceptHeading(own, t) : undefined;
       const last = called.get(t.id), course = compass(Math.atan2(t.eastMps, t.northMps));
       const height = !last || Math.abs(t.altitudeFt - last.altitudeFt) >= SAME_FEET, turned = !last || turn(course, last.heading) >= SAME_HEADING;
@@ -562,6 +567,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       if (!accepted) return;
       if (fresh && t.surface && stranger(t.id) && world.busy !== "engaged") foundAt.set(t.id, time);
       if (news) { requested.add(t.id); if (!look) left.add(t.id); }
+      unmentioned.delete(t.id);
       reported.set(t.id, time);
       called.set(t.id, { at: time, bearing: t.bearing, rangeNm: t.rangeNm, own: !!own, heading: turned ? course : last!.heading, altitudeFt: height ? t.altitudeFt : last!.altitudeFt });
     };
@@ -582,7 +588,10 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       }
       return last.own !== !!own || Math.abs(t.rangeNm - last.rangeNm) >= Math.max(MOVED_NM, last.rangeNm * MOVED_SHARE) || turn(last.bearing, t.bearing) >= MOVED_DEGREES;
     };
-    const next = contacts.find(t => !reported.has(t.id)) ?? contacts.find(due);
+    /** On an exercise the listener hears only what they are being asked to do something about. */
+    const wanted = (t: typeof contacts[number]) => !exercising() || (world.busy === "exercise" && stranger(t.id) && (t.surface || (covered(t) && firstThere(own!, t))));
+    for (const t of contacts) if (!reported.has(t.id) && !wanted(t)) { unmentioned.add(t.id); reported.set(t.id, time); }
+    const worth = contacts.filter(wanted), next = worth.find(t => !reported.has(t.id) || unmentioned.has(t.id)) ?? worth.find(due);
     if (next) report(next);
   }
 
@@ -793,7 +802,7 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       if (!talkdown()) landing();
       for (const { id, state: s } of world.aircraft) seen.set(id, snapshot(s));
     },
-    memory: (): RadioMemory => ({ known: [...known], reported: Object.fromEntries(reported) }),
+    memory: (): RadioMemory => ({ known: [...known], reported: Object.fromEntries([...reported].filter(([id]) => !unmentioned.has(id))) }),
     /** What the controller calls an aircraft nobody recognised at first. Undefined for the rest. */
     strangerName,
     report(events: readonly TheatreEvent[]): void { pending.push(...events); },

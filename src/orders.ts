@@ -37,6 +37,11 @@ export interface OrderInput {
   attack: boolean;
 }
 
+/**
+ * How long a crew on an exercise is left alone on average, by alert state. It is only a chance that they are asked: there must also be something to
+ * ask about. Most exercises should run to the end (Matt, 2026-12-31: "get interrupted almost immediately").
+ */
+export const UNDISTURBED_SECONDS = { normal: 3600, raised: 2700, high: 2100 };
 /** Near enough to shadow, and for how long. */
 export const SHADOW_NM = 5, SHADOW_SECONDS = 240;
 /** How long an order waits: for an answer, for the player to get there, and for them to come back after leaving. */
