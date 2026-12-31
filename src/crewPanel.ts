@@ -66,7 +66,8 @@ export function createCrewPanel(
     until = 0,
     radioUntil = 0,
     holding = true,
-    navAvailable = false;
+    navAvailable = false,
+    inBack = false;
   const panel = document.createElement("div");
   panel.className = "crew-panel";
   panel.innerHTML =
@@ -460,6 +461,8 @@ export function createCrewPanel(
     /** The runway being landed on, if landing at an airfield is the objective. */
     get landing() { return stores?.objective === "lossiemouth" ? landing() : undefined; },
     assign,
+    /** The player is the navigator, so nobody needs to give them bearings. Warnings and orders still come through. */
+    seat(back: boolean): void { inBack = back; if (back) clear(); },
     /** Controller buttons. True when this panel used the press. */
     command(id: InputCommand): boolean {
       if (id !== "runway") return false;
@@ -546,7 +549,7 @@ export function createCrewPanel(
       }
       if (holding) return;
       const message = radio.update(state, stores, guide);
-      if (message) deliver(message);
+      if (message && !inBack) deliver(message);
       else if (!caption.hidden && state.simulationTime >= until) clear();
       else if (!caption.hidden) captionText.update(state.simulationTime);
       const call = nextTransmission?.(state.simulationTime, { busy: !caption.hidden, routine: radio.mode !== "quiet" || stores.talkdown || (!!awaiting && state.simulationTime < awaiting.until) });
