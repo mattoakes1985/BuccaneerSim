@@ -15,6 +15,7 @@ import numpy as np
 from piper import PiperVoice, SynthesisConfig
 
 SPEAKER = "p287"  # Yorkshire. Not used by any radio station.
+PILOT = "p226"  # Surrey. The same man answers the radio as Jackal One, in build-radio.py.
 root = Path(__file__).resolve().parents[1]
 model = Path(sys.argv[1])
 voice = PiperVoice.load(model)
@@ -25,9 +26,9 @@ URGENT = {"release", "low", "bolter", "around", "gunRadar", "shooting", "keepTur
 
 
 def take(key, line, speaker):
-    number = re.match(r"(steer|then|last)\d", key)
+    number = re.match(r"(steer|then|last|pilotOnto|pilotEnd)\d", key)
     spoken = line.replace("Lossie", "Lossy")
-    if re.match(r"(then|last|runway)\d", key):
+    if re.match(r"(then|last|runway|pilotOnto)\d", key):
         spoken = spoken.replace("nine", "niner")
     pace = .84 if key in URGENT else .9 if number else .94
     config = SynthesisConfig(speaker_id=speakers[speaker], length_scale=pace,
@@ -38,7 +39,7 @@ def take(key, line, speaker):
     level = np.sqrt(np.mean(audio[:len(audio) // step * step].reshape(-1, step) ** 2, axis=1))
     loud = np.flatnonzero(level > .06 * level.max())
     # Numbers run into each other. Other lines leave a short natural breath.
-    before, after = (.01, .03) if re.match(r"(steer|then)\d", key) else (.02, .12)
+    before, after = (.01, .03) if re.match(r"(steer|then|pilotOnto)\d", key) else (.02, .12)
     audio = audio[max(0, int(loud[0] * step - before * rate)):int((loud[-1] + 1) * step + after * rate)].copy()
     audio = np.tanh(1.2 * audio * .12 / np.sqrt(np.mean(audio[abs(audio) > .012] ** 2)))
     audio[:100] *= np.linspace(0, 1, 100)
@@ -70,7 +71,7 @@ if "--missing" in sys.argv:
 for key, line in lines.items():
     if key in index:
         continue
-    audio = take(key, line, SPEAKER)
+    audio = take(key, line, PILOT if key.startswith("pilot") else SPEAKER)
     index[key] = dict(at=round(cursor / rate, 5), seconds=round(len(audio) / rate, 5))
     track += [audio, np.zeros(2400)]
     cursor += len(audio) + 2400

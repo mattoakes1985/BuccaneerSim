@@ -463,6 +463,8 @@ export function createCrewPanel(
     assign,
     /** The player is the navigator, so nobody needs to give them bearings. Warnings and orders still come through. */
     seat(back: boolean): void { inBack = back; if (back) clear(); },
+    /** The pilot, when the player is the navigator. */
+    pilot(reply: Reply): void { if (!holding) deliver(reply); },
     /** Controller buttons. True when this panel used the press. */
     command(id: InputCommand): boolean {
       if (id !== "runway") return false;

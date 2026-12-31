@@ -927,7 +927,8 @@ async function start(): Promise<void> {
     if (enabled) touch?.reset();
   };
   /** The Buccaneer's back seat. `&seat=back` begins there. */
-  const seat = panel && !phantom ? createNavigatorSeat({ map: () => map, ground: groundHeight, coarse: (north, east) => terrain.coarseHeight(east, north), changed: inBack => {
+  const seat = panel && !phantom ? createNavigatorSeat({ map: () => map, ground: groundHeight, coarse: (north, east) => terrain.coarseHeight(east, north),
+    speak: reply => panel.pilot(reply), airbrake: out => { session.flight = selectConfiguration(session.flight, { airbrake: out }); }, changed: inBack => {
     panel.seat(inBack);
     if (inBack) {
       setCruisePilot(false);
