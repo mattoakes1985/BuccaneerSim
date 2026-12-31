@@ -5,6 +5,8 @@ Updated 2026-12-31. This is the short handover, not a historical log.
 Northern Spear (working title): evolve the existing browser Buccaneer simulator into a persistent British Cold War aviation theatre. Preserve the playable Buccaneer and browser-first performance. What the game is: [DIRECTION.md](DIRECTION.md). What comes next: the order at the top of [Roadmap II](plans/northern-spear-roadmap.md).
 
 ## Current milestone
+Buccaneer pilot cockpit detail pass, in visual review on `codex/buccaneer-port-cockpit`. The existing cockpit shape gains a weathered windscreen strip, an opaque port sill joint and more densely fitted port console plates. See [asset notes and reference photos](../public/cockpit/README.md#port-console-and-sill-detail).
+
 E16.2 Soviet Badger, in review on `claude/project-thread-cvji0z`: a second Soviet aircraft with plans of its own, `badger` beside `bear` on the Soviet state. `src/badgerPatrol.ts` holds how it flies and `isSovietAircraft`; `AircraftType` in `src/sovietForces.ts` is where another type would go. See [soviet-forces.md](../docs/soviet-forces.md#what-they-do). `?badger=0`, `?inspect=badger`. User flight pending. Next: Il-38, or a pair of Badgers.
 
 E14.1 navigator's seat, first version merged in PR #128: `src/navigatorSeat.ts` is the station, `src/orderedPilot.ts` the pilot who flies its orders, `src/surfaceRadar.ts` the radar. `&seat=back`, or `/` in flight. See [navigators-seat.md](../docs/navigators-seat.md). Matt flew it on 2026-12-31: the pilot ignored orders and said nothing, and the station needs a real cockpit. `orderedPilot.ts` now flies orders up to 1,000 ft above the ground and uses the airbrakes; `src/pilotCalls.ts` is his voice. A modelled rear cockpit is being built separately. Then radar fixes.

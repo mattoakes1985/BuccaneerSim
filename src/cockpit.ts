@@ -863,20 +863,27 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
   const updaters: Array<(state: FlightState) => void> = [];
   let current: Alerts | undefined;
   const load = async (): Promise<void> => {
-    const [result, moving, reference] = await Promise.all([
+    const [result, moving, reference, portDetails] = await Promise.all([
       loadAsset("/cockpit/buccaneer-cockpit.glb", url => ImportMeshAsync(url, scene)),
       fetchAsset("/cockpit/buccaneer-cockpit.json", r => r.json() as Promise<MovingPart[]>),
       layout ? loadAsset("/cockpit/pilot-instruments.glb", url => ImportMeshAsync(url, scene)).catch(error => {
         console.warn("Using the fitted cockpit instrument assemblies", error);
         return null;
       }) : null,
+      layout ? loadAsset("/cockpit/buccaneer-port-details.glb", url => ImportMeshAsync(url, scene)).catch(error => {
+        console.warn("Using the standard Buccaneer port console finish", error);
+        return null;
+      }) : null,
     ]);
     const referenceMeshes = reference?.meshes.filter((mesh): mesh is Mesh =>
       mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
-    if (reference) {
-      const referenceRoot = reference.meshes[0];
-      for (const child of referenceRoot.getChildren()) (child as TransformNode).parent = model;
-      referenceRoot.dispose(true);
+    const detailMeshes = portDetails?.meshes.filter((mesh): mesh is Mesh =>
+      mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
+    for (const overlay of [reference, portDetails]) {
+      if (!overlay) continue;
+      const overlayRoot = overlay.meshes[0];
+      for (const child of overlayRoot.getChildren()) child.parent = model;
+      overlayRoot.dispose(true);
     }
     const authored = referenceMeshes.length > 0;
     const loaderRoot = result.meshes[0];
@@ -970,7 +977,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
     const mounts = new Map<number, MountedDial>();
-    const frames = [...referenceMeshes, ...buildFrames(scene, model, mounts, layout, authored), ...buildPanelPlate(scene, model, layout)];
+    const frames = [...referenceMeshes, ...detailMeshes, ...buildFrames(scene, model, mounts, layout, authored), ...buildPanelPlate(scene, model, layout)];
     if (!authored) frames.push(...buildGaugeEars(scene, model, layout));
     const dials = buildDials(scene, model, mounts, layout, authored);
     updaters.push(dials.update);

@@ -37,3 +37,16 @@ Rebuild from the repository root with Python 3 and NumPy:
 ```sh
 python3 scripts/build-cockpit-windscreen.py
 ```
+
+
+## Port console and sill detail
+
+`buccaneer-port-details.glb` is original Blender art for the detailed pilot station. It adds
+separate console plates, controls, wear at the windscreen retaining strip, and a sill closure
+fitted to the existing cabin and throttle sweep. One baked 1024 × 1024 atlas carries paint,
+exposed metal, edge scuffs and contact shading. The editable source is
+[buccaneer-port-details.blend](../../assets/buccaneer-port-details.blend).
+
+Martin Laurance's [front view](https://www.flickr.com/photos/martster/8326151494) and
+[side-wall view](https://www.flickr.com/photos/martster/8325111647) of XZ431 were visual references.
+The arrangement is fitted to the simulator's existing pilot station.
