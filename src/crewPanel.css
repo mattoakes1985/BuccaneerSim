@@ -391,3 +391,13 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 .is-touch .radio-caption.overheard { border-left-color: #93a3a8; }
 /* A radio call names its station, and the edge colour tells the two apart. */
 .is-touch .radio-caption::before { content: none; }
+
+/* The Phantom's dials fill the middle of the panel to its foot, so in its cockpit voices go on the dark wall to the left of it. The view
+   is as tall as the window, so the panel's edge is a share of the height. A second voice goes on the wall to the right. */
+@media (min-aspect-ratio: 8/5) {
+  body.is-phantom.is-pilot-view:not(.is-touch, .map-full) :is(.radio-caption, .nav-caption) { left: 16px; right: auto; bottom: 16px; transform: none; box-sizing: border-box; max-width: calc(50vw - 42vh - 28px); text-align: left; text-wrap: pretty; }
+  body.is-phantom.is-pilot-view:not(.is-touch, .map-full):has(.nav-caption:not([hidden])) .radio-caption { left: auto; right: 16px; }
+  /* The small map has the left corner. */
+  body.is-phantom.is-pilot-view.has-map:not(.is-touch, .map-full) :is(.radio-caption, .nav-caption) { left: auto; right: 16px; }
+  body.is-phantom.is-pilot-view.has-map:not(.is-touch, .map-full):has(.nav-caption:not([hidden])) .radio-caption { left: 16px; right: auto; bottom: 254px; }
+}
