@@ -29,9 +29,11 @@ export interface Mark { name: string; bearing: number; nm: number; /** Seconds s
 export const createStores = (
   objective: Objective = "target",
   selected: StrikeId = "alpha",
-  loadout: Loadout = defaultLoadout,
+  loadout: Loadout | 0 = defaultLoadout,
 ) => ({
-  stations: stations.slice(-loadout),
+  stations: loadout ? stations.slice(-loadout) : [],
+  /** She can carry bombs and work from Ark Royal. Not so for the Phantom. */
+  striker: loadout > 0,
   rounds: Array.from({ length: loadout }, createStrikeMission),
   remaining: loadout as number,
   bay: createBay(),

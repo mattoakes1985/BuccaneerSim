@@ -7,11 +7,11 @@ import { PostProcess } from "@babylonjs/core/PostProcesses/postProcess";
 import type { Camera } from "@babylonjs/core/Cameras/camera";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 
+/** Where the hot gas leaves, in aircraft space, and which way it goes. */
+export interface NozzleLayout { port: Vector3; starboard: Vector3; aft: Vector3 }
 // Ring centres in aircraft space, measured on the mounted manilov.ap GLB.
 // Its centreline is slightly offset and yawed relative to the flight axes.
-const port = new Vector3(-1.57, -0.41, -4.42);
-const starboard = new Vector3(1.00, -0.41, -4.52);
-const aft = new Vector3(-0.035, 0, -1);
+const BUCCANEER: NozzleLayout = { port: new Vector3(-1.57, -0.41, -4.42), starboard: new Vector3(1.00, -0.41, -4.52), aft: new Vector3(-0.035, 0, -1) };
 
 // Both shaders work in units of screen height. Each endpoint carries its
 // perspective scale (screen heights per metre), so the plume widens towards
@@ -111,7 +111,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
 }`;
 
 /** Refract the finished scene without rendering the terrain a second time. */
-export function createExhaust(camera: Camera, aircraft: TransformNode) {
+export function createExhaust(camera: Camera, aircraft: TransformNode, { port, starboard, aft } = BUCCANEER) {
   const scene = camera.getScene();
   const engine = scene.getEngine();
   const data = new Uint8Array(64 * 64 * 4);
@@ -132,8 +132,8 @@ export function createExhaust(camera: Camera, aircraft: TransformNode) {
   let power = 0, time = 0, visibility = 0, attached = false;
   let slot: number | undefined;
   const hinges = aircraft.getChildTransformNodes();
-  const left = hinges.find(node => node.name === "brakeL")!;
-  const right = hinges.find(node => node.name === "brakeR")!;
+  const left = hinges.find(node => node.name === "brakeL");
+  const right = hinges.find(node => node.name === "brakeR");
   // Tip offsets are in the GLB's reflected local X coordinates.
   const leftTip = new Vector3(-.39, .06, -2.56);
   const rightTip = new Vector3(.39, .06, -2.56);
@@ -151,9 +151,14 @@ export function createExhaust(camera: Camera, aircraft: TransformNode) {
     project("rightStart", starboard);
     project("rightEnd", starboard.add(trail));
     const cameraView = camera.getViewMatrix();
+    if (!left || !right) {
+      // Nothing hangs in the way, so the masked patch is put far off the screen.
+      for (const name of ["tail", "leftTip", "rightTip"]) effect.setFloat3(name, 100, 100, 1);
+    } else {
     project("tail", left.getAbsolutePosition().add(right.getAbsolutePosition()).scale(.5), cameraView);
     project("leftTip", leftTip, left.getWorldMatrix().multiply(cameraView));
     project("rightTip", rightTip, right.getWorldMatrix().multiply(cameraView));
+    }
     effect.setTexture("turbulence", noise);
     effect.setFloat3("flow", haze.width / haze.height, time * 0.24, visibility * (0.09 + 0.19 * power));
   };

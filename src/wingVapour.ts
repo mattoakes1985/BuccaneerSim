@@ -10,13 +10,13 @@ import type { Atmosphere } from "./atmosphere";
 
 // Trailing corners measured on the mounted exterior. Two short ribbons stay
 // behind in world space as the aircraft rolls, sampled on the fixed clock.
-const tips = [new Vector3(-7.10,-.27,-4.62), new Vector3(6.54,-.27,-5.11)];
+const BUCCANEER_TIPS = [new Vector3(-7.10,-.27,-4.62), new Vector3(6.54,-.27,-5.11)];
 const samples = 52;
 const across = [-1,-.38,0,.38,1];
 const profile = [0, .5, 1, .5, 0];
 const lanes = across.length;
 
-export function createWingVapour(camera: Camera, air: Pick<Atmosphere, "density">) {
+export function createWingVapour(camera: Camera, air: Pick<Atmosphere, "density">, tips: readonly Vector3[] = BUCCANEER_TIPS) {
   const scene = camera.getScene();
   const mesh = new Mesh("wingtip-vortices", scene);
   const mat = new StandardMaterial("condensation", scene);

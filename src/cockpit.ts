@@ -90,7 +90,7 @@ export const READINGS: Record<string, (s: FlightState, part: string) => number> 
 const flapFraction = (s: FlightState): number => s.flapPosition / (FLAP_SETTINGS.length - 1);
 
 /** Drawn over the world, so terrain can never poke through. Nothing but the cockpit uses this group. */
-const COCKPIT_GROUP = 1;
+export const COCKPIT_GROUP = 1;
 
 export interface PilotCockpit {
   /** Stays at the scene origin and only turns with the airframe. */
@@ -107,7 +107,7 @@ export interface PilotCockpit {
  * GPU positions are single precision, good to only a millimetre or two 16 km out. At arm's
  * length that shifts edges, print and shadows by visible amounts as the aircraft moves.
  */
-function createCockpitEye(scene: Scene): FreeCamera {
+export function createCockpitEye(scene: Scene): FreeCamera {
   const eye = new FreeCamera("cockpit-eye", Vector3.Zero(), scene, false);
   let world: Scene["activeCamera"] = null;
   const use = (camera: Scene["activeCamera"]): void => {
@@ -723,7 +723,7 @@ function buildFrames(scene: Scene, parent: TransformNode, mounts: Map<number, Mo
  * The cockpit has its own sun and sky fill, matching the world's directions, so that the canopy
  * frame and coaming cast shadows that move across the panel as the aircraft turns.
  */
-function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture): void {
+export function lightCockpit(scene: Scene, meshes: Mesh[], environment: RawCubeTexture): void {
   const worldSun = scene.getLightByName("sun") as DirectionalLight | null;
   const worldSky = scene.getLightByName("sky-fill");
   worldSun?.excludedMeshes.push(...meshes);

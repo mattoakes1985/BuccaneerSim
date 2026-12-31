@@ -62,6 +62,7 @@ const sighted = (stores: Stores) => stores.others.some(ship => ship.id === HULK 
 
 /** Ships that may be attacked: the cruiser once someone has said what she is, and practice ships only on a training flight. */
 function strikeChoices({ stores, contacts }: Situation): Choice[] {
+  if (!stores.striker) return [];
   return strikeShips(stores).flatMap((ship): Choice[] => {
     // Seen and recognised, she is attacked by name; until then she is only a report.
     if (ship.id === HULK) return "named" in ship && ship.named && !isFinite(ship.disabledAt) ? [{ key: "strike:" + HULK, label: "EXERCISE: ATTACK THE TARGET", point: HULK, task: { kind: "strike", ship: HULK } as const,
@@ -84,7 +85,7 @@ const arkChoice = (stores: Stores): Choice => ({ key: "ark", label: "LAND ON ARK
 
 /** Everything on offer: ships to find first, then attacks, places to land, and aircraft last. */
 export function allChoices(now: Situation): Choice[] {
-  const { stores, runways, carrier } = now, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
+  const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
   // In a fixed order, so that a button never moves from under a finger as distances change.
   const strangers = [...contacts].filter(c => !c.friendly).sort((a, b) => a.id < b.id ? -1 : 1);
   const fields = [...new Map(runways.map(r => [r.field.id, r.field])).values()];
@@ -100,7 +101,7 @@ export function allChoices(now: Situation): Choice[] {
 
 /** What can be done about one mark on the chart. */
 export function pointChoices(now: Situation, point: string): Choice[] {
-  const { stores, runways, carrier } = now, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
+  const { stores, runways } = now, carrier = now.carrier && stores.striker, contacts = now.contacts.filter(c => c.id !== HULK || !sighted(stores));
   return [
     ...contacts.filter(c => c.id === point).map(c => contactChoice(now, c)),
     ...strikeChoices(now).filter(c => c.point === point),

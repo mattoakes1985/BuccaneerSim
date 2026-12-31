@@ -1044,3 +1044,9 @@ Checked by unit tests and in headless Chrome at 1440x900, 390x763, 844x390 and 3
 Pass condition: on an ordinary flight the patrols give at least 70% of contact reports to the player, and the radio is no busier than before.
 
 Checked by unit tests and by four simulated 30-minute flights. Calls from Moray Radar, Watchman and Mariner went from about 51, 10 and 14 to about 26, 27 and 22. Airtime stayed about the same with the recorded lines: 33 to 35% before and after. Limits: Watchman's radar range is a guess and ignores sea clutter. User verdict pending.
+
+## E15.1 Flyable Phantom, first part · 2026-12-31
+
+Pass condition: chosen from the menu, the Phantom takes off, handles, lights reheat and lands; it does not fly like the Buccaneer; the Buccaneer's flight does not change.
+
+Checked by unit tests, by a fixed Buccaneer flight whose state hashes the same before and after, and in headless Chrome on the runway, in flight, on final approach and in the cockpit. The simulated Phantom leaves the ground in 563 m with reheat and 1,158 m without, reaches Mach 1.91 at 40,000 ft (published: 1.9) and approaches at 140 kt. Thrust lapse, drag, inertias and control figures are estimates tuned towards the published speeds, so agreeing with them is not independent evidence. Limits: no radar, weapons, exercises, orders or carrier work; US paint; flaps, ailerons, rudder and airbrakes do not move. User verdict pending.

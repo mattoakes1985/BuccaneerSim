@@ -121,7 +121,7 @@ export function createCrewPanel(
   const talkdown = (toShip = stores.objective === "ark") => {
     if (stores.talkdown && toShip === (stores.objective === "ark")) { stores.talkdown = false; clearRadio(); refresh(); return; }
     if (toShip) {
-      if (!flight.carrier || caught(flight)) return;
+      if (!flight.carrier || !stores.striker || caught(flight)) return;
       stores.objective = "ark";
       stores.talkdown = true;
       clear();
@@ -140,7 +140,7 @@ export function createCrewPanel(
   /** One button for controllers: the suggested runway first, then each of the others, then Ark Royal. */
   const nextRunway = () => {
     const all = landings(), at = stores.objective === "lossiemouth" ? all.findIndex(l => l.id === landing()?.id) : -1;
-    if (at === all.length - 1 && flight.carrier) assign({ kind: "ark" });
+    if (at === all.length - 1 && flight.carrier && stores.striker) assign({ kind: "ark" });
     else assign({ kind: "land", runway: all[(at + 1) % all.length].id });
   };
   const menu = document.createElement("section");
@@ -330,7 +330,7 @@ export function createCrewPanel(
         b.onclick=()=>{ if(!navAvailable) return; ask({position:station.id},station.id); showMenu(false); };
       }
       const toShip=station.id===ARK_STATION;
-      if((station.id==="moray-talkdown" || (toShip && flight.carrier)) && askStation){
+      if((station.id==="moray-talkdown" || (toShip && flight.carrier && stores.striker)) && askStation){
         const talking=stores.talkdown && toShip===(stores.objective==="ark");
         b.textContent=(talking ? "End talkdown" : "Request talkdown")+(toShip ? " · Ark Royal" : " · Airfield");
         b.disabled=toShip ? caught(flight) : flight.onGround;
@@ -515,18 +515,18 @@ export function createCrewPanel(
       wing.disabled = !canToggleWingFold(state);
       const wingAction = state.carrier?.wingFold?.selected ? "EXTEND WINGS" : "FOLD WINGS";
       if (wing.textContent !== wingAction) wing.textContent = wingAction;
-      const all = document.body.classList.contains("all-controls"), wanted = showWeapons(stores.objective, busy || ticks > 0);
+      const all = document.body.classList.contains("all-controls"), wanted = stores.striker && showWeapons(stores.objective, busy || ticks > 0);
       const ship = state.carrier && carrierPose(state.simulationTime);
       hookShown = showHook({ onGround: state.onGround, knots: state.indicatedAirspeedKnots, gearDown: state.gearDown, flapSetting: state.flapSetting, hookDown: !!state.carrier?.hook,
         landingOnCarrier: stores.objective === "ark", carrierMetres: ship && Math.hypot(ship.north - state.positionNed.x, ship.east - state.positionNed.y) }, hookShown);
-      hook.hidden = !(hookShown || all || ready || taxi || stopped);
+      hook.hidden = !stores.striker || !(hookShown || all || ready || taxi || stopped);
       if (!release) mode.hidden = bay.hidden = state.onGround || !wanted;
       else {
         release.disabled = !canRelease(stores, state);
-        const open = !state.onGround && ((armed && wanted) || all);
+        const open = !state.onGround && stores.striker && ((armed && wanted) || all);
         release.hidden = !open;
         document.getElementById("weapon-keys")!.hidden = !open;
-        weapons!.hidden = state.onGround || !(wanted || all);
+        weapons!.hidden = state.onGround || !stores.striker || !(wanted || all);
         const text = `WEAPONS ${stores.remaining} ${open ? "▴" : "▾"}`;
         if (weapons!.textContent !== text) weapons!.textContent = text;
         weapons!.classList.toggle("lit", open);

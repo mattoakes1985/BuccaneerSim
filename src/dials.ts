@@ -17,7 +17,7 @@ const PANEL_Z = SHROUD.panelZ;
 const DEG = Math.PI / 180;
 
 interface Hand { length: number; width: number; colour: Color3; tail?: number; angle: (s: FlightState) => number }
-interface Dial {
+export interface Dial {
   x: number; y: number; radius: number;
   /** Mounting plane, when not the panel (instruments standing on the shroud). */
   z?: number;
@@ -76,7 +76,7 @@ const base = (g: CanvasRenderingContext2D): void => {
   g.fillStyle = shade; g.fillRect(0, 0, 512, 512);
 };
 
-interface Gauge {
+export interface Gauge {
   x: number; y: number; radius: number;
   title: string; max: number; step: number; minorPerStep: number;
   /** Pointer sweep in degrees clockwise from 12 o'clock: start and end. */
@@ -113,7 +113,7 @@ const GAUGES: Gauge[] = [
   { ...FUEL_GAUGE, radius: 0.021, title: "FUEL", max: 100, step: 20, minorPerStep: 2, from: 20, to: 340, label: v => String(v / 10), value: s => 100 * s.fuelKg / FUEL_CAPACITY_KG },
 ];
 
-const DIALS: Dial[] = GAUGES.map(gauge => {
+export function gaugeDial(gauge: Gauge): Dial {
   const angle = ratio(gauge);
   const hands: Hand[] = [];
   if (gauge.turn) {
@@ -121,7 +121,8 @@ const DIALS: Dial[] = GAUGES.map(gauge => {
     hands.push(hand(WHITE, 0.55, 22, 0, s => gauge.value(s) * 3.6));
   } else hands.push(hand(WHITE, 0.88, 12, 0.18, angle));
   return { x: gauge.x, y: gauge.y, radius: gauge.radius, face: gaugeFace(gauge), hands };
-});
+}
+const DIALS: Dial[] = GAUGES.map(gaugeDial);
 
 DIALS.push(
   { // Clock.
@@ -179,7 +180,7 @@ const turnIndicator = (x: number, y: number, radius: number): Dial => ({
   },
   hands: [hand(ORANGE, 0.78, 22, 0.78, s => 90 + Math.max(-35, Math.min(35, s.angularVelocityBody.z * 57.3 / 3 * 20)))],
 });
-const horizon = (x: number, y: number, radius: number): Dial => ({
+export const horizon = (x: number, y: number, radius: number): Dial => ({
   x, y, radius, hands: [], window: HORIZON_WINDOW, face: horizonFace, overlay: aircraftSymbol,
   drive: (face, texture, s) => {
     const view = horizonView(s.pitchRadians, s.rollRadians);
@@ -187,7 +188,7 @@ const horizon = (x: number, y: number, radius: number): Dial => ({
     face.rotation.z = view.rotationZ;
   },
 });
-const compassCard = (x: number, y: number, radius: number): Dial => ({
+export const compassCard = (x: number, y: number, radius: number): Dial => ({
   x, y, radius, hands: [], card: s => -s.headingRadians / DEG,
   face: g => { base(g); ticks(g, 72, 6, 0, 360, n => { const d = n * 5; return d % 90 === 0 ? "NESW"[d / 90 % 4] : String(d / 10); }); },
   overlay: g => {
@@ -246,8 +247,8 @@ export function paintPanelDialContacts(g: CanvasRenderingContext2D, px: (x: numb
   }
 }
 
-/** Builds raised instruments and returns the per-frame update. */
-export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>, layout: boolean, authored: boolean): { meshes: Mesh[]; update: (s: FlightState) => void } {
+/** Builds raised instruments and returns the per-frame update. Another aircraft gives its own dials and the plane they all sit on. */
+export function buildDials(scene: Scene, parent: TransformNode, mounts: ReadonlyMap<number, MountedDial>, layout: boolean, authored: boolean, dials: readonly Dial[] = DIALS, plane?: number): { meshes: Mesh[]; update: (s: FlightState) => void } {
   const meshes: Mesh[] = [];
   const updaters: Array<(s: FlightState) => void> = [];
   const housing = new PBRMaterial("dial-housing", scene);
@@ -267,7 +268,7 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
     workedBezel.metallic = .38;
     workedBezel.roughness = .52;
   }
-  for (const [index, dial] of DIALS.entries()) {
+  for (const [index, dial] of dials.entries()) {
     const root = new Mesh(`dial-root-${index}`, scene);
     if (dial.z === TOP_Z) {
       const mount = mounts.get(dial.x);
@@ -277,8 +278,8 @@ export function buildDials(scene: Scene, parent: TransformNode, mounts: Readonly
       root.rotation.z = mount.roll ?? 0;
     } else {
       root.parent = parent;
-      const seat = !layout ? PANEL_Z : fitsInstrumentPlate(dial.x, dial.y) ? FITTED_PANEL_Z + .007
-        : dial.x === CLOCK.x && dial.y === CLOCK.y ? BACK_PANEL_Z + .007 : PANEL_Z;
+      const seat = plane ?? (!layout ? PANEL_Z : fitsInstrumentPlate(dial.x, dial.y) ? FITTED_PANEL_Z + .007
+        : dial.x === CLOCK.x && dial.y === CLOCK.y ? BACK_PANEL_Z + .007 : PANEL_Z);
       root.position.set(dial.x, dial.y, seat);
     }
     meshes.push(root);

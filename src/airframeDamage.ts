@@ -2,6 +2,7 @@
  * Damage to the player's aircraft: what causes it, and what it costs. The flight model reads the result and nothing else.
  * An undamaged aircraft has none of this, so it flies exactly as before. Every figure is a provisional game value.
  */
+import { definitionOf } from "./aircraftRegistry.ts";
 import { rotate, SIMULATION_STEP_SECONDS, type FlightState, type Vec3 } from "./simulation.ts";
 
 export interface AirframeDamage {
@@ -34,6 +35,7 @@ const BLAST_METRES = 45;
 /**
  * Displayed limits are +6 and -3.1 G. Full stick in trim reaches about 5 to 6 G. Trim left over
  * from take-off adds to it, for about 8 G at high speed, and holding nose-up trim as well gives nearly 9.
+ * These are the Buccaneer's; another aircraft may give its own in `gLimits`.
  * Nothing is strained below `high`; beyond it she takes `limit` G-seconds, with a warning, before anything bends.
  */
 const STRAIN = { high: 7.5, low: -5, limit: 2, easePerSecond: 1 };
@@ -52,7 +54,8 @@ export function stepAirframeDamage(state: FlightState, before: FlightState, impa
       controls: upTo(0.5 * force, was.controls), leak: upTo(4 * force, was.leak) });
   }
   if (!state.onGround) {
-    const excess = Math.max(state.loadFactor - STRAIN.high, STRAIN.low - state.loadFactor), held = state.airframe?.strain ?? 0;
+    const { bendHigh: high = STRAIN.high, bendLow: low = STRAIN.low } = definitionOf(state).gLimits ?? {};
+    const excess = Math.max(state.loadFactor - high, low - state.loadFactor), held = state.airframe?.strain ?? 0;
     if (excess > 0 || held) {
       const strain = Math.max(0, Math.min(STRAIN.limit, held + (excess > 0 ? excess : -STRAIN.easePerSecond) * SIMULATION_STEP_SECONDS));
       state.airframe = { ...(state.airframe ?? soundAirframe()), strain };

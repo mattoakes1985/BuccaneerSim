@@ -18,9 +18,9 @@ const PIXELS_PER_METRE = 6;
  * where the shadow falls. The hit point and plane are smoothed over time, so the shadow glides over the terrain
  * instead of jittering, and a plane cannot be torn by small bumps the way a per-vertex drape was.
  */
-export function createAircraftShadow(scene: Scene, ground: (x: number, z: number) => number, sunDirection: Vector3, ocean?: Atmosphere): (aircraft: TransformNode) => void {
+export function createAircraftShadow(scene: Scene, ground: (x: number, z: number) => number, sunDirection: Vector3, ocean?: Atmosphere, outline = OUTLINE): (aircraft: TransformNode) => void {
   const sun = sunDirection.normalizeToNew();
-  const xs = OUTLINE.map(p => p[0]), zs = OUTLINE.map(p => p[1]);
+  const xs = outline.map(p => p[0]), zs = outline.map(p => p[1]);
   const minX = Math.min(...xs) - PAD, maxX = Math.max(...xs) + PAD, minZ = Math.min(...zs) - PAD, maxZ = Math.max(...zs) + PAD;
   // Low resolution and blurred: a shadow cast by a low sun is soft-edged.
   const width = Math.round((maxX - minX) * PIXELS_PER_METRE), height = Math.round((maxZ - minZ) * PIXELS_PER_METRE);
@@ -33,7 +33,7 @@ export function createAircraftShadow(scene: Scene, ground: (x: number, z: number
   ctx.shadowOffsetX = width * 2;
   ctx.fillStyle = "#000";
   ctx.beginPath();
-  OUTLINE.forEach(([x, z], i) => {
+  outline.forEach(([x, z], i) => {
     const u = (x - minX) * PIXELS_PER_METRE - width * 2, v = (z - minZ) * PIXELS_PER_METRE;
     if (i === 0) ctx.moveTo(u, v); else ctx.lineTo(u, v);
   });

@@ -32,6 +32,8 @@ export type Weather = keyof typeof skies;
 export const defaultWeather: Weather = "broken";
 
 export interface Plan {
+  /** Left out for the Buccaneer, so links and notes from before there was a choice still hold. */
+  aircraft?: "phantom";
   weather?: Weather;
   sea?: SeaState;
   loadout?: Loadout;
@@ -63,7 +65,13 @@ export function readPlan(params: URLSearchParams): Plan {
   if (sea) plan.sea = sea;
   const weather = params.get("weather");
   if (weather && Object.hasOwn(skies, weather)) plan.weather = weather as Weather;
-  return plan;
+  return params.get("aircraft") === "phantom" ? phantomPlan(plan) : plan;
+}
+
+/** The Phantom flies from airfields, and has nothing to attack with yet. */
+export function phantomPlan<T extends Pick<Plan, "start" | "objective">>(plan: T): T & { aircraft: "phantom" } {
+  const start = plan.start === "deck" || plan.start === "approach" ? "runway" : plan.start;
+  return { ...plan, aircraft: "phantom", start, objective: plan.objective === "lossiemouth" ? "lossiemouth" : "free" };
 }
 
 export function setWeather(url: URL, plan: Plan) {
@@ -74,6 +82,8 @@ export function setWeather(url: URL, plan: Plan) {
 export function setPlan(url: URL, plan: Plan) {
   setWeather(url, plan);
   url.searchParams.delete("carrier");
+  if (plan.aircraft) url.searchParams.set("aircraft", plan.aircraft);
+  else url.searchParams.delete("aircraft");
   if (plan.sea) url.searchParams.set("sea", plan.sea);
   else url.searchParams.delete("sea");
   if (plan.loadout) url.searchParams.set("loadout", String(plan.loadout));

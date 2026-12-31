@@ -9,7 +9,7 @@ import "./areaSelect.css";
 import { contacts, type Contact } from "./fleet";
 import { regionFor } from "./regions";
 import { carrierPose } from "./carrier";
-import { briefingFrom, chartSheet, duties, flightFrom, readBriefing, worldStarts, type Duty, type WorldStart } from "./flightMenu";
+import { aircraft, briefingFrom, chartSheet, chooseAircraft, duties, flightFrom, offered, readBriefing, worldStarts, type AircraftChoice, type Duty, type WorldStart } from "./flightMenu";
 import { lossesFromLink } from "./losses";
 import { boardWords, opsRoom, type BoardWord, type LogLine } from "./opsRoom";
 import { roomSample } from "./roomSamples";
@@ -47,7 +47,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
   let kept: string | null = null;
   try { kept = localStorage.getItem(LAST_FLIGHT); } catch {}
   const last = readBriefing(kept), asked = readPlan(params);
-  const brief = current ? briefingFrom(current, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
+  let brief = current ? briefingFrom(current, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
   const sample = worldSummary(roomSample(params.get("room")));
   let saved = isSceneLink(params) ? sample : worldSummary(readWorld()), page: Page = "today";
   const overlay = document.createElement("dialog");
@@ -73,6 +73,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
       <div class="page" id="page-today" role="tabpanel" aria-labelledby="tab-today">
         <div class="top-line"><p class="situation"></p><button class="afresh">Start a new world</button></div>
         <ul class="signals"></ul>
+        <section><h3>Aircraft</h3><div class="ticks">${Object.entries(aircraft).map(([id, a]) => box("aircraft", id, a.label, a.note)).join("")}</div></section>
         <section><h3>Flying programme</h3><div class="ticks">${Object.entries(duties).map(([id, d]) => box("objective", id, d.label, d.note)).join("")}</div></section>
         <section><h3>Start from</h3><div class="ticks starts">${Object.entries(worldStarts).map(([id, s]) => box("start", id, s.label, s.note)).join("")}</div></section>
       </div>
@@ -97,8 +98,13 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
 
   function paint() {
     const world = saved;
-    for (const key of ["objective", "start", "loadout"] as const)
-      for (const b of all(`button[data-${key}]`)) b.setAttribute("aria-pressed", String(b.dataset[key] === String(brief[key])));
+    const chosen = { ...brief, aircraft: brief.aircraft ?? "buccaneer" };
+    for (const key of ["aircraft", "objective", "start", "loadout"] as const)
+      for (const b of all(`button[data-${key}]`)) {
+        b.setAttribute("aria-pressed", String(b.dataset[key] === String(chosen[key])));
+        (b as HTMLButtonElement).disabled = !offered(brief, b.dataset[key]!);
+      }
+    get("#fit-form .ticks").hidden = !!brief.aircraft;
     const room = world?.room ?? opsRoom({ theatre: { losses: lossesFromLink(params.get("lost")) }, soviet: { age: 0, notes: [] } }, worldAge);
     overlay.dataset.alert = room.alert;
     overlay.dataset.page = page;
@@ -127,7 +133,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     get("#page-log").replaceChildren(table("Exercises", room.exercises, ["Hours", "Exercise", "Result", "Remarks"], "None flown yet."),
       ...(room.totals.length ? [el("p", "totals", room.totals.join(" · "))] : []), table("Real calls", room.calls, ["When", "Contact", "Remarks"], "None yet."));
     get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
-    get(".fit-line b").textContent = `${brief.loadout} bombs · ${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
+    get(".fit-line b").textContent = `${brief.aircraft ? "" : `${brief.loadout} bombs · `}${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
 
     const pose = carrierPose(world?.time ?? 0), ark = plot(pose.east, pose.north), heading = pose.heading * 180 / Math.PI;
     const air = regionFor("moray").airStart;
@@ -154,6 +160,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     };
   }
   const pick = (selector: string, set: (b: HTMLElement) => void) => { for (const b of all(selector)) b.onclick = () => { set(b); paint(); }; };
+  pick("button[data-aircraft]", b => { brief = chooseAircraft(brief, b.dataset.aircraft as AircraftChoice); });
   pick("button[data-objective]", b => { brief.objective = b.dataset.objective as Duty; });
   pick("button[data-start]", b => { brief.start = b.dataset.start as WorldStart; });
   pick("button[data-loadout]", b => { brief.loadout = loadouts.find(n => String(n) === b.dataset.loadout)!; });

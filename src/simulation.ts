@@ -1,13 +1,14 @@
 import type { AirframeDamage } from "./airframeDamage.ts";
 import type { Lost } from "./crash.ts";
 import { buccaneerDefinition } from "./aircraftDefinitions/buccaneer.ts";
-import type { AircraftDefinition } from "./aircraftDefinitions/types.ts";
+import type { AircraftDefinition, Curve } from "./aircraftDefinitions/types.ts";
 export { FLAP_SETTINGS, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG } from "./aircraftDefinitions/buccaneer.ts";
 import { ANGLE, CAT_END, CAT_START, CAT_X, DECK, EXIT_SPEED, carrierPose, deckPoint, deckVelocity, localPoint,
   finalApproach, landingPoint, overDeck, recovery, yawRate, type CarrierStart, type CarrierState } from "./carrier.ts";
 
 /**
- * Deterministic six-degree-of-freedom Buccaneer S.2B model.
+ * Deterministic six-degree-of-freedom flight model, first made for the Buccaneer S.2B.
+ * Other aircraft give their own definition; see docs/phantom.md for the Phantom. The notes below are the Buccaneer's.
  *
  * The state is expressed in a local North/East/Down (NED) frame and body axes
  * are forward/right/down. Provenance of the numbers:
@@ -69,6 +70,12 @@ export interface FlightState extends Configuration {
   airframe?: AirframeDamage;
   /** Set when the aircraft has crashed. It stays where it is until a new flight. */
   lost?: Lost;
+  /** Which aircraft this is, from the registry. Absent for the Buccaneer. */
+  aircraft?: string;
+  /** Reheat burning, 0 to 1, for aircraft that have it. */
+  reheat?: number;
+  /** Seconds the lever has been pushed against the reheat stop. */
+  detent?: number;
   simulationTime: number;
   massKg: number;
   /** Usable fuel, included in massKg. */
@@ -141,6 +148,10 @@ export const flatFlightEnvironment: FlightEnvironment = Object.freeze({ groundHe
 /** Create once per aircraft definition, not per frame. Keep states with their originating model. */
 export function createFlightModel(definition: AircraftDefinition) {
   const { FLAP_SETTINGS, wingAreaSquareMetres, wingSpanMetres, meanChordMetres, maxThrustNewtons, TAKEOFF_MASS_KG, CRUISE_MASS_KG, FUEL_CAPACITY_KG, ZERO_FUEL_MASS_KG, fuelKgPerNewtonSecond, inertiaAtTakeoffKgM2, throttleRatePerSecond, pitchTrimRatePerSecond, trimLimits, pitchStiffness, elevatorPower, maximumStickGearing, gearingExponent, aileronPower, gearStaticDeflection, gearHeight, mainGearX, gearContacts, bellyContacts, gearStiffness, gearDamping, maximumGearTravel, rollingResistance, brakingGrip, tyreSideGrip, maximumSteeringRadians, steeringWashoutMps, liftCurve } = definition;
+  const { reheat, drag, lateral, thrustLapse, gearingReferenceMps = 90, standardAtmosphere = false } = definition;
+  /** Lever position for full dry power. */
+  const dryLever = reheat?.detent ?? 1;
+  const identity = definition.id === buccaneerDefinition.id ? {} : { aircraft: definition.id };
   const gravity = 9.80665;
   const seaLevelDensityKgM3 = 1.225;
   const seaLevelPressurePascals = 101_325;
@@ -211,6 +222,7 @@ export function createFlightModel(definition: AircraftDefinition) {
   }
 
   function airDensity(altitudeMeters: number): number {
+    if (standardAtmosphere) return altitudeMeters < 11_000 ? seaLevelDensityKgM3 * (1 - 2.25577e-5 * altitudeMeters) ** 4.2559 : 0.3639 * Math.exp((11_000 - altitudeMeters) / 6_341.6);
     return clamp(seaLevelDensityKgM3 * Math.exp(-Math.max(-600, altitudeMeters) / 8_500), 0.34, 1.36);
   }
 
@@ -221,7 +233,9 @@ export function createFlightModel(definition: AircraftDefinition) {
     const staticPressure = airDensity(altitudeMeters) * specificGasConstant * temperature;
     const soundSpeed = Math.sqrt(heatCapacityRatio * specificGasConstant * temperature);
     const mach = trueSpeedMps / soundSpeed;
-    const impactPressure = staticPressure * (Math.pow(1 + 0.2 * mach * mach, 3.5) - 1);
+    const impactPressure = staticPressure * (standardAtmosphere && mach > 1
+      ? Math.pow(1.2 * mach * mach, 3.5) * Math.pow(6 / (7 * mach * mach - 1), 2.5) - 1 // Rayleigh, behind the shock
+      : Math.pow(1 + 0.2 * mach * mach, 3.5) - 1);
     const indicatedSpeedMps = Math.sqrt(5 * (seaLevelTemperatureKelvin * heatCapacityRatio * specificGasConstant)
       * (Math.pow(impactPressure / seaLevelPressurePascals + 1, 2 / 7) - 1));
     return indicatedSpeedMps * 1.943844;
@@ -249,7 +263,7 @@ export function createFlightModel(definition: AircraftDefinition) {
     };
   }
 
-  interface AeroConfiguration { liftIncrement: number; dragIncrement: number; pitchMoment: number; }
+  interface AeroConfiguration { flaps: number; liftIncrement: number; dragIncrement: number; pitchMoment: number; }
 
   function aeroConfiguration(state: Pick<FlightState, "flapPosition" | "blow" | "gearPosition" | "airbrakePosition">): AeroConfiguration {
     const lower = FLAP_SETTINGS[Math.floor(state.flapPosition)];
@@ -257,6 +271,7 @@ export function createFlightModel(definition: AircraftDefinition) {
     const amount = state.flapPosition - Math.floor(state.flapPosition);
     const mix = (pick: (setting: typeof FLAP_SETTINGS[number]) => number): number => pick(lower) + (pick(upper) - pick(lower)) * amount;
     return {
+      flaps: Math.min(1, state.flapPosition),
       liftIncrement: mix(setting => setting.lift + (state.blow ? setting.blowLift : 0)),
       dragIncrement: mix(setting => setting.drag) + 0.025 * state.gearPosition + 0.075 * state.airbrakePosition,
       pitchMoment: mix(setting => setting.pitchMoment),
@@ -275,7 +290,7 @@ export function createFlightModel(definition: AircraftDefinition) {
   }
 
   function liftAndDrag(alpha: number, qHat: number, configuration: AeroConfiguration, mach: number, relief = 0): { lift: number; drag: number } {
-    const inducedFactor = 0.11;
+    const inducedFactor = drag ? interpolateCurve(drag.induced, mach) : 0.11;
     const liftAt = (angle: number) => clamp(interpolateCurve(liftCurve, angle * 180 / Math.PI) + configuration.liftIncrement + qHat * 1.2, -1.15, 2.0);
     const freeLift = liftAt(alpha);
     // Less downwash increases effective incidence. Re-use the existing lift
@@ -284,14 +299,14 @@ export function createFlightModel(definition: AircraftDefinition) {
     // of the ideal downwash correction is added (estimated from D1 and D2).
     const incidenceGain = 0.45;
     const lift = relief > 0 ? liftAt(alpha + incidenceGain * relief * inducedFactor * freeLift) : freeLift;
-    const waveDrag = 2 * Math.max(0, mach - 0.84) ** 2;
-    return { lift, drag: 0.023 + (1 - relief) * inducedFactor * lift * lift + waveDrag + configuration.dragIncrement };
+    const waveDrag = drag ? interpolateCurve(drag.wave, mach) : 2 * Math.max(0, mach - 0.84) ** 2;
+    return { lift, drag: (drag?.zeroLift ?? 0.023) + (1 - relief) * inducedFactor * lift * lift + waveDrag + configuration.dragIncrement };
   }
 
   /** Artificial feel: the same stick travel commands less tailplane as speed rises. */
   const stickGearing = (speedMps: number, altitudeMeters: number): number => {
     const equivalentSpeed = speedMps * Math.sqrt(airDensity(altitudeMeters) / seaLevelDensityKgM3);
-    return maximumStickGearing * Math.min(1, (90 / Math.max(equivalentSpeed, 1)) ** gearingExponent);
+    return maximumStickGearing * Math.min(1, (gearingReferenceMps / Math.max(equivalentSpeed, 1)) ** gearingExponent);
   };
 
   function aerodynamicModel(
@@ -327,9 +342,13 @@ export function createFlightModel(definition: AircraftDefinition) {
     });
 
     // Strong rate damping keeps binary keyboard input flyable; these terms are estimates.
-    const rollCoefficient = -0.032 * beta - 2.2 * pHat + 0.08 * rHat + aileronPower * aileron + 0.0015 * rudder;
+    const { dihedral = 0.032, rollDamping = 2.2, rudderYaw = 0.022 } = lateral ?? {};
+    const share = lateral ? 1 + (lateral.flapsDownShare - 1) * configuration.flaps : 0, degrees = Math.abs(alpha) * 180 / Math.PI;
+    const worth = lateral ? 1 - share * (1 - interpolateCurve(lateral.aileronWorth, degrees)) : 1;
+    const adverse = lateral ? share * interpolateCurve(lateral.adverseYaw, degrees) : 0.004;
+    const rollCoefficient = -dihedral * beta - rollDamping * pHat + 0.08 * rHat + aileronPower * worth * aileron + 0.0015 * rudder;
     const pitchCoefficient = configuration.pitchMoment - pitchStiffness * alpha - 18.0 * qHat + elevatorPower * elevator;
-    const yawCoefficient = 0.13 * beta - 0.035 * pHat - 1.05 * rHat - 0.004 * aileron + 0.022 * rudder;
+    const yawCoefficient = 0.13 * beta - 0.035 * pHat - 1.05 * rHat - adverse * aileron + rudderYaw * rudder;
     const momentBody = {
       x: qS * wingSpanMetres * rollCoefficient,
       y: qS * meanChordMetres * pitchCoefficient,
@@ -339,10 +358,17 @@ export function createFlightModel(definition: AircraftDefinition) {
   }
 
   function availableThrust(altitudeMeters: number, speedMps: number): number {
+    if (thrustLapse) return maxThrustNewtons * lapse(thrustLapse.dry, altitudeMeters, speedMps);
     const densityFactor = clamp(airDensity(altitudeMeters) / seaLevelDensityKgM3, 0.48, 1.05);
     const speedFactor = clamp(1.06 - speedMps / 730, 0.58, 1.06);
     return maxThrustNewtons * densityFactor * speedFactor;
   }
+
+  const lapse = (curve: Curve, altitudeMeters: number, speedMps: number): number =>
+    Math.min(1.05, airDensity(altitudeMeters) / seaLevelDensityKgM3) ** (thrustLapse?.densityExponent ?? 1) * interpolateCurve(curve, speedMps / soundSpeedAt(altitudeMeters));
+  /** Thrust added by reheat, on top of the dry engines. */
+  const reheatThrust = (burning: number, altitudeMeters: number, speedMps: number): number =>
+    reheat && thrustLapse ? reheat.thrustNewtons * burning * lapse(thrustLapse.reheat, altitudeMeters, speedMps) : 0;
 
   /**
    * Thrust rises faster than lever position, as a jet's does with RPM: the top of the lever matters most.
@@ -381,7 +407,7 @@ export function createFlightModel(definition: AircraftDefinition) {
       if (qS * coefficients.lift + thrust * Math.sin(alpha) > massKg * gravity * Math.cos(descent)) high = alpha;
       else low = alpha;
     }
-    const throttle = clamp(Math.max(0, (thrust / availableThrust(altitudeMetres, speedMps) - 0.035) / 0.965) ** (1 / THRUST_EXPONENT), 0, 1);
+    const throttle = dryLever * clamp(Math.max(0, (thrust / availableThrust(altitudeMetres, speedMps) - 0.035) / 0.965) ** (1 / THRUST_EXPONENT), 0, 1);
     return { angleOfAttackRadians: (low + high) / 2, pitchTrim: clamp(pitchTrim, ...trimLimits), throttle };
   }
 
@@ -517,6 +543,7 @@ export function createFlightModel(definition: AircraftDefinition) {
       { x: 0, y: Math.sin(halfPitch), z: 0, w: Math.cos(halfPitch) },
     );
     return withTelemetry({
+      ...identity,
       simulationTime: options.simulationTime ?? 0,
       massKg,
       fuelKg: clamp(massKg - ZERO_FUEL_MASS_KG, 0, FUEL_CAPACITY_KG),
@@ -544,7 +571,7 @@ export function createFlightModel(definition: AircraftDefinition) {
       pitchTrim,
       trimReferenceMps: speed,
       throttle,
-      engineSpool: throttle,
+      engineSpool: throttle / dryLever,
       onGround: runwayStart,
     }, undefined, runwayStart ? { groundHeightMetres: () => runwayGroundHeightMetres } : flatFlightEnvironment);
   }
@@ -575,18 +602,18 @@ export function createFlightModel(definition: AircraftDefinition) {
   }
 
   function createFinalFlight(final: Omit<ReturnType<typeof finalApproach>, "simulationTime"> & { simulationTime?: number }, elevation: number): FlightState {
-    const massKg = 15_500;
-    const state = createFlightState("airborne", 0, { ...final, massKg, gearDown: true, blow: true, flapSetting: 4 });
+    const massKg = definition.landingMassKg ?? 15_500;
+    const state = createFlightState("airborne", 0, { ...final, massKg, gearDown: true, blow: !definition.automaticBlow, flapSetting: FLAP_SETTINGS.length - 1 });
     // Trim near mid-descent density to offset lift increasing towards sea level. No corrections after spawn.
     // Weight is taken at mid-descent too, as fuel burns off on the way down.
     const midAltitude = elevation + 0.56 * (final.altitudeMetres - elevation);
     const seconds = (final.altitudeMetres - elevation) / (final.speedMps * Math.sin(final.descent));
-    const approachThrust = engineThrust(levelTrim(final.speedMps, midAltitude, massKg, state, final.descent).throttle, midAltitude, final.speedMps);
+    const approachThrust = engineThrust(levelTrim(final.speedMps, midAltitude, massKg, state, final.descent).throttle / dryLever, midAltitude, final.speedMps);
     const midMassKg = massKg - approachThrust * fuelKgPerNewtonSecond * seconds / 2;
     const trim = levelTrim(final.speedMps, midAltitude, midMassKg, state, final.descent);
     const velocityNed = scale(state.velocityNed, Math.cos(final.descent));
     velocityNed.z = final.speedMps * Math.sin(final.descent);
-    return withTelemetry({ ...state, velocityNed, throttle: trim.throttle, engineSpool: trim.throttle,
+    return withTelemetry({ ...state, velocityNed, throttle: trim.throttle, engineSpool: trim.throttle / dryLever,
       pitchTrim: trim.pitchTrim, elevator: trim.pitchTrim,
       orientation: deckOrientation(final.headingRadians, trim.angleOfAttackRadians - final.descent) });
   }
@@ -652,7 +679,7 @@ export function createFlightModel(definition: AircraftDefinition) {
       ...state,
       gearDown: state.onGround ? state.gearDown : change.gearDown ?? state.gearDown,
       flapSetting: Math.round(clamp(change.flapSetting ?? state.flapSetting, 0, FLAP_SETTINGS.length - 1)),
-      blow: change.blow ?? state.blow,
+      blow: definition.automaticBlow ? false : change.blow ?? state.blow,
       airbrake: change.airbrake ?? state.airbrake,
     };
   }
@@ -680,8 +707,19 @@ export function createFlightModel(definition: AircraftDefinition) {
       if (carrier.phase !== "flying" && carrier.phase !== "bolter" && carrier.phase !== "taxi") return restrainedFlight(previous, carrier, step);
     }
     const throttleLimit = folding ? 0 : (fold?.position ? 0.30 : 1);
-    const throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, throttleLimit);
-    const engineSpool = approach(previous.engineSpool, previous.fuelKg > 0 ? throttle : 0, previous.fuelKg > 0 && throttle > previous.engineSpool ? 2.25 : 0.82, step);
+    let throttle = clamp(previous.throttle + input.throttle * throttleRatePerSecond * step, 0, throttleLimit);
+    let burning = 0, detent = 0;
+    if (reheat) {
+      // A stop at full dry power, so that reheat is only lit on purpose.
+      if (previous.throttle <= dryLever && throttle > dryLever) {
+        detent = (previous.detent ?? 0) + step;
+        if (detent < reheat.detentSeconds) throttle = dryLever;
+      }
+      const wanted = throttle > dryLever && previous.engineSpool > 0.95 && previous.fuelKg > 0 ? reheat.minimum + (1 - reheat.minimum) * (throttle - dryLever) / (1 - dryLever) : 0;
+      burning = travel(previous.reheat ?? 0, wanted, wanted > (previous.reheat ?? 0) ? 0.8 : 3);
+    }
+    const spoolWanted = Math.min(1, throttle / dryLever);
+    const engineSpool = approach(previous.engineSpool, previous.fuelKg > 0 ? spoolWanted : 0, previous.fuelKg > 0 && spoolWanted > previous.engineSpool ? 2.25 : 0.82, step);
     const velocityBody = rotateInverse(previous.orientation, previous.velocityNed);
     const gearing = stickGearing(length(velocityBody), -previous.positionNed.z);
     const pitchTrim = clamp(previous.pitchTrim + input.pitchTrim * pitchTrimRatePerSecond * Math.max(0.2, gearing) * step, ...trimLimits);
@@ -710,8 +748,9 @@ export function createFlightModel(definition: AircraftDefinition) {
     const aero = aerodynamicModel(velocityBody, previous.angularVelocityBody, elevator, aileron, rudder, -previous.positionNed.z, configuration, clearance);
     const ground = groundReaction(previous, input, surface);
     const thrust = previous.fuelKg > 0 ? engineThrust(engineSpool, -previous.positionNed.z, length(velocityBody)) * (1 - (hurt?.engine ?? 0)) : 0;
-    const fuelKg = Math.max(0, burn(previous.fuelKg, thrust, step) - (hurt?.leak ?? 0) * step);
-    const forceBody = add(add(aero.forceBody, { x: thrust, y: 0, z: 0 }), ground.forceBody);
+    const boost = previous.fuelKg > 0 ? reheatThrust(burning, -previous.positionNed.z, length(velocityBody)) * (1 - (hurt?.engine ?? 0)) : 0;
+    const fuelKg = Math.max(0, burn(previous.fuelKg, thrust + boost * (reheat?.fuelKgPerNewtonSecond ?? 0) / fuelKgPerNewtonSecond, step) - (hurt?.leak ?? 0) * step);
+    const forceBody = add(add(aero.forceBody, { x: thrust + boost, y: 0, z: 0 }), ground.forceBody);
     const forceNed = add(rotate(previous.orientation, forceBody), { x: 0, y: 0, z: previous.massKg * gravity });
     const velocityNed = add(previous.velocityNed, scale(forceNed, step / previous.massKg));
     const positionNed = add(previous.positionNed, scale(velocityNed, step));
@@ -733,6 +772,8 @@ export function createFlightModel(definition: AircraftDefinition) {
     const angularVelocityBody = add(previous.angularVelocityBody, scale(angularAcceleration, step));
     const orientation = integrateOrientation(previous.orientation, angularVelocityBody, step);
     const unresolved = {
+      ...identity,
+      ...(reheat ? { reheat: burning, detent } : {}),
       simulationTime: previous.simulationTime + step,
       massKg: previous.massKg - (previous.fuelKg - fuelKg),
       fuelKg,
@@ -823,7 +864,7 @@ export function createFlightModel(definition: AircraftDefinition) {
     };
   }
 
-  return { rotate, groundEffectRelief, levelTrim, createFlightState, createCarrierFlight, createFinalFlight, selectConfiguration, stepFlight, advanceFixedStep, flightPresentation };
+  return { definition, dryLever, rotate, groundEffectRelief, levelTrim, createFlightState, createCarrierFlight, createFinalFlight, selectConfiguration, stepFlight, advanceFixedStep, flightPresentation };
 }
 
 /** Backwards-compatible Buccaneer entry points. */
