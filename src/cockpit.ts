@@ -869,7 +869,7 @@ function removeLegacyFittings(meshes: readonly AbstractMesh[], observerFitted: b
   }
 }
 
-export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): PilotCockpit {
+export function createPilotCockpit(scene: Scene, environment: RawCubeTexture, lowMemory = false): PilotCockpit {
   const root = new TransformNode("pilot-cockpit", scene);
   const layout = usesDetailedCockpit(new URLSearchParams(location.search));
   // Model frame to cockpit frame: z forward, enlarged about the eye.
@@ -983,6 +983,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       const src = mat.albedoTexture as Texture | null;
       if (!src) continue;
       mat.albedoColor = new Color3(atlasTint.r, atlasTint.g, atlasTint.b);
+      if (lowMemory) continue;
       const raw = await read(src);
       if (!raw) continue;
       const body = bodyLuma(raw.bytes);
