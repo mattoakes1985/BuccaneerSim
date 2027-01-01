@@ -836,6 +836,9 @@ function removeLegacyFittings(meshes: readonly AbstractMesh[], observerFitted: b
       lo.x > -.39 && hi.x < .36 &&
       ((lo.y < .075 && hi.y > 1.45) || (hi.y > 1.37 && hi.y < 1.40));
     const linerBatch = observerFitted && lo.x < -.70 && hi.x > .70 && hi.y > 1.12 && hi.y < 1.20;
+    // The forward-facing observer bow is a band within the shared canopy skin.
+    const canopyBatch = observerFitted && lo.z < -8.5 && hi.z > -3.1 && hi.y > 1.56 &&
+      lo.x > -.51 && hi.x < .46;
     const within = (v: number): number => {
       const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
       if (seatBatch && z > -4.40) return GAUGE_REMNANTS.length;
@@ -843,6 +846,7 @@ function removeLegacyFittings(meshes: readonly AbstractMesh[], observerFitted: b
       if (linerBatch && x > -.29 && x < .29 && y > .30 && z > -4.50 && z < -3.70) {
         return GAUGE_REMNANTS.length + 1;
       }
+      if (canopyBatch && y > .85 && z > -4.78 && z < -4.43) return GAUGE_REMNANTS.length + 2;
       return GAUGE_REMNANTS.findIndex(([left, right, bottom, top, back, front]) => {
         return x >= left && x <= right && y >= bottom && y <= top && z >= back && z <= front;
       });
