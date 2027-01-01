@@ -100,28 +100,62 @@ export function createTouchControls(command: CommandSink): TouchControls {
     document.addEventListener("visibilitychange", () => { if (document.hidden) release(true); });
   }
 
-  // Start only on the visible ring. Use the initial touch as neutral so an
-  // off-centre press doesn't jerk the aircraft. Capture allows a longer drag.
+  // Start on the ring and use the initial contact as neutral. Touch events
+  // stay targeted at the original element even when the finger leaves the ring.
   const ring = get(".t-ring"), knob = get(".t-knob");
-  let stick: { id: number; x: number; y: number; pitch: number; roll: number } | null = null;
+  let stick: { source: "touch" | "pointer"; id: number; x: number; y: number; pitch: number; roll: number } | null = null;
   const releaseStick = (): void => { stick = null; knob.style.transform = ""; ring.classList.remove("is-held"); };
-  ring.addEventListener("pointerdown", (event) => {
-    if (stick) return;
-    event.preventDefault();
-    ring.setPointerCapture(event.pointerId);
-    stick = { id: event.pointerId, x: event.clientX, y: event.clientY, pitch: 0, roll: 0 };
+  const startStick = (source: "touch" | "pointer", id: number, x: number, y: number): void => {
+    stick = { source, id, x, y, pitch: 0, roll: 0 };
+    knob.style.transform = "";
     ring.classList.add("is-held");
-  });
-  ring.addEventListener("pointermove", (event) => {
-    if (stick?.id !== event.pointerId) return;
-    const dx = event.clientX - stick.x, dy = event.clientY - stick.y;
+  };
+  const moveStick = (x: number, y: number): void => {
+    if (!stick) return;
+    const dx = x - stick.x, dy = y - stick.y;
     const over = Math.max(1, Math.hypot(dx, dy) / STICK_RADIUS);
     knob.style.transform = `translate(${dx / over}px, ${dy / over}px)`;
     Object.assign(stick, stickDemand(dx, dy));
-  });
-  for (const end of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-    ring.addEventListener(end, (event) => { if (stick?.id === event.pointerId) releaseStick(); });
+  };
+
+  const checkStickTouch = (event: TouchEvent): void => {
+    if (stick?.source !== "touch") return;
+    const id = stick.id;
+    if (!Array.from(event.touches).some(touch => touch.identifier === id)) releaseStick();
+  };
+  // Reconcile against the browser's active contacts on any touch event. A new
+  // contact can recover the stick even if Safari never delivered the old end.
+  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) {
+    document.addEventListener(type, checkStickTouch, { capture: true, passive: true });
   }
+  ring.addEventListener("touchstart", (event) => {
+    event.preventDefault();
+    if (stick) return;
+    const touch = event.changedTouches[0];
+    if (touch) startStick("touch", touch.identifier, touch.clientX, touch.clientY);
+  }, { passive: false });
+  ring.addEventListener("touchmove", (event) => {
+    if (stick?.source !== "touch") return;
+    const id = stick.id;
+    const touch = Array.from(event.changedTouches).find(contact => contact.identifier === id);
+    if (touch) moveStick(touch.clientX, touch.clientY);
+  }, { passive: true });
+
+  ring.addEventListener("pointerdown", (event) => {
+    if (stick || event.pointerType === "touch" || event.button !== 0) return;
+    event.preventDefault();
+    ring.setPointerCapture(event.pointerId);
+    startStick("pointer", event.pointerId, event.clientX, event.clientY);
+  });
+  ring.addEventListener("pointermove", (event) => {
+    if (stick?.source === "pointer" && stick.id === event.pointerId) moveStick(event.clientX, event.clientY);
+  });
+  const endPointerStick = (event: PointerEvent): void => {
+    if (stick?.source === "pointer" && stick.id === event.pointerId) releaseStick();
+  };
+  document.addEventListener("pointerup", endPointerStick, true);
+  document.addEventListener("pointercancel", endPointerStick, true);
+  ring.addEventListener("lostpointercapture", endPointerStick);
 
   const lever = get(".t-lever"), blow = get("[data-tap=KeyB]");
   let target: number | null = null;
@@ -135,6 +169,8 @@ export function createTouchControls(command: CommandSink): TouchControls {
   // A long press must not select text or open a menu; a hidden page must not leave a control held.
   for (const type of ["contextmenu", "selectstart"]) document.addEventListener(type, (event) => event.preventDefault());
   window.addEventListener("blur", releaseStick);
+  window.addEventListener("pagehide", releaseStick);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseStick(); });
   // Full screen where the browser allows it. iPhone Safari does not; Add to Home Screen does that there.
   document.addEventListener("pointerup", () => {
     if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
