@@ -49,3 +49,13 @@ Louis Vosloo's photographs of XW988 and Damien Burke's photographs of XT288 guid
 differences between the two consoles, the inter-seat shield and the hardware. Those preserved
 aircraft guide shape and material appearance. The exact 1972 naval fit remains unverified.
 [Rear cockpit walkaround](https://www.thunder-and-lightnings.co.uk/buccaneer/walkaround.php)
+
+## Navigator's instruments
+
+`nav-panel.glb` is original art for the working instruments beside the observer's scope: two plates of dial cases, counters,
+flags, lamps and switches, and the chart board. They cover the plain switch boxes in `buccaneer-observer.glb`. Finishes follow the pilot's
+panel photographs in `.ai-game/references`; the arrangement is our own. Rebuild it with Blender 4.5 or later:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python scripts/build-nav-panel.py
+```

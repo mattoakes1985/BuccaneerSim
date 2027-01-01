@@ -39,9 +39,7 @@ import { FLAP_SETTINGS, type FlightState } from "./simulation";
 export const SCALE = 20;
 /** Pilot's eye in the model's own frame (x right, y up, z aft), metres. */
 // The model's cockpit centreline is a little to the left of its origin.
-const EYE = { x: -0.033, y: 1.16, z: -5.3 };
-/** Rear observer eye in the enlarged cockpit, relative to the front design eye. */
-export const OBSERVER_COCKPIT_OFFSET = { up: .176, forward: -1.28 } as const;
+export const EYE = { x: -0.033, y: 1.16, z: -5.3 };
 /** The sight glass and the symbology mask share the same six corners in model metres. */
 const SIGHT_GLASS = { halfWidth: 0.062, bottom: 1.03, top: 1.195, bottomZ: -5.8, topZ: -5.73 };
 function sightGlassOutline(): number[][] {
@@ -101,6 +99,8 @@ export interface PilotCockpit {
   eye: FreeCamera;
   /** The sight's combining glass, whose screen outline clips the sight symbology. */
   glass: Mesh;
+  /** The model's own frame, for the parts behind the pilot. */
+  model?: TransformNode;
   update: (state: FlightState, seconds: number, alerts?: Alerts) => void;
 }
 
@@ -1069,6 +1069,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     root,
     eye: createCockpitEye(scene),
     glass: quad,
+    model,
     update: (state, seconds, alerts) => {
       current = alerts;
       sinceUpdate += seconds;

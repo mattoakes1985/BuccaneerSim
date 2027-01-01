@@ -1108,3 +1108,5 @@ The observer camera now renders the shared Buccaneer canopy and inter-seat shiel
 The observer-bow revision replaces the faceted inter-seat frame with a thin rolled Blender section, separate retaining flange and seal, flush fasteners and bolted feet. It follows the shared glazing profile. [Matched bow views](evidence/E14.1-buccaneer-observer-bow.jpg).
 
 The smaller inter-seat blast-shield bow now has its own rolled metal frame, rubbed flange, pane seal and mounting shoes. The transparent shield uses its existing contour. [Matched rear-eye views](evidence/E14.1-buccaneer-shield-bow.jpg).
+
+2027-01-01, E14.1 working instruments in the observer's cabin. Built on Codex's cabin (PR #134). The live radar is on its scope, two authored plates of dials, counters and lamps cover its plain switch boxes, and the chart is on a knee board that can be picked up. The dashboard is replaced by a strip of orders. Checked in headless Chrome at 1080 by 660, 844 by 340, 667 by 320 and 390 by 760, including tapping an echo on the scope to make a waypoint. Dial arrangement is our own. Not flown by the user, and not tried on a real phone.
