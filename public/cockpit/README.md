@@ -37,3 +37,15 @@ Rebuild from the repository root with Python 3 and NumPy:
 ```sh
 python3 scripts/build-cockpit-windscreen.py
 ```
+
+
+## Observer station
+
+`buccaneer-observer.glb` adds original Blender art for the observer's scope housing, panels,
+sill closures, seat and consoles. It uses one baked 1024 × 1024 texture and one mesh primitive.
+The editable source is [buccaneer-observer.blend](../../assets/buccaneer-observer.blend).
+
+Louis Vosloo's photographs of XW988 and Damien Burke's photographs of XT288 guided the
+differences between the two consoles, the inter-seat shield and the hardware. Those preserved
+aircraft guide shape and material appearance. The exact 1972 naval fit remains unverified.
+[Rear cockpit walkaround](https://www.thunder-and-lightnings.co.uk/buccaneer/walkaround.php)

@@ -84,7 +84,7 @@ import { createSky, skyReflection, lightAirframe } from "./sky";
 import { createAtmosphere, shadeScenery } from "./atmosphere";
 import { HORIZON_COLOUR } from "./airLight";
 import { pilotViewSettings } from "./cockpitLayout";
-import { createPilotCockpit, type PilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
+import { createPilotCockpit, OBSERVER_COCKPIT_OFFSET, type PilotCockpit, SCALE as COCKPIT_SCALE } from "./cockpit";
 import { createSight } from "./sight";
 import { createHead, stepHead, type HeadState } from "./headMotion";
 import { ZERO_POSE, type TrackedPose } from "./headTracking";
@@ -542,7 +542,7 @@ function updateFlightPresentation(
   // The airframe's radome is local +Z; Babylon's helper faces local -Z at its argument.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
   aircraft.setEnabled(cameraMode !== PILOT && cameraMode !== BACK_SEAT);
-  cockpit.root.setEnabled(cameraMode === PILOT);
+  cockpit.root.setEnabled(cameraMode === PILOT || cameraMode === BACK_SEAT);
 
   const target: ChaseTarget = {
     position: presentation.position, forward: presentation.forward, up: presentation.up,
@@ -582,7 +582,11 @@ function updateFlightPresentation(
   }
   if (cameraMode === BACK_SEAT) {
     camera.position.copyFrom(aircraft.position.add(forward.scale(BACK_EYE.forward)).add(up.scale(BACK_EYE.up)));
+    cockpit.root.rotationQuaternion = aircraft.rotationQuaternion.clone();
+    cockpit.eye.position.copyFrom(up.scale(OBSERVER_COCKPIT_OFFSET.up * COCKPIT_SCALE))
+      .addInPlace(forward.scale(OBSERVER_COCKPIT_OFFSET.forward * COCKPIT_SCALE));
     aim(camera, forward, up, look.yaw, look.pitch);
+    aim(cockpit.eye, forward, up, look.yaw, look.pitch);
     return;
   }
   const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);

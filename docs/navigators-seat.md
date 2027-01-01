@@ -20,6 +20,13 @@ You have the chart and stopwatch on the left, the radar in the middle and the pi
 - **ATTACK** is there once the crew have a target. He goes to where the chart has her until she has been seen, then runs in, carries on past and turns back. Cleared, he drops two bombs a pass; one on Tain range, in a simulated attack or with RIPPLE set. RIPPLE still drops the whole load.
 - The navigator's routine bearings stop while you are the navigator. Radio calls, exercise orders and warnings still come through.
 
+## Rear cockpit view
+
+The observer's eye uses the shared Buccaneer canopy and inter-seat shield. An original Blender
+asset fits the scope hood, switch banks, sill liners, side consoles and seat trim around that
+structure. The chart, live radar and pilot orders remain the playable instruments. **VIEW**
+or **C** clears those panels so you can look around the physical station.
+
 ## The radar
 
 It sweeps 65° each side of the nose and paints land and ships, and names nothing. Tap an echo to make it a waypoint on the chart and steer for it. The mark is laid off from where the navigator thinks you are, so it shares that error, and it does not follow the ship: tap her again to move it. The button changes the range: 10, 20 or 40 NM.
@@ -35,4 +42,4 @@ The horizon and high ground hide ships. At 300 ft a ship drops below the horizon
 
 Heights, speeds, radar range and angles, bombs a pass and all margins are provisional game values.
 
-Not yet: Doppler and a radar fix on a coastline, a modelled rear cockpit (being built), landing with the player in the back, and the Phantom's back seat.
+Not yet: Doppler and a radar fix on a coastline, live radar on the in-cabin scope, landing with the player in the back, and the Phantom's back seat.
