@@ -7,73 +7,71 @@ import type { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 import { PHANTOM_PANEL_Z } from "./phantomCockpitModel";
 
-export function finishPhantomCockpit(scene: Scene, parent: TransformNode, parts: readonly Mesh[]): Mesh {
-  // Subtle baked finish variation keeps the parts readable in shade and
-  // across phone resolutions without duplicate geometry or normal maps.
-  const paint = new DynamicTexture("phantom-interior-powder-coat", { width: 256, height: 256 }, scene, true);
-  const grain = paint.getContext() as unknown as CanvasRenderingContext2D;
-  grain.fillStyle = "#dfded9";
-  grain.fillRect(0, 0, 256, 256);
-  let seed = 239;
-  const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 3100; i++) {
-    grain.fillStyle = i % 3 ? "rgba(64,60,52,.045)" : "rgba(255,251,232,.14)";
-    grain.fillRect(next() * 256, next() * 256, 1 + next() * 2.8, 1 + next() * 1.4);
-  }
-  const vignette = grain.createRadialGradient(122, 122, 70, 122, 122, 166);
-  vignette.addColorStop(0, "rgba(42,40,36,0)");
-  vignette.addColorStop(1, "rgba(42,40,36,.23)");
-  grain.fillStyle = vignette;
-  grain.fillRect(0, 0, 256, 256);
-  paint.update();
-  const finishes = new Set(["phantom-panel", "phantom-shell", "phantom-wall-liners", "phantom-coaming", "phantom-switch-panels"]);
-  for (const mesh of parts) {
-    if (mesh.material instanceof StandardMaterial && finishes.has(mesh.material.name)) mesh.material.diffuseTexture = paint;
-  }
-
+export function finishPhantomCockpit(scene: Scene, parent: TransformNode): Mesh {
   const columns = 4, cellWidth = 128, cellHeight = 32, size = 512;
   const labels = new DynamicTexture("phantom-panel-legends", { width: size, height: size }, scene, true);
   labels.hasAlpha = true;
   const print = labels.getContext() as unknown as CanvasRenderingContext2D;
   print.fillStyle = "#d9d1b8";
-  print.font = "bold 19px monospace";
+  print.font = "bold 23px monospace";
   print.textBaseline = "middle";
   print.textAlign = "center";
-  const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
+  const positions: number[] = [], normals: number[] = [], indices: number[] = [], uvs: number[] = [];
   const data = new VertexData();
   // Metering and equipment labels as on the reference panel. Keep each strip
   // on its own plate and leave the existing readings on the live instruments.
   const legends = [
-    ["RADAR", -.244, 2.699, .073, .028],
-    ["RANGE", -.263, 2.638, .026, .029],
-    ["GAIN", -.220, 2.638, .024, .029],
-    ["DISPLAY", .114, 2.723, .037, .022],
-    ["BRT", .114, 2.574, .023, .018],
-    ["RADIO", .241, 2.716, .056, .056],
-    ["STATUS", -.365, 2.563, .051, .021],
-    ["ANGLE OF ATTACK", -.232, 2.556, .082, .004],
-    ["AIR SPEED", -.139, 2.556, .059, .004],
-    ["ALTIMETER", .139, 2.556, .061, .004],
-    ["L ENG", .251, 2.565, .044, .004],
-    ["R ENG", .326, 2.565, .044, .004],
-    ["MASTER", -.319, 2.509, .036, .024],
-    ["SELECT", -.320, 2.447, .038, .024],
-    ["TEST", -.320, 2.414, .025, .024],
-    ["FLIGHT", 0, 2.545, .064, .005],
-    ["NAVIGATION", 0, 2.283, .073, .004],
-    ["GLASS HEAT", -.336, 2.384, .065, .016],
-    ["PANEL LT", -.077, 2.246, .050, .024],
-    ["CONSOLE LT", 0, 2.246, .058, .024],
-    ["FLOOD LT", .077, 2.246, .050, .024],
+    ["RANGE", -.138, 2.723, .031, .0095],
+    ["BRT", -.142, 2.681, .020, .0095],
+    ["GAIN", -.133, 2.625, .025, .0095],
+    ["MODE", .140, 2.723, .028, .0095],
+    ["DISPLAY", .138, 2.660, .033, .0095],
+    ["TEST", .133, 2.582, .021, .0095],
+    ["STATUS", -.340, 2.515, .036, .0135],
+    ["SELECT", -.337, 2.477, .030, .0135],
+    ["TEST", -.354, 2.370, .022, .0145],
+    ["DIM", -.306, 2.371, .018, .0145],
+    ["L ENG", .251, 2.563, .027, -.0025],
+    ["R ENG", .326, 2.563, .027, -.0025],
+    ["PANEL", -.095, 2.236, .033, .0165],
+    ["CONSOLE", -.027, 2.236, .037, .0165],
+    ["FLOOD", .046, 2.235, .034, .0165],
+    ["PULL", .105, 2.249, .022, .0165],
   ] as const;
-  for (const [i, [text, x, y, width, inset]] of legends.entries()) {
+  const consoles = [
+    ["OXYGEN", -.294, 2.249, 5.51, .056],
+    ["SUIT VENT", -.398, 2.251, 5.51, .063],
+    ["FUEL SYSTEM", -.303, 2.251, 5.76, .078],
+    ["TRANSFER", -.407, 2.252, 5.77, .067],
+    ["ANTI ICE", -.402, 2.265, 6.08, .067],
+    ["FRICTION", -.305, 2.287, 6.048, .064],
+    ["THROTTLE", -.305, 2.287, 6.288, .064],
+    ["PROBE", -.398, 2.285, 6.505, .048],
+    ["TRIM", -.391, 2.303, 6.704, .044],
+    ["EXTERIOR LIGHTS", .301, 2.252, 5.54, .082],
+    ["COCKPIT LIGHTS", .404, 2.253, 5.54, .069],
+    ["FREQUENCY", .320, 2.253, 5.745, .076],
+    ["INTERCOM", .408, 2.256, 5.81, .067],
+    ["RADIO SET", .314, 2.266, 6.07, .067],
+    ["VOLUME", .417, 2.267, 6.08, .047],
+    ["AIRFLOW", .327, 2.284, 6.33, .067],
+    ["CABIN", .418, 2.282, 6.29, .046],
+    ["DEFOG", .365, 2.285, 6.53, .060],
+    ["CANOPY", .393, 2.301, 6.70, .052],
+  ] as const;
+  const decals = [
+    ...legends.map(([text, x, y, width, inset]) => ({ text, x, y, z: PHANTOM_PANEL_Z - inset, width, horizontal: false })),
+    ...consoles.map(([text, x, y, z, width]) => ({ text, x, y: y + .0006, z, width, horizontal: true })),
+  ];
+  for (const [i, { text, x, y, z, width, horizontal }] of decals.entries()) {
     const col = i % columns, row = Math.floor(i / columns);
     const x0 = col * cellWidth, y0 = row * cellHeight;
     print.fillText(text, x0 + cellWidth / 2, y0 + cellHeight / 2, cellWidth - 12);
-    const z = PHANTOM_PANEL_Z - inset;
-    const height = width * cellHeight / cellWidth;
-    positions.push(x - width / 2, y + height / 2, z, x + width / 2, y + height / 2, z,
-      x + width / 2, y - height / 2, z, x - width / 2, y - height / 2, z);
+    const halfHeight = width * cellHeight / cellWidth / 2;
+    const dy = horizontal ? 0 : halfHeight, dz = horizontal ? halfHeight : 0;
+    positions.push(x - width / 2, y + dy, z + dz, x + width / 2, y + dy, z + dz,
+      x + width / 2, y - dy, z - dz, x - width / 2, y - dy, z - dz);
+    for (let vertex = 0; vertex < 4; vertex++) normals.push(0, horizontal ? 1 : 0, horizontal ? 0 : -1);
     const left = x0 / size, right = (x0 + cellWidth) / size;
     const top = 1 - y0 / size, bottom = 1 - (y0 + cellHeight) / size;
     uvs.push(left, top, right, top, right, bottom, left, bottom);
@@ -92,7 +90,7 @@ export function finishPhantomCockpit(scene: Scene, parent: TransformNode, parts:
   data.positions = positions;
   data.uvs = uvs;
   data.indices = indices;
-  data.normals = Array.from({ length: positions.length / 3 }, () => [0, 0, -1]).flat();
+  data.normals = normals;
   data.applyToMesh(mesh);
   mesh.material = material;
   mesh.parent = parent;

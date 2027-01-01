@@ -1117,3 +1117,16 @@ Matt wanted more weathering and hardware density in the existing pilot cockpit. 
 The next pass reviewed all four pilot quadrants. It added fastened windscreen saddles, a starboard sill runner and liner, port guard and conduit detail, and restrained variation and weathering on the starboard console. [Matched quadrant captures](evidence/E01.3-buccaneer-quadrant-review.jpg). The same eye, instrument layout and control animation remain in use.
 
 The E01.3 finish check put the detailed cockpit's legacy paint closer to the authored grey and charcoal fittings and reduced heavy mottling on the old textures. The switch-bank borders now sit closer to the surrounding paint and the cream lettering remains legible. The March 1967 S.Mk.2 notes support the cockpit groupings, while the later XZ431 photographs guide material contrast and wear. Exact 1972 paint and individual stencils remain unverified. [Matched finish captures](evidence/E01.3-buccaneer-texture-check.jpg).
+## E15.1 · Blender main panel · 2026-12-31
+
+The panel review uses an original Blender mesh with bevelled carriers, separate switch and annunciator banks, screws, worn paint and baked contact shading. The GLB fits the established instrument locations and leaves the 164 mm radar bore clear. [Pilot-eye and phone-size captures](evidence/E15.1-phantom-blender-panel.jpg) and [asset notes and photo credit](../docs/phantom.md#front-cockpit). Main panel approval and a physical iPhone check are pending.
+
+The section-by-section photo review led to a wider scope chassis, a darker and tighter centre carrier, more closely grouped port controls and an exposed radio bracket and loom. The pale finish is concentrated on the engine carrier. The exported panel still uses one primitive and one baked atlas.
+
+## E15.1 · Blender front cabin · 2026-12-31
+
+Matt approved the revised main panel and reported a see-through footwell. The new cabin GLB adds the coaming, both canopy hoops and sills, consoles, seat and three separate control meshes. The floor, sidewalls and bulkheads form an opaque liner. The pilot-view airframe copy drops exterior triangles crossing the liner in cockpit coordinates. [Camera sweep](evidence/E15.1-phantom-blender-cabin.jpg) shows the footwell, seat and sidewalls from the established eye. Chrome also drew landscape and portrait phone-size viewports through WebGL2. Physical iPhone timing is pending.
+
+## E15.1 · Windscreen frame and weathered finish · 2026-12-31
+
+Matt approved the cabin apart from the front windscreen frame and asked for more weathered metal. The revised bow uses an exposed retaining flange, recessed seal, closer fastener spacing, slimmer jambs and the port-side bracket and wiring visible in his FG.1 photo. Both Blender assets now bake edge abrasion and oxidation into their existing atlases. [Matched frame and finish captures](evidence/E15.1-phantom-windscreen-weathering.jpg). The main panel triangle positions match the approved export exactly.
