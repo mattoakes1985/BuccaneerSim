@@ -47,7 +47,8 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
   let kept: string | null = null;
   try { kept = localStorage.getItem(LAST_FLIGHT); } catch {}
   const last = readBriefing(kept), asked = readPlan(params);
-  let brief = current ? briefingFrom(current, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
+  const previous = current ?? (params.has("briefing") ? asked : undefined);
+  let brief = previous ? briefingFrom(previous, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
   const sample = worldSummary(roomSample(params.get("room")));
   let saved = isSceneLink(params) ? sample : worldSummary(readWorld()), page: Page = "today";
   const overlay = document.createElement("dialog");
@@ -132,7 +133,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     const table = (title: string, rows: LogLine[], heads: string[], none: string) => el("section", "", el("h3", "", title), rows.length ? el("table", "", el("thead", "", el("tr", "", ...heads.map(h => el("th", "", h)))), el("tbody", "", ...rows.map(logRow))) : el("p", "nothing", none));
     get("#page-log").replaceChildren(table("Exercises", room.exercises, ["Hours", "Exercise", "Result", "Remarks"], "None flown yet."),
       ...(room.totals.length ? [el("p", "totals", room.totals.join(" · "))] : []), table("Real calls", room.calls, ["When", "Contact", "Remarks"], "None yet."));
-    get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
+    get("[data-fly] b").textContent = previous ? "Fly" : saved ? "Carry on" : "Begin";
     get(".fit-line b").textContent = `${brief.aircraft ? "" : `${brief.loadout} bombs · `}${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
 
     const pose = carrierPose(world?.time ?? 0), ark = plot(pose.east, pose.north), heading = pose.heading * 180 / Math.PI;

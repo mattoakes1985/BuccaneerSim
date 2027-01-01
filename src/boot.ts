@@ -22,6 +22,7 @@ if (new URLSearchParams(location.search).has("ios-report")) {
 } else if (needsAreaChoice()) {
   showAreaSelect((area, plan) => {
     const url = new URL(location.href);
+    url.searchParams.delete("briefing");
     url.searchParams.set("region", area);
     setPlan(url, plan);
     history.pushState(null, "", url);

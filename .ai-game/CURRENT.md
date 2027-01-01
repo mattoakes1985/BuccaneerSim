@@ -9,7 +9,7 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Paused | | | |
-| Codex | iPhone stability: the lighter renderer from the Lightning preview, terrain canvas cleanup, render suspension and crash reporting | [#144](https://github.com/mattoakes1985/BuccaneerSim/pull/144) | iPhone 15 Pro Max loaded the lighter Lightning inspection in #145. Consolidated flight build awaits a phone test. | Verify launch, a 15-minute Moray flight, app switch and resume, then New Flight and reload on iPhone |
+| Codex | iPhone stability: release the flight renderer before opening New Flight in a fresh page | [#144](https://github.com/mattoakes1985/BuccaneerSim/pull/144) | Matt reported the iPhone preview crashes right after tapping New Flight, before the menu appears. | Check New Flight twice on iPhone, then verify a 15-minute Moray flight, app switch and resume, and reload |
 
 ## Next
 

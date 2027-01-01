@@ -284,7 +284,9 @@ async function createEngine(target: HTMLCanvasElement, ios: boolean): Promise<{ 
     }
   }
 
-  return { engine: new Engine(target, !ios, { preserveDrawingBuffer: !ios, stencil: true }), backend: "WEBGL2" };
+  return { engine: new Engine(target, !ios, {
+    preserveDrawingBuffer: !ios, stencil: true, loseContextOnDispose: ios,
+  }), backend: "WEBGL2" };
 }
 
 
@@ -648,9 +650,11 @@ export async function start(markIosStage?: (stage: string) => void): Promise<voi
   const sceneName = document.getElementById("scene-name");
   if (sceneName) sceneName.textContent = region.label;
   const ios = isIosDevice(navigator);
+  const reportContextLost = () => markIosStage?.("WebGL context lost");
+  const reportContextRestored = () => markIosStage?.("WebGL context restored");
   if (ios) {
-    renderCanvas.addEventListener("webglcontextlost", () => markIosStage?.("WebGL context lost"));
-    renderCanvas.addEventListener("webglcontextrestored", () => markIosStage?.("WebGL context restored"));
+    renderCanvas.addEventListener("webglcontextlost", reportContextLost);
+    renderCanvas.addEventListener("webglcontextrestored", reportContextRestored);
   }
   markIosStage?.("initialising renderer");
   const { engine, backend } = await createEngine(renderCanvas, ios);
@@ -659,6 +663,7 @@ export async function start(markIosStage?: (stage: string) => void): Promise<voi
   const touchDevice = isTouchDevice();
   const plan = readPlan(params);
   const refit = (): void => {
+    if (engine.isDisposed) return;
     const density = renderDensity(renderCanvas.clientWidth, renderCanvas.clientHeight,
       ios ? Math.min(window.devicePixelRatio, 1.25) : window.devicePixelRatio,
       touchDevice, backend === "WEBGPU", plan.weather ?? defaultWeather);
@@ -1010,6 +1015,7 @@ export async function start(markIosStage?: (stage: string) => void): Promise<voi
   let paused = false;
   let flightMenuOpen = false;
   const syncRenderLoop = () => {
+    if (engine.isDisposed) return;
     if (flightMenuOpen || (ios && document.hidden)) engine.stopRenderLoop(renderFrame);
     else engine.runRenderLoop(renderFrame);
   };
@@ -1049,6 +1055,25 @@ export async function start(markIosStage?: (stage: string) => void): Promise<voi
     change.onclick = () => {
       if (flightMenuOpen) return;
       markIosStage?.("opening flight menu");
+      if (ios) {
+        // Opening the briefing in a new document avoids retaining a flight scene beneath it.
+        flightMenuOpen = true;
+        syncRenderLoop();
+        const menu = new URL(location.pathname, location.origin);
+        menu.searchParams.set("briefing", "");
+        setPlan(menu, plan);
+        keepWorld();
+        renderCanvas.removeEventListener("webglcontextlost", reportContextLost);
+        renderCanvas.removeEventListener("webglcontextrestored", reportContextRestored);
+        markIosStage?.("releasing flight renderer");
+        try {
+          engine.dispose();
+        } finally {
+          markIosStage?.("loading flight menu");
+          location.replace(menu);
+        }
+        return;
+      }
       showAreaSelect((area,next) => {
         if (area !== region.id || next.aircraft !== plan.aircraft) {
           const url = new URL(location.origin + location.pathname);
