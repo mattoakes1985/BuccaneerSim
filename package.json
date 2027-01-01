@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/*.test.ts",
+    "test": "node --test --test-reporter=dot src/*.test.ts",
     "flight:card": "node scripts/s2-flight-card.mjs",
     "predev": "node scripts/copy-mediapipe.mjs",
     "prebuild": "node scripts/copy-mediapipe.mjs"
