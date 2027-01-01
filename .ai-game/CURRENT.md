@@ -8,8 +8,8 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
-| Claude | Five working rules, and the checks behind them | See open pull requests | | Merge |
-| Codex | Retrospective; next, the iPhone crash | #142 | | Merge or close #142 |
+| Claude | Paused | | | |
+| Codex | iPhone crash investigation and session diagnostics | | | Reproduce on a physical iPhone |
 
 ## Next
 

@@ -1,3 +1,4 @@
+import { beginIosSession } from "./iosSession";
 import { loadAsset } from "./assetUrls";
 import {
   AbstractEngine,
@@ -637,12 +638,19 @@ function updateFlightPresentation(
   aim(camera, v(view.direction), v(view.up), 0, 0);
 }
 
+let markIosStage: ((stage: string) => void) | undefined;
+
 async function start(): Promise<void> {
   const sceneName = document.getElementById("scene-name");
   if (sceneName) sceneName.textContent = region.label;
   // iPadOS can identify itself as a desktop Mac.
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
     || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (ios) {
+    markIosStage = beginIosSession(window);
+    renderCanvas.addEventListener("webglcontextlost", () => markIosStage?.("WebGL context lost"));
+    renderCanvas.addEventListener("webglcontextrestored", () => markIosStage?.("WebGL context restored"));
+  }
   const { engine, backend } = await createEngine(renderCanvas, ios);
   if (ios) engine.maxFPS = 60;
   backendElement.textContent = backend;
@@ -665,11 +673,13 @@ async function start(): Promise<void> {
     ark: Number(params.get("ark")) || 0, closeCruiser: params.get("cruiser") === "close", cruiserHits: params.has("cruiser") ? Number(params.get("hits")) || 0 : 0, traffic: hasTraffic });
   takeForgotten();
   let world = openWorld();
+  markIosStage?.("loading terrain data");
   const terrain = await loadTerrain([
     ...(missionsEnabled ? [{ x: carrierPose(world.time).east, z: carrierPose(world.time).north }] : []),
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
+  markIosStage?.("building the scene");
   const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
   const arkView = hasTraffic ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
     return overDeck(carrierPose(session.flight.simulationTime), z, x) ? DECK : terrain.groundHeight(x, z);
@@ -682,6 +692,7 @@ async function start(): Promise<void> {
   /** The Phantom's radar and missiles. Only what is unknown is not a friend, and only the big Soviet aircraft are large echoes. Raiders are strangers only while the trigger is a practice one. */
   const createArms = () => phantom && missionsEnabled ? createFighter((north, east) => terrain.coarseHeight(east, north), PHANTOM_RAILS, id => !isSovietAircraft(id) && !(stores.simulated && hostileRaider(exercise?.raid, id)), isSovietAircraft, () => stores.simulated) : undefined;
   let fighter = createArms();
+  markIosStage?.("building the cockpit");
   const phantomCockpit = phantom ? await createPhantomCockpit(scene, environment, aircraft) : undefined, pilotCockpit = phantomCockpit ?? createPilotCockpit(scene, environment, ios);
   const scope = fighter && phantomCockpit && createRadarScope(scene, phantomCockpit.radarMount);
   const drawMissiles = fighter && createMissileView(scene, aircraft, PHANTOM_RAILS);
@@ -1066,11 +1077,14 @@ async function start(): Promise<void> {
   });
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
 
+  markIosStage?.("starting the render loop");
+  let firstRender = true;
   engine.runRenderLoop(() => {
     if (warming) {
       steadyFrames = engine.getDeltaTime() < 70 ? steadyFrames + 1 : 0;
       if ((steadyFrames > 45 && performance.now() - startedAt > 1500) || performance.now() - startedAt > 20_000) {
         warming = false;
+        markIosStage?.("startup complete");
         startupElement.classList.add("is-hidden");
       }
     }
@@ -1309,6 +1323,10 @@ async function start(): Promise<void> {
     const wreck = fighter && trafficStates().find(a => isSovietAircraft(a.id) && a.state.down);
     if (fighter) drawMissiles?.(fighter.missiles, wreck && { ...wreck.state, id: wreck.id }, session.flight.simulationTime);
     scene.render();
+    if (firstRender) {
+      firstRender = false;
+      markIosStage?.("first frame rendered");
+    }
     if (view === PILOT) {
       const impact = guide?.impact;
       sight.draw(camera, pilotCockpit.eye, pilotCockpit.glass, session.flight, {
