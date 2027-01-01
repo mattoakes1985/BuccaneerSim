@@ -8,12 +8,12 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
-| Claude | Five working rules, and the checks behind them | See open pull requests | | Merge |
-| Codex | Retrospective; next, the iPhone crash | #142 | | Merge or close #142 |
+| Claude | Paused | | | |
+| Codex | iPhone stability: release the flight renderer before opening New Flight in a fresh page | [#144](https://github.com/mattoakes1985/BuccaneerSim/pull/144) | Matt reported the iPhone preview crashes right after tapping New Flight, before the menu appears. | Check New Flight twice on iPhone, then verify a 15-minute Moray flight, app switch and resume, and reload |
 
 ## Next
 
-1. The iPhone crash Matt reported on 2027-01-01. #136, #138 and #140 aim at iPhone faults and none is confirmed on a phone. Include a note the game keeps when a session ends unexpectedly.
+1. Verify iPhone stability in #144 before resuming feature work on #145 or starting another feature. If Safari reloads, open `?ios-report` in the same tab and capture the last recorded stage.
 2. Nothing else starts until Matt has worked through the list below.
 
 ## Live and waiting for Matt's verdict
