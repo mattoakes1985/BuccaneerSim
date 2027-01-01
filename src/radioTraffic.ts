@@ -1,3 +1,4 @@
+import { LIGHTNING_LEADER } from "./lightningPatrol.ts";
 /**
  * Turns simulation events into radio calls. Reads state only; it never changes the aircraft it describes.
  * The listener is any station, so the same traffic can serve a different player aircraft or crew position.
@@ -476,6 +477,27 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
     if (event.type === "relieved" || event.type === "unwatched") {
       looking.delete(event.target);
       call(station, "order", [line(station, listener, "player", event.type === "relieved" && options.surfaceSearch !== options.patrols[0]?.id ? "relievedByWatchman" : event.type)], 60, "prompt");
+      return;
+    }
+    if (event.type === "reserve") {
+      const { target } = event, station = options.radar;
+      const name = options.strangers?.[target]?.name ?? "unidentified aircraft";
+      const captions = {
+        scramble: "Lancer flight, scramble from Kinloss. Unidentified aircraft.",
+        vector: "Lancer flight, continue to the contact.",
+        identified: `Lancer flight reports visual on ${name}. Shadowing.`,
+        home: "Lancer flight, break off and return to Kinloss.",
+        landed: "Lancer flight is back at Kinloss.",
+      };
+      if (event.call === "identified") {
+        known.add(target);
+        reported.set(target, world.time);
+        trackedAt.set(target, world.time);
+      }
+      call(station, LIGHTNING_LEADER + ":" + event.call, [{
+        stationId: station, recipientId: LIGHTNING_LEADER, text: captions[event.call], simulationTime: world.time,
+        ...(event.call === "identified" ? { contact: { id: target, name, friendly: false } } : {}),
+      }], 60, "prompt");
       return;
     }
     const { type, target } = event;

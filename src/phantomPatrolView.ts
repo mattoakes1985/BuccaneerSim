@@ -61,6 +61,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
   let drawShadow: ((aircraft: TransformNode) => void) | undefined;
   let started = false;
   const legs: { node: TransformNode; axis: Vector3; turn: number }[] = [];
+  const removableGear: TransformNode[] = [];
   let rig: ReturnType<typeof bindPhantomRig> | undefined;
   let turnPropellers: ((seconds: number) => void) | undefined;
   const status = inspect ? document.createElement("div") : undefined;
@@ -82,6 +83,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
           // Cloning prefixes each part with its parent's name.
           const leg = LEGS[node.name.split(".").pop()!];
           if (leg) legs.push({ node, ...leg });
+          if (node.name.split(".").pop() === "lightning_gear") removableGear.push(node);
         }
         if (model === "/models/phantom-patrol.glb") rig = bindPhantomRig(body.getChildTransformNodes());
         turnPropellers = createPropellers(body, scene, () => blurMaterial(scene, air));
@@ -117,6 +119,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
       node.setEnabled(gear > 0);
       node.rotationQuaternion = Quaternion.RotationAxis(axis, turn * (1 - gear));
     }
+    for (const node of removableGear) node.setEnabled((state.gear ?? 1) > 0.5);
     if (ground && shade && state.sortie && distance < SHADOW_METRES) {
       drawShadow ??= createAircraftShadow(scene, ground, new Vector3(-SUN_TOWARD[0], -SUN_TOWARD[1], -SUN_TOWARD[2]));
       drawShadow(shade);

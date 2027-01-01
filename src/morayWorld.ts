@@ -1,3 +1,4 @@
+import { isLightning } from "./lightningPatrol.ts";
 /**
  * The Moray world between flights: its clock, ships, aircraft, the controller's picture and Ark Royal's stocks.
  * A flight borrows the world and hands it back. The save holds only what changes; tracks and routes are rebuilt from code.
@@ -295,12 +296,16 @@ function readTheatre(t: Fields, time: number): TheatreState {
     return { firstSeen: num(c, "firstSeen", 0, time), lastSeen: num(c, "lastSeen", 0, time), north: num(c, "north"), east: num(c, "east"),
       altitude: num(c, "altitude", -10_000, 50_000), northMps: num(c, "northMps", -5000, 5000), eastMps: num(c, "eastMps", -5000, 5000), identified: flag(c, "identified") };
   };
+  const pair = (t: Fields) => ({
+    readiness: oneOf(t, "readiness", ["ready", "scrambling", "out", "turnround"] as const), since: num(t, "since", 0, time),
+    ...maybe(t, "target", () => oneOf(t, "target", SOVIET_AIRCRAFT)), vectored: flag(t, "vectored"), scrambles: whole(t, "scrambles"),
+  });
   const held = fields(t.contacts, "contacts");
   return {
     // It thinks again at once, and counts from there.
     steppedAt: -Infinity,
-    readiness: oneOf(t, "readiness", ["ready", "scrambling", "out", "turnround"] as const), since: num(t, "since", 0, time),
-    ...maybe(t, "target", () => oneOf(t, "target", SOVIET_AIRCRAFT)), vectored: flag(t, "vectored"), scrambles: whole(t, "scrambles"),
+    ...pair(t),
+    ...maybe(t, "reserve", () => pair(fields(t.reserve, "reserve"))),
     // Saves made before tension was kept open in a calm theatre.
     tension: t.tension === undefined ? 0 : num(t, "tension", 0, 100), alert: t.alert === undefined ? "normal" : oneOf(t, "alert", ALERTS),
     answered: t.answered === undefined ? { hits: 0, nearMisses: 0 } : (a => ({ hits: whole(a, "hits"), nearMisses: whole(a, "nearMisses"), ...maybe(a, "sunk", () => whole(a, "sunk")) }))(fields(t.answered, "answered")),
@@ -359,7 +364,7 @@ function read(text: string): World {
   if (save.navigation) world.navigation = readNavigation(save.navigation, time);
   for (const entry of world.aircraft) {
     // One that was lost or lent is not in the save, and starts its work afresh once it is back. So does Ark Royal's in worlds from before she had one.
-    if ((entry.id === ARK_BUCCANEER_ID || (entry.id === BADGER_ID && (save.soviet === undefined || fields(save.soviet, "soviet").badger === undefined)) || missing(theatre.losses).has(entry.id)) && aircraft[entry.id] === undefined) continue;
+    if ((entry.id === ARK_BUCCANEER_ID || isLightning(entry.id) || (entry.id === BADGER_ID && (save.soviet === undefined || fields(save.soviet, "soviet").badger === undefined)) || missing(theatre.losses).has(entry.id)) && aircraft[entry.id] === undefined) continue;
     entry.state = readAircraft(entry.state, fields(aircraft[entry.id], entry.id));
   }
   return world;

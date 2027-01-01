@@ -4,6 +4,8 @@ import test from "node:test";
 import type { Airfield } from "./airfieldGeometry.ts";
 import { stepSortie } from "./aiSortie.ts";
 import { type AutonomousAircraft, stepAutonomousAircraft } from "./autonomousAircraft.ts";
+import { BADGER_ID } from "./badgerPatrol.ts";
+import { isLightning, LIGHTNING_LEADER, LIGHTNING_WINGMAN } from "./lightningPatrol.ts";
 import { BEAR_ID, bearVisit } from "./bearPatrol.ts";
 import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { createMorayTheatre, type MorayTheatre } from "./morayTheatre.ts";
@@ -18,8 +20,8 @@ interface Tick { t: number; leader: AutonomousAircraft; wingman: AutonomousAircr
 const apart = (a: AutonomousAircraft, b: AutonomousAircraft) => Math.hypot(a.north - b.north, a.east - b.east, a.altitude - b.altitude);
 
 /** Runs the whole Moray area. The player stays parked unless `player` says otherwise. */
-function run(seconds: number, seed: number, observe: (tick: Tick) => void = () => {}, start: { sortie?: number; bear?: number; player?: (t: number, bear: AutonomousAircraft) => Partial<FlightState> } = {}) {
-  const aircraft = createMorayAirTraffic(start.sortie, start.bear, seed), theatre = createMorayTheatre(field, () => 0, seed);
+function run(seconds: number, seed: number, observe: (tick: Tick) => void = () => {}, start: { sortie?: number; bear?: number; badger?: number; reserve?: boolean; trace?: (find: (id: string) => AutonomousAircraft | undefined) => void; player?: (t: number, bear: AutonomousAircraft) => Partial<FlightState> } = {}) {
+  const aircraft = createMorayAirTraffic(start.sortie, start.bear, seed, 0, start.badger).filter(a => start.reserve || !isLightning(a.id)), theatre = createMorayTheatre(field, () => 0, seed);
   const find = (id: string) => aircraft.find(a => a.id === id)?.state;
   const leader = aircraft[0].state, wingman = aircraft[1].state, bear = find(BEAR_ID)!, lines: string[] = [];
   for (let i = 1; i <= seconds / STEP; i++) {
@@ -30,9 +32,10 @@ function run(seconds: number, seed: number, observe: (tick: Tick) => void = () =
     theatre.observe(flight, () => aircraft);
     const call = theatre.next(t, { busy: false, routine: true });
     if (call) lines.push(transmissionCaption(call));
+    start.trace?.(find);
     observe({ t, leader, wingman, bear, theatre, flight: start.player && flight });
   }
-  return { theatre, lines, leader, wingman, bear };
+  return { theatre, lines, leader, wingman, bear, find };
 }
 
 test("a radar contact scrambles the pair, which identifies it, sees it off, lands and is turned round, without the player", () => {
@@ -63,6 +66,39 @@ test("a radar contact scrambles the pair, which identifies it, sees it off, land
     at = next;
   }
   assert.ok(!lines.some(l => l.includes("on patrol")), "a scramble is not a patrol");
+});
+
+test("Kinloss reserve shares the radar picture and shadows the second inbound contact before both aircraft recover", () => {
+  const assigned = new Map<string, string>();
+  let shadowSeconds = 0, gearUp = false, landed = false;
+  const traffic = createMorayAirTraffic(0, 250, 1, 0, 200);
+  const lightnings = traffic.filter(a => [LIGHTNING_LEADER, LIGHTNING_WINGMAN].includes(a.id));
+  assert.ok(lightnings.every(a => a.state.phase === "parked"));
+  const { theatre, lines, find } = run(2200, 1, ({ theatre: { state } }) => {
+    if (state.reserve?.target && state.target) assigned.set(state.target, state.reserve.target);
+    landed ||= state.reserve?.readiness === "turnround";
+  }, { bear: 250, badger: 200, reserve: true, trace: aircraft => {
+    const lead = aircraft(LIGHTNING_LEADER)!, wing = aircraft(LIGHTNING_WINGMAN)!;
+    const badger = aircraft(BADGER_ID)!;
+    if (lead.sortie!.leg === "away" && !lead.sortie!.mission?.recall && apart(lead, badger) < 500) shadowSeconds += STEP;
+    gearUp ||= lead.gear === 0 && wing.gear === 0;
+  } });
+  assert.equal(assigned.get(BEAR_ID), BADGER_ID);
+  assert.ok(shadowSeconds > 60 && gearUp && landed);
+  for (const id of [LIGHTNING_LEADER, LIGHTNING_WINGMAN]) {
+    const aircraft = find(id)!;
+    assert.equal(aircraft.sortie!.leg, "parked");
+    assert.equal(aircraft.gear, 1);
+    assert.equal(aircraft.sortie!.plan.elevation, aircraft.altitude);
+  }
+  assert.equal(theatre.state.reserve?.scrambles, 1);
+  assert.deepEqual(lines.filter(line => line.includes("Lancer flight")).map(line => line.replace(/^.*Lancer flight/, "Lancer flight")), [
+    "Lancer flight, scramble from Kinloss. Unidentified aircraft.",
+    "Lancer flight, continue to the contact.",
+    "Lancer flight reports visual on Soviet Badger. Shadowing.",
+    "Lancer flight, break off and return to Kinloss.",
+    "Lancer flight is back at Kinloss.",
+  ]);
 });
 
 test("the pair is sent out only from readiness, one mission at a time, over many visits", () => {

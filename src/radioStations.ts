@@ -1,3 +1,4 @@
+import { LIGHTNING_LEADER, LIGHTNING_WINGMAN } from "./lightningPatrol.ts";
 import type { ContactCall } from "./navigation.ts";
 
 export type RadioRole = "navigator" | "ground" | "tower" | "approach" | "radar" | "aircraft" | "maritime";
@@ -29,6 +30,8 @@ export const morayRadioStations: readonly RadioStation[] = [
   {id:"moray-radar",role:"radar",callsign:"Moray Radar",voiceId:"radar-moray",site:LOSSIEMOUTH,serviceNm:60},
   {id:"aircraft:phantom-patrol-1",role:"aircraft",callsign:"Sabre One",voiceId:"pilot-sabre"},
   {id:"aircraft:phantom-patrol-2",role:"aircraft",callsign:"Sabre Two",voiceId:"pilot-sabre-two"},
+  {id:LIGHTNING_LEADER,role:"aircraft",callsign:"Lancer One",voiceId:"pilot-lancer"},
+  {id:LIGHTNING_WINGMAN,role:"aircraft",callsign:"Lancer Two",voiceId:"pilot-lancer-two"},
   {id:"aircraft:nimrod-patrol-1",role:"aircraft",callsign:"Mariner One",voiceId:"pilot-mariner"},
   {id:"aircraft:shackleton-patrol-1",role:"aircraft",callsign:"Watchman One",voiceId:"pilot-watchman"},
   {id:"aircraft:ark-buccaneer-1",role:"aircraft",callsign:"Lance One",voiceId:"pilot-lance"},
