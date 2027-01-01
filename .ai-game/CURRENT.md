@@ -9,7 +9,7 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Five working rules, and the checks behind them | See open pull requests | | Merge |
-| Codex | E14.1 back-seat talkdown speed on `codex/night-ordered-pilot`; attack circuit remains open | Local branch | Full tests, typecheck and build (2027-01-01) | Fly from the navigator seat; new 250 kt replies are captions pending voice takes |
+| Codex | E14.1 back-seat talkdown speed and E06 role-appropriate contact calls on `codex/night-ordered-pilot`; attack circuit remains open | Local branch | Full tests, typecheck and build (2027-01-01) | Fly both aircraft; new 250 kt replies are captions pending voice takes |
 
 ## Next
 

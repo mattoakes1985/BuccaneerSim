@@ -59,6 +59,8 @@ export interface RadioWorld {
   /** What the listener is doing. On an exercise, real calls open with "no duff". One on the way to land, or already on a call, is not sent to look at anything else.
    * "undisturbed" is an exercise that the controller is leaving alone. */
   busy?: "exercise" | "undisturbed" | "engaged";
+  /** Which contacts are relevant to this player's aircraft. Omitted for callers without an assigned role. */
+  role?: "strike" | "fighter";
   /** The listener flies a fighter: aircraft are their work, and ships are not. The contact they have been sent to, and the one their own radar holds. */
   fighter?: { target?: string; ownRadar?: string; /** What they have chosen to steer for, sent or not. */ heading?: string };
   /** The listener is about to land on a deck that is in use. */
@@ -206,6 +208,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
   let controller: ReturnType<typeof createTalkdown> | undefined, inContact = false, controllerStation = TALKDOWN;
 
   const stranger = (id: string) => !!options.strangers?.[id] && !known.has(id);
+  const relevant = (id: string, surface: boolean) => !world.role || (world.role === "fighter" ? !surface || looking.has(id) || world.fighter?.heading === id
+    : surface || looking.has(id));
   const strangerName = (id: string) => options.strangers?.[id] && (known.has(id) ? options.strangers[id].name : "Unidentified");
   const state = (id: string) => world.aircraft.find(a => a.id === id)?.state;
   const distanceNm = (p: { north: number; east: number }) => Math.hypot(p.north - world.listener.north, p.east - world.listener.east) / NM;
@@ -642,7 +646,8 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       return last.own !== !!own || Math.abs(t.rangeNm - last.rangeNm) >= Math.max(MOVED_NM, last.rangeNm * MOVED_SHARE) || turn(last.bearing, t.bearing) >= MOVED_DEGREES;
     };
     /** On an exercise the listener hears only what they are being asked to do something about. */
-    const wanted = (t: typeof contacts[number]) => !exercising() || (world.busy === "exercise" && stranger(t.id) && (t.surface || (covered(t) && firstThere(own!, t))));
+    const wanted = (t: typeof contacts[number]) => (relevant(t.id, !!t.surface) || (world.role === "strike" && covered(t) && firstThere(own!, t)))
+      && (!exercising() || (world.busy === "exercise" && stranger(t.id) && (t.surface || (covered(t) && firstThere(own!, t)))));
     for (const t of contacts) if (!reported.has(t.id) && !wanted(t)) { unmentioned.add(t.id); reported.set(t.id, time); }
     const worth = contacts.filter(wanted), next = worth.find(t => !reported.has(t.id) || unmentioned.has(t.id)) ?? worth.find(due);
     if (next) report(next);

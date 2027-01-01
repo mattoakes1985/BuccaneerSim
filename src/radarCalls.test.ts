@@ -41,6 +41,24 @@ test("a new threat is given with bearing, range, height and heading, and is not 
   assert.equal(heard[0].contact!.friendly, false);
 });
 
+test("ordinary contact reports follow the player's role, while a deliberately pursued contact still gets updates", () => {
+  const hear = (role: "strike" | "fighter", pursued?: string) => {
+    const radio = createRadioTraffic({ flights: [], patrols: [], radar: "moray-radar", strangers }), heard: SentRadio[] = [];
+    if (pursued) radio.pursue(pursued);
+    for (let time = 0; time < 90; time += 0.25) {
+      radio.observe(time, () => ({ time, listener: own, aircraft: [], role, ...(role === "fighter" ? { fighter: { heading: pursued } } : {}),
+        tracks: [track(ME, 0, 0, { altitude: 600 }), track(RAIDER, 0, 40 * NM), track(SHIP, 30 * NM, 0, { surface: true })] }));
+      const call = radio.next(time, { busy: false, routine: true });
+      if (call?.contact) heard.push(call);
+    }
+    return heard.map(c => c.contact!.id);
+  };
+  assert.deepEqual(hear("strike"), [SHIP]);
+  assert.deepEqual(hear("fighter"), [RAIDER]);
+  assert.ok(hear("strike", RAIDER).includes(RAIDER));
+  assert.ok(hear("fighter", SHIP).includes(SHIP));
+});
+
 test("a steer meets the contact, or points at it when it cannot be caught", () => {
   const me = { north: 0, east: 0, northMps: 200, eastMps: 0 }, target = { north: 0, east: 40_000, northMps: 100, eastMps: 0 };
   const steer = interceptHeading(me, target) * Math.PI / 180, t = 40_000 / (200 * Math.sin(steer));
@@ -134,7 +152,7 @@ test("Watchman sees a stranger too low for Moray Radar, and without Watchman nob
     const radio = createMorayRadio(field, () => 0), aircraft = createMorayAirTraffic(0, 0, 2).filter(a => a.id === BEAR_ID || (a.id === WATCH && !lost)), bear = aircraft.find(a => a.id === BEAR_ID)!.state, heard: SentRadio[] = [];
     for (let time = 0; time < 60; time += 0.25) {
       Object.assign(bear, { north: 60_000, east: 60_000, altitude: 100 });
-      radio.observe({ ...base, simulationTime: time, onGround: false, altitudeMeters: 900, positionNed: { x: 5000, y: 5000, z: -900 } }, () => aircraft);
+      radio.observe({ ...base, simulationTime: time, onGround: false, altitudeMeters: 900, positionNed: { x: 5000, y: 5000, z: -900 } }, () => aircraft, undefined, undefined, false, undefined, false, {});
       const call = radio.next(time, { busy: false, routine: true });
       if (call?.contact) heard.push(call);
     }
