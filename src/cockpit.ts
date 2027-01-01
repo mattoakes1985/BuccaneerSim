@@ -889,7 +889,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
   const updaters: Array<(state: FlightState) => void> = [];
   let current: Alerts | undefined;
   const load = async (): Promise<void> => {
-    const [result, moving, reference, observer] = await Promise.all([
+    const [result, moving, reference, observer, portDetails] = await Promise.all([
       loadAsset("/cockpit/buccaneer-cockpit.glb", url => ImportMeshAsync(url, scene)),
       fetchAsset("/cockpit/buccaneer-cockpit.json", r => r.json() as Promise<MovingPart[]>),
       layout ? loadAsset("/cockpit/pilot-instruments.glb", url => ImportMeshAsync(url, scene)).catch(error => {
@@ -900,12 +900,18 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
         console.warn("Using the shared Buccaneer cabin without observer fittings", error);
         return null;
       }),
+      layout ? loadAsset("/cockpit/buccaneer-port-details.glb", url => ImportMeshAsync(url, scene)).catch(error => {
+        console.warn("Using the standard Buccaneer port console finish", error);
+        return null;
+      }) : null,
     ]);
     const referenceMeshes = reference?.meshes.filter((mesh): mesh is Mesh =>
       mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
     const observerMeshes = observer?.meshes.filter((mesh): mesh is Mesh =>
       mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
-    for (const overlay of [reference, observer]) {
+    const detailMeshes = portDetails?.meshes.filter((mesh): mesh is Mesh =>
+      mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
+    for (const overlay of [reference, observer, portDetails]) {
       if (!overlay) continue;
       const overlayRoot = overlay.meshes[0];
       for (const child of overlayRoot.getChildren()) child.parent = model;
@@ -967,12 +973,16 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     };
     // Light painted surrounds and panels are brought to the one body colour; black dial faces stay black.
     const isPaint = (body: number): boolean => body >= 70;
+    // The detailed station uses neutral grey painted structure and charcoal
+    // switch plates. Match the legacy atlases to those authored finishes.
+    const atlasTint = layout ? { r: .45, g: .46, b: .48 } : NAVY_GREY;
+    const paintBody = layout ? { r: 77, g: 81, b: 86 } : PAINT_BODY;
     for (const mat of new Set(result.meshes.map(m => m.material))) {
       if (!(mat instanceof PBRMaterial) || mat.alpha < 1) continue;
       if ((mat.metallic ?? 0) < 0.4) { mat.roughness = Math.max(mat.roughness ?? 0.6, 0.7); mat.metallic = Math.min(mat.metallic ?? 0, 0.25); } // painted metal stays dull; chrome keeps its shine
       const src = mat.albedoTexture as Texture | null;
       if (!src) continue;
-      mat.albedoColor = new Color3(NAVY_GREY.r, NAVY_GREY.g, NAVY_GREY.b);
+      mat.albedoColor = new Color3(atlasTint.r, atlasTint.g, atlasTint.b);
       const raw = await read(src);
       if (!raw) continue;
       const body = bodyLuma(raw.bytes);
@@ -986,13 +996,13 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       if (!dirty) {
         const { width, height } = raw, bytes = new Uint8ClampedArray(raw.bytes);
         grimeSeed += 37; // every panel gets its own dirt
-        if (isPaint(body)) normaliseToPaint(bytes, PAINT_BODY);
-        addCreviceDirt(bytes, width, height, isPaint(body) ? 0.85 : 0.5); addMottle(bytes, width, height, grimeSeed + 3, isPaint(body) ? 0.5 : 0.3);
+        if (isPaint(body)) normaliseToPaint(bytes, paintBody);
+        addCreviceDirt(bytes, width, height, isPaint(body) ? 0.85 : 0.5); addMottle(bytes, width, height, grimeSeed + 3, layout ? 0.20 : isPaint(body) ? 0.5 : 0.3);
         const cv = document.createElement("canvas"); cv.width = width; cv.height = height;
         const cg = cv.getContext("2d")!;
         cg.putImageData(new ImageData(bytes, width, height), 0, 0);
         const grime = document.createElement("canvas"); grime.width = grime.height = 512;
-        paintGrime(grime.getContext("2d")!, 512, 512, grimeSeed, 2.5 + (grimeSeed % 5) * 0.7, true);
+        paintGrime(grime.getContext("2d")!, 512, 512, grimeSeed, layout ? .72 : 2.5 + (grimeSeed % 5) * 0.7, true);
         cg.globalCompositeOperation = "overlay"; cg.globalAlpha = 1;
         for (let ty = 0; ty < 2; ty += 1) for (let tx = 0; tx < 2; tx += 1) cg.drawImage(grime, tx * cv.width / 2, ty * cv.height / 2, cv.width / 2, cv.height / 2);
         dirty = new Texture(cv.toDataURL("image/png"), scene, false, false, src.samplingMode);
@@ -1003,7 +1013,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
     const mounts = new Map<number, MountedDial>();
-    const frames = [...referenceMeshes, ...observerMeshes, ...buildFrames(scene, model, mounts, layout, authored), ...buildPanelPlate(scene, model, layout)];
+    const frames = [...referenceMeshes, ...observerMeshes, ...detailMeshes, ...buildFrames(scene, model, mounts, layout, authored), ...buildPanelPlate(scene, model, layout)];
     if (!authored) frames.push(...buildGaugeEars(scene, model, layout));
     const dials = buildDials(scene, model, mounts, layout, authored);
     updaters.push(dials.update);

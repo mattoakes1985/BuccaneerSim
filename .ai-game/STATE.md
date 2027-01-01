@@ -1110,3 +1110,23 @@ The observer-bow revision replaces the faceted inter-seat frame with a thin roll
 The smaller inter-seat blast-shield bow now has its own rolled metal frame, rubbed flange, pane seal and mounting shoes. The transparent shield uses its existing contour. [Matched rear-eye views](evidence/E14.1-buccaneer-shield-bow.jpg).
 
 2027-01-01, E14.1 working instruments in the observer's cabin. Built on Codex's cabin (PR #134). The live radar is on its scope, two authored plates of dials, counters and lamps cover its plain switch boxes, and the chart is on a knee board that can be picked up. The dashboard is replaced by a strip of orders. Checked in headless Chrome at 1080 by 660, 844 by 340, 667 by 320 and 390 by 760, including tapping an echo on the scope to make a waypoint. Dial arrangement is our own. Not flown by the user, and not tried on a real phone.
+## E01.3 · Buccaneer windscreen and port console finish · 2026-12-31
+
+Matt wanted more weathering and hardware density in the existing pilot cockpit. The Blender detail asset adds a fastened windscreen retaining strip, opaque port sill joint and stepped console plates with selectors, toggles, lenses and stencils. The legacy throttle and instrument mounts retain their fit. [Matched browser views](evidence/E01.3-buccaneer-port-detail.jpg) show the seam covered from the pilot eye. Build and 636 tests passed. The GLB uses one 1024 × 1024 baked atlas and one primitive. Physical iPhone timing is open.
+
+The next pass reviewed all four pilot quadrants. It added fastened windscreen saddles, a starboard sill runner and liner, port guard and conduit detail, and restrained variation and weathering on the starboard console. [Matched quadrant captures](evidence/E01.3-buccaneer-quadrant-review.jpg). The same eye, instrument layout and control animation remain in use.
+
+The E01.3 finish check put the detailed cockpit's legacy paint closer to the authored grey and charcoal fittings and reduced heavy mottling on the old textures. The switch-bank borders now sit closer to the surrounding paint and the cream lettering remains legible. The March 1967 S.Mk.2 notes support the cockpit groupings, while the later XZ431 photographs guide material contrast and wear. Exact 1972 paint and individual stencils remain unverified. [Matched finish captures](evidence/E01.3-buccaneer-texture-check.jpg).
+## E15.1 · Blender main panel · 2026-12-31
+
+The panel review uses an original Blender mesh with bevelled carriers, separate switch and annunciator banks, screws, worn paint and baked contact shading. The GLB fits the established instrument locations and leaves the 164 mm radar bore clear. [Pilot-eye and phone-size captures](evidence/E15.1-phantom-blender-panel.jpg) and [asset notes and photo credit](../docs/phantom.md#front-cockpit). Main panel approval and a physical iPhone check are pending.
+
+The section-by-section photo review led to a wider scope chassis, a darker and tighter centre carrier, more closely grouped port controls and an exposed radio bracket and loom. The pale finish is concentrated on the engine carrier. The exported panel still uses one primitive and one baked atlas.
+
+## E15.1 · Blender front cabin · 2026-12-31
+
+Matt approved the revised main panel and reported a see-through footwell. The new cabin GLB adds the coaming, both canopy hoops and sills, consoles, seat and three separate control meshes. The floor, sidewalls and bulkheads form an opaque liner. The pilot-view airframe copy drops exterior triangles crossing the liner in cockpit coordinates. [Camera sweep](evidence/E15.1-phantom-blender-cabin.jpg) shows the footwell, seat and sidewalls from the established eye. Chrome also drew landscape and portrait phone-size viewports through WebGL2. Physical iPhone timing is pending.
+
+## E15.1 · Windscreen frame and weathered finish · 2026-12-31
+
+Matt approved the cabin apart from the front windscreen frame and asked for more weathered metal. The revised bow uses an exposed retaining flange, recessed seal, closer fastener spacing, slimmer jambs and the port-side bracket and wiring visible in his FG.1 photo. Both Blender assets now bake edge abrasion and oxidation into their existing atlases. [Matched frame and finish captures](evidence/E15.1-phantom-windscreen-weathering.jpg). The main panel triangle positions match the approved export exactly.

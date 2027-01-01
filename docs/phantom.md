@@ -100,26 +100,40 @@ agents' estimates, and the wording is captions only.
 
 ## Front cockpit
 
-Choose the Phantom and press **C** to enter the pilot view. The panel, coaming, windscreen and
-canopy frames, side consoles, seat, stick and throttles are built in `src/phantomCockpitModel.ts`.
-The flight state drives the stick and paired throttle levers. `src/phantomCockpit.ts` fits the
-existing working dials and warnings to the new panel and uses the same pilot eye as the exterior.
+Choose the Phantom and press **C** to enter the pilot view. The main panel is an original Blender
+model based on the FG.1 front station. Its pressed backing, removable instrument plates, radar
+bezel, switches and fasteners use one 1024 × 1024 atlas with baked ambient occlusion and paint
+wear. The [editable Blender source](../assets/phantom-main-panel.blend) is in `assets`. The
+2.00 MB [runtime GLB](../public/cockpit/phantom-main-panel.glb) contains 36,230 triangles in one
+primitive and loads through the shared asset loader.
+
+The [editable front cabin](../assets/phantom-front-cabin.blend) has a padded coaming, rolled canopy
+frames, asymmetrical console trays, an upholstered Martin-Baker-style seat and a continuous
+opaque liner. The [cabin GLB](../public/cockpit/phantom-front-cabin.glb) uses one 2048 × 2048 baked
+atlas shared by the static cabin, control stick and two throttle levers. The game drives the
+three controls about their existing pivots. The main panel and cabin load in parallel through
+the shared asset loader. The existing live instruments and pilot eye retain their fit.
 The reflector sight is a ring and dot on clear glass. The analogue instruments carry the flying
 readouts.
 
-The model is based on Matt's two front-view photographs and the
-[XV591 front cockpit walkaround at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
-The mounting and dimensions are game proportions adapted from the references.
+The reference photographs are Matt's two front views and Gilles Galvao's photographs of the
+[XV591 front cockpit at RAF Museum Midlands](https://master194.com/en/2026/05/12/mcdonnell-douglas-phantom-fg-1-xv591-front-cockpit-technical-walkaround/).
+Gilles Galvao's [Mk.7A seat photo study](https://master194.com/2026/08/08/martin-baker-mk-7a-le-siege-ejectable-des-phantom-britanniques/)
+supplied the seat shape and harness reference. The mounting and dimensions are game proportions
+adapted from the references.
 The enclosed station shares the player airframe's canopy bubbles, radome, intake shoulders and wing
-surfaces. Its fixed windscreen has a riveted bow, an armoured centre pane and glazed quarters. The
-optical reflector sits in a two-sided cradle on its projector housing. The nose and sidewall liners meet the canopy sill, while the aft partition closes the
-space behind the seat. The cockpit cut removes the source model's baked cabin and separate dial
-lenses from the pilot view. The shell and controls use shared materials and two small in-memory
-textures; they require no additional cockpit download. [Enclosure research](../.ai-game/research/2026-12-31-phantom-cockpit-enclosure.md)
+surfaces. Its fixed windscreen has a slim, rolled bow with an exposed retaining flange, a recessed seal,
+closely spaced fasteners and separate jambs around the armoured centre pane. The port bracket and
+loom sit under the bow. The cabin and panel bakes pick out rubbed edges, patchy oxidation and fine
+abrasion on the metal surfaces. The
+optical reflector sits in a two-sided cradle on its projector housing. The lined footwell joins both sills and the
+forward and aft partitions. The pilot-view copy of the airframe excludes the source cabin,
+dial lenses and skin triangles that cross the footwell. A ray sweep checks the opaque cabin
+from the pilot eye. Panel and console legends use a shared 512 × 512 in-memory atlas. [Enclosure research](../.ai-game/research/2026-12-31-phantom-cockpit-enclosure.md)
 
 ### Radar mounting
 
-`createPhantomCockpit()` returns `radarMount`, also named `phantom-radar-mount` in the scene.
+`await createPhantomCockpit()` returns `radarMount`, also named `phantom-radar-mount` in the scene.
 Parent the radar display to it with the face toward local **−Z**. Its local origin is on the
 display plane, at **(0, 2.657, 6.769) m** in the unscaled player cockpit frame. The opening has
 **164 mm clear diameter** and **95 mm available depth** forward along +Z. It is centred directly
