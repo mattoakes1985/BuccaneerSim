@@ -114,6 +114,7 @@ import { defaultSea, defaultWeather, readPlan, objectives, type Objective, setPl
 import { startMoray, runwayApproach, runwayReadout } from "./sortie";
 import { showAreaSelect } from "./areaSelect";
 import { createNavigatorSeat } from "./navigatorSeat";
+import { NAV_POSES, createNavCockpit } from "./navCockpit";
 import { canUseCruisePilot, createCruisePilot, hasPilotInput } from "./aiPilot";
 
 const params = new URLSearchParams(location.search);
@@ -489,10 +490,10 @@ function updateMissionReadout(state: FlightState, stores: Stores, guide: StrikeG
 
 const PILOT_EYE = phantom ? { forward: PHANTOM_EYE_IN_FLIGHT.z, up: PHANTOM_EYE_IN_FLIGHT.y } : { forward: 5.1, up: 1.68 };
 const CHASE = 0, PILOT = 1, PROFILE = 2, BAY = 5;
-/** The navigator's eye, behind and a little above the pilot's. Not one of the views that VIEW steps through. */
-const BACK_SEAT = 6, BACK_EYE = { forward: 3.3, up: 1.95 };
-/** Turns the eyes down while the station covers the lower part of the screen, so that the horizon is in the window above it. */
-const OVER_STATION = -0.34;
+/** The navigator's place, behind the pilot. Not one of the views that VIEW steps through. */
+const BACK_SEAT = 6;
+/** Where the navigator's head is now. It moves between the places in NAV_POSES. */
+const navHead = { ...NAV_POSES.panel };
 const standPositions = region.airfields.flatMap(field => field.stands.map(stand => stand.position));
 
 /** Mouse or trackpad drag to look around; double click to look ahead again. */
@@ -542,7 +543,7 @@ function updateFlightPresentation(
   // The airframe's radome is local +Z; Babylon's helper faces local -Z at its argument.
   aircraft.rotationQuaternion = Quaternion.FromLookDirectionLH(forward.scale(-1), up);
   aircraft.setEnabled(cameraMode !== PILOT && cameraMode !== BACK_SEAT);
-  cockpit.root.setEnabled(cameraMode === PILOT);
+  cockpit.root.setEnabled(cameraMode === PILOT || cameraMode === BACK_SEAT);
 
   const target: ChaseTarget = {
     position: presentation.position, forward: presentation.forward, up: presentation.up,
@@ -581,8 +582,12 @@ function updateFlightPresentation(
     return;
   }
   if (cameraMode === BACK_SEAT) {
-    camera.position.copyFrom(aircraft.position.add(forward.scale(BACK_EYE.forward)).add(up.scale(BACK_EYE.up)));
+    const back = forward.scale(navHead.forward).add(up.scale(navHead.up)).add(right.scale(navHead.right));
+    camera.position.copyFrom(aircraft.position.add(forward.scale(PILOT_EYE.forward)).add(up.scale(PILOT_EYE.up)).add(back));
+    cockpit.eye.position.copyFrom(back.scale(COCKPIT_SCALE));
+    cockpit.root.rotationQuaternion = aircraft.rotationQuaternion.clone();
     aim(camera, forward, up, look.yaw, look.pitch);
+    aim(cockpit.eye, forward, up, look.yaw, look.pitch);
     return;
   }
   const v = (p: { x: number; y: number; z: number }): Vector3 => new Vector3(p.x, p.y, p.z);
@@ -926,17 +931,34 @@ async function start(): Promise<void> {
     takeControl.hidden = !cruisePilot;
     if (enabled) touch?.reset();
   };
+  let navCockpit: ReturnType<typeof createNavCockpit> | undefined;
   /** The Buccaneer's back seat. `&seat=back` begins there. */
   const seat = panel && !phantom ? createNavigatorSeat({ map: () => map, ground: groundHeight, coarse: (north, east) => terrain.coarseHeight(east, north),
     speak: reply => panel.pilot(reply), airbrake: out => { session.flight = selectConfiguration(session.flight, { airbrake: out }); }, changed: inBack => {
     panel.seat(inBack);
+    // The panel is only fetched by someone who sits at it.
+    if (inBack && pilotCockpit.model) navCockpit ??= createNavCockpit(scene, pilotCockpit.model, environment, seat!.tube, () => map?.picture);
+    navCockpit?.root.setEnabled(inBack);
     if (inBack) {
       setCruisePilot(false);
       session.flight = selectConfiguration(session.flight, { flapSetting: 0, airbrake: false });
     }
+    Object.assign(navHead, NAV_POSES.panel);
     look.reset();
     touch?.reset();
   } }) : undefined;
+  // A tap on the radar or the chart board, as against a drag to look round.
+  let tapFrom: { x: number; y: number } | undefined;
+  canvas!.addEventListener("pointerdown", event => { tapFrom = { x: event.clientX, y: event.clientY }; });
+  canvas!.addEventListener("pointerup", event => {
+    if (!seat?.active || paused || !tapFrom || Math.hypot(event.clientX - tapFrom.x, event.clientY - tapFrom.y) > 8) return;
+    const box = canvas!.getBoundingClientRect();
+    const touched = navCockpit?.touched(is => scene.pick(event.clientX - box.left, event.clientY - box.top, is, false, pilotCockpit.eye));
+    if (touched === "chart") seat.lookAt("chart");
+    else if (touched) seat.touchRadar(touched.x, touched.y);
+    else return;
+    look.reset();
+  });
   let seatWanted = params.get("seat") === "back";
   const changeSeat = () => {
     if (!seat || warming || session.flight.lost) return;
@@ -1115,7 +1137,7 @@ async function start(): Promise<void> {
     }
     const padRead = pad.read(session.flight.throttle);
     // The right stick looks around while held and springs back to straight ahead when let go.
-    if (map?.look(padRead.look, engine.getDeltaTime() / 1000)) { if (padLooking) { look.reset(); padLooking = false; } }
+    if ((!seat?.active || seat.view === "chart") && map?.look(padRead.look, engine.getDeltaTime() / 1000)) { if (padLooking) { look.reset(); padLooking = false; } }
     else if (padRead.look) { look.yaw = padRead.look.yaw * Math.abs(padRead.look.yaw) * 2.7; look.pitch = padRead.look.pitch * Math.abs(padRead.look.pitch) * 1.1; padLooking = true; }
     else if (padLooking) { look.reset(); padLooking = false; }
     const { look: _look, ...padControls } = padRead;
@@ -1180,14 +1202,19 @@ async function start(): Promise<void> {
     for (const { state } of surfaceShips()) cruiserView?.place(state.motion.north, state.motion.east, state.motion.heading, session.clock.seconds, state);
     if (exercise?.kind === "ship") { const { motion } = exercise.target; hulkView?.place(motion.north, motion.east, motion.heading, session.clock.seconds, exercise.target); }
     updateVisitors(camera.globalPosition);
-    updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, view, view === BACK_SEAT && !seat?.lookingOut ? { yaw: look.yaw, pitch: look.pitch + OVER_STATION } : look, chase, head, view === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
+    if (view === BACK_SEAT && seat) {
+      const to = NAV_POSES[seat.view], ease = 1 - Math.exp(-engine.getDeltaTime() / 130);
+      for (const key of ["right", "up", "forward", "pitch"] as const) navHead[key] += (to[key] - navHead[key]) * ease;
+    }
+    updateFlightPresentation(aircraft, camera, pilotCockpit, session.flight, view, view === BACK_SEAT ? { yaw: look.yaw, pitch: Math.max(-1.45, look.pitch + navHead.pitch - 0.56 * (seat?.covers ?? 0)) } : look, chase, head, view === PILOT ? headTracking.update(frameSeconds) : ZERO_POSE, holding ? 0 : frameSeconds,
       session.flight.altitudeMeters - session.flight.heightAboveGroundMeters);
     updateAirframe(session.flight, stores.bay.ticks / travelTicks);
     marshalling = missionsEnabled ? marshal.update(session.flight, stores.remaining, service, arkUse()) : undefined;
     updateShadow(session.flight, marshal);
     vapour.draw(view !== PILOT && view !== BACK_SEAT);
     updateExhaust(session.clock.seconds, session.flight.engineSpool);
-    if (view === PILOT) pilotCockpit.update(session.flight, frameSeconds, alerts);
+    if (view === PILOT || view === BACK_SEAT) pilotCockpit.update(session.flight, frameSeconds, alerts);
+    if (view === BACK_SEAT && seat) navCockpit?.update(session.flight, { toGo: map?.steering(), brakes: session.flight.airbrakePosition > 0.1, bay: stores.bay.ticks > 0, hook: !!session.flight.carrier?.hook, cleared: seat.cleared }, seat.fresh());
     if (view === PILOT && fighter) scope?.(fighter.radar.view(), fighter.cue(session.flight), frameSeconds);
     headTrackingUi?.update();
     updateFlightReadout(session.flight, panel?.landing);

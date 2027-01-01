@@ -197,6 +197,12 @@ export const compassCard = (x: number, y: number, radius: number): Dial => ({
     g.beginPath(); g.moveTo(256, 190); g.lineTo(256, 330); g.moveTo(206, 256); g.lineTo(306, 256); g.moveTo(236, 330); g.lineTo(276, 330); g.stroke();
   },
 });
+/** Seconds and minutes since the flight began. */
+export const stopwatchDial = (x: number, y: number, radius: number): Dial => ({
+  x, y, radius,
+  face: g => { base(g); ticks(g, 60, 5, 0, 360, n => String(n === 0 ? 60 : n)); g.strokeStyle = "#f2f2ee"; g.lineWidth = 5; g.beginPath(); g.moveTo(206, 256); g.lineTo(306, 256); g.moveTo(256, 206); g.lineTo(256, 306); g.stroke(); },
+  hands: [hand(WHITE, 0.85, 10, 0.15, s => (s.simulationTime % 60) * 6), hand(ORANGE, 0.45, 14, 0, s => (s.simulationTime / 60 % 30) * 12)],
+});
 DIALS.splice(DIALS.findIndex(d => d.card), 1);
 DIALS.push(horizon(-0.093, 0.735, 0.036), turnIndicator(0.105, 0.85, 0.028), compassCard(0.06, 0.735, 0.044));
 for (const m of [TOP_MOUNTS.psiLeft, TOP_MOUNTS.psiRight]) {
@@ -207,8 +213,7 @@ for (const m of [TOP_MOUNTS.psiLeft, TOP_MOUNTS.psiRight]) {
 
 // Standing on the top of the coaming, right of the pressure gauges: the timer and the radar altimeter.
 DIALS.push(
-  { z: TOP_Z, x: TOP_MOUNTS.timer.x, y: mountY(TOP_MOUNTS.timer), radius: TOP_MOUNTS.timer.r, face: g => { base(g); ticks(g, 60, 5, 0, 360, n => String(n === 0 ? 60 : n)); g.strokeStyle = "#f2f2ee"; g.lineWidth = 5; g.beginPath(); g.moveTo(206, 256); g.lineTo(306, 256); g.moveTo(256, 206); g.lineTo(256, 306); g.stroke(); },
-    hands: [hand(WHITE, 0.85, 10, 0.15, s => (s.simulationTime % 60) * 6), hand(ORANGE, 0.45, 14, 0, s => (s.simulationTime / 60 % 30) * 12)] },
+  { ...stopwatchDial(TOP_MOUNTS.timer.x, mountY(TOP_MOUNTS.timer), TOP_MOUNTS.timer.r), z: TOP_Z },
   // The small green line-of-sight dial beside the radar altimeter: black face, green lower arc, a white datum bar.
   { z: TOP_Z, x: TOP_MOUNTS.los.x, y: mountY(TOP_MOUNTS.los), radius: TOP_MOUNTS.los.r, face: g => {
       base(g); g.strokeStyle = "#2ee86a"; g.lineWidth = 34; g.beginPath(); g.arc(256, 256, 190, 0.18 * Math.PI, 0.82 * Math.PI); g.stroke();

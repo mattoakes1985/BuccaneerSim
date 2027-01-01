@@ -98,7 +98,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   /** The chart keeps the aircraft and the job in view until the player moves it. */
   let fitting = true;
   /** `full` is the whole chart with its tools. Otherwise an open map is a small one to glance at. */
-  let zoom = START_ZOOM, centre: Place | undefined, open = false, full = false, pinned = false, drawnAt = 0, stale = true, warming = true;
+  let zoom = START_ZOOM, centre: Place | undefined, open = false, full = false, pinned = false, tucked = false, toggled: (() => void) | undefined, drawnAt = 0, stale = true, warming = true;
 
   const button = document.createElement("button");
   button.dataset.map = "";
@@ -227,7 +227,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
   function stepOn(): void { selectNext(nav, points()); select(nav.selected); }
   const actions: Record<string, () => void> = {
     in: () => scale(1.4), out: () => scale(1 / 1.4), centre: () => { centre = undefined; fitting = false; }, next: () => stepOn(),
-    mark: () => mark(middle()), remove: () => { edits++; if (nav.selected) removeWaypoint(nav, nav.selected); }, close: () => setOpen(false),
+    mark: () => mark(middle()), remove: () => { edits++; if (nav.selected) removeWaypoint(nav, nav.selected); }, close: () => toggled ? toggled() : setOpen(false),
     radar: () => askRadar!(), onTop, watch: () => { watch = pressWatch(watch, now); },
   };
   root.addEventListener("click", event => {
@@ -237,7 +237,10 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     pressed.blur();
     stale = true;
   });
-  button.onclick = () => setOpen(!open);
+  /** In the back seat the navigator picks the chart up or puts it down, and it never closes. */
+  const toggle = () => toggled ? toggled() : setOpen(!open);
+  const reading = () => full && !tucked;
+  button.onclick = toggle;
 
   const fromMiddle = (event: { clientX: number; clientY: number }) => {
     const box = canvas.getBoundingClientRect();
@@ -293,14 +296,14 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     const target = event.target as HTMLElement;
     if (event.ctrlKey || event.altKey || event.metaKey || document.querySelector(".area-select") || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName ?? "")) return;
     const step = event.shiftKey ? arrows[event.code] : undefined;
-    if (event.code === "KeyT") { if (!event.repeat) setOpen(!open); }
+    if (event.code === "KeyT") { if (!event.repeat) toggle(); }
     else if (event.code === "KeyE") { if (!event.repeat && !warming) { stepOn(); stale = true; } }
-    else if (full && /^Digit[1-9]$/.test(event.code) && !document.querySelector("#nav-menu:not([hidden])") && choiceRow.children[Number(event.code.slice(-1)) - 1]) {
+    else if (reading() && /^Digit[1-9]$/.test(event.code) && !document.querySelector("#nav-menu:not([hidden])") && choiceRow.children[Number(event.code.slice(-1)) - 1]) {
       if (!event.repeat) (choiceRow.children[Number(event.code.slice(-1)) - 1] as HTMLElement).click();
     }
     else if (event.code === "Digit0" || event.code === "KeyS") { if (!event.repeat && !warming) { actions[event.code === "KeyS" ? "watch" : "onTop"](); stale = true; } }
-    else if (full && step) pan(...step);
-    else if (open && (full || /^(Page|Escape)/.test(event.code)) && keys[event.code] && !(pinned && event.code === "Escape") && !(event.code === "Enter" && target.tagName === "BUTTON")) { if (!event.repeat || event.code.startsWith("Page")) actions[keys[event.code]](); stale = true; }
+    else if (reading() && step) pan(...step);
+    else if (open && !tucked && (full || /^(Page|Escape)/.test(event.code)) && keys[event.code] && !(event.code === "Enter" && target.tagName === "BUTTON")) { if (!event.repeat || event.code.startsWith("Page")) actions[keys[event.code]](); stale = true; }
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -490,8 +493,10 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
     rub(id: string): void { nav.contacts = nav.contacts.filter(c => c.id !== id); results.delete(id); if (nav.selected === id) nav.selected = undefined; stale = true; },
     rubAll(which: (id: string) => boolean): void { for (const { id } of nav.contacts.filter(c => which(c.id))) this.rub(id); },
     close(): void { if (open) setOpen(false); },
-    /** In the navigator's seat the whole chart stays open. */
-    pin(value: boolean): void { if (value === pinned) return; pinned = value; setOpen(value, value); },
+    /** In the navigator's seat the whole chart is always drawn, on the knee. `away` while it is not held up to read; `toggle` picks it up or puts it down. */
+    pin(value: boolean, away = false, toggle?: () => void): void { tucked = value && away; toggled = value ? toggle : undefined; if (value === pinned) return; pinned = value; setOpen(value, value); },
+    /** What is drawn on it. */
+    picture: canvas,
     /** Marks what the aircraft's own radar shows, laid off from where the navigator thinks we are, and steers for it. A mark already there is moved. Returns its letter. */
     lay(bearing: number, rangeNm: number): string | undefined {
       const at = layOff(own, bearing, rangeNm), near = nav.waypoints.find(w => Math.hypot(w.north - at.north, w.east - at.east) < 1.5 * NM);
@@ -500,7 +505,7 @@ export function createMapPanel({ terrain, seed, fields, towns, places, askRadar,
       return point?.id;
     },
     /** The way to the point being steered for, from where the navigator thinks we are. */
-    steering(): { name: string; bearing: number } | undefined { const s = steering(); return s && { name: s.point.name, bearing: s.bearing }; },
+    steering(): { name: string; bearing: number; rangeNm: number; seconds?: number } | undefined { const s = steering(); return s && { name: s.point.name, bearing: s.bearing, rangeNm: s.rangeNm, seconds: s.seconds }; },
     /** How the job in hand stands. Its mark is ringed on the chart, and a finished one is ticked until there is something new to do there. */
     task(status: TaskStatus | undefined): void {
       if (status === task) return;

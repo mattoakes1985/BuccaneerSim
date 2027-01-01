@@ -39,7 +39,7 @@ import { FLAP_SETTINGS, type FlightState } from "./simulation";
 export const SCALE = 20;
 /** Pilot's eye in the model's own frame (x right, y up, z aft), metres. */
 // The model's cockpit centreline is a little to the left of its origin.
-const EYE = { x: -0.033, y: 1.16, z: -5.3 };
+export const EYE = { x: -0.033, y: 1.16, z: -5.3 };
 /** The sight glass and the symbology mask share the same six corners in model metres. */
 const SIGHT_GLASS = { halfWidth: 0.062, bottom: 1.03, top: 1.195, bottomZ: -5.8, topZ: -5.73 };
 function sightGlassOutline(): number[][] {
@@ -99,6 +99,8 @@ export interface PilotCockpit {
   eye: FreeCamera;
   /** The sight's combining glass, whose screen outline clips the sight symbology. */
   glass: Mesh;
+  /** The model's own frame, for the parts behind the pilot. */
+  model?: TransformNode;
   update: (state: FlightState, seconds: number, alerts?: Alerts) => void;
 }
 
@@ -820,17 +822,41 @@ const GAUGE_REMNANTS = [
   [-.250, -.220, .724, .741, -5.809, -5.807], // blank white label backs beside the altimeter
   [-.030, .020, .660, .700, -5.809, -5.807], // the same under the heading display
 ];
-function removeGaugeRemnants(meshes: readonly AbstractMesh[]): void {
+function removeLegacyFittings(meshes: readonly AbstractMesh[], observerFitted: boolean): void {
   for (const mesh of meshes) {
     if (!(mesh instanceof Mesh) || mesh.isDisposed() || !mesh.name.startsWith("static/solid")) continue;
     const positions = mesh.getVerticesData("position");
     if (!positions) continue;
     const original = mesh.getIndices();
     const indices = original?.length ? original : Array.from({ length: positions.length / 3 }, (_, index) => index);
-    const within = (v: number): number => GAUGE_REMNANTS.findIndex(([left, right, bottom, top, back, front]) => {
+    const { minimum: lo, maximum: hi } = mesh.getBoundingInfo().boundingBox;
+    // The blast-shield frame faces are separate from its transparent pane.
+    if (observerFitted && lo.z >= -4.50 && hi.z <= -4.27 && lo.y >= .88 && hi.y <= 1.20 &&
+        lo.x >= -.412 && hi.x <= .346 && hi.x - lo.x > .74) {
+      mesh.dispose();
+      continue;
+    }
+    // The source batches both seats by material. Remove only aft triangles
+    // from its seat and pull-handle batches when the authored seat loaded.
+    const seatBatch = observerFitted && lo.z < -4.85 && hi.z > -4.16 &&
+      lo.x > -.39 && hi.x < .36 &&
+      ((lo.y < .075 && hi.y > 1.45) || (hi.y > 1.37 && hi.y < 1.40));
+    const linerBatch = observerFitted && lo.x < -.70 && hi.x > .70 && hi.y > 1.12 && hi.y < 1.20;
+    // The forward-facing observer bow is a band within the shared canopy skin.
+    const canopyBatch = observerFitted && lo.z < -8.5 && hi.z > -3.1 && hi.y > 1.56 &&
+      lo.x > -.51 && hi.x < .46;
+    const within = (v: number): number => {
       const x = positions[v * 3], y = positions[v * 3 + 1], z = positions[v * 3 + 2];
-      return x >= left && x <= right && y >= bottom && y <= top && z >= back && z <= front;
-    });
+      if (seatBatch && z > -4.40) return GAUGE_REMNANTS.length;
+      // A second legacy cushion was merged into the sidewall atlas.
+      if (linerBatch && x > -.29 && x < .29 && y > .30 && z > -4.50 && z < -3.70) {
+        return GAUGE_REMNANTS.length + 1;
+      }
+      if (canopyBatch && y > .85 && z > -4.78 && z < -4.43) return GAUGE_REMNANTS.length + 2;
+      return GAUGE_REMNANTS.findIndex(([left, right, bottom, top, back, front]) => {
+        return x >= left && x <= right && y >= bottom && y <= top && z >= back && z <= front;
+      });
+    };
     const kept: number[] = [];
     for (let i = 0; i < indices.length; i += 3) {
       const box = within(indices[i]);
@@ -863,27 +889,34 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
   const updaters: Array<(state: FlightState) => void> = [];
   let current: Alerts | undefined;
   const load = async (): Promise<void> => {
-    const [result, moving, reference] = await Promise.all([
+    const [result, moving, reference, observer] = await Promise.all([
       loadAsset("/cockpit/buccaneer-cockpit.glb", url => ImportMeshAsync(url, scene)),
       fetchAsset("/cockpit/buccaneer-cockpit.json", r => r.json() as Promise<MovingPart[]>),
       layout ? loadAsset("/cockpit/pilot-instruments.glb", url => ImportMeshAsync(url, scene)).catch(error => {
         console.warn("Using the fitted cockpit instrument assemblies", error);
         return null;
       }) : null,
+      loadAsset("/cockpit/buccaneer-observer.glb", url => ImportMeshAsync(url, scene)).catch(error => {
+        console.warn("Using the shared Buccaneer cabin without observer fittings", error);
+        return null;
+      }),
     ]);
     const referenceMeshes = reference?.meshes.filter((mesh): mesh is Mesh =>
       mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
-    if (reference) {
-      const referenceRoot = reference.meshes[0];
-      for (const child of referenceRoot.getChildren()) (child as TransformNode).parent = model;
-      referenceRoot.dispose(true);
+    const observerMeshes = observer?.meshes.filter((mesh): mesh is Mesh =>
+      mesh instanceof Mesh && mesh.getTotalVertices() > 0) ?? [];
+    for (const overlay of [reference, observer]) {
+      if (!overlay) continue;
+      const overlayRoot = overlay.meshes[0];
+      for (const child of overlayRoot.getChildren()) child.parent = model;
+      overlayRoot.dispose(true);
     }
     const authored = referenceMeshes.length > 0;
     const loaderRoot = result.meshes[0];
     for (const child of loaderRoot.getChildren()) (child as TransformNode).parent = model;
     loaderRoot.dispose(true);
     if (layout) removeLegacyWindscreen(result.meshes);
-    removeGaugeRemnants(result.meshes);
+    removeLegacyFittings(result.meshes, observerMeshes.length > 0);
     // Keep the original controls and airspeed strip, but remove the legacy
     // faces and pointers now driven by buildDials. Their planes sit within a
     // few millimetres of the new plate, even when hidden behind the new faces.
@@ -970,7 +1003,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
       if (isPaint(body)) mat.albedoColor = new Color3(1, 1, 1);
     }
     const mounts = new Map<number, MountedDial>();
-    const frames = [...referenceMeshes, ...buildFrames(scene, model, mounts, layout, authored), ...buildPanelPlate(scene, model, layout)];
+    const frames = [...referenceMeshes, ...observerMeshes, ...buildFrames(scene, model, mounts, layout, authored), ...buildPanelPlate(scene, model, layout)];
     if (!authored) frames.push(...buildGaugeEars(scene, model, layout));
     const dials = buildDials(scene, model, mounts, layout, authored);
     updaters.push(dials.update);
@@ -1036,6 +1069,7 @@ export function createPilotCockpit(scene: Scene, environment: RawCubeTexture): P
     root,
     eye: createCockpitEye(scene),
     glass: quad,
+    model,
     update: (state, seconds, alerts) => {
       current = alerts;
       sinceUpdate += seconds;
