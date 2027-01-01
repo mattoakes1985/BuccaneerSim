@@ -46,11 +46,11 @@ export function stepHead(head: HeadState, input: HeadInput, seconds: number): He
   const shake = (frequency: number): number => Math.sin(time * frequency) * Math.sin(time * frequency * 0.37 + 1.3);
   const next = {
     right: spring(head.right, clamp(-input.rollRate * 0.03 - input.yawRate * 0.05, 0.05), 60, dt),
-    up: spring(head.up, clamp(-g * 0.02, 0.085), 90, dt),
+    up: spring(head.up, clamp(-g * 0.006, 0.025), 90, dt),
     forward: spring(head.forward, clamp(-acceleration * 0.004, 0.045), 50, dt),
     // The pilot looks into the turn and towards where the nose is going.
     yaw: spring(head.yaw, clamp(Math.sin(input.rollRadians) * 0.07 + input.yawRate * 0.12, 0.12), 14, dt),
-    pitch: spring(head.pitch, clamp(input.pitchRate * 0.22 - g * 0.012, 0.09), 30, dt),
+    pitch: spring(head.pitch, clamp(input.pitchRate * 0.07 - g * 0.004, 0.03), 30, dt),
     roll: spring(head.roll, clamp(-input.rollRate * 0.05, 0.08), 40, dt),
     speedMps: input.speedMps,
     time,

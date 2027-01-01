@@ -15,10 +15,10 @@ test("the head is still in level flight", () => {
 
 test("g pushes the head down and it recovers, and extremes stay within limits", () => {
   const pulling = run({ ...level, loadFactor: 4 }, 2);
-  assert.ok(pulling.up.value < -0.02);
+  assert.ok(pulling.up.value < -0.01 && pulling.up.value > -0.025);
   assert.ok(Math.abs(run(level, 3, pulling).up.value) < 0.002);
   const wild = run({ ...level, loadFactor: 12, rollRate: 6, pitchRate: 4 }, 2);
-  assert.ok(Math.abs(wild.up.value) <= 0.1 && Math.abs(wild.roll.value) <= 0.1 && Math.abs(wild.pitch.value) <= 0.12);
+  assert.ok(Math.abs(wild.up.value) <= 0.027 && Math.abs(wild.roll.value) <= 0.1 && Math.abs(wild.pitch.value) <= 0.032);
 });
 
 test("a long frame does not make the springs blow up", () => {
