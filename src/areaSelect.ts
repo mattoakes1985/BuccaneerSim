@@ -42,7 +42,7 @@ const logRow = ({ when, duty, result, remark, lost }: LogLine) => el("tr", lost 
 const options = (names: Record<string, string>) => Object.entries(names).map(([id, label]) => `<option value="${id}">${label}</option>`).join("");
 
 /** The start menu. `current` is the flight in progress, when there is one to go back to. */
-export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, current?: Plan) {
+export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, current?: Plan, onClose?: () => void) {
   const params = new URLSearchParams(location.search);
   let kept: string | null = null;
   try { kept = localStorage.getItem(LAST_FLIGHT); } catch {}
@@ -177,9 +177,12 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     if (!form.hidden) form.scrollIntoView({ block: "nearest" });
   };
 
+  const resize = new ResizeObserver(paint);
   const close = () => {
+    resize.disconnect();
     overlay.close();
     overlay.remove();
+    onClose?.();
   };
   const fly = () => {
     try { localStorage.setItem(LAST_FLIGHT, JSON.stringify(brief)); } catch {}
@@ -200,7 +203,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
   overlay.onkeydown = (e) => e.stopPropagation();
   paint();
   overlay.showModal();
-  new ResizeObserver(paint).observe(chart);
+  resize.observe(chart);
   get("[data-fly]").focus();
   // The hours since the last flight are lived now, so that the room can tell of them. If the player is quicker, the flight does it.
   if (saved && !current && !sample) void import("./morayWorld").then(({ liveOn }) => {

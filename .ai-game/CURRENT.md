@@ -9,11 +9,11 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Paused | | | |
-| Codex | iPhone crash investigation and session diagnostics | | | Reproduce on a physical iPhone |
+| Codex | iPhone stability: the lighter renderer from the Lightning preview, terrain canvas cleanup, render suspension and crash reporting | [#144](https://github.com/mattoakes1985/BuccaneerSim/pull/144) | iPhone 15 Pro Max loaded the lighter Lightning inspection in #145. Consolidated flight build awaits a phone test. | Verify launch, a 15-minute Moray flight, app switch and resume, then New Flight and reload on iPhone |
 
 ## Next
 
-1. The iPhone crash Matt reported on 2027-01-01. #136, #138 and #140 aim at iPhone faults and none is confirmed on a phone. Include a note the game keeps when a session ends unexpectedly.
+1. Verify iPhone stability in #144 before resuming feature work on #145 or starting another feature. If Safari reloads, open `?ios-report` in the same tab and capture the last recorded stage.
 2. Nothing else starts until Matt has worked through the list below.
 
 ## Live and waiting for Matt's verdict

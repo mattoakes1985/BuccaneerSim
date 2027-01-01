@@ -1,4 +1,4 @@
-import { beginIosSession } from "./iosSession";
+import { isIosDevice } from "./iosSession";
 import { loadAsset } from "./assetUrls";
 import {
   AbstractEngine,
@@ -172,6 +172,7 @@ const headingElement = headingReadout;
 const baseElement = baseReadout;
 
 const warmupMilliseconds = 10_000;
+const frameSampleCount = 120;
 const samples: number[] = [];
 
 const CONFIGURATION_KEYS = ["KeyG", "KeyF", "KeyV", "KeyB", "KeyX", "KeyZ"];
@@ -283,7 +284,7 @@ async function createEngine(target: HTMLCanvasElement, ios: boolean): Promise<{ 
     }
   }
 
-  return { engine: new Engine(target, true, { preserveDrawingBuffer: !ios, stencil: true }), backend: "WEBGL2" };
+  return { engine: new Engine(target, !ios, { preserveDrawingBuffer: !ios, stencil: true }), backend: "WEBGL2" };
 }
 
 
@@ -305,7 +306,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; buccaneer: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore, cinematic: boolean): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; buccaneer: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -359,16 +360,19 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   shadeScenery(scene.materials, air);
   const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight, air);
 
-  const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
-  glow.intensity = 0.32;
-  const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
+  // Use the single-sample LDR scene target verified in the iPhone Lightning preview.
+  const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", cinematic, scene, [camera]);
   pipeline.fxaaEnabled = true;
-  // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
-  pipeline.samples = 4;
-  pipeline.bloomEnabled = true;
-  pipeline.bloomThreshold = 0.94;
-  pipeline.bloomWeight = 0.06;
-  pipeline.bloomKernel = 48;
+  if (cinematic) {
+    const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
+    glow.intensity = 0.32;
+    // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
+    pipeline.samples = 4;
+    pipeline.bloomEnabled = true;
+    pipeline.bloomThreshold = 0.94;
+    pipeline.bloomWeight = 0.06;
+    pipeline.bloomKernel = 48;
+  }
   pipeline.imageProcessingEnabled = true;
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
@@ -382,12 +386,14 @@ function percentile(sorted: number[], percentileValue: number): number {
 }
 
 function updateFrameReadout(engine: AbstractEngine, elapsed: number): void {
+  if (elapsed < warmupMilliseconds) return;
   samples.push(engine.getDeltaTime());
-  if (elapsed < warmupMilliseconds || samples.length < 90) return;
+  if (samples.length < frameSampleCount) return;
 
-  const sorted = [...samples].sort((a, b) => a - b);
-  medianElement.textContent = `${percentile(sorted, 0.5).toFixed(1)} MS`;
-  onePercentElement.textContent = `${percentile(sorted, 0.99).toFixed(1)} MS`;
+  samples.sort((a, b) => a - b);
+  medianElement.textContent = `${percentile(samples, 0.5).toFixed(1)} MS`;
+  onePercentElement.textContent = `${percentile(samples, 0.99).toFixed(1)} MS`;
+  samples.length = 0;
 }
 
 function updateFlightReadout(state: FlightState, landing?: LandingRunway): void {
@@ -638,19 +644,15 @@ function updateFlightPresentation(
   aim(camera, v(view.direction), v(view.up), 0, 0);
 }
 
-let markIosStage: ((stage: string) => void) | undefined;
-
-async function start(): Promise<void> {
+export async function start(markIosStage?: (stage: string) => void): Promise<void> {
   const sceneName = document.getElementById("scene-name");
   if (sceneName) sceneName.textContent = region.label;
-  // iPadOS can identify itself as a desktop Mac.
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
-    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const ios = isIosDevice(navigator);
   if (ios) {
-    markIosStage = beginIosSession(window);
     renderCanvas.addEventListener("webglcontextlost", () => markIosStage?.("WebGL context lost"));
     renderCanvas.addEventListener("webglcontextrestored", () => markIosStage?.("WebGL context restored"));
   }
+  markIosStage?.("initialising renderer");
   const { engine, backend } = await createEngine(renderCanvas, ios);
   if (ios) engine.maxFPS = 60;
   backendElement.textContent = backend;
@@ -680,7 +682,7 @@ async function start(): Promise<void> {
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
   markIosStage?.("building the scene");
-  const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
+  const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain, !ios);
   const arkView = hasTraffic ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
     return overDeck(carrierPose(session.flight.simulationTime), z, x) ? DECK : terrain.groundHeight(x, z);
   }) : undefined;
@@ -1006,10 +1008,16 @@ async function start(): Promise<void> {
   let warming = !bench;
   let steadyFrames = 0;
   let paused = false;
+  let flightMenuOpen = false;
+  const syncRenderLoop = () => {
+    if (flightMenuOpen || (ios && document.hidden)) engine.stopRenderLoop(renderFrame);
+    else engine.runRenderLoop(renderFrame);
+  };
   /** When the aircraft was lost, on the page's clock. The end is shown a moment later. */
   let lostAt = 0;
   const setPaused = (value: boolean): void => {
     if (warming) return;
+    if (paused !== value) markIosStage?.(value ? "flight paused" : "flight running");
     paused = value;
     if (ios) engine.maxFPS = paused ? 20 : 60;
     if (paused) { panel?.clear(); keepWorld(); }
@@ -1039,6 +1047,8 @@ async function start(): Promise<void> {
     change.textContent = "NEW FLIGHT";
     change.className = "sim-retry";
     change.onclick = () => {
+      if (flightMenuOpen) return;
+      markIosStage?.("opening flight menu");
       showAreaSelect((area,next) => {
         if (area !== region.id || next.aircraft !== plan.aircraft) {
           const url = new URL(location.origin + location.pathname);
@@ -1060,7 +1070,14 @@ async function start(): Promise<void> {
         history.replaceState(null,"",url);
         input.queueStart(plan.start);
         setPaused(false);
-      }, plan);
+      }, plan, () => {
+        flightMenuOpen = false;
+        markIosStage?.("returning from flight menu");
+        syncRenderLoop();
+      });
+      flightMenuOpen = true;
+      syncRenderLoop();
+      markIosStage?.("flight menu open");
     };
     const actions = document.createElement("div");
     actions.className = "flight-actions";
@@ -1075,11 +1092,14 @@ async function start(): Promise<void> {
   window.addEventListener("keydown", event => {
     if (!document.querySelector(".area-select") && !event.defaultPrevented && (event.code === "KeyP" || event.code === "Escape") && !event.repeat) togglePaused();
   });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) setPaused(true);
+    if (ios) syncRenderLoop();
+  });
 
   markIosStage?.("starting the render loop");
   let firstRender = true;
-  engine.runRenderLoop(() => {
+  const renderFrame = () => {
     if (warming) {
       steadyFrames = engine.getDeltaTime() < 70 ? steadyFrames + 1 : 0;
       if ((steadyFrames > 45 && performance.now() - startedAt > 1500) || performance.now() - startedAt > 20_000) {
@@ -1346,7 +1366,8 @@ async function start(): Promise<void> {
       if (bench.frames.length % 60 === 0) bench.resources.push([scene.textures.length, scene.getEngine().getLoadedTexturesCache().length, scene.geometries.length, scene.meshes.length, scene.materials.length]);
       if (bench.simSeconds >= benchSeconds) bench.done = true;
     }
-  });
+  };
+  syncRenderLoop();
 
   // iOS reports the rotated window size late, so resize on every signal and again shortly after rotation.
   window.addEventListener("resize", refit);
@@ -1357,8 +1378,3 @@ async function start(): Promise<void> {
   if (bench) startupElement.classList.add("is-hidden");
   else startupElement.textContent = "BUILDING TERRAIN…";
 }
-
-void start().catch((error: unknown) => {
-  console.error(error);
-  startupElement.textContent = "RENDERER INITIALISATION FAILED";
-});

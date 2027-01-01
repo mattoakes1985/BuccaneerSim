@@ -1,9 +1,21 @@
 // Session storage keeps this tab's markers across reloads and separates independent tabs.
 const ACTIVE = "buccaneer-ios-active";
-export const INTERRUPTED_IOS_SESSION = "buccaneer-ios-interrupted";
+const INTERRUPTED = "buccaneer-ios-interrupted";
+
+export function isIosDevice(device: Pick<Navigator, "userAgent" | "maxTouchPoints">): boolean {
+  // iPadOS can identify itself as a desktop Mac.
+  return /iPhone|iPad|iPod/.test(device.userAgent)
+    || (/Macintosh/.test(device.userAgent) && device.maxTouchPoints > 1);
+}
+
+export function lastIosInterruption(storage: Storage): string | null {
+  return storage.getItem(ACTIVE) ?? storage.getItem(INTERRUPTED);
+}
 
 export function beginIosSession(page: Window): (stage: string) => void {
+  let leaving = false;
   const mark = (stage: string): void => {
+    if (leaving) return;
     try {
       page.sessionStorage.setItem(ACTIVE, JSON.stringify({ stage, at: new Date().toISOString() }));
     } catch {
@@ -13,14 +25,15 @@ export function beginIosSession(page: Window): (stage: string) => void {
   try {
     const previous = page.sessionStorage.getItem(ACTIVE);
     if (previous) {
-      page.sessionStorage.setItem(INTERRUPTED_IOS_SESSION, previous);
+      page.sessionStorage.setItem(INTERRUPTED, previous);
       console.warn("Previous iOS session ended unexpectedly. Last recorded stage:", previous);
     }
   } catch {
     // The simulator can run without diagnostics.
   }
-  let stage = "initialising renderer";
+  let stage = "loading flight code";
   page.addEventListener("pagehide", () => {
+    leaving = true;
     try {
       page.sessionStorage.removeItem(ACTIVE);
     } catch {
@@ -28,7 +41,10 @@ export function beginIosSession(page: Window): (stage: string) => void {
     }
   });
   page.addEventListener("pageshow", event => {
-    if (event.persisted) mark(stage);
+    if (event.persisted) {
+      leaving = false;
+      mark(stage);
+    }
   });
   mark(stage);
   return next => {

@@ -202,13 +202,11 @@ const css = (c: Rgb): string => `rgb(${c.map(v => Math.round(Math.max(0, Math.mi
  * Paints one chunk's ground: base colour from the height data, illustrative field parcels on low
  * gentle land, then mapped woodland, water, railway and roads.
  */
-function* paintGround(store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): Generator<void, HTMLCanvasElement> {
+function* paintGround(canvas: HTMLCanvasElement, store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): Generator<void> {
   const originX = manifest.westMetres + cx * chunkMetres;
   const originZ = manifest.southMetres + cz * chunkMetres;
   const scale = pixels / chunkMetres;
 
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = pixels;
   const context = canvas.getContext("2d")!;
   // Canvas row 0 is the southern edge, matching the mesh's v = 0.
   if (imagery) {
@@ -236,6 +234,7 @@ function* paintGround(store: TerrainStore, cx: number, cz: number, pixels: numbe
     }
     baseContext.putImageData(image, 0, 0);
     context.drawImage(base, 0, 0, pixels, pixels);
+    base.width = base.height = 0;
   }
   yield;
 
@@ -332,18 +331,32 @@ function* paintGround(store: TerrainStore, cx: number, cz: number, pixels: numbe
     context.fillRect(-Math.max(1, width) / 2, -Math.max(1, length) / 2, Math.max(1, width), Math.max(1, length));
     context.restore();
   }
-  return canvas;
 }
 
 function* groundTexture(scene: Scene, store: TerrainStore, cx: number, cz: number, pixels: number, features: Int16Array, buildings: Float32Array, imagery: ImageBitmap | false): Generator<void | typeof NEXT_FRAME, Texture> {
-  const canvas = yield* paintGround(store, cx, cz, pixels, features, buildings, imagery);
-  // The upload cannot be divided, so it gets a frame without other ground work.
-  yield NEXT_FRAME;
-  const texture = new DynamicTexture(`ground-${cx}-${cz}`, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
-  texture.update(false);
-  texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
-  texture.anisotropicFilteringLevel = 16;
-  return texture;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = pixels;
+  const releaseCanvas = () => { canvas.width = canvas.height = 0; };
+  let texture: DynamicTexture | undefined;
+  let ready = false;
+  try {
+    yield* paintGround(canvas, store, cx, cz, pixels, features, buildings, imagery);
+    // The upload cannot be divided, so it gets a frame without other ground work.
+    yield NEXT_FRAME;
+    texture = new DynamicTexture(`ground-${cx}-${cz}`, canvas, scene, true, Texture.TRILINEAR_SAMPLINGMODE);
+    // Babylon retains this canvas for context restoration while the texture is live.
+    texture.onDisposeObservable.addOnce(releaseCanvas);
+    texture.update(false);
+    texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    texture.anisotropicFilteringLevel = 16;
+    ready = true;
+    return texture;
+  } finally {
+    if (!ready) {
+      if (texture) texture.dispose();
+      else releaseCanvas();
+    }
+  }
 }
 
 /** The samples behind one chunk at one level: detail posts, or the overview for the middle and far rings. */
