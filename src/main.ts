@@ -270,8 +270,9 @@ function createInputCapture(): { command: CommandSink; queueStart: (start: Start
   };
 }
 
-async function createEngine(target: HTMLCanvasElement): Promise<{ engine: AbstractEngine; backend: string }> {
-  if ("gpu" in navigator) {
+async function createEngine(target: HTMLCanvasElement, ios: boolean): Promise<{ engine: AbstractEngine; backend: string }> {
+  // Use the existing WebGL path on iOS to limit exposure to WebGPU driver failures.
+  if (!ios && "gpu" in navigator) {
     try {
       const engine = new WebGPUEngine(target, { antialias: true });
       await engine.initAsync();
@@ -281,7 +282,7 @@ async function createEngine(target: HTMLCanvasElement): Promise<{ engine: Abstra
     }
   }
 
-  return { engine: new Engine(target, true, { preserveDrawingBuffer: true, stencil: true }), backend: "WEBGL2" };
+  return { engine: new Engine(target, true, { preserveDrawingBuffer: !ios, stencil: true }), backend: "WEBGL2" };
 }
 
 
@@ -639,13 +640,18 @@ function updateFlightPresentation(
 async function start(): Promise<void> {
   const sceneName = document.getElementById("scene-name");
   if (sceneName) sceneName.textContent = region.label;
-  const { engine, backend } = await createEngine(renderCanvas);
+  // iPadOS can identify itself as a desktop Mac.
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const { engine, backend } = await createEngine(renderCanvas, ios);
+  if (ios) engine.maxFPS = 60;
   backendElement.textContent = backend;
   const touchDevice = isTouchDevice();
   const plan = readPlan(params);
   const refit = (): void => {
     const density = renderDensity(renderCanvas.clientWidth, renderCanvas.clientHeight,
-      window.devicePixelRatio, touchDevice, backend === "WEBGPU", plan.weather ?? defaultWeather);
+      ios ? Math.min(window.devicePixelRatio, 1.25) : window.devicePixelRatio,
+      touchDevice, backend === "WEBGPU", plan.weather ?? defaultWeather);
     if (engine.getHardwareScalingLevel() !== 1 / density) engine.setHardwareScalingLevel(1 / density);
     else engine.resize();
   };
@@ -994,6 +1000,7 @@ async function start(): Promise<void> {
   const setPaused = (value: boolean): void => {
     if (warming) return;
     paused = value;
+    if (ios) engine.maxFPS = paused ? 20 : 60;
     if (paused) { panel?.clear(); keepWorld(); }
     engagePilot.hidden = !!seat?.active || (!cruiseEligible() && !cruisePilot);
     seatButton.hidden = !seat || (!seat.active && !seat.ready(session.flight));
