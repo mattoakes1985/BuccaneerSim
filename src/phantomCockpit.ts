@@ -2,7 +2,6 @@ import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import type { RawCubeTexture } from "@babylonjs/core/Materials/Textures/rawCubeTexture";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
@@ -11,7 +10,7 @@ import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
 import { loadAsset } from "./assetUrls";
 import type { Scene } from "@babylonjs/core/scene";
 import { definitionOf } from "./aircraftRegistry";
-import { COCKPIT_GROUP, createCockpitEye, SCALE, type PilotCockpit } from "./cockpit";
+import { COCKPIT_GROUP, createCockpitEye, lightCockpit, SCALE, type PilotCockpit } from "./cockpit";
 import { buildCockpitWarnings } from "./cockpitWarnings";
 import { buildDials, compassCard, gaugeDial, horizon, type Dial } from "./dials";
 import { mountPhantomCockpitExterior } from "./phantomCockpitExterior";
@@ -130,12 +129,7 @@ export async function createPhantomCockpit(scene: Scene, environment: RawCubeTex
     mesh.isPickable = false;
     if (mesh.material) glow?.addExcludedMesh(mesh);
   }
-  // One fill for the front station. The shared world lights provide
-  // direction; a second cockpit shadow map would duplicate that render pass.
-  const fill = new HemisphericLight("phantom-cockpit-fill", new Vector3(-.2, .94, -.3), scene);
-  fill.intensity = 1.16;
-  fill.groundColor = new Color3(.35, .36, .37);
-  fill.includedOnlyMeshes = lit;
+  lightCockpit(scene, lit.filter((mesh): mesh is Mesh => mesh instanceof Mesh), environment);
 
   let seconds = 0;
   return {
