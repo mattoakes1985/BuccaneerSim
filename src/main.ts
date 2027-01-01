@@ -37,6 +37,7 @@ import { ARK_BUCCANEER_ID } from "./arkBuccaneer";
 import { createArkBuccaneerView } from "./arkBuccaneerView";
 import { catapultFree, deckAdvice, deckUse, foulDeck, type DeckUse } from "./deckTraffic";
 import { createMarshal, withoutKeys, type Marshal, type Marshalling } from "./deckMarshal";
+import { LIGHTNING_LEADER, LIGHTNING_WINGMAN } from "./lightningPatrol";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -762,7 +763,11 @@ async function start(): Promise<void> {
   let service = createSupplies();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
-  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark","badger"].indexOf(params.get("inspect") ?? "");
+  const inspection = params.get("inspect");
+  const lightningInspection = inspection === "lightning" ? LIGHTNING_LEADER : inspection === "lightning-wingman" ? LIGHTNING_WINGMAN : undefined;
+  const inspectIndex = lightningInspection
+    ? traffic.findIndex(a => a.id === lightningInspection)
+    : params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark","badger"].indexOf(inspection ?? "");
   const patrolViews = traffic.map((a,i) => a.id === ARK_BUCCANEER_ID && arkView ? (state: AutonomousAircraft | undefined, eye: Vector3) => arkView(state, eye, session.flight.simulationTime) : createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const { cruiser } = world;
   const already = scene.materials.length;

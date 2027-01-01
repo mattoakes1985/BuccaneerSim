@@ -9,7 +9,7 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Five working rules, and the checks behind them | See open pull requests | | Merge |
-| Codex | E15 Kinloss Lightning QRA. The iPhone crash diagnostic remains in #144. | [Lightning preview PR](https://github.com/mattoakes1985/BuccaneerSim/pulls?q=is%3Apr+head%3Acodex%2Fkinloss-lightning-qra) | Seed 1, Bear 250 and Badger 200 | Fly the dual-contact sortie and check the two Kinloss landings |
+| Codex | E15 Kinloss Lightning QRA. The iPhone crash diagnostic remains in #144. | [Lightning preview PR](https://github.com/mattoakes1985/BuccaneerSim/pulls?q=is%3Apr+head%3Acodex%2Fkinloss-lightning-qra) | Matt, 2027-01-01: “Tried, no lightnings, phantoms scramble but don’t show on radar always.” | Retest with the Lancer inspection camera and check both landings |
 
 ## Next
 
