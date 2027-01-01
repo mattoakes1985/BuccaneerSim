@@ -1106,3 +1106,5 @@ Tests cover its route, its timing over 30 simulated hours, sea clearance, naming
 The observer camera now renders the shared Buccaneer canopy and inter-seat shield from the rear eye. The Blender GLB adds staggered port and starboard consoles, an opaque footwell and sill liners, a circular scope hood, harness, and seat padding. It uses one baked texture. The chart, working radar and pilot orders remain in their established controls. [Matched camera sweep](evidence/E14.1-buccaneer-observer-review.jpg) and [source notes](../public/cockpit/README.md#observer-station). Exact 1972 fit, physical iPhone timing, and a live image inside the 3D scope remain open.
 
 The observer-bow revision replaces the faceted inter-seat frame with a thin rolled Blender section, separate retaining flange and seal, flush fasteners and bolted feet. It follows the shared glazing profile. [Matched bow views](evidence/E14.1-buccaneer-observer-bow.jpg).
+
+The smaller inter-seat blast-shield bow now has its own rolled metal frame, rubbed flange, pane seal and mounting shoes. The transparent shield uses its existing contour. [Matched rear-eye views](evidence/E14.1-buccaneer-shield-bow.jpg).

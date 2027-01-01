@@ -830,6 +830,12 @@ function removeLegacyFittings(meshes: readonly AbstractMesh[], observerFitted: b
     const original = mesh.getIndices();
     const indices = original?.length ? original : Array.from({ length: positions.length / 3 }, (_, index) => index);
     const { minimum: lo, maximum: hi } = mesh.getBoundingInfo().boundingBox;
+    // The blast-shield frame faces are separate from its transparent pane.
+    if (observerFitted && lo.z >= -4.50 && hi.z <= -4.27 && lo.y >= .88 && hi.y <= 1.20 &&
+        lo.x >= -.412 && hi.x <= .346 && hi.x - lo.x > .74) {
+      mesh.dispose();
+      continue;
+    }
     // The source batches both seats by material. Remove only aft triangles
     // from its seat and pull-handle batches when the authored seat loaded.
     const seatBatch = observerFitted && lo.z < -4.85 && hi.z > -4.16 &&

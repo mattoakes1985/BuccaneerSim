@@ -42,7 +42,7 @@ python3 scripts/build-cockpit-windscreen.py
 ## Observer station
 
 `buccaneer-observer.glb` adds original Blender art for the observer's scope housing, panels,
-sill closures, seat, consoles and the rolled inter-seat canopy bow. It uses one baked 1024 × 1024 texture and one mesh primitive.
+sill closures, seat, consoles and both rolled bows around the canopy and inter-seat blast shield. It uses one baked 1024 × 1024 texture and one mesh primitive.
 The editable source is [buccaneer-observer.blend](../../assets/buccaneer-observer.blend).
 
 Louis Vosloo's photographs of XW988 and Damien Burke's photographs of XT288 guided the
