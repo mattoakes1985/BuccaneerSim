@@ -305,7 +305,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; buccaneer: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore, cinematic: boolean): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; buccaneer: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -359,19 +359,21 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   shadeScenery(scene.materials, air);
   const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight, air);
 
-  const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
-  glow.intensity = 0.32;
-  const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
-  pipeline.fxaaEnabled = true;
-  // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
-  pipeline.samples = 4;
-  pipeline.bloomEnabled = true;
-  pipeline.bloomThreshold = 0.94;
-  pipeline.bloomWeight = 0.06;
-  pipeline.bloomKernel = 48;
-  pipeline.imageProcessingEnabled = true;
-  pipeline.imageProcessing.exposure = 1.08;
-  pipeline.imageProcessing.contrast = 1.16;
+  if (cinematic) {
+    const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
+    glow.intensity = 0.32;
+    const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
+    pipeline.fxaaEnabled = true;
+    // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
+    pipeline.samples = 4;
+    pipeline.bloomEnabled = true;
+    pipeline.bloomThreshold = 0.94;
+    pipeline.bloomWeight = 0.06;
+    pipeline.bloomKernel = 48;
+    pipeline.imageProcessingEnabled = true;
+    pipeline.imageProcessing.exposure = 1.08;
+    pipeline.imageProcessing.contrast = 1.16;
+  }
 
   return { scene, camera, aircraft, buccaneer, updateWorld: world.update, updateShadow, updateVisitors, air, environment };
 }
@@ -671,7 +673,11 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
+  const inspection = params.get("inspect");
+  const lightningInspection = inspection === "lightning" ? LIGHTNING_LEADER : inspection === "lightning-wingman" ? LIGHTNING_WINGMAN : undefined;
+  // The iPhone inspection camera can follow the sortie with the default framebuffer.
+  const cinematic = !(ios && lightningInspection);
+  const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain, cinematic);
   const arkView = hasTraffic ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
     return overDeck(carrierPose(session.flight.simulationTime), z, x) ? DECK : terrain.groundHeight(x, z);
   }) : undefined;
@@ -763,8 +769,6 @@ async function start(): Promise<void> {
   let service = createSupplies();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
-  const inspection = params.get("inspect");
-  const lightningInspection = inspection === "lightning" ? LIGHTNING_LEADER : inspection === "lightning-wingman" ? LIGHTNING_WINGMAN : undefined;
   const inspectIndex = lightningInspection
     ? traffic.findIndex(a => a.id === lightningInspection)
     : params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark","badger"].indexOf(inspection ?? "");
