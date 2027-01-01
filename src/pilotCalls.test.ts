@@ -38,6 +38,29 @@ test("when the ground stops him he says so, and again when it no longer does", (
   assert.equal(orders.heightFt, 2000);
 });
 
+test("the new talkdown speed has an honest caption without a mismatched voice take", () => {
+  const { calls, orders, aim, state } = crew();
+  orders.knots = 250;
+  const heard = [];
+  for (let i = 0; i < 30; i++) {
+    const reply = calls.update(orders, aim, state, false, 0.1);
+    if (reply) heard.push(reply);
+  }
+  assert.deepEqual(heard, [{ keys: [], caption: "Pilot: Slowing down to two fifty knots." }]);
+  state.airspeedKnots = 250;
+  for (let i = 0; i < 30; i++) {
+    const reply = calls.update(orders, aim, state, false, 0.1);
+    if (reply) heard.push(reply);
+  }
+  assert.equal(heard.at(-1)?.caption, "Pilot: That's two fifty knots.");
+  orders.knots = 300;
+  for (let i = 0; i < 30; i++) {
+    const reply = calls.update(orders, aim, state, false, 0.1);
+    if (reply) heard.push(reply);
+  }
+  assert.equal(heard.at(-1)?.caption, "Pilot: Speeding up to three hundred knots.");
+});
+
 test("following the chart or a target is not repeated back as headings", () => {
   const { calls, orders, aim, state } = crew();
   for (let i = 0; i < 100; i++) { orders.heading += 0.01; assert.equal(calls.update(orders, aim, state, true, 0.1), undefined); }

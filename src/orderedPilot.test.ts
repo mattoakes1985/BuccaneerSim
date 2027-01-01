@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attackCourse, createOrderedPilot, HEIGHTS_FT, ordersFrom, stepOf, turnTo, type PilotOrders } from "./orderedPilot.ts";
+import { attackCourse, createOrderedPilot, HEIGHTS_FT, ordersFrom, SPEEDS_KT, stepOf, turnTo, type PilotOrders } from "./orderedPilot.ts";
 import { CRUISER_TARGET } from "./fleet.ts";
 import { advanceFixedStep, createFlightState, selectConfiguration, type FlightState } from "./simulation.ts";
 import { createStores, releaseStores, selectedShip, stepStores, strikeGuide } from "./stores.ts";
@@ -65,6 +65,22 @@ test("he asks for the airbrakes to lose a lot of speed, and puts them away again
   }
   assert.ok(used && !state.airbrake);
   assert.ok(Math.abs(state.airspeedKnots - 300) < 8, String(state.airspeedKnots));
+});
+
+test("a back-seat order can slow to the talkdown pattern speed and hold it", () => {
+  const orders = { heading: 0, heightFt: 2000, knots: 250 }, pilot = createOrderedPilot(orders, sea);
+  let state = cruise(), rest = 0, usedBrake = false, leastHeight = Infinity;
+  for (let i = 0; i < 30 * 90; i++) {
+    ({ state, remainingSeconds: rest } = advanceFixedStep(state, pilot, rest, 1 / 30));
+    if (pilot.aim.brake !== state.airbrake) state = selectConfiguration(state, { airbrake: pilot.aim.brake });
+    usedBrake ||= state.airbrake;
+    leastHeight = Math.min(leastHeight, state.altitudeMeters);
+    assert.ok(!state.lost, "the pilot remains in control");
+  }
+  assert.ok(usedBrake && !state.airbrake);
+  assert.ok(Math.abs(state.airspeedKnots - 250) < 8, String(state.airspeedKnots));
+  assert.ok(leastHeight > 2000 * FT - 30, String(leastHeight));
+  assert.equal(stepOf(SPEEDS_KT, 300, -1), 250);
 });
 
 test("he attacks in passes and the bombs hit a ship", () => {

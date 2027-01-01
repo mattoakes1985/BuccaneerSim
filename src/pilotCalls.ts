@@ -14,6 +14,8 @@ const SETTLE = 0.6;
 const HIGH_GROUND_EVERY = 60;
 
 const said = (...keys: string[]): Reply => ({ keys: keys as Call[], caption: "Pilot: " + keys.map(k => lineText(k as Call)).join(" ").replace(/ (zero|five)\.$/, " $1.") });
+/** New 250 kt replies have captions until a matching pilot voice can be recorded. */
+const withoutTake = (words: string): Reply => ({ keys: [], caption: "Pilot: " + words });
 const course = (heading: number): string[] => {
   const degrees = ((Math.round(heading * DEG / 5) * 5) % 360 + 360) % 360, digits = String(degrees).padStart(3, "0");
   return [`pilotOnto${digits.slice(0, 2)}`, `pilotEnd${digits[2]}`];
@@ -51,12 +53,24 @@ export function createPilotCalls() {
           keys.push(off < 0 ? "pilotLeft" : "pilotRight", ...course(heading));
         }
         if (heightFt !== answered.heightFt) { keys.push((heightFt > answered.heightFt ? "pilotUp" : "pilotDown") + heightFt); climbing = true; }
-        if (knots !== answered.knots) { keys.push((knots > answered.knots ? "pilotFaster" : "pilotSlower") + knots); changing = true; }
+        let newSpeed: string | undefined;
+        if (knots !== answered.knots) {
+          const faster = knots > answered.knots;
+          if (knots === 250) newSpeed = "Slowing down to two fifty knots.";
+          else if (knots === 300 && faster) newSpeed = "Speeding up to three hundred knots.";
+          else keys.push((faster ? "pilotFaster" : "pilotSlower") + knots);
+          changing = true;
+        }
         answered = pending;
         pending = undefined;
         // An answer matters more than old news.
         waiting.length = 0;
-        if (keys.length) { waiting.push(said(...keys)); freeAt = clock; }
+        if (keys.length || newSpeed) {
+          const reply = keys.length ? said(...keys) : withoutTake(newSpeed!);
+          if (keys.length && newSpeed) reply.caption += " " + newSpeed;
+          waiting.push(reply);
+          freeAt = clock;
+        }
       }
       if (!pending) {
         if (aim.held !== held) {
@@ -65,7 +79,11 @@ export function createPilotCalls() {
           else if (!held && heldSaidAt > -Infinity) say("pilotClearOfGround");
         }
         if (climbing && !held && Math.abs(state.altitudeMeters - aim.height) < 20) { climbing = false; say(`pilotLevel${orders.heightFt}`); }
-        if (changing && Math.abs(state.airspeedKnots - orders.knots) < 6) { changing = false; say(`pilotSpeed${orders.knots}`); }
+        if (changing && Math.abs(state.airspeedKnots - orders.knots) < 6) {
+          changing = false;
+          if (orders.knots === 250) waiting.push(withoutTake("That's two fifty knots."));
+          else say(`pilotSpeed${orders.knots}`);
+        }
       }
       if (clock < freeAt || !waiting.length) return;
       const next = waiting.shift()!;
