@@ -66,7 +66,7 @@ export function createPhantomPatrolView(scene: Scene, air: Atmosphere, model: st
   let turnPropellers: ((seconds: number) => void) | undefined;
   const status = inspect ? document.createElement("div") : undefined;
   if (status) {
-    status.style.cssText = "position:fixed;top:12px;left:12px;z-index:9999;background:#111;color:white;padding:10px;font:14px monospace;pointer-events:none";
+    status.className = "patrol-inspection";
     status.textContent = `${label}: awaiting contact`;
     document.body.append(status);
   }

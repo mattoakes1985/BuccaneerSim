@@ -359,21 +359,22 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore, cinemat
   shadeScenery(scene.materials, air);
   const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight, air);
 
+  // Keep a single-sample scene target on the lightweight path for correct scene depth.
+  const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", cinematic, scene, [camera]);
+  pipeline.fxaaEnabled = true;
   if (cinematic) {
     const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
     glow.intensity = 0.32;
-    const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
-    pipeline.fxaaEnabled = true;
     // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
     pipeline.samples = 4;
     pipeline.bloomEnabled = true;
     pipeline.bloomThreshold = 0.94;
     pipeline.bloomWeight = 0.06;
     pipeline.bloomKernel = 48;
-    pipeline.imageProcessingEnabled = true;
-    pipeline.imageProcessing.exposure = 1.08;
-    pipeline.imageProcessing.contrast = 1.16;
   }
+  pipeline.imageProcessingEnabled = true;
+  pipeline.imageProcessing.exposure = 1.08;
+  pipeline.imageProcessing.contrast = 1.16;
 
   return { scene, camera, aircraft, buccaneer, updateWorld: world.update, updateShadow, updateVisitors, air, environment };
 }
@@ -675,7 +676,7 @@ async function start(): Promise<void> {
   ]);
   const inspection = params.get("inspect");
   const lightningInspection = inspection === "lightning" ? LIGHTNING_LEADER : inspection === "lightning-wingman" ? LIGHTNING_WINGMAN : undefined;
-  // The iPhone inspection camera can follow the sortie with the default framebuffer.
+  document.body.classList.toggle("lightning-inspection", !!lightningInspection);
   const cinematic = !(ios && lightningInspection);
   const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain, cinematic);
   const arkView = hasTraffic ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
@@ -699,7 +700,7 @@ async function start(): Promise<void> {
   const head: { state: HeadState } = { state: createHead() };
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
-  const touch = touchDevice ? createTouchControls(input.command) : undefined;
+  const touch = touchDevice && !lightningInspection ? createTouchControls(input.command) : undefined;
 
   let map: MapPanel | undefined;
   const pad = createGamepadControls(command => {
@@ -1290,7 +1291,14 @@ async function start(): Promise<void> {
       const contact = session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined;
       if (i === inspectIndex && contact) {
         const target = new Vector3(contact.east, contact.altitude + 2, contact.north);
-        camera.position.copyFromFloats(contact.east + 35, contact.altitude + 12, contact.north - 45);
+        if (lightningInspection) {
+          const partner = session.registry.get(contact.sortie?.partnerId ?? "")?.state as AutonomousAircraft | undefined;
+          if (partner && Math.hypot(partner.east - contact.east, partner.north - contact.north, partner.altitude - contact.altitude) < 66) {
+            target.addInPlaceFromFloats((partner.east - contact.east) / 2, (partner.altitude - contact.altitude) / 2, (partner.north - contact.north) / 2);
+          }
+          camera.fovMode = FreeCamera.FOVMODE_HORIZONTAL_FIXED;
+          camera.position.copyFromFloats(target.x + 42, target.y + 18, target.z - 51);
+        } else camera.position.copyFromFloats(contact.east + 35, contact.altitude + 12, contact.north - 45);
         camera.setTarget(target);
       }
     }
