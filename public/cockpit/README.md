@@ -59,3 +59,24 @@ panel photographs in `.ai-game/references`; the arrangement is our own. Rebuild 
 ```sh
 blender -b --factory-startup --python-exit-code 1 --python scripts/build-nav-panel.py
 ```
+## Port console and sill detail
+
+`buccaneer-port-details.glb` is original Blender art for the detailed pilot station. It adds
+separate port console plates, controls, wear at the windscreen retaining strip, and sill fittings
+including guards, windscreen mounting saddles and opaque lap joints. These fit the existing
+cabin and throttle sweep. One baked 1024 × 1024 atlas carries paint,
+exposed metal, edge scuffs and contact shading. The editable source is
+[buccaneer-port-details.blend](../../assets/buccaneer-port-details.blend).
+
+Martin Laurance's [front view](https://www.flickr.com/photos/martster/8326151494) and
+[side-wall view](https://www.flickr.com/photos/martster/8325111647) of XZ431 were visual references.
+The arrangement is fitted to the simulator's existing pilot station.
+
+### Finish references
+
+The [S.Mk.2 aircrew notes, March 1967 amendment](https://scottbouch.com/rtfm/volume/ap/4744/b/an/al11/ap4744b-an-p0.pdf#page=6)
+identify the port control panel and the console and wall groups. The XZ431 views guide
+the contrast between grey painted structure, dark plates, pale legends and rubbed hardware.
+XZ431 is a later S.2B photographed in preservation. Its photographs guide material appearance
+and exposure wear, while the exact paint specification and the legends for a specific 1972
+Fleet Air Arm airframe remain unverified.
