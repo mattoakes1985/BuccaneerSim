@@ -132,3 +132,11 @@ The author describes it as a procedural model made with AI assistance, so detail
 `assets/badger-mgg8.glb` is the unchanged source, SHA-256 `be2a4036efc6ae92257c136dabf2e7c167bf1295460d265723affbee23448021`.
 `scripts/build-badger.mjs` removes the undercarriage, because it is only seen flying, simplifies the mesh from 197,376 to 43,934
 triangles, and converts the geometry and textures to forms that load without a decoder. Scale, paint and markings are unchanged.
+
+
+## `lightning-f6.glb`
+
+[English Electric Lightning F.6 — XS903](https://sketchfab.com/3d-models/english-electric-lightning-f6-xs903-49ae1db105bd4071b6ea8c3ad401fa84)
+by [mgg8 / The Aviation Gazetteer](https://airmuseums.co.uk/hangar/english-electric-lightning), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Licence and author checked against [Sketchfab’s original listing record](https://api.sketchfab.com/v3/models/49ae1db105bd4071b6ea8c3ad401fa84) on 1 January 2027.
+The unchanged author GLB is in `assets/lightning-f6-mgg8.glb`. The runtime build removes visible stores, isolates the extended gear for visibility switching, and reduces the original 180,102 triangles to 33,440 with textures capped at 512 px. Both aircraft share the runtime asset.

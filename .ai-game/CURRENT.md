@@ -9,7 +9,7 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Five working rules, and the checks behind them | See open pull requests | | Merge |
-| Codex | Retrospective; next, the iPhone crash | #142 | | Merge or close #142 |
+| Codex | E15 Kinloss Lightning QRA. The iPhone crash diagnostic remains in #144. | [Lightning preview PR](https://github.com/mattoakes1985/BuccaneerSim/pulls?q=is%3Apr+head%3Acodex%2Fkinloss-lightning-qra) | iPhone 15 Pro Max: Matt’s screenshot showed washed-out terrain and aircraft after the lighter path loaded | Check the corrected portrait inspection on the phone, then watch both Kinloss landings |
 
 ## Next
 

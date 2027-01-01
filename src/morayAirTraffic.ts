@@ -1,3 +1,4 @@
+import { createLightningPair, LIGHTNING_LEADER, LIGHTNING_WINGMAN } from "./lightningPatrol.ts";
 import { createPhantomPair, PHANTOM_PATROL_ID, PHANTOM_WINGMAN_ID } from "./phantomPatrol.ts";
 import { BEAR_ID, bearLeadIn, createBearPatrol } from "./bearPatrol.ts";
 import { BADGER_ID, createBadgerPatrol } from "./badgerPatrol.ts";
@@ -10,6 +11,7 @@ const PHANTOM_MODEL = "/models/phantom-patrol.glb";
 /** Without `bearSeconds` the first visit begins after a delay set by the seed. Without `badgerSeconds` the Badger comes when its crew decides to. */
 export function createMorayAirTraffic(phantomSeconds = 0, bearSeconds?: number, seed = 0, arkSeconds = 0, badgerSeconds?: number): AirTrafficEntry[] {
   const [leader, wingman] = createPhantomPair(phantomSeconds);
+  const [lightning, lightningWingman] = createLightningPair();
   return [
     { id: PHANTOM_PATROL_ID, label: "Phantom leader", model: PHANTOM_MODEL, state: leader },
     { id: PHANTOM_WINGMAN_ID, label: "Phantom wingman", model: PHANTOM_MODEL, state: wingman },
@@ -22,5 +24,7 @@ export function createMorayAirTraffic(phantomSeconds = 0, bearSeconds?: number, 
     { id: BEAR_ID, label: "Soviet Bear", model: "/models/bear-d.glb", state: createBearPatrol(bearSeconds ?? -bearLeadIn(seed), seed), unidentified: true },
     { id: ARK_BUCCANEER_ID, label: "Ark Royal Buccaneer", model: "/models/buccaneer-rigged.glb", state: createArkBuccaneer(arkSeconds) },
     { id: BADGER_ID, label: "Soviet Badger", model: "/models/badger.glb", state: createBadgerPatrol(badgerSeconds, seed), unidentified: true },
+    { id: LIGHTNING_LEADER, label: "Lightning leader", model: "/models/lightning-f6.glb", state: lightning },
+    { id: LIGHTNING_WINGMAN, label: "Lightning wingman", model: "/models/lightning-f6.glb", state: lightningWingman },
   ];
 }

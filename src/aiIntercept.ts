@@ -183,7 +183,8 @@ function flyHome(state: AutonomousAircraft, sortie: Sortie, dt: number, together
   steer(state, on(along + 3000, height), RUN_IN, dt, mission);
   if (along < 0) return false;
   if (together && Math.abs(across) < 150 && Math.abs(wrap(state.heading - gate.heading)) < 0.05 && Math.abs(state.altitude - height) < 150) return true;
-  mission.inbound = false;
+  // A pair still settling on the centreline can join farther along the same straight leg.
+  if (along >= (air.rejoinRoom ?? 0)) mission.inbound = false;
   return false;
 }
 

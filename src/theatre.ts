@@ -24,8 +24,7 @@ export interface TheatreContact {
   /** Someone has seen it and said what it is. */
   identified: boolean;
 }
-export interface TheatreState extends OrderBook {
-  steppedAt: number;
+export interface PairReadiness {
   readiness: Readiness;
   /** Time of the last change of readiness. */
   since: number;
@@ -34,6 +33,10 @@ export interface TheatreState extends OrderBook {
   /** The pair has been given its first vector on this mission. */
   vectored: boolean;
   scrambles: number;
+}
+export interface TheatreState extends OrderBook, PairReadiness {
+  steppedAt: number;
+  reserve?: PairReadiness;
   contacts: Record<string, TheatreContact>;
   /** 0 to 100. Watching and shadowing leave it alone, attacks raise it, and it eases with time. */
   tension: number;
@@ -45,7 +48,8 @@ export interface TheatreState extends OrderBook {
   /** Attacks already reacted to. */
   answered: Attacks;
 }
-export type TheatreEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string } | { type: "attack"; /** Weapons had been released. */ cleared?: boolean } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent | SkirmishEvent | FighterEvent | PatrolEvent;
+type PairEvent = { type: "scramble" | "vector" | "identified" | "home"; target: string };
+export type TheatreEvent = PairEvent | { type: "reserve"; call: PairEvent["type"] | "landed"; target: string } | { type: "attack"; /** Weapons had been released. */ cleared?: boolean } | { type: "sunk" } | { type: "alert"; alert: Alert; eased: boolean } | OrderEvent | SkirmishEvent | FighterEvent | PatrolEvent;
 export interface TheatreInput {
   time: number;
   /** Everything the radar station holds. */
@@ -64,6 +68,7 @@ export interface TheatreInput {
 export interface TheatreOptions {
   base: { north: number; east: number };
   leader: string; wingman: string;
+  reserve?: Pick<TheatreOptions, "base" | "leader" | "wingman">;
   /** Aircraft the station can name without help. */
   friendly: (id: string) => boolean;
 }
@@ -131,58 +136,74 @@ export function stepTheatre(theatre: TheatreState, options: TheatreOptions, inpu
   if (time - theatre.steppedAt < STEP_SECONDS) return [];
   const seconds = Number.isFinite(theatre.steppedAt) ? time - theatre.steppedAt : 0;
   theatre.steppedAt = time;
-  const events = weigh(theatre, input.attacks, seconds, input.cleared), posture = POSTURE[theatre.alert];
+  const events = weigh(theatre, input.attacks, seconds, input.cleared);
   if (input.player) events.push(...stepOrders(theatre, { ...input.player, time, seconds, attack: events.some(e => e.type === "attack") }));
 
   followContacts(theatre, options, input, seconds);
 
+  stepPair(theatre, theatre.contacts, POSTURE[theatre.alert], options, input, event => events.push(event), id => id !== theatre.reserve?.target);
+  if (options.reserve && input.aircraft(options.reserve.leader)) {
+    const reserve = theatre.reserve ??= { readiness: "ready", since: time, vectored: false, scrambles: 0 };
+    const previous = reserve.readiness, target = reserve.target;
+    const phantomBusy = !!theatre.target;
+    stepPair(reserve, theatre.contacts, POSTURE[theatre.alert], options.reserve, input,
+      event => events.push({ type: "reserve", call: event.type, target: event.target }),
+      id => phantomBusy && id !== theatre.target && !theatre.contacts[id].identified, true);
+    if (previous === "out" && reserve.readiness === "turnround" && target) events.push({ type: "reserve", call: "landed", target });
+  }
+  return events;
+}
+
+function stepPair(pair: PairReadiness, contacts: TheatreState["contacts"], posture: typeof POSTURE[Alert],
+  options: Pick<TheatreOptions, "base" | "leader" | "wingman">, input: TheatreInput, emit: (event: PairEvent) => void,
+  eligible = (_id: string) => true, reserve = false) {
+  const { time } = input;
   const leader = input.aircraft(options.leader), wingman = input.aircraft(options.wingman), sortie = leader?.sortie;
-  if (!sortie || !wingman?.sortie) return events;
-  const change = (readiness: Readiness) => { theatre.readiness = readiness; theatre.since = time; };
+  if (!sortie || !wingman?.sortie) return;
+  const change = (readiness: Readiness) => { pair.readiness = readiness; pair.since = time; };
   const home = sortie.leg === "parked" && wingman.sortie.leg === "parked";
   // From the moment it leaves the stand, the next departure needs a new order.
   if (sortie.leg !== "parked") {
     sortie.hold = true;
-    if (theatre.readiness !== "out") change("out");
-  } else if (theatre.readiness === "out" && home && sortie.hold) {
-    theatre.target = undefined;
+    if (pair.readiness !== "out") change("out");
+  } else if (pair.readiness === "out" && home && sortie.hold) {
+    pair.target = undefined;
     sortie.mission = undefined;
     change("turnround");
-  } else if (theatre.readiness === "turnround" && time - theatre.since >= posture.turnround) change("ready");
-  else if (theatre.readiness === "ready") sortie.hold = true;
+  } else if (pair.readiness === "turnround" && time - pair.since >= posture.turnround) change("ready");
+  else if (pair.readiness === "ready") sortie.hold = true;
 
-  if (theatre.target) direct(theatre, options, time, leader, events);
+  if (pair.target && (sortie.mission || !reserve)) direct(pair, contacts, options.base, time, leader, emit);
   // Send the pair if it is on the ground and ready, or already up with time to turn towards the contact.
-  const available = theatre.readiness === "ready" || (theatre.readiness === "out" && !sortie.mission && sortie.goArounds === 0
+  const available = pair.readiness === "ready" || (pair.readiness === "out" && !sortie.mission && sortie.goArounds === 0
     && (sortie.leg === "taxiOut" || (sortie.leg === "air" && sortie.along < sortie.plan.air.divert)));
   // Another aircraft may come while the pair is seeing off the first.
-  const old = theatre.target ? input.aircraft(theatre.target) : undefined;
+  const old = pair.target ? input.aircraft(pair.target) : undefined;
   const clear = !old || [leader, wingman].every(a => Math.hypot(a.north - old.north, a.east - old.east) > BROKEN_OFF_METRES);
-  const diverted = clear && !!theatre.target && !!sortie.mission?.recall && !sortie.mission.inbound && sortie.leg === "away" && time - theatre.since < SENT_AGAIN_SECONDS;
-  if (diverted || (!theatre.target && (available || input.offer))) {
-    const chosen = Object.entries(theatre.contacts).filter(([id, c]) => {
-      if (id === theatre.target) return false;
+  const diverted = !reserve && clear && !!pair.target && !!sortie.mission?.recall && !sortie.mission.inbound && sortie.leg === "away" && time - pair.since < SENT_AGAIN_SECONDS;
+  if (diverted || (!pair.target && (available || input.offer))) {
+    const chosen = Object.entries(contacts).filter(([id, c]) => {
+      if (id === pair.target || !eligible(id)) return false;
       const { rangeNm, closing } = threat(c, options.base);
       return c.lastSeen === time && time - c.firstSeen >= CONSIDER_SECONDS && (rangeNm < posture.near ? closing > -CLOSING : rangeNm < FAR_NM && closing > CLOSING);
     }).sort(([, a], [, b]) => threat(a, options.base).rangeNm - threat(b, options.base).rangeNm)[0];
-    if (chosen && !input.offer?.(chosen[0]) && (available || diverted)) {
+    if (chosen && (reserve || !input.offer?.(chosen[0])) && (available || diverted)) {
       const [id, c] = chosen;
-      theatre.target = id;
-      theatre.vectored = false;
+      pair.target = id;
+      pair.vectored = false;
       sortie.mission = { target: id, north: c.north, east: c.east, altitude: c.altitude, northMps: c.northMps, eastMps: c.eastMps, seen: 0, recall: false, inbound: false };
-      if (theatre.readiness === "ready") {
-        theatre.scrambles++;
+      if (pair.readiness === "ready") {
+        pair.scrambles++;
         change("scrambling");
-        events.push({ type: "scramble", target: id });
+        emit({ type: "scramble", target: id });
       }
     }
   }
   // Released by an order, or for a routine patrol after a quiet spell.
-  if (theatre.readiness === "scrambling" ? time - theatre.since >= REACTION_SECONDS : theatre.readiness === "ready" && time - theatre.since >= posture.quiet) {
+  if (pair.readiness === "scrambling" ? time - pair.since >= REACTION_SECONDS : !reserve && pair.readiness === "ready" && time - pair.since >= posture.quiet) {
     sortie.hold = false;
     change("out");
   }
-  return events;
 }
 
 function followContacts(theatre: TheatreState, options: TheatreOptions, input: TheatreInput, seconds: number) {
@@ -207,9 +228,9 @@ function followContacts(theatre: TheatreState, options: TheatreOptions, input: T
 }
 
 /** Pass the pair the latest position, note what it reports, and decide when it is finished. */
-function direct(theatre: TheatreState, options: TheatreOptions, time: number, leader: AutonomousAircraft, events: TheatreEvent[]) {
-  const id = theatre.target!, sortie = leader.sortie!, { mission } = sortie, contact = theatre.contacts[id];
-  if (!mission) { theatre.target = undefined; return; }
+function direct(pair: PairReadiness, contacts: TheatreState["contacts"], base: TheatreOptions["base"], time: number, leader: AutonomousAircraft, emit: (event: PairEvent) => void) {
+  const id = pair.target!, sortie = leader.sortie!, { mission } = sortie, contact = contacts[id];
+  if (!mission) { pair.target = undefined; return; }
   if (mission.recall) return;
   const alongside = mission.seen >= 5;
   if (contact && contact.lastSeen === time) {
@@ -218,11 +239,11 @@ function direct(theatre: TheatreState, options: TheatreOptions, time: number, le
     Object.assign(mission, { north, east, altitude, northMps: mission.northMps + (northMps - mission.northMps) * COURSE_GAIN,
       eastMps: mission.eastMps + (eastMps - mission.eastMps) * COURSE_GAIN });
   }
-  if (sortie.leg === "away" && !theatre.vectored) { theatre.vectored = true; events.push({ type: "vector", target: id }); }
-  if (alongside && contact && !contact.identified) { contact.identified = true; events.push({ type: "identified", target: id }); }
+  if (sortie.leg === "away" && !pair.vectored) { pair.vectored = true; emit({ type: "vector", target: id }); }
+  if (alongside && contact && !contact.identified) { contact.identified = true; emit({ type: "identified", target: id }); }
   const lost = !contact || time - contact.lastSeen > LOST_SECONDS;
-  const leaving = contact && threat(contact, options.base).rangeNm > LEAVING_NM && threat(contact, options.base).closing < -CLOSING;
-  if (!lost && !leaving && time - theatre.since < LONGEST_MISSION) return;
+  const leaving = contact && threat(contact, base).rangeNm > LEAVING_NM && threat(contact, base).closing < -CLOSING;
+  if (!lost && !leaving && time - pair.since < LONGEST_MISSION) return;
   mission.recall = true;
-  if (sortie.leg === "away") events.push({ type: "home", target: id });
+  if (sortie.leg === "away") emit({ type: "home", target: id });
 }

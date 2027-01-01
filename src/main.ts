@@ -37,6 +37,7 @@ import { ARK_BUCCANEER_ID } from "./arkBuccaneer";
 import { createArkBuccaneerView } from "./arkBuccaneerView";
 import { catapultFree, deckAdvice, deckUse, foulDeck, type DeckUse } from "./deckTraffic";
 import { createMarshal, withoutKeys, type Marshal, type Marshalling } from "./deckMarshal";
+import { LIGHTNING_LEADER, LIGHTNING_WINGMAN } from "./lightningPatrol";
 import { createPhantomPatrolView } from "./phantomPatrolView";
 import type { AutonomousAircraft } from "./autonomousAircraft";
 import { createSimulationSession } from "./simulationSession";
@@ -304,7 +305,7 @@ async function loadBuccaneerAirframe(scene: Scene): Promise<TransformNode> {
   return aircraft;
 }
 
-async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; buccaneer: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
+async function buildScene(engine: AbstractEngine, terrain: TerrainStore, cinematic: boolean): Promise<{ scene: Scene; camera: FreeCamera; aircraft: TransformNode; buccaneer: TransformNode; updateWorld: ReturnType<typeof createWorld>["update"]; updateShadow: (state: FlightState, marshal?: Marshal) => void; updateVisitors: (eye: Vector3) => void; air: ReturnType<typeof createAtmosphere>; environment: ReturnType<typeof skyReflection> }> {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.35, 0.48, 0.59, 1);
   scene.fogMode = Scene.FOGMODE_EXP2;
@@ -358,16 +359,19 @@ async function buildScene(engine: AbstractEngine, terrain: TerrainStore): Promis
   shadeScenery(scene.materials, air);
   const updateVisitors = createVisitors(scene, region.airfields, terrain.groundHeight, air);
 
-  const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
-  glow.intensity = 0.32;
-  const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", true, scene, [camera]);
+  // Keep a single-sample scene target on the lightweight path for correct scene depth.
+  const pipeline = new DefaultRenderingPipeline("cinematic-pipeline", cinematic, scene, [camera]);
   pipeline.fxaaEnabled = true;
-  // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
-  pipeline.samples = 4;
-  pipeline.bloomEnabled = true;
-  pipeline.bloomThreshold = 0.94;
-  pipeline.bloomWeight = 0.06;
-  pipeline.bloomKernel = 48;
+  if (cinematic) {
+    const glow = new GlowLayer("glow", scene, { mainTextureSamples: 2, blurKernelSize: 24 });
+    glow.intensity = 0.32;
+    // Multisampling steadies distant buildings, roads and ridge lines, which are thinner than a pixel.
+    pipeline.samples = 4;
+    pipeline.bloomEnabled = true;
+    pipeline.bloomThreshold = 0.94;
+    pipeline.bloomWeight = 0.06;
+    pipeline.bloomKernel = 48;
+  }
   pipeline.imageProcessingEnabled = true;
   pipeline.imageProcessing.exposure = 1.08;
   pipeline.imageProcessing.contrast = 1.16;
@@ -670,7 +674,11 @@ async function start(): Promise<void> {
     { x: AIR_START.eastMetres, z: AIR_START.northMetres },
     ...(RUNWAY_START ? [{ x: RUNWAY_START.eastMetres, z: RUNWAY_START.northMetres }] : []),
   ]);
-  const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain);
+  const inspection = params.get("inspect");
+  const lightningInspection = inspection === "lightning" ? LIGHTNING_LEADER : inspection === "lightning-wingman" ? LIGHTNING_WINGMAN : undefined;
+  document.body.classList.toggle("lightning-inspection", !!lightningInspection);
+  const cinematic = !(ios && lightningInspection);
+  const { scene, camera, aircraft, buccaneer, updateWorld, updateShadow, updateVisitors, air, environment } = await buildScene(engine, terrain, cinematic);
   const arkView = hasTraffic ? createArkBuccaneerView(scene, buccaneer.metadata.container, AIRFRAME_YAW, AIRFRAME_OFFSET, (x, z) => {
     return overDeck(carrierPose(session.flight.simulationTime), z, x) ? DECK : terrain.groundHeight(x, z);
   }) : undefined;
@@ -692,7 +700,7 @@ async function start(): Promise<void> {
   const head: { state: HeadState } = { state: createHead() };
   const headTracking = createHeadTrackingService();
   const input = createInputCapture();
-  const touch = touchDevice ? createTouchControls(input.command) : undefined;
+  const touch = touchDevice && !lightningInspection ? createTouchControls(input.command) : undefined;
 
   let map: MapPanel | undefined;
   const pad = createGamepadControls(command => {
@@ -762,7 +770,9 @@ async function start(): Promise<void> {
   let service = createSupplies();
   let session = createSimulationSession(initialFlight, stores, missionsEnabled, service);
   const traffic = world.aircraft;
-  const inspectIndex = params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark","badger"].indexOf(params.get("inspect") ?? "");
+  const inspectIndex = lightningInspection
+    ? traffic.findIndex(a => a.id === lightningInspection)
+    : params.get("phantom") === "inspect" ? 0 : ["phantom","wingman","nimrod","shackleton","bear","ark","badger"].indexOf(inspection ?? "");
   const patrolViews = traffic.map((a,i) => a.id === ARK_BUCCANEER_ID && arkView ? (state: AutonomousAircraft | undefined, eye: Vector3) => arkView(state, eye, session.flight.simulationTime) : createPhantomPatrolView(scene, air, a.model, a.label, i === inspectIndex, terrain.groundHeight));
   const { cruiser } = world;
   const already = scene.materials.length;
@@ -1281,7 +1291,14 @@ async function start(): Promise<void> {
       const contact = session.registry.get(traffic[i].id)?.state as AutonomousAircraft | undefined;
       if (i === inspectIndex && contact) {
         const target = new Vector3(contact.east, contact.altitude + 2, contact.north);
-        camera.position.copyFromFloats(contact.east + 35, contact.altitude + 12, contact.north - 45);
+        if (lightningInspection) {
+          const partner = session.registry.get(contact.sortie?.partnerId ?? "")?.state as AutonomousAircraft | undefined;
+          if (partner && Math.hypot(partner.east - contact.east, partner.north - contact.north, partner.altitude - contact.altitude) < 66) {
+            target.addInPlaceFromFloats((partner.east - contact.east) / 2, (partner.altitude - contact.altitude) / 2, (partner.north - contact.north) / 2);
+          }
+          camera.fovMode = FreeCamera.FOVMODE_HORIZONTAL_FIXED;
+          camera.position.copyFromFloats(target.x + 42, target.y + 18, target.z - 51);
+        } else camera.position.copyFromFloats(contact.east + 35, contact.altitude + 12, contact.north - 45);
         camera.setTarget(target);
       }
     }

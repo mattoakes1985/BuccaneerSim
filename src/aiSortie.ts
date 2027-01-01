@@ -46,6 +46,8 @@ export interface SortiePlan {
     divert: number;
     /** Start of the straight run towards the runway, where a pair coming home rejoins. */
     rejoin: number;
+    /** Extra usable straight past the rejoin point. */
+    rejoinRoom?: number;
     /** Catapult and arrester wires. Unset, the aircraft rolls and brakes on its wheels. */
     acceleration?: number;
     brakes?: number;

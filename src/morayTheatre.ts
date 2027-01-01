@@ -1,3 +1,4 @@
+import { isLightning, KINLOSS_BASE, LIGHTNING_LEADER, LIGHTNING_WINGMAN } from "./lightningPatrol.ts";
 import { createAirPatrol, onPatrol, patrolStation, type Charge } from "./airPatrol.ts";
 import type { Airfield } from "./airfieldGeometry.ts";
 import type { AutonomousAircraft } from "./autonomousAircraft.ts";
@@ -26,6 +27,7 @@ import { createSovietState, loseAircraft, noteFight, stepSoviets, type SovietEve
 
 const options: TheatreOptions = {
   base: morayRadarSpec.site, leader: PHANTOM_PATROL_ID, wingman: PHANTOM_WINGMAN_ID,
+  reserve: { base: KINLOSS_BASE, leader: LIGHTNING_LEADER, wingman: LIGHTNING_WINGMAN },
   // Identification equipment is assumed to name every friendly aircraft.
   friendly: id => !isSovietAircraft(id),
 };
@@ -132,7 +134,7 @@ export function createMorayTheatre(lossiemouth: Airfield, ground: (north: number
     const time = flight.simulationTime, bear = aircraft.find(a => a.id === BEAR_ID)?.state, badger = aircraft.find(a => a.id === BADGER_ID)?.state, ship = ships.find(s => s.id === CRUISER_ID)?.state;
     if (soviet && time - soviet.at < 1) return;
     soviet ??= createSovietState(seed, bear?.route.map(w => ({ ...w })), bear?.waypoint, ship ? ship.hits + ship.nearMisses : 0, time, badger);
-    const fighters = aircraft.filter(a => a.id === PHANTOM_PATROL_ID || a.id === PHANTOM_WINGMAN_ID).map(a => a.state);
+    const fighters = aircraft.filter(a => a.id === PHANTOM_PATROL_ID || a.id === PHANTOM_WINGMAN_ID || isLightning(a.id)).map(a => a.state);
     const { x: north, y: east } = flight.positionNed;
     doings = stepSoviets(soviet, { time, seconds: Math.min(5, time - soviet.at), bear, badger, ship, fighters, measures, heat: state, cleared: released(time),
       player: flight.onGround || flight.lost ? undefined : { north, east, altitude: flight.altitudeMeters } });

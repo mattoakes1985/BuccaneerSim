@@ -4,8 +4,8 @@ import { createMorayAirTraffic } from "./morayAirTraffic.ts";
 import { stepAutonomousAircraft } from "./autonomousAircraft.ts";
 test("Moray traffic has unique identities and independent moving states", () => {
   const traffic = createMorayAirTraffic();
-  assert.equal(traffic.length, 7);
-  assert.equal(new Set(traffic.map(a => a.id)).size, 7);
+  assert.equal(traffic.length, 9);
+  assert.equal(new Set(traffic.map(a => a.id)).size, 9);
   const fresh = createMorayAirTraffic();
   const patrols = traffic.filter(a => !a.state.sortie);
   assert.equal(patrols.length, 4);
