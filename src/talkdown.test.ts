@@ -157,6 +157,21 @@ test("a dangerous approach is sent around once, then brought back for another", 
   assert.match(heard.slice(heard.indexOf("goAround")).join("\n"), /turn(Left|Right) digit/);
 });
 
+test("Ark Royal allows a correcting outer-final deviation but still waves off an unrecoverable or fouled approach", () => {
+  const check = (right: number, heading: number, blocked = false, range = 3500) => {
+    const controller = createTalkdown(), fix = (time: number): TalkdownFix => ({ time, id: "ark", number: "", runwayHeading: 0,
+      range, right, error: 0, heading, speed: 68, altitudeFt: 700, safeFt: () => 0, blocked, wait: false, deck: { bolter: false } });
+    const first = controller.observe(fix(0))!;
+    if (first.urgent) return first;
+    controller.sent(first.keys, 0, 0.5);
+    return controller.observe(fix(1));
+  };
+  assert.ok(!check(260, -0.06)?.urgent, "closing onto the line from just outside the outer guide");
+  assert.equal(check(260, 0.06)?.urgent, true, "moving further away");
+  assert.equal(check(140, -0.06, false, 1500)?.urgent, true, "too close for the same correction");
+  assert.equal(check(0, 0, true, 2200)?.urgent, true, "a fouled deck always requires a wave-off");
+});
+
 test("the display follows the controller, and the navigator leaves the headings to them", () => {
   const l = pick("kinloss-26"), stores = createStores("lossiemouth"), nav = createNavRadio(region.airfields, lossie), f = startMoray("airborne", lossie, AIR_START);
   stores.landing = l;

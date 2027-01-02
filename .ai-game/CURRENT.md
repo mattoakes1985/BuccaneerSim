@@ -9,11 +9,12 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Paused | | | |
-| Codex | iPhone stability: release the flight renderer before opening New Flight in a fresh page | [#144](https://github.com/mattoakes1985/BuccaneerSim/pull/144) | Matt reported the iPhone preview crashes right after tapping New Flight, before the menu appears. | Check New Flight twice on iPhone, then verify a 15-minute Moray flight, app switch and resume, and reload |
+| Codex | E07.3 Ark Royal outer-final wave-off tolerance on `codex/ark-waveoff-tolerance`; independent of iPhone stability and Lightning | Render preview PR pending | Full tests and build (2027-01-01) | Fly a correcting, slightly displaced approach and a genuinely unsafe one |
 
 ## Next
 
 1. Verify iPhone stability in #144 before resuming feature work on #145 or starting another feature. If Safari reloads, open `?ios-report` in the same tab and capture the last recorded stage.
+   The iPhone verification remains open while this separate recovery fix awaits flight review.
 2. Nothing else starts until Matt has worked through the list below.
 
 ## Live and waiting for Matt's verdict

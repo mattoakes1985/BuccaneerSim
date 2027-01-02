@@ -47,3 +47,7 @@ Read [asset-pipeline.md](docs/asset-pipeline.md#f113-r2-delivery) before adding,
 ## Reporting
 
 Report observed evidence and what remains unmet. A build or unit test does not prove visual or handling quality. Put the evidence in the pull request, and rewrite your row in CURRENT.md.
+
+### Flight-test handoff
+
+For any change Matt is asked to fly, finish the handoff in the same thread: push the branch, open a PR titled `[render preview] ...`, wait for its Render preview to deploy, open the actual preview URL, and give Matt that URL with a short flight check. A local commit, localhost link or guessed Render address is not a flight-test handoff. If publishing or deployment fails, report the blocker and leave the work marked unflown. At the start of a new thread, check CURRENT.md and open PRs for local or unflown changes that still need this handoff before choosing another milestone. Do not merge until Matt has flown it and GitHub checks pass.
