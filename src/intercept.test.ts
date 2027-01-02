@@ -73,7 +73,7 @@ const inOrder = (lines: string[], texts: string[]) => {
 
 test("the Phantoms go first, then a player who can be there sooner is asked to look, stays, and is released", () => {
   const { lines } = sortie("Investigating");
-  inOrder(lines, ["Unidentified. Stand by.", "Scramble, scramble", "Can you investigate", "Jackal One, investigating", "Roger, Watchman One", "One Soviet Bear",
+  inOrder(lines, ["Scramble, scramble", "Can you investigate", "Jackal One, investigating", "Roger, Watchman One", "One Soviet Bear",
     "Stay with it until Sabre arrives", "Sabre, Moray Radar. Soviet Bear", "we have the contact. You are released", "Roger, Jackal One"]);
   assert.equal(lines.filter(l => l.includes("Can you investigate")).length, 1);
   // A release cut off by an urgent call is said again: see radioNetwork.test.ts.
@@ -95,10 +95,11 @@ test("a player who says no is not asked again, and the Phantoms still deal with 
   assert.ok(!lines.some(l => l.includes("released") || l.includes("Steer")), lines.join("\n"));
 });
 
-test("a player who is farther away than the Phantoms is told to keep clear, not asked", () => {
+test("a strike crew farther away than the Phantoms is left to its own work", () => {
   const { lines, asked } = sortie(undefined, { near: false, seconds: 500 });
   assert.equal(asked, undefined);
-  inOrder(lines, ["Scramble, scramble", "on the way to the unknown contact. Keep clear."]);
+  assert.ok(lines.some(l => l.includes("Scramble, scramble")));
+  assert.ok(!lines.some(l => l.includes("Jackal One") && /contact|keep clear/i.test(l)), lines.join("\n"));
 });
 
 const seen = ["open: IDENTIFY THE AIRCRAFT · FLY WITHIN 1 NM", "counting: IN SIGHT · STAY CLOSE"];

@@ -9,7 +9,7 @@ import type { StrikeGuide } from "./stores.ts";
 
 const FT = 0.3048, KNOT = 1852 / 3600, G = 9.80665;
 export const HEIGHTS_FT = [300, 500, 1000, 2000, 5000, 10_000] as const;
-export const SPEEDS_KT = [300, 360, 420, 480] as const;
+export const SPEEDS_KT = [250, 300, 360, 420, 480] as const;
 
 export interface PilotOrders {
   /** Radians from north. */

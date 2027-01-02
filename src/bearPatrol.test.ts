@@ -46,7 +46,8 @@ function intercept(seconds: number, listener: (t: number, bear: ReturnType<typeo
     stepAutonomousAircraft(bear, STEP);
     const { north, east, altitude } = listener(time, bear);
     const flight: FlightState = { ...base, simulationTime: time, positionNed: { x: north, y: east, z: -altitude }, velocityNed: { x: Math.cos(bear.heading) * bear.speed, y: Math.sin(bear.heading) * bear.speed, z: 0 }, altitudeMeters: altitude, heightAboveGroundMeters: altitude, onGround: false };
-    radio.observe(flight, () => [{ id: BEAR_ID, state: bear }]);
+    // Exercise the fighter's air picture; strike crews receive aircraft reports only when called in.
+    radio.observe(flight, () => [{ id: BEAR_ID, state: bear }], undefined, undefined, false, undefined, false, {});
     const call = radio.next(time, { busy: false, routine: true });
     if (call) heard.push(call);
     if (i % 300 === 0) pictures.set(Math.round(time), radio.picture());

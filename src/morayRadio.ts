@@ -110,7 +110,7 @@ export function createMorayRadio(lossiemouth: Airfield, ground: (north: number, 
         return searcher ? ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east, altitude: SURFACE_TARGET_HEIGHT })) : [];
       });
       const use = () => deckUse(aircraft().find(a => a.id === ARK_BUCCANEER_ID)?.state, time);
-      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown, deck ? { use: use() } : undefined), busy, fighter, aircraft: aircraft(), tracks: tracks(time),
+      traffic.observe(time, () => ({ time, listener: listen(flight, landing, talkdown, deck ? { use: use() } : undefined), busy, fighter, role: fighter ? "fighter" : "strike", aircraft: aircraft(), tracks: tracks(time),
         foulDeck: foulDeck(flight, use()),
         ships: [{ id: "ark-royal", ...carrierPose(time), altitude: DECK + 30 },
           ...ships().map(({ id, state: { motion } }) => ({ id, north: motion.north, east: motion.east }))] }));

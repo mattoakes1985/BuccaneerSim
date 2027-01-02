@@ -88,7 +88,7 @@ test("contacts already reported are not announced again in the next flight, even
     return { called, text: saveWorld(world, { time: from + seconds, aircraft, ships: flight.stores.ships, cruiser: flight.cruiser(), stocks: flight.service, theatre: theatre.state, soviet: theatre.soviet, measures: theatre.measures, radio: theatre.memory() }) };
   };
   const first = listen(newWorld(1, { bear: 100 }), 300, 0);
-  assert.ok(first.called.length >= 2, first.called.join("\n"));
+  assert.ok(first.called.length >= 1 && first.called.every(line => line.includes("surface")), first.called.join("\n"));
   for (const ground of [0, 200]) assert.deepEqual(listen(restoreWorld(first.text)!, ground + 150, ground).called, []);
   // Without the lists, as in an older save, the world still opens and everything is new again.
   const { reported: _reported, ...older } = JSON.parse(first.text);

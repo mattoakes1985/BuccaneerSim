@@ -90,7 +90,7 @@ test("radar cannot name it until the player has seen it, and nobody then calls i
     const close = time > 50, north = badger.north + (close ? 300 : 9000), altitude = badger.altitude;
     const flight: FlightState = { ...base, simulationTime: time, positionNed: { x: north, y: badger.east, z: -altitude }, altitudeMeters: altitude, heightAboveGroundMeters: altitude, onGround: false,
       velocityNed: { x: Math.cos(badger.heading) * badger.speed, y: Math.sin(badger.heading) * badger.speed, z: 0 } };
-    radio.observe(flight, () => [{ id: BADGER_ID, state: badger }]);
+    radio.observe(flight, () => [{ id: BADGER_ID, state: badger }], undefined, undefined, false, undefined, false, {});
     if (!close) assert.equal(radio.recognised(BADGER_ID), false);
     const call = radio.next(time, { busy: false, routine: true });
     if (call) heard.push(call);
