@@ -51,6 +51,18 @@ body #mission#mission[data-task=done], body #mission#mission[data-task=ended] { 
 body #mission#mission[data-task=ended] { background: #e9ac59; color: #17212a; }
 .cockpit-warning.flash { animation: cockpit-warning .5s steps(2, jump-none) infinite; }
 @keyframes cockpit-warning { to { background: #c4200c; color: #fff; } }
+/* On a landscape phone, keep a lasting fault clear of the sight and approach line. The
+   short radio/crew calls still use the middle column; this fault sits below the speed strip. */
+@media (orientation: landscape) {
+  body.is-touch.is-pilot-view .cockpit-warning:not(:empty) {
+    top: calc(env(safe-area-inset-top) + 68px);
+    bottom: auto;
+    left: calc(env(safe-area-inset-left) + 60px);
+    transform: none;
+    max-width: min(290px, 40vw);
+    text-align: left;
+  }
+}
 #renderCanvas { cursor: grab; touch-action: none; }
 
 .startup { position: fixed; inset: 0; display: grid; place-items: center; background: #08131b; color: #e39c43; font-size: .75rem; font-weight: 700; letter-spacing: .2em; transition: opacity .55s ease, visibility .55s ease; }
