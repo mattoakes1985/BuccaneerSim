@@ -336,7 +336,9 @@ export class AerialPerspective extends MaterialPluginBase {
         #endif
       `);
     }
-    code[linear ? "CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR" : "CUSTOM_FRAGMENT_BEFORE_FOG"] =
+    // PBR output must still be linear here. The LDR pipeline converts to display
+    // colour in the material itself, before CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR.
+    code.CUSTOM_FRAGMENT_BEFORE_FOG =
       shader((ocean ? "" : common + sunPath) + shafts + (sky ? dome : air) + clip + (sky ? march : lookup) + haze);
     if (ocean || this.surface === "water") code["!" + derivedWaterFrame] = waterFrame(gpu);
     if (this.surface === "ground") code.CUSTOM_FRAGMENT_UPDATE_DIFFUSE = shader(`
