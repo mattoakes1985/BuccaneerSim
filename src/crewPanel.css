@@ -435,8 +435,8 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   }
   /* The Phantom's older wall layout specified a bottom anchor. Clear it when
      captions move to the top, or a short call stretches into a tall panel. */
-  body.is-touch.is-phantom.is-pilot-view:not(.is-navigator, .map-full) :is(.radio-caption, .nav-caption),
-  body.is-touch.is-phantom.is-pilot-view:not(.is-navigator, .map-full):has(.nav-caption:not([hidden])) .radio-caption {
+  body.is-touch.is-phantom.strike.is-pilot-view:not(.is-navigator, .map-full) :is(.radio-caption, .nav-caption),
+  body.is-touch.is-phantom.strike.is-pilot-view:not(.is-navigator, .map-full):has(.nav-caption:not([hidden])) .radio-caption {
     top: calc(env(safe-area-inset-top) + 68px);
     bottom: auto;
     left: calc(env(safe-area-inset-left) + 70px);
@@ -445,13 +445,13 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
     max-width: min(210px, calc(50vw - 42dvh - 76px - env(safe-area-inset-left)));
     text-align: left;
   }
-  body.is-touch.is-phantom.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)) :is(.radio-caption, .nav-caption) {
+  body.is-touch.is-phantom.strike.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)) :is(.radio-caption, .nav-caption) {
     top: calc(env(safe-area-inset-top) + 102px);
   }
-  body.is-touch.is-phantom.is-pilot-view:not(.is-navigator, .map-full):has(.radio-caption:not([hidden], .overheard.only-heard)) .nav-caption {
+  body.is-touch.is-phantom.strike.is-pilot-view:not(.is-navigator, .map-full):has(.radio-caption:not([hidden], .overheard.only-heard)) .nav-caption {
     top: calc(env(safe-area-inset-top) + 128px);
   }
-  body.is-touch.is-phantom.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)):has(.radio-caption:not([hidden], .overheard.only-heard)) .nav-caption {
+  body.is-touch.is-phantom.strike.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)):has(.radio-caption:not([hidden], .overheard.only-heard)) .nav-caption {
     top: calc(env(safe-area-inset-top) + 162px);
   }
 }
