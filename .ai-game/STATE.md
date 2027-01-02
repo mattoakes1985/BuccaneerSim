@@ -1130,9 +1130,3 @@ Matt approved the revised main panel and reported a see-through footwell. The ne
 ## E15.1 · Windscreen frame and weathered finish · 2026-12-31
 
 Matt approved the cabin apart from the front windscreen frame and asked for more weathered metal. The revised bow uses an exposed retaining flange, recessed seal, closer fastener spacing, slimmer jambs and the port-side bracket and wiring visible in his FG.1 photo. Both Blender assets now bake edge abrasion and oxidation into their existing atlases. [Matched frame and finish captures](evidence/E15.1-phantom-windscreen-weathering.jpg). The main panel triangle positions match the approved export exactly.
-
-## E14.1 · Back-seat talkdown speed · 2027-01-01
-
-Matt could not slow the AI pilot enough for talkdown from the navigator's seat. The rear-seat order list stopped at 300 kt while the controller can ask for 250 kt. Added 250 kt to the order list and checked a fixed-step 420-to-250 kt flight: the pilot deployed and retracted airbrakes, reached within 8 kt of the order, stayed airborne and held the ordered height. The new 250 kt replies are caption-only until voice takes are recorded. Targeted tests, typecheck, the full test suite and production build passed; user flight remains open. The pilot still hands landing and final approach to the front seat.
-
-The separate attack-turn report was reproduced: the existing extension took the aircraft 8.5 NM from its target. Tighter extension and bank trials reached 2.7 NM but lost reliable bomb hits; a short re-intercept stayed within 2 NM but also degraded bomb accuracy. These trials were reverted. The attack path needs a new geometry and flight-envelope design pass before claiming the two-mile result.
