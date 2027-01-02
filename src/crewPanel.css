@@ -32,14 +32,20 @@ body:has(.sim-cover:not(.is-hidden)) .crew-panel button:not([data-nav]) {
 body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
   z-index: 57;
 }
-.crew-panel button,
-.radio-caption,
-.nav-caption {
+.crew-panel button {
   background: rgba(9, 19, 26, 0.8);
   border: 1px solid #ffffff40;
   border-radius: 10px;
   padding: 0 12px;
 }
+.radio-caption,
+.nav-caption {
+  background: linear-gradient(90deg, rgba(9, 19, 26, 0.78), rgba(9, 19, 26, 0.38));
+  border: 0;
+  border-left: 2px solid #7fd0c0;
+  border-radius: 2px;
+}
+.nav-caption { border-left-color: #e9ac59; }
 .crew-panel button {
   font: inherit;
   color: inherit;
@@ -92,22 +98,17 @@ body:has(.sim-cover:not(.is-hidden)) :is(#nav-menu, .nav-caption) {
   text-wrap: balance;
 }
 .radio-caption::before {
-  content: "RADIO  ";
-  color: #7fd0c0;
-  font:
-    750 0.78em ui-monospace,
-    monospace;
-  white-space: pre;
+  content: none;
 }
 .radio-caption.urgent {
-  border-color: #ff9d6b;
+  border-left-color: #ff9d6b;
 }
 .radio-caption.urgent::before {
   color: #ff9d6b;
 }
 /* Between other people, so nothing for the player to act on. */
 .radio-caption.overheard { color: #c3cdd0; }
-.radio-caption.overheard::before { content: "OVERHEARD  "; color: #93a3a8; }
+.radio-caption.overheard { border-left-color: #93a3a8; }
 .is-pilot-view .radio-caption {
   bottom: 2rem;
 }
@@ -380,10 +381,10 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   box-sizing: border-box;
   padding: 4px 9px;
   font-size: 0.75rem;
-  background: rgba(9, 19, 26, 0.5);
+  background: linear-gradient(90deg, rgba(9, 19, 26, 0.72), rgba(9, 19, 26, 0.24));
   border: 0;
   border-left: 2px solid #7fd0c0;
-  border-radius: 6px;
+  border-radius: 2px;
   text-shadow: 0 1px 3px #000;
 }
 .is-touch .nav-caption { border-left-color: #e9ac59; }
@@ -391,6 +392,48 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
 .is-touch .radio-caption.overheard { border-left-color: #93a3a8; }
 /* A radio call names its station, and the edge colour tells the two apart. */
 .is-touch .radio-caption::before { content: none; }
+
+/* Landscape cockpit: radio is a small transcript beside the windscreen, not a
+   stack across the approach sight. A fault takes the first slot. Live calls
+   temporarily replace the standing task line; nothing is clipped or discarded. */
+@media (orientation: landscape) {
+  body.is-touch.is-pilot-view:not(.is-navigator, .map-full) :is(.radio-caption, .nav-caption) {
+    top: calc(env(safe-area-inset-top) + 68px);
+    bottom: auto;
+    left: calc(env(safe-area-inset-left) + 60px);
+    right: auto;
+    transform: none;
+    max-width: min(270px, calc(50vw - env(safe-area-inset-left) - 64px));
+    text-align: left;
+    text-wrap: pretty;
+  }
+  body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)) :is(.radio-caption, .nav-caption) {
+    top: calc(env(safe-area-inset-top) + 102px);
+  }
+  body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.radio-caption:not([hidden], .only-heard)) .nav-caption {
+    top: calc(env(safe-area-inset-top) + 128px);
+  }
+  body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)):has(.radio-caption:not([hidden], .only-heard)) .nav-caption {
+    top: calc(env(safe-area-inset-top) + 162px);
+  }
+  body.is-touch.strike.is-pilot-view:not(.is-on-deck, .map-full) .hud__brand {
+    top: calc(env(safe-area-inset-top) + 68px);
+    bottom: auto;
+    left: calc(env(safe-area-inset-left) + 60px);
+    right: auto;
+    transform: none;
+    max-width: min(270px, calc(50vw - env(safe-area-inset-left) - 64px));
+    text-align: left;
+  }
+  body.is-touch.strike.is-pilot-view:not(.is-on-deck, .map-full):has(.radio-caption:not([hidden], .only-heard), .nav-caption:not([hidden])) .hud__brand { display: none; }
+  body.is-touch.strike.is-pilot-view:not(.is-on-deck, .map-full) #mission {
+    background: linear-gradient(90deg, rgba(9, 19, 26, 0.72), rgba(9, 19, 26, 0.24));
+    border-left: 2px solid #d5ee55;
+    border-radius: 2px;
+    padding: 4px 9px;
+    text-align: left;
+  }
+}
 
 /* The Phantom's dials fill the middle of the panel to its foot, so in its cockpit voices go on the dark wall to the left of it. The view
    is as tall as the window, so the panel's edge is a share of the height. A second voice goes on the wall to the right. */
