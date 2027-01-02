@@ -9,7 +9,7 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Paused | | | |
-| Codex | Move persistent damage warning off the iPhone landing sight; diagnose distant cloud/land defect separately | [#149](https://github.com/mattoakes1985/BuccaneerSim/pull/149) | CSS fix built and tests pass; Render preview live at https://buccaneer-sim-pr-149.onrender.com; Matt's visual verdict pending. PR #146 Ark approach judged liberal enough for now; PR #147 rear-seat speed works, attack turns remain open. | On #149, check a damaged Buccaneer on Ark final: warning legible clear of sight. Reproduce distant flat band at about 3,600 ft, heading 177, on the same iPhone. |
+| Codex | Clear pilot sightline of damage, comms, nav and task captions; keep distant cloud/land defect separate | [#149](https://github.com/mattoakes1985/BuccaneerSim/pull/149) | Layout and restrained transcript treatment built and tested; Render preview at https://buccaneer-sim-pr-149.onrender.com. Buccaneer browser view checked; Phantom follow-up deploying. Matt's iPhone visual verdict pending. PR #146 Ark tolerance is acceptable for now; PR #147 rear-seat speed works, attack turns remain open. | On #149, fly a damaged Ark final with overlapping radio/nav calls, then inspect a Phantom call. Confirm both are readable off the sight and the art suits the game. Distant flat cloud/land band at about 3,600 ft remains open. |
 
 ## Next
 
