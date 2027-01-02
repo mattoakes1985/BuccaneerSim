@@ -7,8 +7,8 @@ function storePaint(scene: Scene) {
   paint.specularPower = 32;
   paint.backFaceCulling = false;
   paint.twoSidedLighting = true;
-  // Keep detail visible on the shaded underside of the aircraft.
-  paint.emissiveColor = new Color3(.22, .23, .25);
+  // Stores take their light from the scene, including while falling clear of the aircraft.
+  paint.emissiveColor = Color3.Black();
   const texture = new DynamicTexture("store-stencil", {width: 1024, height: 512}, scene, true);
   texture.wrapU = Texture.CLAMP_ADDRESSMODE;
   const c = texture.getContext() as CanvasRenderingContext2D;
