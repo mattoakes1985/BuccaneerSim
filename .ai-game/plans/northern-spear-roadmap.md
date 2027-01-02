@@ -35,6 +35,29 @@ Roles, stations and bases for these are in [direction-reference.md](direction-re
 - **Foundations (F01 to F24)** are done when a milestone above needs one, not for their own sake.
 - Any epic below that is not named above is unscheduled.
 
+## Player snag triage (2027-01-01)
+
+Matt's recent flight reports take priority over feature expansion where they block a sortie. These are open until flown and accepted; a local code change or existing feature is not a player verdict. P0 is a broken role, mission or recovery loop; P1 is a visible or operational defect; P2 is planned expansion. Assign implementation to the established epic, without renumbering E26 exercises or E27 operations room.
+
+| Priority | Workstream | Report and next acceptance check |
+|---|---|---|
+| P0 | E06 radio and E11 sensors | Buccaneer receives unsolicited air plots and Phantom receives unsolicited surface plots. Role filter is local on `codex/night-ordered-pilot`; verify actual tasking, safety calls, requested picture and overheard traffic in both aircraft. Radar contact movement and display lag: compare sensor update, track motion and map/radar display against the same moving target. |
+| P0 | E06 radio and E20 maritime | Nimrod says “operations normal” with the cruiser a few miles from Ark Royal. Local suppression covers tracked hostile ships within 12 NM; verify a truthful contact report and timing near the carrier in flight. |
+| P0 | E07 / E25 carrier recovery | Wave-off tolerance is too strict. Measure approach envelope and deck safety separately; recover from modest deviations while retaining a genuine unsafe wave-off. |
+| P0 | E14 rear-seat pilot | Attack turns take too long and can exceed 2 NM from the target; redesign attack circuit without sacrificing bomb-hit accuracy. Back-seat talkdown speed now includes 250 kt locally; fly the approach and check that the pilot can comply. |
+| P0 | E26 / E15 Phantom exercises | Successful CAP and training need a meaningful debrief and saved result, including uneventful patrols. Verify a completed patrol is recognised in the flying record and subsequent briefing. |
+| P1 | E10 / E14 / E25 formation | Lancer is an operational Buccaneer wingman sharing the player's task and recovery cycle, rather than decorative traffic. Support two-ship now and plan four- and six-ship packages with coordination and deck capacity. The cited video is a research lead, not a specification. |
+| P1 | E15 Phantom formation | Player Phantom gets a wingman and appropriate paired calls and task behaviour, as AI Phantom flights do. |
+| P1 | E15 / E02 avionics and stores | Buccaneer missile loadout and period-appropriate RWR for aircraft that carried it; define aircraft variant, stores, indications and gameplay before implementation. |
+| P1 | E06 communications | Replace generic message-box presentation with period-appropriate radio treatment. Reduce repetitive navigation headings; give useful altitude, surface/air distinction and distance when known. Add two-way exchanges with aircraft guiding the player. Russian ship speech needs a distinct, credible Russian-accented voice. Review scripts and audio availability before voice work. |
+| P1 | E01 / E14 cockpits | Buccaneer front and rear textures, layout and apparent rear-seat eye height need visual review at large screen size. Raise cockpit resolution where the source supports it; capture matched pilot and observer views. Add a head-down gauge view retaining some forward sight, rear-seat head tracking and limited peeking around the front seat. |
+| P1 | E16 / E12 traffic | Soviet aircraft close too aggressively. Check intended separation, relative speed and encounter response across intercept and flypast scenarios. |
+| P1 | E01 lighting | Bomb stores appeared self-lit. Intrinsic emission removed locally; inspect mounted and falling bombs in sunlight and shadow. |
+| P2 | E26 / E15 training | A dedicated training flight path in a suitable period aircraft, with Hunter as a candidate and Jaguar subject to era/scope review. Exercise results feed the same record. |
+| P2 | E27 operations room | An opening introduction and menu that establish the setting, with a persistent skip action and fast path into the current flight. |
+| P2 | E23 saved world / E27 identity | Sign-in and a durable personal world/flying record across devices; specify guest/local save migration, privacy and recovery before choosing an account service. Existing local theatre saves are a starting point. |
+| P2 | F18 release and IP | Review repository visibility, access, asset licences and release boundaries before broader exposure. Matt chose to leave repository visibility unchanged for now; keep private-repo decision on the wider roadmap. |
+
 ## Functional epics
 - E01 Cockpit completion and instrument fidelity
 - E02 HOTAS and configurable controls

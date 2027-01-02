@@ -3,6 +3,7 @@
 The handover between sessions, under 5 kB (GitHub checks it). One row per agent. Rewrite rows; do not append history. Merged work is recorded in its pull request. Older notes are in [the archive](archive/current-2027-01-01.md): search it, do not load it.
 
 Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every area until Matt says otherwise.
+The 2027-01-01 player snag triage in the roadmap assigns every recent report to an existing workstream with P0/P1/P2 priority and an acceptance check.
 
 ## In progress
 
