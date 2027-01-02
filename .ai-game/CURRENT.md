@@ -9,12 +9,12 @@ Matt paused Claude on 2027-01-01 to save usage. Codex builds, and owns every are
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
 | Claude | Paused | | | |
-| Codex | iPhone stability: release the flight renderer before opening New Flight in a fresh page | [#144](https://github.com/mattoakes1985/BuccaneerSim/pull/144) | Matt reported the iPhone preview crashes right after tapping New Flight, before the menu appears. | Check New Flight twice on iPhone, then verify a 15-minute Moray flight, app switch and resume, and reload |
+| Codex | Clear pilot sightline of damage, comms, nav and task captions; keep distant cloud/land defect separate | [#149](https://github.com/mattoakes1985/BuccaneerSim/pull/149) | Layout and restrained transcript treatment built and tested; Render preview at https://buccaneer-sim-pr-149.onrender.com. Buccaneer browser view checked; Phantom follow-up deploying. Matt's iPhone visual verdict pending. PR #146 Ark tolerance is acceptable for now; PR #147 rear-seat speed works, attack turns remain open. | On #149, fly a damaged Ark final with overlapping radio/nav calls, then inspect a Phantom call. Confirm both are readable off the sight and the art suits the game. Distant flat cloud/land band at about 3,600 ft remains open. |
 
 ## Next
 
-1. Verify iPhone stability in #144 before resuming feature work on #145 or starting another feature. If Safari reloads, open `?ios-report` in the same tab and capture the last recorded stage.
-2. Nothing else starts until Matt has worked through the list below.
+1. Diagnose E03.4 / E05 distant cloud and land regression from Matt's 2027-01-02 PR #146 screenshot. Reproduce before changing renderer; cause is not yet known.
+2. Keep E14.1 Buccaneer AI pilot attack-turn response open; rear-seat speed accepted in Matt's 2027-01-02 flight. Leave the Ark wave-off tolerance at #146's setting pending further user feedback. Continue the iPhone stability/full-sortie gates as appropriate before new features.
 
 ## Live and waiting for Matt's verdict
 
