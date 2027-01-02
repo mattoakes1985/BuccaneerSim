@@ -59,6 +59,26 @@ test("ordinary contact reports follow the player's role, while a deliberately pu
   assert.ok(hear("fighter", SHIP).includes(SHIP));
 });
 
+test("Mariner does not call operations normal with a hostile ship close to her patrol or Ark Royal", () => {
+  const check = (shipNm: number, arkNm = 100) => {
+    const radio = createRadioTraffic({ flights: [], patrols: [{ id: MARINER, radar: "moray-radar" }], carrier: { ship: "ark-royal", aircraft: "lance" }, radar: "moray-radar", strangers,
+      friends: { [MARINER]: { name: "mariner", call: "marinerCall" } } });
+    const state = { aircraftId: "nimrod", north: 0, east: 0, altitude: 800, heading: 0, speed: 100, waypoint: 0, route: [], down: false };
+    const heard: string[] = [];
+    for (let time = 0; time < 20; time += 0.25) {
+      if (time >= 2) state.waypoint = 1;
+      radio.observe(time, () => ({ time, listener: own, aircraft: [{ id: MARINER, state }], ships: [{ id: "ark-royal", north: arkNm * NM, east: 0 }], tracks: [track(ME, 0, 0, { altitude: 600 }),
+        track(MARINER, 0, 0, { altitude: 800 }), track(SHIP, shipNm * NM, 0, { surface: true, by: MARINER })] }));
+      const call = radio.next(time, { busy: false, routine: true });
+      if (call) heard.push(call.text);
+    }
+    return heard;
+  };
+  assert.ok(check(20).some(text => text.includes("operations normal")));
+  assert.ok(!check(2).some(text => text.includes("operations normal")));
+  assert.ok(!check(30, 32).some(text => text.includes("operations normal")));
+});
+
 test("a steer meets the contact, or points at it when it cannot be caught", () => {
   const me = { north: 0, east: 0, northMps: 200, eastMps: 0 }, target = { north: 0, east: 40_000, northMps: 100, eastMps: 0 };
   const steer = interceptHeading(me, target) * Math.PI / 180, t = 40_000 / (200 * Math.sin(steer));

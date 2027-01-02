@@ -852,7 +852,11 @@ export function createRadioTraffic(options: RadioTrafficOptions) {
       for (const event of pending.splice(0)) orders(event);
       for (const { id, radar: controller } of options.patrols) {
         const s = state(id), before = seen.get(id);
-        if (s && !s.down && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
+        // A routine "operations normal" check-in is misleading with a hostile ship near the patrol or Ark Royal.
+        const carrier = world.ships?.find(ship => ship.id === options.carrier?.ship);
+        const nearby = world.tracks.some(t => t.live && !!options.strangers?.[t.id] && !!t.surface
+          && [s, carrier].some(place => place && Math.hypot(t.north - place.north, t.east - place.east) <= 12 * NM));
+        if (s && !s.down && !nearby && before && s.waypoint !== before.waypoint && network.ready(id + ":normal", CHECK_IN_COOLDOWN, time))
           call(controller, id + ":normal", [line(id, controller, "normal"), ...(options.friends?.[id]?.call ? [line(controller, id, options.friends[id].call!, "roger")] : [])], 40);
       }
       deck();
