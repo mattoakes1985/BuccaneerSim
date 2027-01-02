@@ -9,12 +9,13 @@ The 2027-01-01 player snag triage in the roadmap assigns every recent report to 
 
 | Agent | Task | Pull request | Version tested | Verdict needed from Matt |
 |---|---|---|---|---|
-| Claude | Five working rules, and the checks behind them | See open pull requests | | Merge |
-| Codex | E14.1 back-seat talkdown speed, E06 comms relevance and bomb lighting on `codex/night-ordered-pilot`; attack circuit remains open | Local branch | Full tests, typecheck and build (2027-01-01) | Fly both aircraft, check radio near Ark Royal and visually review bombs; new 250 kt replies are captions pending voice takes |
+| Claude | Paused | | | |
+| Codex | E14.1 rear-seat 250 kt, E06 contact relevance and bomb lighting | [#147](https://github.com/mattoakes1985/BuccaneerSim/pull/147) | Full tests, typecheck and build (2027-01-01) | Fly both roles and check radio near Ark Royal and bomb appearance; new speed replies are captions pending voice takes |
 
 ## Next
 
-1. The iPhone crash Matt reported on 2027-01-01. #136, #138 and #140 aim at iPhone faults and none is confirmed on a phone. Include a note the game keeps when a session ends unexpectedly.
+1. Verify iPhone stability in #144 before resuming feature work on #145 or starting another feature. If Safari reloads, open `?ios-report` in the same tab and capture the last recorded stage.
+   The iPhone verdict remains open while independent fixes await flight review in #146 and #147.
 2. Nothing else starts until Matt has worked through the list below.
 
 ## Live and waiting for Matt's verdict

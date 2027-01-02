@@ -42,12 +42,13 @@ const logRow = ({ when, duty, result, remark, lost }: LogLine) => el("tr", lost 
 const options = (names: Record<string, string>) => Object.entries(names).map(([id, label]) => `<option value="${id}">${label}</option>`).join("");
 
 /** The start menu. `current` is the flight in progress, when there is one to go back to. */
-export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, current?: Plan) {
+export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, current?: Plan, onClose?: () => void) {
   const params = new URLSearchParams(location.search);
   let kept: string | null = null;
   try { kept = localStorage.getItem(LAST_FLIGHT); } catch {}
   const last = readBriefing(kept), asked = readPlan(params);
-  let brief = current ? briefingFrom(current, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
+  const previous = current ?? (params.has("briefing") ? asked : undefined);
+  let brief = previous ? briefingFrom(previous, last) : { ...last, weather: asked.weather ?? last.weather, sea: asked.sea ?? last.sea };
   const sample = worldSummary(roomSample(params.get("room")));
   let saved = isSceneLink(params) ? sample : worldSummary(readWorld()), page: Page = "today";
   const overlay = document.createElement("dialog");
@@ -132,7 +133,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     const table = (title: string, rows: LogLine[], heads: string[], none: string) => el("section", "", el("h3", "", title), rows.length ? el("table", "", el("thead", "", el("tr", "", ...heads.map(h => el("th", "", h)))), el("tbody", "", ...rows.map(logRow))) : el("p", "nothing", none));
     get("#page-log").replaceChildren(table("Exercises", room.exercises, ["Hours", "Exercise", "Result", "Remarks"], "None flown yet."),
       ...(room.totals.length ? [el("p", "totals", room.totals.join(" · "))] : []), table("Real calls", room.calls, ["When", "Contact", "Remarks"], "None yet."));
-    get("[data-fly] b").textContent = current ? "Fly" : saved ? "Carry on" : "Begin";
+    get("[data-fly] b").textContent = previous ? "Fly" : saved ? "Carry on" : "Begin";
     get(".fit-line b").textContent = `${brief.aircraft ? "" : `${brief.loadout} bombs · `}${skies[brief.weather]} sky · ${seaNames[brief.sea]} sea`;
 
     const pose = carrierPose(world?.time ?? 0), ark = plot(pose.east, pose.north), heading = pose.heading * 180 / Math.PI;
@@ -177,9 +178,12 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
     if (!form.hidden) form.scrollIntoView({ block: "nearest" });
   };
 
+  const resize = new ResizeObserver(paint);
   const close = () => {
+    resize.disconnect();
     overlay.close();
     overlay.remove();
+    onClose?.();
   };
   const fly = () => {
     try { localStorage.setItem(LAST_FLIGHT, JSON.stringify(brief)); } catch {}
@@ -200,7 +204,7 @@ export function showAreaSelect(onSelect: (area: "moray", plan: Plan) => void, cu
   overlay.onkeydown = (e) => e.stopPropagation();
   paint();
   overlay.showModal();
-  new ResizeObserver(paint).observe(chart);
+  resize.observe(chart);
   get("[data-fly]").focus();
   // The hours since the last flight are lived now, so that the room can tell of them. If the player is quicker, the flight does it.
   if (saved && !current && !sample) void import("./morayWorld").then(({ liveOn }) => {
