@@ -410,10 +410,10 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
   body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)) :is(.radio-caption, .nav-caption) {
     top: calc(env(safe-area-inset-top) + 102px);
   }
-  body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.radio-caption:not([hidden], .only-heard)) .nav-caption {
+  body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.radio-caption:not([hidden], .overheard.only-heard)) .nav-caption {
     top: calc(env(safe-area-inset-top) + 128px);
   }
-  body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)):has(.radio-caption:not([hidden], .only-heard)) .nav-caption {
+  body.is-touch.is-pilot-view:not(.is-navigator, .map-full):has(.cockpit-warning:not(:empty)):has(.radio-caption:not([hidden], .overheard.only-heard)) .nav-caption {
     top: calc(env(safe-area-inset-top) + 162px);
   }
   body.is-touch.strike.is-pilot-view:not(.is-on-deck, .map-full) .hud__brand {
@@ -425,7 +425,7 @@ body:has(.startup:not(.is-hidden)) .crew-panel {
     max-width: min(270px, calc(50vw - env(safe-area-inset-left) - 64px));
     text-align: left;
   }
-  body.is-touch.strike.is-pilot-view:not(.is-on-deck, .map-full):has(.radio-caption:not([hidden], .only-heard), .nav-caption:not([hidden])) .hud__brand { display: none; }
+  body.is-touch.strike.is-pilot-view:not(.is-on-deck, .map-full):has(.radio-caption:not([hidden], .overheard.only-heard), .nav-caption:not([hidden])) .hud__brand { display: none; }
   body.is-touch.strike.is-pilot-view:not(.is-on-deck, .map-full) #mission {
     background: linear-gradient(90deg, rgba(9, 19, 26, 0.72), rgba(9, 19, 26, 0.24));
     border-left: 2px solid #d5ee55;
