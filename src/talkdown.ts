@@ -175,7 +175,12 @@ export function createTalkdown() {
       }
 
       if (d < (f.deck ? DECK_HANDS_OFF : HANDS_OFF)) return undefined;
-      const wide = (d < 8000 && Math.abs(r) > (f.deck ? 10 + d * 0.07 : reach(d))) || (d < LATE_DESCENT && !descending), high = d < 6000 && error > (f.deck ? 8 : 25) + d * 0.03, low = d < 3000 && error < -((f.deck ? 4 : 12) + d * 0.012);
+      const track = wrap(f.heading - f.runwayHeading);
+      // On the outer deck final, allow a modest overshoot of the lateral guide if the aircraft is already
+      // converging towards the centreline. Close in, the same deviation is no longer recoverable.
+      const correcting = !!f.deck && d > 2000 && r * Math.sin(track) < 0
+        && Math.abs(r + d * Math.tan(track)) <= Math.max(50, d * 0.015);
+      const wide = (d < 8000 && Math.abs(r) > (f.deck ? 10 + d * 0.07 : reach(d)) && !correcting) || (d < LATE_DESCENT && !descending), high = d < 6000 && error > (f.deck ? 8 : 25) + d * 0.03, low = d < 3000 && error < -((f.deck ? 4 : 12) + d * 0.012);
       const fast = (d < 8000 && f.speed > TOO_FAST) || (d < 3000 && f.speed > TOO_FAST_NEAR), unsafe = wide || high || low || fast;
       // Far enough out there is time to say why.
       if (unsafe && d > 4000) return { keys: [fast ? "breakFast" : "breakOff"], urgent: true };
